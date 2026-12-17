@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>PEBC Drug Map — Interactive Mechanism &amp; Class Atlas</title>
+<title>PEBC Drug Map</title>
 <style>
   :root {
     --bg: #0b1120;
@@ -27,18 +27,13 @@
   }
   #mapCanvas.dragging { cursor: grabbing; }
 
-  /* Top floating bar */
   .top-ui {
     position: fixed; top: 12px; left: 12px; right: 12px; z-index: 20;
     display: flex; flex-direction: column; gap: 8px;
     pointer-events: none;
   }
-  .search-row {
-    display: flex; gap: 8px; align-items: center; max-width: 520px; width: 100%;
-    pointer-events: auto;
-  }
   .search-wrap {
-    position: relative; flex: 1;
+    position: relative; max-width: 460px; width: 100%; pointer-events: auto;
   }
   .search-input {
     width: 100%; padding: 11px 36px 11px 38px;
@@ -72,38 +67,27 @@
     border-bottom: 1px solid rgba(148,163,184,0.08);
   }
   .ac-item:last-child { border-bottom: none; }
-  .ac-item:hover, .ac-item.active { background: rgba(56, 189, 248, 0.14); }
+  .ac-item:hover { background: rgba(56, 189, 248, 0.14); }
   .ac-name { font-weight: 600; font-size: 14px; }
   .ac-meta { font-size: 12px; color: var(--muted); text-align: right; }
 
-  .classes-btn {
-    padding: 11px 14px; background: var(--surface); backdrop-filter: blur(12px);
-    border: 1px solid var(--border); border-radius: 14px; color: var(--text);
-    font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
-  }
-  .classes-btn:hover { border-color: var(--accent); }
-
-  /* System pills */
-  .pills-row {
+  .legend-row {
     display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px;
     pointer-events: auto; scrollbar-width: none;
   }
-  .pills-row::-webkit-scrollbar { display: none; }
+  .legend-row::-webkit-scrollbar { display: none; }
   .sys-pill {
     display: inline-flex; align-items: center; gap: 6px;
     padding: 6px 11px; border-radius: 999px;
     background: var(--surface); backdrop-filter: blur(10px);
-    border: 1px solid var(--border); color: var(--muted);
+    border: 1px solid var(--border); color: var(--text);
     font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
-    transition: all 0.15s;
   }
-  .sys-pill.active { color: var(--text); border-color: rgba(255,255,255,0.35); background: rgba(30, 41, 59, 0.95); }
+  .sys-pill:hover { border-color: rgba(255,255,255,0.35); }
   .sys-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 
-  /* Zoom controls */
   .zoom-controls {
-    position: fixed; left: 12px; bottom: 28px; z-index: 20;
+    position: fixed; left: 12px; bottom: 30px; z-index: 20;
     display: flex; flex-direction: column; gap: 6px;
   }
   .zoom-btn {
@@ -116,37 +100,12 @@
   }
   .zoom-btn:hover { border-color: var(--accent); }
 
-  /* Study aid note */
   .study-note {
     position: fixed; left: 12px; bottom: 8px; z-index: 15;
-    font-size: 11px; color: rgba(148, 163, 184, 0.65);
+    font-size: 11px; color: rgba(148, 163, 184, 0.7);
     pointer-events: none;
   }
 
-  /* Class jump popover */
-  .class-popover {
-    position: fixed; top: 64px; right: 12px; width: min(320px, calc(100vw - 24px));
-    max-height: 65vh; overflow-y: auto; z-index: 35;
-    background: var(--surface-solid); border: 1px solid var(--border);
-    border-radius: 16px; padding: 12px; display: none;
-    box-shadow: 0 16px 40px rgba(0,0,0,0.65);
-  }
-  .class-popover.open { display: block; }
-  .cp-header {
-    display: flex; justify-content: space-between; align-items: center;
-    margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border);
-  }
-  .cp-title { font-size: 14px; font-weight: 700; }
-  .cp-close { background: none; border: none; color: var(--muted); font-size: 20px; cursor: pointer; }
-  .cp-item {
-    padding: 8px 10px; border-radius: 8px; cursor: pointer;
-    display: flex; justify-content: space-between; align-items: center;
-    font-size: 13px;
-  }
-  .cp-item:hover { background: rgba(56, 189, 248, 0.12); }
-  .cp-count { font-size: 11px; color: var(--muted); }
-
-  /* Detail panel */
   .detail-panel {
     position: fixed; right: 12px; bottom: 12px; width: min(380px, calc(100vw - 24px));
     max-height: 62vh; overflow-y: auto; z-index: 25;
@@ -193,24 +152,13 @@
 <canvas id="mapCanvas"></canvas>
 
 <div class="top-ui">
-  <div class="search-row">
-    <div class="search-wrap">
-      <span class="search-icon">&#128269;</span>
-      <input id="searchInput" class="search-input" type="text" placeholder="Search drug or class (e.g. omeprazole, SSRI)..." autocomplete="off" />
-      <button id="clearBtn" class="clear-btn" title="Clear">&times;</button>
-      <div id="autocomplete" class="autocomplete"></div>
-    </div>
-    <button id="classesBtn" class="classes-btn">Classes</button>
+  <div class="search-wrap">
+    <span class="search-icon">&#128269;</span>
+    <input id="searchInput" class="search-input" type="text" placeholder="Search 231 drugs (e.g. Omeprazole, Sertraline)..." autocomplete="off" />
+    <button id="clearBtn" class="clear-btn" title="Clear">&times;</button>
+    <div id="autocomplete" class="autocomplete"></div>
   </div>
-  <div id="pillsRow" class="pills-row"></div>
-</div>
-
-<div id="classPopover" class="class-popover">
-  <div class="cp-header">
-    <span class="cp-title">Jump to Drug Class</span>
-    <button id="cpClose" class="cp-close">&times;</button>
-  </div>
-  <div id="cpList"></div>
+  <div id="legendRow" class="legend-row"></div>
 </div>
 
 <div class="zoom-controls">
@@ -219,13 +167,11 @@
   <button id="resetBtn" class="zoom-btn" title="Reset view">&#8982;</button>
 </div>
 
-<div class="study-note">Study aid only &mdash; verify against current references.</div>
+<div id="studyNote" class="study-note"></div>
 
 <div id="detailPanel" class="detail-panel">
   <div class="dp-top">
-    <div>
-      <div id="dpName" class="dp-name"></div>
-    </div>
+    <div id="dpName" class="dp-name"></div>
     <button id="dpClose" class="dp-close">&times;</button>
   </div>
   <div id="dpBadges" class="dp-badges"></div>
@@ -239,825 +185,4017 @@
 
 <script>
 (() => {
-      const SYSTEMS = {
-        cv:    { id: "cv",    name: "Cardiovascular",     color: "#f87171", cx: -760, cy: -340, rx: 410, ry: 310 },
-        endo:  { id: "endo",  name: "Diabetes & Endocrine", color: "#fbbf24", cx: 40,   cy: -480, rx: 320, ry: 220 },
-        inf:   { id: "inf",   name: "Anti-Infectives",    color: "#34d399", cx: 790,  cy: -340, rx: 350, ry: 270 },
-        gi:    { id: "gi",    name: "GI",                 color: "#38bdf8", cx: -840, cy: 230,  rx: 270, ry: 210 },
-        resp:  { id: "resp",  name: "Respiratory",        color: "#2dd4bf", cx: -110, cy: 50,   rx: 250, ry: 185 },
-        cns:   { id: "cns",   name: "CNS & Psychiatry",   color: "#a78bfa", cx: 700,  cy: 290,  rx: 390, ry: 310 },
-        pain:  { id: "pain",  name: "Pain & Inflammation", color: "#fb7185", cx: -60,  cy: 470,  rx: 265, ry: 180 },
-        other: { id: "other", name: "Other High-Yield",   color: "#a3e635", cx: -700, cy: 610,  rx: 290, ry: 185 }
-      };
-
-      // ================================================================
-      // 2. DRUG CLASSES & DRUGS (Mechanism-focused, PEBC Part I, No doses)
-      // ================================================================
-      const CLASSES = [
-        // ---------- CARDIOVASCULAR ----------
-        {
-          id: "acei", name: "ACE Inhibitors", system: "cv", dx: -230, dy: -165, near: ["arb", "arni", "diur_k"],
-          mech: "Inhibits angiotensin-converting enzyme (ACE), blocking angiotensin II formation and reducing bradykinin breakdown to lower blood pressure and cardiac workload.",
-          pebc: [
-            "Key adverse effects: dry cough (bradykinin), hyperkalemia, acute rise in serum creatinine, and rare angioedema.",
-            "Teratogenic: contraindicated in pregnancy; avoid 'Triple Whammy' (ACEi/ARB + diuretic + NSAID).",
-            "Monitor serum potassium and renal function (SCr/eGFR) within 1–2 weeks of initiation or titration."
-          ],
-          drugs: [
-            "Ramipril", "Perindopril", "Lisinopril", "Enalapril", "Trandolapril", "Quinapril"
-          ]
-        },
-        {
-          id: "arb", name: "ARBs", system: "cv", dx: -75, dy: -185, near: ["acei", "arni", "diur_k"],
-          mech: "Selectively blocks angiotensin II type-1 (AT1) receptors, causing vasodilation and reduced aldosterone secretion without accumulating bradykinin.",
-          pebc: [
-            "Much lower risk of dry cough and angioedema than ACE inhibitors; preferred alternative when ACEi cough occurs.",
-            "Contraindicated in pregnancy; monitor serum potassium and SCr/eGFR after initiation.",
-            "Do not combine with an ACE inhibitor or aliskiren due to hyperkalemia and renal injury risk."
-          ],
-          drugs: [
-            "Candesartan", "Valsartan", "Losartan", "Irbesartan", "Telmisartan", "Olmesartan"
-          ]
-        },
-        {
-          id: "arni", name: "ARNI", system: "cv", dx: 45, dy: -145, near: ["arb", "acei", "bb"],
-          mech: "Combines neprilysin inhibition (preserving natriuretic peptides) with AT1 receptor blockade to reduce mortality and hospitalizations in HFrEF.",
-          pebc: [
-            "Requires a strict 36-hour washout period when switching from an ACE inhibitor to prevent severe angioedema.",
-            "Key adverse effects: symptomatic hypotension, hyperkalemia, and renal function changes.",
-            "Contraindicated in pregnancy and in patients with a history of angioedema."
-          ],
-          drugs: ["Sacubitril/Valsartan"]
-        },
-        {
-          id: "bb", name: "Beta-Blockers", system: "cv", dx: 180, dy: -145, near: ["ccb_nondhp", "antiarr", "arni"],
-          mech: "Blocks beta-adrenergic receptors on the heart and kidneys, decreasing heart rate, contractility, and renin release.",
-          pebc: [
-            "Do not stop abruptly (rebound tachycardia/angina); taper gradually when discontinuing.",
-            "Non-selective agents can mask tachycardia/tremor symptoms of hypoglycemia (sweating remains) and worsen bronchospasm.",
-            "Cardioselective (beta-1) agents like bisoprolol and metoprolol are preferred when airway disease is present."
-          ],
-          drugs: [
-            { n: "Bisoprolol", p: ["Beta-1 selective; one of the evidence-based beta-blockers for HFrEF.", "Do not stop abruptly; monitor heart rate and blood pressure."] },
-            { n: "Metoprolol", p: ["Beta-1 selective; widely used in hypertension, angina, rate control, and HFrEF (succinate/extended-release).", "Take with or immediately after meals to improve absorption consistency."] },
-            { n: "Carvedilol", m: "Blocks beta-1, beta-2, and alpha-1 receptors, providing both heart rate reduction and peripheral vasodilation.", p: ["Evidence-based for HFrEF; take with food to reduce orthostatic hypotension.", "Non-selective beta blockade requires caution in asthma/COPD."] },
-            "Atenolol",
-            { n: "Propranolol", m: "Non-selective beta-1 and beta-2 blocker that crosses the blood–brain barrier.", p: ["Used for essential tremor, migraine prophylaxis, and thyroid storm symptom control.", "Avoid in asthma; can mask adrenergic signs of hypoglycemia."] },
-            "Nadolol",
-            { n: "Labetalol", m: "Combined alpha-1 and non-selective beta blocker that lowers blood pressure without markedly reducing uteroplacental perfusion.", p: ["First-line oral option for hypertension in pregnancy.", "Monitor for orthostatic hypotension and bradycardia."] }
-          ]
-        },
-        {
-          id: "ccb_dhp", name: "CCBs (Dihydropyridine)", system: "cv", dx: -250, dy: -20, near: ["ccb_nondhp", "vaso"],
-          mech: "Blocks L-type calcium channels primarily in vascular smooth muscle, causing potent peripheral arterial vasodilation.",
-          pebc: [
-            "Classic adverse effects: dose-dependent peripheral (ankle) edema, flushing, headache, and reflex tachycardia.",
-            "Peripheral edema does not respond well to loop diuretics; combining with an ACEi/ARB helps reduce it.",
-            "CYP3A4 substrates: counsel to avoid grapefruit juice (especially with felodipine and nifedipine)."
-          ],
-          drugs: [
-            "Amlodipine",
-            { n: "Nifedipine", p: ["Extended-release formulation is used for hypertension and pregnancy HTN; never crush or chew.", "Avoid immediate-release capsules for acute BP lowering due to reflex tachycardia/ischemia."] },
-            "Felodipine"
-          ]
-        },
-        {
-          id: "ccb_nondhp", name: "CCBs (Non-DHP)", system: "cv", dx: -115, dy: -25, near: ["ccb_dhp", "bb", "antiarr"],
-          mech: "Blocks L-type calcium channels in cardiac nodal tissue and vascular smooth muscle, slowing AV conduction and heart rate.",
-          pebc: [
-            "Avoid in HFrEF (negative inotropes) and use caution with beta-blockers (additive bradycardia / AV block).",
-            "Moderate CYP3A4 and P-gp inhibitors: watch for interactions with simvastatin, apixaban, and digoxin.",
-            "Verapamil commonly causes constipation; counsel on fluids and fibre."
-          ],
-          drugs: ["Diltiazem", "Verapamil"]
-        },
-        {
-          id: "diur_loop", name: "Loop Diuretics", system: "cv", dx: -265, dy: 120, near: ["diur_thz", "diur_k"],
-          mech: "Inhibits the Na+/K+/2Cl- cotransporter in the thick ascending loop of Henle, producing potent diuresis and natriuresis.",
-          pebc: [
-            "Key adverse effects: hypokalemia, hypomagnesemia, volume depletion, hyperuricemia (gout flares), and ototoxicity at high IV rates.",
-            "Remains effective even at low eGFR (< 30 mL/min), unlike most thiazides.",
-            "Take earlier in the day to avoid nocturia; monitor weight, electrolytes, and renal function."
-          ],
-          drugs: ["Furosemide", "Bumetanide"]
-        },
-        {
-          id: "diur_thz", name: "Thiazide & Thiazide-Like", system: "cv", dx: -135, dy: 125, near: ["diur_loop", "diur_k", "acei"],
-          mech: "Inhibits the Na+/Cl- symporter in the distal convoluted tubule, promoting sodium and water excretion while conserving calcium.",
-          pebc: [
-            "Key adverse effects: hypokalemia, hyponatremia, hyperuricemia (gout), hypercalcemia, and mild hyperglycemia.",
-            "Photosensitivity risk; counsel on sunscreen and taking in the morning to avoid nocturia.",
-            "Chlorthalidone and indapamide are longer-acting thiazide-like options preferred by Hypertension Canada."
-          ],
-          drugs: ["Hydrochlorothiazide", "Chlorthalidone", "Indapamide"]
-        },
-        {
-          id: "diur_k", name: "K+-Sparing / MRAs", system: "cv", dx: -5, dy: 120, near: ["diur_loop", "diur_thz", "acei", "arb"],
-          mech: "Antagonizes aldosterone (mineralocorticoid) receptors or epithelial Na+ channels in the collecting duct, excreting sodium while retaining potassium.",
-          pebc: [
-            "Major risk: hyperkalemia, especially when combined with ACEi/ARBs or in chronic kidney disease.",
-            "Spironolactone reduces mortality in HFrEF but can cause gynecomastia (eplerenone is more selective).",
-            "Counsel patients to avoid potassium-containing salt substitutes."
-          ],
-          drugs: ["Spironolactone", "Eplerenone", "Amiloride"]
-        },
-        {
-          id: "statins", name: "Statins", system: "cv", dx: 185, dy: 10, near: ["lipids_other"],
-          mech: "Competitively inhibits HMG-CoA reductase in the liver, decreasing cholesterol synthesis and upregulating hepatic LDL receptors.",
-          pebc: [
-            "Key adverse effects: myalgias (rarely rhabdomyolysis) and mild liver enzyme elevation; check baseline CK/ALT if indicated.",
-            "Simvastatin and atorvastatin are CYP3A4 substrates (watch clarithromycin, azoles, grapefruit); rosuvastatin/pravastatin have fewer CYP interactions.",
-            "Contraindicated in pregnancy and breastfeeding; short-acting simvastatin works best in the evening."
-          ],
-          drugs: ["Atorvastatin", "Rosuvastatin", "Simvastatin", "Pravastatin"]
-        },
-        {
-          id: "lipids_other", name: "Non-Statin Lipid Agents", system: "cv", dx: 315, dy: 15, near: ["statins"],
-          mech: "Lowers LDL-C or triglycerides via intestinal NPC1L1 blockade (ezetimibe), PCSK9 inhibition, or PPAR-alpha activation (fibrates).",
-          pebc: [
-            "Ezetimibe blocks intestinal cholesterol absorption (NPC1L1) and is well tolerated as add-on to statins.",
-            "PCSK9 inhibitors (evolocumab, alirocumab) are subcutaneous monoclonal antibodies that dramatically lower LDL-C.",
-            "Fenofibrate lowers triglycerides; monitor renal function and myopathy risk when combined with statins."
-          ],
-          drugs: [
-            { n: "Ezetimibe", m: "Inhibits the NPC1L1 sterol transporter in the small intestine, reducing dietary and biliary cholesterol absorption." },
-            { n: "Evolocumab", m: "Monoclonal antibody that inhibits PCSK9, preventing LDL-receptor degradation and sharply lowering plasma LDL-C." },
-            { n: "Alirocumab", m: "Monoclonal antibody that inhibits PCSK9, increasing hepatic LDL-receptor recycling to lower LDL-C." },
-            { n: "Fenofibrate", m: "Activates PPAR-alpha to increase lipoprotein lipase activity, lowering triglycerides and modestly raising HDL-C." }
-          ]
-        },
-        {
-          id: "antiplatelet", name: "Antiplatelets", system: "cv", dx: 135, dy: 165, near: ["anticoag"],
-          mech: "Inhibits platelet activation and aggregation via COX-1 (ASA) or P2Y12 ADP-receptor blockade to prevent arterial thrombosis.",
-          pebc: [
-            "Major risk: bleeding (GI and bruising); consider PPI gastroprotection in high-risk dual antiplatelet therapy (DAPT).",
-            "Clopidogrel is a prodrug requiring CYP2C19 activation — avoid strong CYP2C19 inhibitors like omeprazole/esomeprazole (use pantoprazole).",
-            "Ticagrelor can cause reversible dyspnea and ventricular pauses; avoid high-dose ASA with ticagrelor."
-          ],
-          drugs: [
-            { n: "ASA (Aspirin)", m: "Irreversibly acetylates platelet COX-1, blocking thromboxane A2 synthesis for the lifespan of the platelet." },
-            { n: "Clopidogrel", m: "Prodrug that irreversibly blocks platelet P2Y12 ADP receptors after hepatic CYP2C19 activation." },
-            { n: "Ticagrelor", m: "Direct-acting, reversible P2Y12 receptor antagonist that rapidly inhibits platelet aggregation without hepatic activation." },
-            { n: "Prasugrel", m: "Irreversible P2Y12 receptor antagonist used in ACS/PCI; contraindicated in patients with prior stroke or TIA." }
-          ]
-        },
-        {
-          id: "anticoag", name: "Anticoagulants", system: "cv", dx: 275, dy: 165, near: ["antiplatelet"],
-          mech: "Inhibits coagulation cascade factors (Factor Xa, thrombin, or vitamin K-dependent clotting factors) to prevent venous and atrial thromboembolism.",
-          pebc: [
-            "Major risk: bleeding; counsel on red-flag bleeding signs (melena, hematuria, severe headache) and avoiding OTC NSAIDs.",
-            "DOACs require periodic renal function (CrCl) monitoring; rivaroxaban therapeutic doses must be taken with food.",
-            "Warfarin requires INR monitoring, consistent dietary vitamin K intake, and vigilance for CYP2C9/antibiotic interactions."
-          ],
-          drugs: [
-            { n: "Apixaban", m: "Direct oral Factor Xa inhibitor with lower renal dependence than dabigatran and no routine INR monitoring." },
-            { n: "Rivaroxaban", m: "Direct oral Factor Xa inhibitor; higher therapeutic doses require food for optimal bioavailability." },
-            { n: "Edoxaban", m: "Direct oral Factor Xa inhibitor; requires parenteral lead-in for acute VTE and caution if CrCl > 95 mL/min in AF." },
-            { n: "Dabigatran", m: "Direct oral thrombin (Factor IIa) inhibitor; reversed by idarucizumab.", p: ["Store in original blister/bottle to protect from moisture; never open capsules.", "High renal elimination (~80%) and higher dyspepsia risk than Factor Xa inhibitors."] },
-            { n: "Warfarin", m: "Inhibits vitamin K epoxide reductase (VKORC1), reducing hepatic synthesis of Factors II, VII, IX, X, and proteins C/S.", p: ["Monitor INR; keep dietary vitamin K intake consistent rather than eliminating greens.", "Avoid in pregnancy; numerous drug interactions (TMP-SMX, metronidazole, amiodarone, fluconazole)."] },
-            { n: "Enoxaparin", m: "Low-molecular-weight heparin that binds antithrombin III to preferentially inhibit Factor Xa." },
-            { n: "Dalteparin", m: "Low-molecular-weight heparin that enhances antithrombin III inhibition of Factor Xa." },
-            { n: "Heparin", m: "Binds antithrombin III to rapidly inactivate both thrombin (Factor IIa) and Factor Xa; reversed by protamine sulfate.", p: ["Monitor aPTT and platelets for heparin-induced thrombocytopenia (HIT).", "Preferred parenteral option in severe renal impairment (CrCl < 30 mL/min)."] }
-          ]
-        },
-        {
-          id: "antiarr", name: "Antiarrhythmics & Vasodilators", system: "cv", dx: 300, dy: -115, near: ["bb", "ccb_nondhp"],
-          mech: "Modulates cardiac ion channels, vagal tone, or nitric oxide-mediated vasodilation to control arrhythmias or relieve angina.",
-          pebc: [
-            "Amiodarone has a very long half-life and multi-organ toxicities (thyroid, pulmonary fibrosis, liver, corneal, photosensitivity) plus major CYP/P-gp inhibition.",
-            "Digoxin has a narrow therapeutic index; hypokalemia, hypomagnesemia, and renal impairment increase toxicity risk (visual halos, nausea, arrhythmias).",
-            "Nitrates are strictly contraindicated with PDE-5 inhibitors (sildenafil, tadalafil) due to severe hypotension; provide a daily nitrate-free interval."
-          ],
-          drugs: [
-            { n: "Amiodarone", m: "Class III antiarrhythmic blocking potassium channels (plus Na+, Ca2+, and beta receptors) to prolong action potential duration." },
-            { n: "Digoxin", m: "Inhibits cardiac Na+/K+-ATPase and increases vagal tone, slowing AV conduction and mildly increasing contractility." },
-            { n: "Flecainide", m: "Class IC sodium channel blocker used for rhythm control in structurally normal hearts." },
-            { n: "Sotalol", m: "Non-selective beta-blocker with Class III potassium-channel blocking activity; monitor QTc and renal function." },
-            { n: "Nitroglycerin", m: "Releases nitric oxide to relax venous and coronary vascular smooth muscle, reducing preload and myocardial oxygen demand.", p: ["Sublingual spray/tablets for acute angina: sit down before use; call 911 if pain persists.", "Contraindicated with PDE-5 inhibitors; patches require a daily 10–12 h nitrate-free period."] },
-            { n: "Isosorbide Mononitrate", m: "Long-acting organic nitrate that dilates capacitance veins to prevent chronic angina." },
-            { n: "Hydralazine", m: "Direct arterial vasodilator; combined with nitrates in HFrEF (especially Black patients) or used in pregnancy HTN." }
-          ]
-        },
-
-        // ---------- DIABETES & ENDOCRINE ----------
-        {
-          id: "biguanide", name: "Biguanide", system: "endo", dx: -210, dy: -90, near: ["sglt2", "glp1", "dpp4", "su"],
-          mech: "Decreases hepatic gluconeogenesis and improves peripheral insulin sensitivity via AMPK activation without stimulating insulin secretion.",
-          pebc: [
-            "First-line therapy for type 2 diabetes: weight-neutral with minimal hypoglycemia risk alone.",
-            "GI upset (diarrhea, nausea) is common initially — take with meals and titrate slowly; long-term use can lower vitamin B12.",
-            "Rare lactic acidosis risk: hold during acute dehydrating illness ('SADMANS') or contrast dye if eGFR is low; contraindicated if eGFR < 30 mL/min."
-          ],
-          drugs: ["Metformin"]
-        },
-        {
-          id: "sglt2", name: "SGLT2 Inhibitors", system: "endo", dx: -115, dy: -120, near: ["biguanide", "glp1"],
-          mech: "Blocks sodium-glucose cotransporter 2 in the proximal renal tubule, increasing urinary glucose excretion independently of insulin.",
-          pebc: [
-            "Proven cardiorenal benefits: reduces heart failure hospitalizations and slows CKD progression even without diabetes.",
-            "Key adverse effects: genital mycotic infections, volume depletion/orthostasis, and rare euglycemic DKA.",
-            "Hold during acute illness, dehydration, or prior to surgery ('SADMANS' sick-day rules)."
-          ],
-          drugs: ["Empagliflozin", "Dapagliflozin", "Canagliflozin"]
-        },
-        {
-          id: "glp1", name: "GLP-1 / GIP Agonists", system: "endo", dx: 20, dy: -125, near: ["dpp4", "sglt2", "biguanide"],
-          mech: "Activates incretin receptors to enhance glucose-dependent insulin secretion, suppress glucagon, slow gastric emptying, and promote satiety.",
-          pebc: [
-            "High A1c reduction, significant weight loss, and cardiovascular benefit (semaglutide, liraglutide, dulaglutide).",
-            "Common GI adverse effects (nausea, vomiting) improve with slow titration; do not combine with DPP-4 inhibitors.",
-            "Contraindicated in personal or family history of medullary thyroid carcinoma (MTC) or MEN2."
-          ],
-          drugs: [
-            "Semaglutide", "Liraglutide", "Dulaglutide",
-            { n: "Tirzepatide", m: "Dual GIP and GLP-1 receptor agonist that enhances glucose-dependent insulin release and reduces appetite." }
-          ]
-        },
-        {
-          id: "dpp4", name: "DPP-4 Inhibitors", system: "endo", dx: 155, dy: -110, near: ["glp1", "biguanide"],
-          mech: "Inhibits dipeptidyl peptidase-4, prolonging the action of endogenous GLP-1 and GIP to boost glucose-dependent insulin release.",
-          pebc: [
-            "Weight-neutral, oral, well tolerated, and low risk of hypoglycemia.",
-            "Do not combine with GLP-1 receptor agonists (overlapping pathway); watch for rare pancreatitis or joint pain.",
-            "Most require renal dose adjustment except linagliptin (primarily biliary elimination); avoid saxagliptin in heart failure."
-          ],
-          drugs: ["Sitagliptin", "Linagliptin", "Saxagliptin", "Alogliptin"]
-        },
-        {
-          id: "su", name: "Sulfonylureas & Meglitinides", system: "endo", dx: -195, dy: 45, near: ["biguanide", "tzd", "ins_rapid"],
-          mech: "Closes ATP-sensitive potassium channels on pancreatic beta cells, triggering glucose-independent insulin release.",
-          pebc: [
-            "Major adverse effects: hypoglycemia and weight gain; counsel patients on recognizing and treating lows (Rule of 15).",
-            "Gliclazide is preferred over glyburide in Canada (especially in older adults or CKD) due to much lower severe hypoglycemia risk.",
-            "Repaglinide is short-acting and taken with meals — skip the dose if a meal is skipped."
-          ],
-          drugs: ["Gliclazide", "Glyburide", "Glimepiride", "Repaglinide"]
-        },
-        {
-          id: "tzd", name: "Thiazolidinedione", system: "endo", dx: -90, dy: 80, near: ["su", "biguanide"],
-          mech: "Activates nuclear PPAR-gamma receptors to enhance insulin sensitivity in adipose tissue, skeletal muscle, and liver.",
-          pebc: [
-            "Causes fluid retention and edema: contraindicated in heart failure.",
-            "Associated with weight gain and increased fracture risk (especially in postmenopausal women).",
-            "Low hypoglycemia risk when used alone, but takes several weeks for full glycemic effect."
-          ],
-          drugs: ["Pioglitazone"]
-        },
-        {
-          id: "ins_rapid", name: "Insulins (Bolus / Rapid)", system: "endo", dx: 25, dy: 40, near: ["ins_basal", "su"],
-          mech: "Binds tyrosine kinase insulin receptors on muscle, fat, and liver cells to rapidly trigger GLUT4 glucose uptake after meals.",
-          pebc: [
-            "Major risk: hypoglycemia (< 4.0 mmol/L); counsel on Rule of 15 and matching timing to meals.",
-            "Rapid analogues (lispro, aspart, glulisine) act quickly before meals; regular insulin has a slower onset.",
-            "Rotate subcutaneous injection sites to prevent lipohypertrophy; renal impairment lowers insulin clearance."
-          ],
-          drugs: ["Insulin Lispro", "Insulin Aspart", "Insulin Glulisine", "Insulin Regular"]
-        },
-        {
-          id: "ins_basal", name: "Insulins (Basal / Intermediate)", system: "endo", dx: 145, dy: 45, near: ["ins_rapid"],
-          mech: "Provides steady background insulin receptor activation to suppress hepatic glucose output between meals and overnight.",
-          pebc: [
-            "Long-acting analogues (glargine, detemir, degludec) have a flatter profile and less nocturnal hypoglycemia than NPH.",
-            "NPH is cloudy and must be gently rolled/resuspended before injection; glargine/degludec are clear solutions.",
-            "Store unopened pens in the fridge; opened pens keep at room temperature for 28–56 days depending on product."
-          ],
-          drugs: ["Insulin Glargine", "Insulin Detemir", "Insulin Degludec", "Insulin NPH"]
-        },
-        {
-          id: "thyroid", name: "Thyroid Agents", system: "endo", dx: 265, dy: -20, near: ["steroids"],
-          mech: "Replaces endogenous T4 hormone (levothyroxine) or inhibits thyroid peroxidase to block thyroid hormone synthesis (methimazole, PTU).",
-          pebc: [
-            "Levothyroxine: take on an empty stomach (30–60 min before breakfast) and separate by ≥ 4 h from calcium, iron, and antacids.",
-            "Monitor TSH 6–8 weeks after starting or changing levothyroxine; maintain consistent brand if possible.",
-            "Methimazole is first-line for hyperthyroidism except in 1st trimester pregnancy (PTU preferred); counsel on agranulocytosis (sore throat/fever)."
-          ],
-          drugs: ["Levothyroxine", "Methimazole", "Propylthiouracil"]
-        },
-        {
-          id: "steroids", name: "Systemic Corticosteroids", system: "endo", dx: 255, dy: 100, near: ["thyroid"],
-          mech: "Binds intracellular glucocorticoid receptors to broadly suppress inflammatory gene transcription and immune cell activation.",
-          pebc: [
-            "Short-term: insomnia (take in morning with food), hyperglycemia, mood changes, and GI irritation.",
-            "Long-term: HPA-axis suppression (taper after prolonged use), osteoporosis, cataracts, infection risk, and hypertension.",
-            "Counsel patients not to stop abruptly after > 2–3 weeks of therapy."
-          ],
-          drugs: ["Prednisone", "Dexamethasone", "Hydrocortisone"]
-        },
-
-        // ---------- ANTI-INFECTIVES ----------
-        {
-          id: "pcn", name: "Penicillins", system: "inf", dx: -210, dy: -135, near: ["ceph", "carbapenem"],
-          mech: "Beta-lactam antibiotics that bind penicillin-binding proteins (PBPs) to inhibit bacterial cell wall peptidoglycan cross-linking (bactericidal).",
-          pebc: [
-            "Assess true IgE-mediated allergy history (anaphylaxis/hives) vs benign intolerance before avoiding beta-lactams.",
-            "Amoxicillin/clavulanate causes more diarrhea — take with meals; cloxacillin is best on an empty stomach.",
-            "Common first-line choices for strep pharyngitis (Pen V / amoxicillin) and acute otitis media."
-          ],
-          drugs: ["Amoxicillin", "Amoxicillin/Clavulanate", "Penicillin V", "Cloxacillin", "Piperacillin/Tazobactam"]
-        },
-        {
-          id: "ceph", name: "Cephalosporins", system: "inf", dx: -55, dy: -145, near: ["pcn", "carbapenem"],
-          mech: "Beta-lactam antibiotics that inhibit bacterial cell wall synthesis via PBPs, with spectrum shifting from Gram-positive (1st gen) to Gram-negative (3rd gen).",
-          pebc: [
-            "Cross-reactivity with penicillin allergy is very low and driven by R1 side-chain similarity (not the beta-lactam ring).",
-            "Cephalexin/cefazolin (1st gen) cover MSSA/streptococci; ceftriaxone (3rd gen) covers CNS/gonorrhea/CAP.",
-            "Monitor for C. difficile diarrhea with broad-spectrum agents."
-          ],
-          drugs: ["Cephalexin", "Cefazolin", "Cefuroxime", "Cefixime", "Ceftriaxone"]
-        },
-        {
-          id: "carbapenem", name: "Carbapenems", system: "inf", dx: 95, dy: -145, near: ["ceph", "pcn"],
-          mech: "Ultra-broad-spectrum beta-lactams resistant to most beta-lactamases (including ESBLs) that block bacterial cell wall synthesis.",
-          pebc: [
-            "Reserve for severe/ESBL infections; ertapenem lacks Pseudomonas coverage unlike meropenem.",
-            "Major interaction: markedly decreases valproic acid serum levels, risking breakthrough seizures — avoid combination.",
-            "Adjust for renal impairment to minimize CNS/seizure risk."
-          ],
-          drugs: ["Meropenem", "Ertapenem"]
-        },
-        {
-          id: "macro", name: "Macrolides", system: "inf", dx: -200, dy: 15, near: ["tetra", "fq"],
-          mech: "Binds the 50S bacterial ribosomal subunit to inhibit protein synthesis, covering atypical respiratory pathogens.",
-          pebc: [
-            "QTc prolongation risk — check concomitant QTc-prolonging drugs and electrolytes.",
-            "Clarithromycin and erythromycin are strong CYP3A4 inhibitors (major statin/DOAC/CCB interactions); azithromycin has minimal CYP inhibition.",
-            "Common adverse effect: GI cramping and nausea."
-          ],
-          drugs: ["Azithromycin", "Clarithromycin", "Erythromycin"]
-        },
-        {
-          id: "tetra", name: "Tetracyclines", system: "inf", dx: -65, dy: 20, near: ["macro", "fq"],
-          mech: "Binds the 30S bacterial ribosomal subunit to inhibit protein synthesis (bacteriostatic), covering atypicals, Lyme, acne, and MRSA.",
-          pebc: [
-            "Chelation: separate by ≥ 2 hours from divalent/trivalent cations (calcium, iron, magnesium, antacids).",
-            "Counsel on strong photosensitivity (sunscreen) and pill esophagitis (full glass of water, stay upright ≥ 30 min).",
-            "Avoid in pregnancy and children < 8 years (permanent tooth discoloration)."
-          ],
-          drugs: ["Doxycycline", "Minocycline"]
-        },
-        {
-          id: "fq", name: "Fluoroquinolones", system: "inf", dx: 80, dy: 15, near: ["macro", "tetra", "abx_other"],
-          mech: "Inhibits bacterial DNA gyrase (topoisomerase II) and topoisomerase IV, halting DNA replication (bactericidal).",
-          pebc: [
-            "Reserve when safer alternatives fail due to tendonitis/tendon rupture, peripheral neuropathy, CNS effects, and QTc prolongation.",
-            "Chelation: separate from dairy/calcium/iron/antacids; ciprofloxacin inhibits CYP1A2 (watch theophylline, tizanidine).",
-            "Levofloxacin and moxifloxacin are 'respiratory' FQs; ciprofloxacin covers Pseudomonas and UTIs."
-          ],
-          drugs: ["Ciprofloxacin", "Levofloxacin", "Moxifloxacin"]
-        },
-        {
-          id: "abx_other", name: "Urinary, Anaerobic & MRSA Agents", system: "inf", dx: 225, dy: -20, near: ["fq", "pcn"],
-          mech: "Targets folate synthesis (TMP-SMX), bacterial DNA (metronidazole, nitrofurantoin), 50S ribosome (clindamycin), or Gram-positive cell walls (vancomycin).",
-          pebc: [
-            "TMP-SMX: monitor for hyperkalemia (especially with ACEi/ARB), SCr bump, rash/SJS, and strong warfarin potentiation.",
-            "Nitrofurantoin: first-line for uncomplicated cystitis (take with food); avoid if CrCl < 30 mL/min or for pyelonephritis.",
-            "Metronidazole: metallic taste and alcohol avoidance (disulfiram-like reaction); clindamycin carries high C. difficile risk."
-          ],
-          drugs: [
-            { n: "TMP-SMX", m: "Sequentially blocks two steps in bacterial folic acid synthesis (dihydropteroate synthase and DHFR)." },
-            { n: "Nitrofurantoin", m: "Converted by bacterial flavoproteins into reactive intermediates that damage DNA and ribosomes in the urinary tract." },
-            { n: "Fosfomycin", m: "Inhibits MurA (enolpyruvyl transferase), blocking an early step in bacterial cell wall synthesis; single-dose oral cystitis option." },
-            { n: "Metronidazole", m: "Forms cytotoxic free radicals inside anaerobic bacteria and protozoa, disrupting DNA." },
-            { n: "Clindamycin", m: "Binds the 50S ribosomal subunit to block protein synthesis in anaerobes and Gram-positive cocci." },
-            { n: "Vancomycin", m: "Glycopeptide that binds D-Ala-D-Ala cell wall precursors (IV for MRSA; oral only for C. difficile — not absorbed)." }
-          ]
-        },
-        {
-          id: "antiviral", name: "Antivirals", system: "inf", dx: -135, dy: 155, near: ["antifungal"],
-          mech: "Inhibits viral DNA polymerase (acyclovir/valacyclovir), neuraminidase (oseltamivir), or SARS-CoV-2 main protease (nirmatrelvir).",
-          pebc: [
-            "Most effective when started early (within 48 h for influenza/oseltamivir; within 72 h for shingles/valacyclovir).",
-            "Valacyclovir/acyclovir require good hydration and renal adjustment to prevent crystal nephropathy/neurotoxicity.",
-            "Nirmatrelvir/ritonavir (Paxlovid): ritonavir is a potent CYP3A4 inhibitor — always screen the full medication list for interactions."
-          ],
-          drugs: ["Valacyclovir", "Acyclovir", "Oseltamivir", "Nirmatrelvir/Ritonavir"]
-        },
-        {
-          id: "antifungal", name: "Antifungals", system: "inf", dx: 115, dy: 155, near: ["antiviral"],
-          mech: "Disrupts fungal ergosterol synthesis (azoles via 14-alpha-demethylase; terbinafine via squalene epoxidase) or binds ergosterol directly (nystatin).",
-          pebc: [
-            "Azoles (fluconazole, itraconazole) are strong CYP inhibitors (watch warfarin, statins, DOACs) and can prolong QTc.",
-            "Oral terbinafine is first-line for dermatophyte onychomycosis; monitor liver enzymes and warn about taste disturbance.",
-            "Nystatin oral suspension: swish and swallow (or hold in mouth) for oral candidiasis."
-          ],
-          drugs: ["Fluconazole", "Itraconazole", "Terbinafine", "Nystatin", "Clotrimazole"]
-        },
-
-        // ---------- GI ----------
-        {
-          id: "ppi", name: "PPIs", system: "gi", dx: -120, dy: -90, near: ["h2ra", "cyto"],
-          mech: "Irreversibly inhibits the gastric parietal cell H+/K+-ATPase proton pump, providing potent, prolonged acid suppression.",
-          pebc: [
-            "Take 30–60 minutes before the first meal of the day (except dexlansoprazole, which can be taken without regard to meals).",
-            "Long-term risks: hypomagnesemia, vitamin B12 deficiency, C. difficile infection, and osteoporotic fracture — deprescribe when no longer indicated.",
-            "Omeprazole and esomeprazole inhibit CYP2C19 (avoid with clopidogrel; prefer pantoprazole)."
-          ],
-          drugs: ["Omeprazole", "Esomeprazole", "Pantoprazole", "Rabeprazole", "Lansoprazole", "Dexlansoprazole"]
-        },
-        {
-          id: "h2ra", name: "H2 Blockers", system: "gi", dx: 45, dy: -90, near: ["ppi", "cyto"],
-          mech: "Competitively blocks histamine H2 receptors on gastric parietal cells, decreasing basal and nocturnal acid secretion.",
-          pebc: [
-            "Faster onset than PPIs for occasional heartburn, but tachyphylaxis (tolerance) can develop with continuous daily use.",
-            "Famotidine has minimal CYP interactions compared with older cimetidine; adjust in moderate-to-severe renal impairment.",
-            "Useful step-down option when deprescribing long-term PPIs."
-          ],
-          drugs: ["Famotidine", "Nizatidine"]
-        },
-        {
-          id: "cyto", name: "Mucosal Protectants", system: "gi", dx: 150, dy: -35, near: ["ppi", "h2ra"],
-          mech: "Coats gastric mucosa and ulcers (sucralfate) or provides antimicrobial/antisecretory bismuth effects in the GI tract.",
-          pebc: [
-            "Sucralfate binds many oral drugs (levothyroxine, fluoroquinolones, phenytoin) — separate by at least 2 hours.",
-            "Bismuth subsalicylate causes harmless black tongue/stools; avoid in children/teens with viral illness (Reye syndrome risk)."
-          ],
-          drugs: ["Sucralfate", "Bismuth Subsalicylate"]
-        },
-        {
-          id: "antiemetic", name: "Antiemetics", system: "gi", dx: -125, dy: 65, near: ["laxative"],
-          mech: "Blocks nausea/vomiting pathways via 5-HT3 (ondansetron), dopamine D2 (metoclopramide/domperidone), or H1/muscarinic receptors.",
-          pebc: [
-            "Ondansetron can cause constipation, headache, and QTc prolongation.",
-            "Metoclopramide crosses the BBB (extrapyramidal symptoms / tardive dyskinesia risk); domperidone avoids EPS but carries QTc risk.",
-            "Doxylamine/pyridoxine is first-line for nausea and vomiting of pregnancy; dimenhydrinate causes drowsiness/anticholinergic effects."
-          ],
-          drugs: [
-            { n: "Ondansetron", m: "Selective 5-HT3 serotonin receptor antagonist in the GI tract and chemoreceptor trigger zone." },
-            { n: "Metoclopramide", m: "Dopamine D2 antagonist with prokinetic effects that accelerates gastric emptying." },
-            { n: "Domperidone", m: "Peripheral dopamine D2 antagonist that enhances gastric motility with minimal CNS entry." },
-            { n: "Dimenhydrinate", m: "First-generation H1 antihistamine with anticholinergic activity effective for motion sickness." },
-            { n: "Prochlorperazine", m: "Phenothiazine dopamine D2 antagonist used for severe nausea/vomiting and acute migraine." },
-            { n: "Doxylamine/Pyridoxine", m: "Delayed-release H1 antihistamine plus vitamin B6 combination, first-line for pregnancy nausea." }
-          ]
-        },
-        {
-          id: "laxative", name: "Laxatives", system: "gi", dx: 65, dy: 70, near: ["antiemetic", "gi_other"],
-          mech: "Relieves constipation by drawing water into stool (osmotic), adding stool bulk (fibre), or directly stimulating colonic motility.",
-          pebc: [
-            "PEG 3350 is first-line for chronic constipation (well tolerated, minimal cramping/bloating).",
-            "Stimulant laxatives (senna, bisacodyl) are preferred for opioid-induced constipation (do not use docusate alone — ineffective).",
-            "Psyllium requires adequate water intake to prevent choking/obstruction; avoid bulk-forming agents in opioid constipation."
-          ],
-          drugs: ["PEG 3350", "Lactulose", "Senna", "Bisacodyl", "Psyllium", "Docusate"]
-        },
-        {
-          id: "gi_other", name: "Antidiarrheals & IBD", system: "gi", dx: 165, dy: 110, near: ["laxative"],
-          mech: "Slows gut peristalsis via peripheral mu-opioid receptors (loperamide) or reduces colonic mucosal inflammation (mesalamine).",
-          pebc: [
-            "Loperamide: avoid in bloody diarrhea or high fever (invasive bacterial dysentery); high misuse doses risk fatal arrhythmias.",
-            "Mesalamine (5-ASA) is first-line for mild-to-moderate ulcerative colitis; monitor renal function periodically."
-          ],
-          drugs: ["Loperamide", "Mesalamine"]
-        },
-
-        // ---------- RESPIRATORY ----------
-        {
-          id: "saba", name: "SABA (Relievers)", system: "resp", dx: -145, dy: -65, near: ["laba", "ics"],
-          mech: "Short-acting beta-2 adrenergic agonist that rapidly relaxes bronchial smooth muscle for acute bronchospasm relief.",
-          pebc: [
-            "Frequent SABA use (> 2–3 times/week) signals poorly controlled asthma; CTS/GINA prefer ICS-formoterol reliever strategy.",
-            "Common adverse effects: tremor, palpitations/tachycardia, and mild hypokalemia at high doses.",
-            "Counsel on proper inhaler technique and using a spacer with MDIs."
-          ],
-          drugs: ["Salbutamol", "Terbutaline"]
-        },
-        {
-          id: "laba", name: "LABA", system: "resp", dx: -20, dy: -75, near: ["saba", "ics", "lama"],
-          mech: "Long-acting beta-2 agonist providing sustained bronchodilation for 12–24 hours in asthma (with ICS) and COPD.",
-          pebc: [
-            "NEVER use LABA monotherapy in asthma (increases risk of severe exacerbations and asthma-related death) — always pair with ICS.",
-            "Formoterol has a rapid onset (~3 min), making budesonide/formoterol suitable as both controller and reliever (MART).",
-            "Watch for tremor, tachycardia, and additive beta-2 effects."
-          ],
-          drugs: ["Formoterol", "Salmeterol", "Vilanterol"]
-        },
-        {
-          id: "ics", name: "Inhaled Corticosteroids", system: "resp", dx: 120, dy: -55, near: ["laba", "saba", "ltra"],
-          mech: "Reduces airway eosinophilic inflammation, mucus hypersecretion, and bronchial hyperresponsiveness locally in the lungs.",
-          pebc: [
-            "Cornerstone of asthma controller therapy; full benefit may take 1–4 weeks of regular use.",
-            "Counsel patients to rinse mouth and spit after every inhalation to prevent oral thrush (candidiasis) and hoarseness.",
-            "Ciclesonide is a prodrug activated in the lungs with lower oral candidiasis risk."
-          ],
-          drugs: ["Budesonide", "Fluticasone Propionate", "Fluticasone Furoate", "Beclomethasone", "Ciclesonide", "Mometasone"]
-        },
-        {
-          id: "lama", name: "LAMA / SAMA (Anticholinergics)", system: "resp", dx: -110, dy: 65, near: ["laba", "saba"],
-          mech: "Blocks muscarinic M3 receptors on airway smooth muscle to prevent acetylcholine-mediated bronchoconstriction.",
-          pebc: [
-            "First-line maintenance bronchodilators in COPD (often combined with LABA); tiotropium also used as add-on in severe asthma.",
-            "Key adverse effects: dry mouth, urinary retention (caution in BPH), and angle-closure glaucoma if sprayed in eyes.",
-            "Counsel never to swallow HandiHaler/Breezhaler inhalation capsules."
-          ],
-          drugs: ["Tiotropium", "Umeclidinium", "Glycopyrronium", "Ipratropium"]
-        },
-        {
-          id: "ltra", name: "Leukotriene Modifier", system: "resp", dx: 45, dy: 75, near: ["ics"],
-          mech: "Antagonizes cysteinyl leukotriene (CysLT1) receptors, reducing bronchoconstriction, airway edema, and allergic inflammation.",
-          pebc: [
-            "Oral add-on option in asthma (especially aspirin-exacerbated respiratory disease or concomitant allergic rhinitis).",
-            "Health Canada / FDA warning: monitor for neuropsychiatric events (agitation, nightmares, depression, suicidal thoughts).",
-            "Not for acute asthma attacks; take once daily in the evening."
-          ],
-          drugs: ["Montelukast"]
-        },
-        {
-          id: "resp_other", name: "Nasal & Cough Agents", system: "resp", dx: 155, dy: 75, near: ["ics"],
-          mech: "Reduces nasal mucosal inflammation (intranasal steroids) or suppresses the medullary cough reflex (dextromethorphan).",
-          pebc: [
-            "Intranasal corticosteroids are first-line for moderate-to-severe allergic rhinitis; aim nozzle slightly away from the nasal septum.",
-            "Dextromethorphan: risk of serotonin syndrome when combined with MAOIs, SSRIs, or SNRIs."
-          ],
-          drugs: ["Fluticasone Nasal", "Mometasone Nasal", "Dextromethorphan", "Guaifenesin"]
-        },
-
-        // ---------- CNS & PSYCHIATRY ----------
-        {
-          id: "ssri", name: "SSRIs", system: "cns", dx: -235, dy: -165, near: ["snri", "atyp_ad", "tca"],
-          mech: "Selectively inhibits the presynaptic serotonin transporter (SERT), increasing synaptic serotonin to treat depression and anxiety disorders.",
-          pebc: [
-            "Full antidepressant effect takes 4–8 weeks; taper gradually to avoid discontinuation syndrome (especially paroxetine).",
-            "Key adverse effects: GI upset, sexual dysfunction, hyponatremia (SIADH in elderly), and increased bleeding risk with NSAIDs/anticoagulants.",
-            "Citalopram/escitalopram carry dose-related QTc prolongation; fluoxetine/paroxetine inhibit CYP2D6 (avoid with tamoxifen)."
-          ],
-          drugs: ["Sertraline", "Escitalopram", "Citalopram", "Fluoxetine", "Paroxetine", "Fluvoxamine"]
-        },
-        {
-          id: "snri", name: "SNRIs", system: "cns", dx: -80, dy: -175, near: ["ssri", "atyp_ad", "tca"],
-          mech: "Inhibits both serotonin (SERT) and norepinephrine (NET) reuptake transporters, treating mood, anxiety, and neuropathic pain.",
-          pebc: [
-            "Can increase blood pressure (especially venlafaxine) — monitor BP periodically.",
-            "Duloxetine is also first-line for diabetic neuropathy and fibromyalgia; avoid in severe hepatic/renal impairment.",
-            "Venlafaxine has a short half-life and prominent withdrawal symptoms if doses are missed — taper slowly."
-          ],
-          drugs: ["Venlafaxine", "Desvenlafaxine", "Duloxetine"]
-        },
-        {
-          id: "atyp_ad", name: "Atypical Antidepressants", system: "cns", dx: 70, dy: -165, near: ["ssri", "snri"],
-          mech: "Modulates dopamine/norepinephrine reuptake (bupropion), alpha-2/5-HT receptors (mirtazapine), or 5-HT2A/H1 receptors (trazodone).",
-          pebc: [
-            "Bupropion: no sexual dysfunction and helps smoking cessation, but lowers seizure threshold (contraindicated in seizure/eating disorders).",
-            "Mirtazapine: sedating and stimulates appetite/weight gain (helpful in elderly patients with insomnia and weight loss).",
-            "Trazodone: widely used off-label for insomnia; warn about orthostatic hypotension and rare priapism."
-          ],
-          drugs: ["Bupropion", "Mirtazapine", "Trazodone", "Vortioxetine"]
-        },
-        {
-          id: "tca", name: "TCAs", system: "cns", dx: 215, dy: -155, near: ["snri", "ssri"],
-          mech: "Inhibits serotonin and norepinephrine reuptake while also blocking muscarinic, H1, and alpha-1 receptors; used for neuropathic pain and migraine.",
-          pebc: [
-            "Strong anticholinergic effects (dry mouth, constipation, urinary retention, confusion) — avoid in older adults (Beers Criteria).",
-            "Orthostatic hypotension and cardiac conduction toxicity (QRS/QT prolongation) make overdose potentially fatal.",
-            "Nortriptyline is better tolerated (less anticholinergic/orthostatic) than amitriptyline."
-          ],
-          drugs: ["Amitriptyline", "Nortriptyline", "Clomipramine"]
-        },
-        {
-          id: "antipsych", name: "Antipsychotics", system: "cns", dx: -215, dy: 5, near: ["mood", "benzo"],
-          mech: "Blocks central dopamine D2 receptors (and 5-HT2A receptors for 2nd-generation agents) to reduce psychotic and manic symptoms.",
-          pebc: [
-            "2nd-gen agents (olanzapine, quetiapine, clozapine) carry metabolic risks: monitor weight, waist, lipids, and glucose/A1c.",
-            "1st-gen (haloperidol) and risperidone carry higher EPS and hyperprolactinemia risk; monitor for tardive dyskinesia and QTc.",
-            "Clozapine (treatment-resistant schizophrenia): mandatory regular ANC blood monitoring for agranulocytosis, plus myocarditis and severe constipation."
-          ],
-          drugs: ["Quetiapine", "Risperidone", "Olanzapine", "Aripiprazole", "Clozapine", "Haloperidol"]
-        },
-        {
-          id: "mood", name: "Mood Stabilizers", system: "cns", dx: -60, dy: 15, near: ["antipsych", "aed"],
-          mech: "Modulates intracellular second messengers (lithium) or enhances GABA / blocks Na+ channels (valproate) to stabilize bipolar disorder.",
-          pebc: [
-            "Lithium: narrow therapeutic index; NSAIDs, ACEi/ARBs, thiazides, and dehydration increase lithium levels → toxicity (tremor, ataxia, confusion).",
-            "Monitor lithium trough levels, renal function (eGFR), and thyroid function (TSH).",
-            "Valproic acid: highly teratogenic (neural tube defects), hepatotoxicity, weight gain, and inhibited by carbapenems."
-          ],
-          drugs: ["Lithium", "Valproic Acid"]
-        },
-        {
-          id: "benzo", name: "Benzodiazepines & Z-Drugs", system: "cns", dx: 95, dy: 10, near: ["antipsych", "opioids"],
-          mech: "Allosterically enhances GABA-A chloride channel opening frequency, producing anxiolytic, sedative, muscle-relaxant, and anticonvulsant effects.",
-          pebc: [
-            "Avoid long-term use due to tolerance, dependence, falls, and cognitive impairment (especially in older adults — Beers Criteria).",
-            "Dangerous respiratory depression when combined with opioids or alcohol.",
-            "Lorazepam is preferred in hepatic impairment (glucuronidation only — 'LOT': Lorazepam, Oxazepam, Temazepam); zopiclone causes metallic taste."
-          ],
-          drugs: ["Lorazepam", "Clonazepam", "Diazepam", "Alprazolam", "Zopiclone"]
-        },
-        {
-          id: "aed", name: "Antiepileptics", system: "cns", dx: 245, dy: 15, near: ["mood", "benzo"],
-          mech: "Stabilizes hyperexcitable neuronal membranes via voltage-gated Na+ or Ca2+ channels (alpha-2-delta) or synaptic vesicle protein SV2A.",
-          pebc: [
-            "Carbamazepine & phenytoin are potent CYP inducers (reduce efficacy of DOACs, OCPs); screen HLA-B*1502 in Asian ancestry before carbamazepine (SJS/TEN).",
-            "Lamotrigine: slow titration is essential to prevent SJS/TEN (valproate doubles lamotrigine levels).",
-            "Gabapentin/pregabalin treat neuropathic pain; adjust for renal function and warn about sedation, dizziness, and peripheral edema."
-          ],
-          drugs: ["Levetiracetam", "Lamotrigine", "Carbamazepine", "Phenytoin", "Gabapentin", "Pregabalin", "Topiramate"]
-        },
-        {
-          id: "opioids", name: "Opioids & Reversal", system: "cns", dx: -130, dy: 165, near: ["benzo", "nsaid"],
-          mech: "Activates central and peripheral mu-opioid receptors to inhibit ascending pain transmission and alter pain perception.",
-          pebc: [
-            "Constipation does NOT develop tolerance — always recommend a stimulant laxative (e.g. senna) with regular opioid therapy.",
-            "Major risks: sedation, respiratory depression (avoid benzodiazepines/alcohol), and dependence — offer take-home naloxone.",
-            "Codeine and tramadol rely on CYP2D6 activation (variable efficacy/toxicity); morphine active metabolites accumulate in renal failure (prefer hydromorphone)."
-          ],
-          drugs: [
-            "Morphine", "Hydromorphone", "Oxycodone", "Codeine", "Tramadol", "Fentanyl",
-            { n: "Buprenorphine", m: "Partial mu-opioid agonist with high receptor affinity and a ceiling effect on respiratory depression; first-line for opioid use disorder." },
-            { n: "Naloxone", m: "Competitive mu-opioid receptor antagonist that rapidly reverses opioid-induced respiratory depression." }
-          ]
-        },
-        {
-          id: "neuro_other", name: "ADHD, Parkinson’s & Dementia", system: "cns", dx: 120, dy: 165, near: ["atyp_ad"],
-          mech: "Increases synaptic dopamine/norepinephrine (stimulants, levodopa) or inhibits acetylcholinesterase (donepezil) to support cognition and motor control.",
-          pebc: [
-            "Stimulants (methylphenidate, lisdexamfetamine): take in the morning to minimize insomnia; monitor BP, heart rate, and appetite/growth.",
-            "Levodopa/carbidopa: carbidopa blocks peripheral conversion to reduce nausea; high-protein meals can compete with absorption.",
-            "Donepezil: GI upset, vivid dreams, and bradycardia/syncope risk (use caution with beta-blockers)."
-          ],
-          drugs: ["Methylphenidate", "Lisdexamfetamine", "Levodopa/Carbidopa", "Donepezil"]
-        },
-
-        // ---------- PAIN & INFLAMMATION ----------
-        {
-          id: "nsaid", name: "Non-Selective NSAIDs", system: "pain", dx: -135, dy: -65, near: ["cox2", "apap", "gout"],
-          mech: "Reversibly inhibits COX-1 and COX-2 enzymes, lowering prostaglandin synthesis to reduce pain, fever, and peripheral inflammation.",
-          pebc: [
-            "Use lowest effective dose for shortest duration; take with food and consider PPI gastroprotection if high GI risk.",
-            "Avoid in severe CKD (eGFR < 30), active GI bleed, 3rd trimester pregnancy (caution ≥ 20 weeks), and 'Triple Whammy' (ACEi/ARB + diuretic).",
-            "Ibuprofen can interfere with cardioprotective ASA if taken concurrently — space ibuprofen ≥ 30 min after or ≥ 8 h before immediate-release ASA."
-          ],
-          drugs: ["Ibuprofen", "Naproxen", "Diclofenac", "Ketorolac", "Indomethacin", "Meloxicam"]
-        },
-        {
-          id: "cox2", name: "COX-2 Selective NSAID", system: "pain", dx: 25, dy: -80, near: ["nsaid", "apap"],
-          mech: "Selectively inhibits inducible COX-2 to relieve pain and inflammation while sparing gastric and platelet COX-1.",
-          pebc: [
-            "Lower GI ulcer risk than non-selective NSAIDs and does not inhibit platelet aggregation.",
-            "Still carries renal (afferent vasoconstriction) and cardiovascular thrombotic risks; avoid in sulfonamide allergy.",
-            "Avoid in severe renal impairment and late pregnancy."
-          ],
-          drugs: ["Celecoxib"]
-        },
-        {
-          id: "apap", name: "Central Analgesic", system: "pain", dx: 145, dy: -55, near: ["nsaid", "cox2"],
-          mech: "Inhibits central prostaglandin synthesis (peroxidase site of COX in CNS) and modulates descending pain pathways without significant peripheral anti-inflammatory action.",
-          pebc: [
-            "First-line for mild-to-moderate pain and fever in patients with GI, renal, CV risk, or pregnancy.",
-            "Watch hidden sources in combination cold/pain products; overdose depletes glutathione → toxic NAPQI hepatotoxicity (antidote: N-acetylcysteine).",
-            "Regular high daily intake can elevate INR in patients on warfarin."
-          ],
-          drugs: ["Acetaminophen"]
-        },
-        {
-          id: "triptans", name: "Triptans (Migraine)", system: "pain", dx: -115, dy: 65, near: ["nsaid"],
-          mech: "Selectively agonizes 5-HT1B/1D receptors to constrict dilated cranial vessels and inhibit trigeminal CGRP/pain signaling.",
-          pebc: [
-            "Take at the onset of migraine headache pain (not during aura); avoid overuse (medication-overuse headache).",
-            "Contraindicated in ischemic heart disease, uncontrolled hypertension, or prior stroke/TIA.",
-            "Warn about transient chest/neck tightness ('triptan sensations') and serotonin syndrome risk with SSRIs/SNRIs."
-          ],
-          drugs: ["Sumatriptan", "Rizatriptan", "Zolmitriptan", "Eletriptan"]
-        },
-        {
-          id: "gout", name: "Gout Therapy", system: "pain", dx: 35, dy: 70, near: ["nsaid", "dmards"],
-          mech: "Halts neutrophil migration in acute flares (colchicine) or inhibits xanthine oxidase to lower serum uric acid long-term (allopurinol, febuxostat).",
-          pebc: [
-            "Do NOT stop allopurinol during an acute flare; when starting urate-lowering therapy, co-prescribe flare prophylaxis (NSAID or colchicine).",
-            "Allopurinol: screen HLA-B*5801 in high-risk Asian ancestry (SJS/DRESS) and avoid with azathioprine (severe myelosuppression).",
-            "Colchicine has a narrow therapeutic index and major CYP3A4/P-gp interactions (avoid clarithromycin); GI diarrhea is an early toxicity sign."
-          ],
-          drugs: ["Colchicine", "Allopurinol", "Febuxostat"]
-        },
-        {
-          id: "dmards", name: "DMARDs", system: "pain", dx: 155, dy: 70, near: ["gout", "nsaid"],
-          mech: "Suppresses autoimmune joint inflammation by inhibiting folate/purine pathways (methotrexate) or toll-like receptor signaling (hydroxychloroquine).",
-          pebc: [
-            "Methotrexate for RA is dosed ONCE WEEKLY (never daily — major PEBC safety pearl!); supplement with folic acid and avoid in pregnancy.",
-            "Monitor CBC, LFTs, and renal function on methotrexate; avoid TMP-SMX (additive bone marrow toxicity).",
-            "Hydroxychloroquine requires baseline and periodic ophthalmology (retinal) screening."
-          ],
-          drugs: ["Methotrexate", "Hydroxychloroquine"]
-        },
-
-        // ---------- OTHER HIGH-YIELD ----------
-        {
-          id: "bisphos", name: "Bisphosphonates", system: "other", dx: -165, dy: -65, near: ["contracep"],
-          mech: "Binds bone hydroxyapatite and inhibits osteoclast-mediated bone resorption, increasing bone mineral density in osteoporosis.",
-          pebc: [
-            "Oral administration pearl: take first thing in the morning with plain water only, stay upright ≥ 30 min, and wait ≥ 30 min before food/other meds.",
-            "Ensure adequate calcium and vitamin D intake (separate calcium from oral bisphosphonate).",
-            "Rare long-term risks: osteonecrosis of the jaw (ONJ) and atypical femoral fractures — consider a drug holiday after 5 years if lower risk."
-          ],
-          drugs: ["Alendronate", "Risedronate", "Zoledronic Acid"]
-        },
-        {
-          id: "antihist", name: "Antihistamines", system: "other", dx: 0, dy: -70, near: ["glaucoma"],
-          mech: "Blocks peripheral (2nd-gen) or central + peripheral (1st-gen) histamine H1 receptors to relieve allergic rhinitis and urticaria.",
-          pebc: [
-            "2nd-generation agents (cetirizine, loratadine, fexofenadine, bilastine) are preferred — minimal sedation and anticholinergic effects.",
-            "Bilastine and fexofenadine: take away from fruit juices (OATP inhibition lowers absorption); bilastine on an empty stomach.",
-            "1st-generation agents (diphenhydramine, hydroxyzine) cause marked sedation/falls and anticholinergic delirium — avoid in older adults."
-          ],
-          drugs: ["Cetirizine", "Loratadine", "Fexofenadine", "Bilastine", "Diphenhydramine", "Hydroxyzine"]
-        },
-        {
-          id: "glaucoma", name: "Glaucoma Drops", system: "other", dx: 155, dy: -60, near: ["antihist"],
-          mech: "Lowers intraocular pressure by increasing uveoscleral outflow (prostaglandin analogues) or decreasing aqueous humor production (beta-blockers, CAIs, alpha-2 agonists).",
-          pebc: [
-            "Latanoprost (first-line): apply in the evening; can cause irreversible iris darkening, eyelash growth, and mild eye redness.",
-            "Timolol eye drops can be absorbed systemically — watch for bradycardia and bronchospasm in asthma/COPD; teach nasolacrimal occlusion.",
-            "Wait at least 5 minutes between different ophthalmic drops."
-          ],
-          drugs: ["Latanoprost", "Timolol Ophthalmic", "Brimonidine", "Dorzolamide"]
-        },
-        {
-          id: "bph", name: "BPH Therapy", system: "other", dx: -120, dy: 70, near: ["bisphos"],
-          mech: "Relaxes prostatic smooth muscle via alpha-1A blockade (tamsulosin) or shrinks prostate volume via 5-alpha-reductase inhibition (finasteride, dutasteride).",
-          pebc: [
-            "Alpha-1 blockers give rapid symptom relief; warn about orthostatic hypotension (less with uroselective tamsulosin) and intraoperative floppy iris syndrome (cataract surgery).",
-            "5-alpha-reductase inhibitors take 3–6 months for full effect, lower PSA by ~50%, and cause sexual side effects.",
-            "Pregnant women must NOT handle crushed or broken finasteride/dutasteride tablets/capsules (teratogenic to male fetus)."
-          ],
-          drugs: ["Tamsulosin", "Alfuzosin", "Finasteride", "Dutasteride"]
-        },
-        {
-          id: "contracep", name: "Contraceptives & EC", system: "other", dx: 110, dy: 70, near: ["bph"],
-          mech: "Suppresses ovulation (LH surge) and thickens cervical mucus via estrogen/progestin or selective progesterone receptor modulation (ulipristal).",
-          pebc: [
-            "Combined hormonal contraceptives: contraindicated in migraine with aura, smokers ≥ 35 years, history of VTE, or uncontrolled HTN.",
-            "Enzyme inducers (rifampin, carbamazepine, phenytoin, St. John's wort) reduce hormonal contraceptive efficacy.",
-            "Emergency contraception: ulipristal is effective up to 5 days and more effective than levonorgestrel in higher BMI; wait 5 days after ulipristal before restarting hormonal contraception."
-          ],
-          drugs: ["Ethinyl Estradiol/Levonorgestrel", "Norethindrone", "Levonorgestrel EC", "Ulipristal"]
-        }
-      ];
-
-      // ================================================================
-      // 3. BUILD DETERMINISTIC GRAPH DATA
-      // ================================================================
-      const classMap = {};
-
-
-  // Deterministic layout: place each system in a spacious 2D region,
-  // and within each system pack classes in tight sub-clusters so same-mechanism drugs sit side-by-side.
-  const SYS_CENTERS = {
-    cv:    { x: -380, y: -180 },
-    endo:  { x:  120, y: -260 },
-    gi:    { x:  420, y:  -20 },
-    resp:  { x: -420, y:  180 },
-    cns:   { x:  -30, y:  110 },
-    pain:  { x:  260, y:  250 },
-    inf:   { x:  430, y: -260 },
-    other: { x: -160, y:  340 }
-  };
-
-  const drugs = [];
-  const classCenters = {};
-  const sysClasses = {};
-  for (const c of CLASSES) {
-    if (!sysClasses[c.system]) sysClasses[c.system] = [];
-    sysClasses[c.system].push(c);
+  const DATA = {
+ "canvas": {
+  "width": 2050,
+  "height": 1580
+ },
+ "systems": [
+  {
+   "name": "Cardiovascular & blood",
+   "x": 430,
+   "y": 390,
+   "color": "#e4572e"
+  },
+  {
+   "name": "Diabetes & endocrine",
+   "x": 1080,
+   "y": 320,
+   "color": "#f2a03d"
+  },
+  {
+   "name": "Gastrointestinal",
+   "x": 1630,
+   "y": 390,
+   "color": "#7fb069"
+  },
+  {
+   "name": "Respiratory",
+   "x": 430,
+   "y": 900,
+   "color": "#4ea5d9"
+  },
+  {
+   "name": "CNS & mental health",
+   "x": 1080,
+   "y": 900,
+   "color": "#7d5ba6"
+  },
+  {
+   "name": "Pain & inflammation",
+   "x": 1630,
+   "y": 860,
+   "color": "#d1495b"
+  },
+  {
+   "name": "Anti-infectives",
+   "x": 650,
+   "y": 1330,
+   "color": "#2a9d8f"
+  },
+  {
+   "name": "Bone, allergy, eye & urinary",
+   "x": 1450,
+   "y": 1330,
+   "color": "#bc6c25"
   }
-
-  for (const [sysKey, clsList] of Object.entries(sysClasses)) {
-    const sc = SYS_CENTERS[sysKey] || { x: 0, y: 0 };
-    const nCls = clsList.length;
-    const cols = Math.ceil(Math.sqrt(nCls));
-    const spacing = 78;
-    clsList.forEach((c, idx) => {
-      const row = Math.floor(idx / cols);
-      const col = idx % cols;
-      const cx = sc.x + (col - (cols - 1) / 2) * spacing;
-      const cy = sc.y + (row - (Math.ceil(nCls / cols) - 1) / 2) * spacing;
-      classCenters[c.id] = { x: cx, y: cy, cls: c };
-
-      const nDrugs = c.drugs.length;
-      c.drugs.forEach((dName, di) => {
-        // Tight spiral/ring around class center
-        const angle = (di / Math.max(1, nDrugs)) * Math.PI * 2 + idx * 0.7;
-        const r = nDrugs === 1 ? 0 : 12 + Math.floor(di / 6) * 11;
-        drugs.push({
-          name: dName,
-          clsId: c.id,
-          clsName: c.name,
-          system: c.system,
-          mechanism: c.mechanism,
-          points: c.points,
-          x: cx + Math.cos(angle) * r,
-          y: cy + Math.sin(angle) * r
-        });
-      });
-    });
+ ],
+ "classes": [
+  {
+   "name": "ACE inhibitors",
+   "system": "Cardiovascular & blood",
+   "x": 195,
+   "y": 15,
+   "mechanism": "Block ACE, reducing angiotensin II and aldosterone.",
+   "points": "Dry cough and angioedema; watch K+ and creatinine; avoid in pregnancy.",
+   "related": [
+    "ARBs",
+    "ARNI"
+   ],
+   "drugs": [
+    "Ramipril",
+    "Lisinopril",
+    "Perindopril",
+    "Enalapril",
+    "Captopril"
+   ]
+  },
+  {
+   "name": "ARBs",
+   "system": "Cardiovascular & blood",
+   "x": 430,
+   "y": 15,
+   "mechanism": "Block the angiotensin II AT1 receptor.",
+   "points": "Less cough than ACE inhibitors; watch K+/creatinine; avoid in pregnancy.",
+   "related": [
+    "ACE inhibitors",
+    "ARNI"
+   ],
+   "drugs": [
+    "Valsartan",
+    "Losartan",
+    "Candesartan",
+    "Irbesartan",
+    "Telmisartan"
+   ]
+  },
+  {
+   "name": "ARNI",
+   "system": "Cardiovascular & blood",
+   "x": 665,
+   "y": 15,
+   "mechanism": "Sacubitril blocks neprilysin; valsartan blocks AT1 receptors.",
+   "points": "Heart failure drug; angioedema risk, washout after ACE inhibitor.",
+   "related": [
+    "ACE inhibitors",
+    "ARBs"
+   ],
+   "drugs": [
+    "Sacubitril/valsartan"
+   ]
+  },
+  {
+   "name": "Thiazide-like diuretics",
+   "system": "Cardiovascular & blood",
+   "x": 195,
+   "y": 165,
+   "mechanism": "Block Na+/Cl- cotransport in the distal convoluted tubule.",
+   "points": "Low K+, Na+, Mg2+; higher glucose/uric acid; gout caution.",
+   "related": [
+    "Loop diuretics",
+    "Potassium-sparing diuretics"
+   ],
+   "drugs": [
+    "Hydrochlorothiazide",
+    "Chlorthalidone",
+    "Indapamide"
+   ]
+  },
+  {
+   "name": "Loop diuretics",
+   "system": "Cardiovascular & blood",
+   "x": 430,
+   "y": 165,
+   "mechanism": "Block Na+/K+/2Cl- cotransport in the ascending loop of Henle.",
+   "points": "Strong diuresis; low K+/Mg2+; ototoxicity at high IV doses.",
+   "related": [
+    "Thiazide-like diuretics",
+    "Potassium-sparing diuretics"
+   ],
+   "drugs": [
+    "Furosemide",
+    "Bumetanide",
+    "Ethacrynic acid"
+   ]
+  },
+  {
+   "name": "Potassium-sparing diuretics",
+   "system": "Cardiovascular & blood",
+   "x": 665,
+   "y": 165,
+   "mechanism": "Spironolactone/eplerenone block aldosterone; amiloride blocks ENaC.",
+   "points": "High K+ risk, especially with ACEi/ARB; spironolactone can cause gynecomastia.",
+   "related": [
+    "ACE inhibitors",
+    "Loop diuretics"
+   ],
+   "drugs": [
+    "Spironolactone",
+    "Eplerenone",
+    "Amiloride"
+   ]
+  },
+  {
+   "name": "Dihydropyridine CCBs",
+   "system": "Cardiovascular & blood",
+   "x": 195,
+   "y": 315,
+   "mechanism": "Block L-type calcium channels mainly in blood vessels.",
+   "points": "Ankle edema, flushing, headache; little effect on heart rate.",
+   "related": [
+    "Non-dihydropyridine CCBs"
+   ],
+   "drugs": [
+    "Amlodipine",
+    "Nifedipine",
+    "Felodipine"
+   ]
+  },
+  {
+   "name": "Non-dihydropyridine CCBs",
+   "system": "Cardiovascular & blood",
+   "x": 430,
+   "y": 315,
+   "mechanism": "Block L-type calcium channels in heart and vessels, slowing AV node.",
+   "points": "Bradycardia/constipation (verapamil); CYP3A4 interactions.",
+   "related": [
+    "Dihydropyridine CCBs",
+    "Beta blockers"
+   ],
+   "drugs": [
+    "Verapamil",
+    "Diltiazem"
+   ]
+  },
+  {
+   "name": "Beta blockers",
+   "system": "Cardiovascular & blood",
+   "x": 665,
+   "y": 315,
+   "mechanism": "Block beta-adrenergic receptors, lowering heart rate and contractility.",
+   "points": "Do not stop abruptly; mask hypoglycemia; bronchospasm caution.",
+   "related": [
+    "Non-dihydropyridine CCBs",
+    "Antiarrhythmics"
+   ],
+   "drugs": [
+    "Metoprolol",
+    "Bisoprolol",
+    "Atenolol",
+    "Carvedilol",
+    "Nebivolol",
+    "Propranolol"
+   ]
+  },
+  {
+   "name": "Alpha blockers",
+   "system": "Cardiovascular & blood",
+   "x": 195,
+   "y": 465,
+   "mechanism": "Block alpha-1 receptors in vessels and prostate.",
+   "points": "First-dose orthostatic hypotension; also used for BPH.",
+   "related": [
+    "5-alpha-reductase inhibitors"
+   ],
+   "drugs": [
+    "Doxazosin",
+    "Prazosin",
+    "Terazosin"
+   ]
+  },
+  {
+   "name": "Statins",
+   "system": "Cardiovascular & blood",
+   "x": 430,
+   "y": 465,
+   "mechanism": "Inhibit HMG-CoA reductase, lowering LDL cholesterol.",
+   "points": "Muscle pain/rhabdomyolysis rare; check interacting CYP3A4 drugs for some statins.",
+   "related": [
+    "Cholesterol absorption inhibitor",
+    "Fibrates"
+   ],
+   "drugs": [
+    "Atorvastatin",
+    "Rosuvastatin",
+    "Simvastatin",
+    "Pravastatin"
+   ]
+  },
+  {
+   "name": "Cholesterol absorption inhibitor",
+   "system": "Cardiovascular & blood",
+   "x": 665,
+   "y": 465,
+   "mechanism": "Blocks NPC1L1 cholesterol absorption in the intestine.",
+   "points": "Often added to a statin; generally well tolerated.",
+   "related": [
+    "Statins"
+   ],
+   "drugs": [
+    "Ezetimibe"
+   ]
+  },
+  {
+   "name": "Fibrates",
+   "system": "Cardiovascular & blood",
+   "x": 195,
+   "y": 615,
+   "mechanism": "Activate PPAR-alpha, mainly lowering triglycerides.",
+   "points": "Muscle toxicity risk rises with statins; gemfibrozil interacts strongly.",
+   "related": [
+    "Statins"
+   ],
+   "drugs": [
+    "Fenofibrate",
+    "Gemfibrozil"
+   ]
+  },
+  {
+   "name": "Antiplatelets",
+   "system": "Cardiovascular & blood",
+   "x": 430,
+   "y": 615,
+   "mechanism": "Reduce platelet activation/aggregation (ASA: COX-1; others: P2Y12).",
+   "points": "Bleeding risk; ASA also GI irritation; clopidogrel needs CYP2C19 activation.",
+   "related": [
+    "Anticoagulants (DOACs)",
+    "Anticoagulants (other)"
+   ],
+   "drugs": [
+    "Acetylsalicylic acid",
+    "Clopidogrel",
+    "Ticagrelor",
+    "Prasugrel"
+   ]
+  },
+  {
+   "name": "Anticoagulants (DOACs)",
+   "system": "Cardiovascular & blood",
+   "x": 665,
+   "y": 615,
+   "mechanism": "Apixaban/rivaroxaban/edoxaban block factor Xa; dabigatran blocks thrombin.",
+   "points": "Bleeding risk; renal function matters; fewer routine INR checks than warfarin.",
+   "related": [
+    "Anticoagulants (other)",
+    "Antiplatelets"
+   ],
+   "drugs": [
+    "Apixaban",
+    "Rivaroxaban",
+    "Edoxaban",
+    "Dabigatran"
+   ]
+  },
+  {
+   "name": "Anticoagulants (other)",
+   "system": "Cardiovascular & blood",
+   "x": 195,
+   "y": 765,
+   "mechanism": "Warfarin reduces vitamin K clotting factors; heparins enhance antithrombin.",
+   "points": "Warfarin: INR, vitamin K, many interactions. Heparin: HIT risk.",
+   "related": [
+    "Anticoagulants (DOACs)"
+   ],
+   "drugs": [
+    "Warfarin",
+    "Heparin",
+    "Enoxaparin",
+    "Dalteparin"
+   ]
+  },
+  {
+   "name": "Nitrates",
+   "system": "Cardiovascular & blood",
+   "x": 430,
+   "y": 765,
+   "mechanism": "Provide nitric oxide, dilating veins and coronary arteries.",
+   "points": "Headache/hypotension; never combine with PDE5 inhibitors.",
+   "related": [
+    "Beta blockers"
+   ],
+   "drugs": [
+    "Nitroglycerin",
+    "Isosorbide mononitrate"
+   ]
+  },
+  {
+   "name": "Antiarrhythmics",
+   "system": "Cardiovascular & blood",
+   "x": 665,
+   "y": 765,
+   "mechanism": "Alter cardiac ion channels/conduction (amiodarone mainly K+ channels).",
+   "points": "Amiodarone: thyroid, lung, liver, eye toxicity and many interactions.",
+   "related": [
+    "Beta blockers",
+    "Non-dihydropyridine CCBs"
+   ],
+   "drugs": [
+    "Amiodarone",
+    "Flecainide",
+    "Propafenone",
+    "Sotalol",
+    "Digoxin"
+   ]
+  },
+  {
+   "name": "Metformin",
+   "system": "Diabetes & endocrine",
+   "x": 845,
+   "y": 95,
+   "mechanism": "Decreases hepatic glucose production and improves insulin sensitivity.",
+   "points": "GI upset; B12 deficiency; lactic acidosis risk in severe renal impairment/acute illness.",
+   "related": [
+    "SGLT2 inhibitors",
+    "DPP-4 inhibitors"
+   ],
+   "drugs": [
+    "Metformin"
+   ]
+  },
+  {
+   "name": "Sulfonylureas",
+   "system": "Diabetes & endocrine",
+   "x": 1080,
+   "y": 95,
+   "mechanism": "Stimulate pancreatic insulin release via SUR1/K-ATP channels.",
+   "points": "Hypoglycemia and weight gain; glyburide risk higher in older adults/renal impairment.",
+   "related": [
+    "Meglitinides",
+    "Insulins"
+   ],
+   "drugs": [
+    "Gliclazide",
+    "Glimepiride",
+    "Glyburide"
+   ]
+  },
+  {
+   "name": "Meglitinides",
+   "system": "Diabetes & endocrine",
+   "x": 1315,
+   "y": 95,
+   "mechanism": "Short-acting stimulation of pancreatic insulin release.",
+   "points": "Take with meals; hypoglycemia risk lower/shorter than sulfonylureas.",
+   "related": [
+    "Sulfonylureas"
+   ],
+   "drugs": [
+    "Repaglinide"
+   ]
+  },
+  {
+   "name": "DPP-4 inhibitors",
+   "system": "Diabetes & endocrine",
+   "x": 845,
+   "y": 245,
+   "mechanism": "Block DPP-4, prolonging incretin (GLP-1/GIP) action.",
+   "points": "Weight neutral, low hypoglycemia alone; rare joint pain/pancreatitis.",
+   "related": [
+    "GLP-1 receptor agonists",
+    "Metformin"
+   ],
+   "drugs": [
+    "Sitagliptin",
+    "Linagliptin",
+    "Saxagliptin"
+   ]
+  },
+  {
+   "name": "GLP-1 receptor agonists",
+   "system": "Diabetes & endocrine",
+   "x": 1080,
+   "y": 245,
+   "mechanism": "Activate GLP-1 receptors: more insulin, less glucagon, slower gastric emptying.",
+   "points": "Nausea/vomiting, weight loss; pancreatitis and gastroparesis cautions.",
+   "related": [
+    "DPP-4 inhibitors",
+    "SGLT2 inhibitors"
+   ],
+   "drugs": [
+    "Semaglutide",
+    "Dulaglutide",
+    "Liraglutide"
+   ]
+  },
+  {
+   "name": "SGLT2 inhibitors",
+   "system": "Diabetes & endocrine",
+   "x": 1315,
+   "y": 245,
+   "mechanism": "Block renal SGLT2, increasing glucose (and Na+) excretion in urine.",
+   "points": "Genital yeast infections, volume depletion; euglycemic ketoacidosis rare; heart/kidney benefits.",
+   "related": [
+    "Metformin",
+    "GLP-1 receptor agonists"
+   ],
+   "drugs": [
+    "Empagliflozin",
+    "Dapagliflozin",
+    "Canagliflozin"
+   ]
+  },
+  {
+   "name": "Insulins",
+   "system": "Diabetes & endocrine",
+   "x": 845,
+   "y": 395,
+   "mechanism": "Replace/supplement insulin, driving glucose into cells.",
+   "points": "Hypoglycemia and weight gain; injection-site lipohypertrophy; rotate sites.",
+   "related": [
+    "Sulfonylureas"
+   ],
+   "drugs": [
+    "Insulin glargine",
+    "Insulin detemir",
+    "Insulin aspart",
+    "Insulin lispro",
+    "Insulin regular",
+    "Insulin NPH"
+   ]
+  },
+  {
+   "name": "Thiazolidinediones",
+   "system": "Diabetes & endocrine",
+   "x": 1080,
+   "y": 395,
+   "mechanism": "Activate PPAR-gamma, improving insulin sensitivity.",
+   "points": "Weight gain, edema/heart failure caution; bone fracture risk.",
+   "related": [
+    "Metformin"
+   ],
+   "drugs": [
+    "Pioglitazone"
+   ]
+  },
+  {
+   "name": "Alpha-glucosidase inhibitor",
+   "system": "Diabetes & endocrine",
+   "x": 1315,
+   "y": 395,
+   "mechanism": "Slows intestinal carbohydrate breakdown/absorption.",
+   "points": "Gas, bloating, diarrhea; take with first bite of meal.",
+   "related": [
+    "Metformin"
+   ],
+   "drugs": [
+    "Acarbose"
+   ]
+  },
+  {
+   "name": "Thyroid drugs",
+   "system": "Diabetes & endocrine",
+   "x": 845,
+   "y": 545,
+   "mechanism": "Levothyroxine replaces T4; methimazole/PTU reduce thyroid hormone synthesis.",
+   "points": "Levothyroxine: take alone, consistent timing. Antithyroid: agranulocytosis warning.",
+   "related": [],
+   "drugs": [
+    "Levothyroxine",
+    "Methimazole",
+    "Propylthiouracil"
+   ]
+  },
+  {
+   "name": "Corticosteroids (systemic)",
+   "system": "Diabetes & endocrine",
+   "x": 1080,
+   "y": 545,
+   "mechanism": "Glucocorticoid anti-inflammatory and immunosuppressant effects.",
+   "points": "Hyperglycemia, BP, mood/sleep, bone loss; taper after prolonged use.",
+   "related": [
+    "Inhaled corticosteroids"
+   ],
+   "drugs": [
+    "Prednisone",
+    "Dexamethasone",
+    "Hydrocortisone",
+    "Methylprednisolone"
+   ]
+  },
+  {
+   "name": "Proton pump inhibitors",
+   "system": "Gastrointestinal",
+   "x": 1512,
+   "y": 240,
+   "mechanism": "Irreversibly block the gastric H+/K+ ATPase acid pump.",
+   "points": "Take before a meal; long term: Mg2+, B12, bone and C. difficile considerations.",
+   "related": [
+    "H2 receptor blockers"
+   ],
+   "drugs": [
+    "Omeprazole",
+    "Pantoprazole",
+    "Esomeprazole",
+    "Lansoprazole",
+    "Rabeprazole"
+   ]
+  },
+  {
+   "name": "H2 receptor blockers",
+   "system": "Gastrointestinal",
+   "x": 1748,
+   "y": 240,
+   "mechanism": "Block histamine H2 receptors on gastric parietal cells.",
+   "points": "Less potent than PPIs; cimetidine has many CYP interactions.",
+   "related": [
+    "Proton pump inhibitors"
+   ],
+   "drugs": [
+    "Famotidine",
+    "Cimetidine",
+    "Ranitidine (withdrawn in Canada)"
+   ]
+  },
+  {
+   "name": "Antiemetics / prokinetics",
+   "system": "Gastrointestinal",
+   "x": 1512,
+   "y": 390,
+   "mechanism": "Block dopamine/serotonin pathways; metoclopramide/domperidone increase GI motility.",
+   "points": "Metoclopramide: EPS/tardive dyskinesia. Ondansetron: QT prolongation.",
+   "related": [],
+   "drugs": [
+    "Metoclopramide",
+    "Domperidone",
+    "Ondansetron"
+   ]
+  },
+  {
+   "name": "Antidiarrheal",
+   "system": "Gastrointestinal",
+   "x": 1748,
+   "y": 390,
+   "mechanism": "Loperamide slows gut motility via opioid receptors in the bowel.",
+   "points": "Avoid in bloody diarrhea/high fever; dehydration is the main danger.",
+   "related": [
+    "Opioids"
+   ],
+   "drugs": [
+    "Loperamide"
+   ]
+  },
+  {
+   "name": "Laxatives",
+   "system": "Gastrointestinal",
+   "x": 1512,
+   "y": 540,
+   "mechanism": "PEG/lactulose draw water in; senna stimulates bowel; docusate softens stool.",
+   "points": "Match type to cause; overuse can cause electrolyte problems.",
+   "related": [],
+   "drugs": [
+    "Polyethylene glycol 3350",
+    "Lactulose",
+    "Senna",
+    "Docusate"
+   ]
+  },
+  {
+   "name": "IBD 5-ASA",
+   "system": "Gastrointestinal",
+   "x": 1748,
+   "y": 540,
+   "mechanism": "Mesalamine acts locally as an anti-inflammatory in the bowel.",
+   "points": "Mainly ulcerative colitis; renal monitoring.",
+   "related": [
+    "Corticosteroids (systemic)"
+   ],
+   "drugs": [
+    "Mesalamine"
+   ]
+  },
+  {
+   "name": "Short-acting beta2 agonists",
+   "system": "Respiratory",
+   "x": 312,
+   "y": 750,
+   "mechanism": "Stimulate beta2 receptors, relaxing airway smooth muscle quickly.",
+   "points": "Rescue inhaler; tremor, palpitations; overuse signals poor control.",
+   "related": [
+    "Long-acting beta2 agonists"
+   ],
+   "drugs": [
+    "Salbutamol"
+   ]
+  },
+  {
+   "name": "Long-acting beta2 agonists",
+   "system": "Respiratory",
+   "x": 548,
+   "y": 750,
+   "mechanism": "Long beta2 bronchodilation; in asthma always with an inhaled steroid.",
+   "points": "Never LABA alone in asthma; tremor/palpitations.",
+   "related": [
+    "Short-acting beta2 agonists",
+    "Inhaled corticosteroids"
+   ],
+   "drugs": [
+    "Formoterol",
+    "Salmeterol",
+    "Indacaterol"
+   ]
+  },
+  {
+   "name": "Inhaled corticosteroids",
+   "system": "Respiratory",
+   "x": 312,
+   "y": 900,
+   "mechanism": "Reduce airway inflammation locally.",
+   "points": "Rinse mouth to prevent thrush/hoarseness; adherence matters daily.",
+   "related": [
+    "Long-acting beta2 agonists",
+    "Corticosteroids (systemic)"
+   ],
+   "drugs": [
+    "Budesonide",
+    "Fluticasone",
+    "Beclomethasone",
+    "Ciclesonide"
+   ]
+  },
+  {
+   "name": "Long-acting muscarinic antagonists",
+   "system": "Respiratory",
+   "x": 548,
+   "y": 900,
+   "mechanism": "Block muscarinic receptors, long-acting bronchodilation (COPD/asthma add-on).",
+   "points": "Dry mouth, urinary retention caution; not a rescue inhaler.",
+   "related": [
+    "Short-acting muscarinic antagonist"
+   ],
+   "drugs": [
+    "Tiotropium",
+    "Glycopyrronium",
+    "Umeclidinium"
+   ]
+  },
+  {
+   "name": "Short-acting muscarinic antagonist",
+   "system": "Respiratory",
+   "x": 312,
+   "y": 1050,
+   "mechanism": "Short muscarinic blockade bronchodilation.",
+   "points": "Dry mouth; often combined with salbutamol in exacerbations.",
+   "related": [
+    "Long-acting muscarinic antagonists"
+   ],
+   "drugs": [
+    "Ipratropium"
+   ]
+  },
+  {
+   "name": "Leukotriene antagonist",
+   "system": "Respiratory",
+   "x": 548,
+   "y": 1050,
+   "mechanism": "Blocks leukotriene receptors in airways.",
+   "points": "Montelukast: boxed warning for neuropsychiatric effects.",
+   "related": [
+    "Inhaled corticosteroids"
+   ],
+   "drugs": [
+    "Montelukast"
+   ]
+  },
+  {
+   "name": "SSRIs",
+   "system": "CNS & mental health",
+   "x": 845,
+   "y": 600,
+   "mechanism": "Block serotonin reuptake, increasing synaptic serotonin.",
+   "points": "GI upset, sexual effects, hyponatremia; serotonin syndrome with other serotonergic drugs; taper.",
+   "related": [
+    "SNRIs",
+    "Tricyclic antidepressants"
+   ],
+   "drugs": [
+    "Sertraline",
+    "Escitalopram",
+    "Citalopram",
+    "Fluoxetine",
+    "Paroxetine",
+    "Fluvoxamine"
+   ]
+  },
+  {
+   "name": "SNRIs",
+   "system": "CNS & mental health",
+   "x": 1080,
+   "y": 600,
+   "mechanism": "Block serotonin and norepinephrine reuptake.",
+   "points": "Can raise BP; discontinuation symptoms if stopped abruptly.",
+   "related": [
+    "SSRIs"
+   ],
+   "drugs": [
+    "Venlafaxine",
+    "Duloxetine",
+    "Desvenlafaxine"
+   ]
+  },
+  {
+   "name": "Tricyclic antidepressants",
+   "system": "CNS & mental health",
+   "x": 1315,
+   "y": 600,
+   "mechanism": "Block serotonin/norepinephrine reuptake plus many other receptors.",
+   "points": "Anticholinergic effects, QT, dangerous in overdose; also used for pain.",
+   "related": [
+    "SSRIs",
+    "Gabapentinoids"
+   ],
+   "drugs": [
+    "Amitriptyline",
+    "Nortriptyline"
+   ]
+  },
+  {
+   "name": "Other antidepressants",
+   "system": "CNS & mental health",
+   "x": 845,
+   "y": 750,
+   "mechanism": "Bupropion: NDRI. Mirtazapine: alpha2/5-HT2/5-HT3 antagonist.",
+   "points": "Bupropion: seizure risk, no sexual effects. Mirtazapine: sedation, weight gain.",
+   "related": [
+    "SSRIs"
+   ],
+   "drugs": [
+    "Bupropion",
+    "Mirtazapine",
+    "Trazodone"
+   ]
+  },
+  {
+   "name": "Benzodiazepines",
+   "system": "CNS & mental health",
+   "x": 1080,
+   "y": 750,
+   "mechanism": "Enhance GABA-A inhibition, causing sedation/anxiolysis.",
+   "points": "Dependence, falls, respiratory depression with opioids/alcohol; taper.",
+   "related": [
+    "Z-drugs"
+   ],
+   "drugs": [
+    "Lorazepam",
+    "Clonazepam",
+    "Diazepam",
+    "Alprazolam",
+    "Temazepam"
+   ]
+  },
+  {
+   "name": "Z-drugs",
+   "system": "CNS & mental health",
+   "x": 1315,
+   "y": 750,
+   "mechanism": "Act on GABA-A receptors for sleep onset/maintenance.",
+   "points": "Next-day impairment, complex sleep behaviours; short-term use.",
+   "related": [
+    "Benzodiazepines"
+   ],
+   "drugs": [
+    "Zopiclone",
+    "Zolpidem"
+   ]
+  },
+  {
+   "name": "Atypical antipsychotics",
+   "system": "CNS & mental health",
+   "x": 845,
+   "y": 900,
+   "mechanism": "Block dopamine D2 and serotonin 5-HT2A receptors.",
+   "points": "Metabolic effects, EPS/akathisia; clozapine needs blood monitoring (agranulocytosis).",
+   "related": [
+    "Typical antipsychotics",
+    "Mood stabilizer"
+   ],
+   "drugs": [
+    "Risperidone",
+    "Olanzapine",
+    "Quetiapine",
+    "Aripiprazole",
+    "Clozapine"
+   ]
+  },
+  {
+   "name": "Typical antipsychotics",
+   "system": "CNS & mental health",
+   "x": 1080,
+   "y": 900,
+   "mechanism": "Strong dopamine D2 blockade.",
+   "points": "EPS, tardive dyskinesia, neuroleptic malignant syndrome.",
+   "related": [
+    "Atypical antipsychotics"
+   ],
+   "drugs": [
+    "Haloperidol"
+   ]
+  },
+  {
+   "name": "Mood stabilizer",
+   "system": "CNS & mental health",
+   "x": 1315,
+   "y": 900,
+   "mechanism": "Lithium modulates intracellular signalling; narrow therapeutic index.",
+   "points": "Monitor levels, kidney/thyroid; dehydration/NSAIDs/diuretics raise toxicity.",
+   "related": [
+    "Antiseizure medicines"
+   ],
+   "drugs": [
+    "Lithium"
+   ]
+  },
+  {
+   "name": "Antiseizure medicines",
+   "system": "CNS & mental health",
+   "x": 845,
+   "y": 1050,
+   "mechanism": "Various: Na+ channels, GABA, SV2A, calcium channels depending on drug.",
+   "points": "Do not stop abruptly; enzyme inducers (carbamazepine/phenytoin) interact widely; valproate teratogenic.",
+   "related": [
+    "Gabapentinoids",
+    "Mood stabilizer"
+   ],
+   "drugs": [
+    "Levetiracetam",
+    "Valproic acid",
+    "Carbamazepine",
+    "Lamotrigine",
+    "Phenytoin",
+    "Topiramate"
+   ]
+  },
+  {
+   "name": "Gabapentinoids",
+   "system": "CNS & mental health",
+   "x": 1080,
+   "y": 1050,
+   "mechanism": "Bind alpha2-delta calcium channel subunits, reducing excitatory transmitter release.",
+   "points": "Sedation, dizziness, misuse potential; taper; renal dose adjustment.",
+   "related": [
+    "Antiseizure medicines",
+    "Tricyclic antidepressants"
+   ],
+   "drugs": [
+    "Gabapentin",
+    "Pregabalin"
+   ]
+  },
+  {
+   "name": "Triptans",
+   "system": "CNS & mental health",
+   "x": 1315,
+   "y": 1050,
+   "mechanism": "Activate 5-HT1B/1D receptors for acute migraine.",
+   "points": "Chest tightness; avoid in ischemic heart disease; medication-overuse headache.",
+   "related": [
+    "NSAIDs"
+   ],
+   "drugs": [
+    "Sumatriptan",
+    "Rizatriptan",
+    "Zolmitriptan"
+   ]
+  },
+  {
+   "name": "Dementia drugs",
+   "system": "CNS & mental health",
+   "x": 845,
+   "y": 1200,
+   "mechanism": "Donepezil blocks acetylcholinesterase; memantine blocks NMDA receptors.",
+   "points": "Donepezil: nausea, bradycardia. Memantine: dizziness/confusion.",
+   "related": [],
+   "drugs": [
+    "Donepezil",
+    "Rivastigmine",
+    "Memantine"
+   ]
+  },
+  {
+   "name": "Parkinson drugs",
+   "system": "CNS & mental health",
+   "x": 1080,
+   "y": 1200,
+   "mechanism": "Levodopa replaces dopamine; agonists stimulate dopamine receptors.",
+   "points": "Nausea, orthostasis, hallucinations, impulse-control disorders (agonists).",
+   "related": [],
+   "drugs": [
+    "Levodopa/carbidopa",
+    "Pramipexole",
+    "Ropinirole"
+   ]
+  },
+  {
+   "name": "ADHD stimulants",
+   "system": "CNS & mental health",
+   "x": 1315,
+   "y": 1200,
+   "mechanism": "Increase dopamine/norepinephrine signalling.",
+   "points": "Appetite/sleep effects, BP/pulse; misuse potential.",
+   "related": [],
+   "drugs": [
+    "Methylphenidate",
+    "Lisdexamfetamine",
+    "Mixed amphetamine salts"
+   ]
+  },
+  {
+   "name": "Acetaminophen",
+   "system": "Pain & inflammation",
+   "x": 1512,
+   "y": 710,
+   "mechanism": "Central analgesic/antipyretic; weak peripheral anti-inflammatory effect.",
+   "points": "Liver toxicity in overdose; check combination products for hidden acetaminophen.",
+   "related": [
+    "NSAIDs",
+    "Opioids"
+   ],
+   "drugs": [
+    "Acetaminophen"
+   ]
+  },
+  {
+   "name": "NSAIDs",
+   "system": "Pain & inflammation",
+   "x": 1748,
+   "y": 710,
+   "mechanism": "Block COX enzymes, reducing prostaglandins, pain and inflammation.",
+   "points": "GI bleed, kidney injury, BP/fluid retention, cardiovascular risk; take with food.",
+   "related": [
+    "Acetaminophen",
+    "Antiplatelets"
+   ],
+   "drugs": [
+    "Ibuprofen",
+    "Naproxen",
+    "Diclofenac",
+    "Celecoxib",
+    "Ketorolac"
+   ]
+  },
+  {
+   "name": "Opioids",
+   "system": "Pain & inflammation",
+   "x": 1512,
+   "y": 860,
+   "mechanism": "Activate mu opioid receptors, reducing pain perception.",
+   "points": "Constipation, sedation, respiratory depression; naloxone reverses overdose; taper, do not stop abruptly after long use.",
+   "related": [
+    "Opioid antagonist",
+    "Acetaminophen"
+   ],
+   "drugs": [
+    "Morphine",
+    "Hydromorphone",
+    "Oxycodone",
+    "Codeine",
+    "Tramadol",
+    "Fentanyl"
+   ]
+  },
+  {
+   "name": "Opioid antagonist",
+   "system": "Pain & inflammation",
+   "x": 1748,
+   "y": 860,
+   "mechanism": "Naloxone blocks opioid receptors and reverses overdose.",
+   "points": "Short acting: call emergency services, repeat may be needed.",
+   "related": [
+    "Opioids"
+   ],
+   "drugs": [
+    "Naloxone"
+   ]
+  },
+  {
+   "name": "Gout drugs",
+   "system": "Pain & inflammation",
+   "x": 1512,
+   "y": 1010,
+   "mechanism": "Colchicine blocks inflammation; allopurinol/febuxostat lower uric acid production.",
+   "points": "Colchicine: diarrhea, toxicity in renal impairment/interactions. Allopurinol: rash/HLA risk.",
+   "related": [],
+   "drugs": [
+    "Colchicine",
+    "Allopurinol",
+    "Febuxostat"
+   ]
+  },
+  {
+   "name": "DMARDs",
+   "system": "Pain & inflammation",
+   "x": 1748,
+   "y": 1010,
+   "mechanism": "Methotrexate blocks folate; hydroxychloroquine modulates immune activity.",
+   "points": "Methotrexate weekly (not daily) for RA, folate, liver/blood monitoring. HCQ: eye screening.",
+   "related": [
+    "Corticosteroids (systemic)"
+   ],
+   "drugs": [
+    "Methotrexate",
+    "Hydroxychloroquine"
+   ]
+  },
+  {
+   "name": "Penicillins",
+   "system": "Anti-infectives",
+   "x": 415,
+   "y": 1180,
+   "mechanism": "Block bacterial cell-wall synthesis via penicillin-binding proteins.",
+   "points": "Allergy cross-check; amoxicillin rash vs true allergy; C. difficile risk.",
+   "related": [
+    "Cephalosporins"
+   ],
+   "drugs": [
+    "Amoxicillin",
+    "Penicillin V",
+    "Cloxacillin",
+    "Amoxicillin/clavulanate"
+   ]
+  },
+  {
+   "name": "Cephalosporins",
+   "system": "Anti-infectives",
+   "x": 650,
+   "y": 1180,
+   "mechanism": "Beta-lactams blocking bacterial cell-wall synthesis, broader than penicillins.",
+   "points": "Allergy history matters; generation changes spectrum (1st gen skin, 3rd gen broader).",
+   "related": [
+    "Penicillins"
+   ],
+   "drugs": [
+    "Cephalexin",
+    "Cefuroxime",
+    "Cefixime",
+    "Ceftriaxone"
+   ]
+  },
+  {
+   "name": "Macrolides",
+   "system": "Anti-infectives",
+   "x": 885,
+   "y": 1180,
+   "mechanism": "Block bacterial protein synthesis at the 50S ribosome.",
+   "points": "QT prolongation; clarithromycin/erythromycin CYP3A4 interactions; GI upset.",
+   "related": [],
+   "drugs": [
+    "Azithromycin",
+    "Clarithromycin",
+    "Erythromycin"
+   ]
+  },
+  {
+   "name": "Fluoroquinolones",
+   "system": "Anti-infectives",
+   "x": 415,
+   "y": 1330,
+   "mechanism": "Block bacterial DNA gyrase/topoisomerase IV.",
+   "points": "Tendon rupture, QT, CNS effects, dysglycemia; reserve when alternatives exist.",
+   "related": [],
+   "drugs": [
+    "Ciprofloxacin",
+    "Levofloxacin",
+    "Moxifloxacin"
+   ]
+  },
+  {
+   "name": "Tetracyclines",
+   "system": "Anti-infectives",
+   "x": 650,
+   "y": 1330,
+   "mechanism": "Block bacterial protein synthesis at the 30S ribosome.",
+   "points": "Photosensitivity, esophagitis; avoid in pregnancy/young children; separate from Ca/Fe/antacids.",
+   "related": [],
+   "drugs": [
+    "Doxycycline",
+    "Minocycline"
+   ]
+  },
+  {
+   "name": "Other antibacterials",
+   "system": "Anti-infectives",
+   "x": 885,
+   "y": 1330,
+   "mechanism": "TMP-SMX blocks folate; nitrofurantoin concentrates in urine; metronidazole damages DNA (anaerobes).",
+   "points": "TMP-SMX: K+, creatinine, sulfa allergy. Nitrofurantoin: lung/liver/neuropathy, poor in severe renal impairment.",
+   "related": [],
+   "drugs": [
+    "Trimethoprim/sulfamethoxazole",
+    "Nitrofurantoin",
+    "Metronidazole",
+    "Vancomycin",
+    "Gentamicin"
+   ]
+  },
+  {
+   "name": "Antifungals",
+   "system": "Anti-infectives",
+   "x": 415,
+   "y": 1480,
+   "mechanism": "Azoles block ergosterol synthesis; terbinafine blocks squalene epoxidase.",
+   "points": "Azoles: QT and CYP interactions. Terbinafine: liver/taste effects.",
+   "related": [],
+   "drugs": [
+    "Fluconazole",
+    "Ketoconazole",
+    "Clotrimazole",
+    "Terbinafine"
+   ]
+  },
+  {
+   "name": "Antivirals",
+   "system": "Anti-infectives",
+   "x": 650,
+   "y": 1480,
+   "mechanism": "Valacyclovir blocks herpes DNA replication; oseltamivir blocks influenza neuraminidase.",
+   "points": "Start early for best effect; renal adjustment for valacyclovir.",
+   "related": [],
+   "drugs": [
+    "Valacyclovir",
+    "Oseltamivir"
+   ]
+  },
+  {
+   "name": "Bisphosphonates",
+   "system": "Bone, allergy, eye & urinary",
+   "x": 1215,
+   "y": 1180,
+   "mechanism": "Inhibit osteoclast bone resorption.",
+   "points": "Take upright with plain water, stay upright; esophagitis, rare ONJ/atypical fracture.",
+   "related": [
+    "RANKL inhibitor"
+   ],
+   "drugs": [
+    "Alendronate",
+    "Risedronate",
+    "Zoledronic acid"
+   ]
+  },
+  {
+   "name": "RANKL inhibitor",
+   "system": "Bone, allergy, eye & urinary",
+   "x": 1450,
+   "y": 1180,
+   "mechanism": "Denosumab blocks RANKL, reducing osteoclast formation.",
+   "points": "Do not delay doses: rebound vertebral fractures; calcium/vitamin D, dental check.",
+   "related": [
+    "Bisphosphonates"
+   ],
+   "drugs": [
+    "Denosumab"
+   ]
+  },
+  {
+   "name": "Antihistamines",
+   "system": "Bone, allergy, eye & urinary",
+   "x": 1685,
+   "y": 1180,
+   "mechanism": "Block H1 histamine receptors.",
+   "points": "2nd generation less sedating; diphenhydramine anticholinergic, avoid in older adults.",
+   "related": [],
+   "drugs": [
+    "Cetirizine",
+    "Loratadine",
+    "Fexofenadine",
+    "Diphenhydramine"
+   ]
+  },
+  {
+   "name": "Glaucoma eye drops",
+   "system": "Bone, allergy, eye & urinary",
+   "x": 1215,
+   "y": 1330,
+   "mechanism": "Latanoprost increases uveoscleral outflow; timolol reduces aqueous production.",
+   "points": "Latanoprost: iris/lash changes. Timolol can cause bronchospasm/bradycardia systemically.",
+   "related": [
+    "Beta blockers"
+   ],
+   "drugs": [
+    "Latanoprost",
+    "Timolol eye drops"
+   ]
+  },
+  {
+   "name": "5-alpha-reductase inhibitors",
+   "system": "Bone, allergy, eye & urinary",
+   "x": 1450,
+   "y": 1330,
+   "mechanism": "Block conversion of testosterone to DHT, shrinking prostate over months.",
+   "points": "Slow onset; sexual effects; PSA interpretation changes; avoid handling in pregnancy (dutasteride).",
+   "related": [
+    "Alpha blockers"
+   ],
+   "drugs": [
+    "Finasteride",
+    "Dutasteride"
+   ]
+  },
+  {
+   "name": "Overactive bladder drugs",
+   "system": "Bone, allergy, eye & urinary",
+   "x": 1685,
+   "y": 1330,
+   "mechanism": "Oxybutynin/solifenacin block muscarinic receptors; mirabegron activates beta3.",
+   "points": "Anticholinergics: dry mouth/constipation/confusion. Mirabegron: BP increase.",
+   "related": [
+    "Long-acting muscarinic antagonists"
+   ],
+   "drugs": [
+    "Oxybutynin",
+    "Solifenacin",
+    "Mirabegron"
+   ]
+  },
+  {
+   "name": "Supplements",
+   "system": "Bone, allergy, eye & urinary",
+   "x": 1215,
+   "y": 1480,
+   "mechanism": "Replace iron, folate, B12 or vitamin D when deficient.",
+   "points": "Iron: constipation, black stools, separate from levothyroxine/antibiotics.",
+   "related": [],
+   "drugs": [
+    "Ferrous sulfate",
+    "Folic acid",
+    "Vitamin B12",
+    "Vitamin D"
+   ]
   }
+ ],
+ "drugs": [
+  {
+   "name": "Ramipril",
+   "class": "ACE inhibitors",
+   "system": "Cardiovascular & blood",
+   "x": 195,
+   "y": -36,
+   "neighbours": [
+    "Lisinopril",
+    "Perindopril",
+    "Enalapril",
+    "Captopril"
+   ]
+  },
+  {
+   "name": "Lisinopril",
+   "class": "ACE inhibitors",
+   "system": "Cardiovascular & blood",
+   "x": 257,
+   "y": -1,
+   "neighbours": [
+    "Ramipril",
+    "Perindopril",
+    "Enalapril",
+    "Captopril"
+   ]
+  },
+  {
+   "name": "Perindopril",
+   "class": "ACE inhibitors",
+   "system": "Cardiovascular & blood",
+   "x": 233,
+   "y": 56,
+   "neighbours": [
+    "Ramipril",
+    "Lisinopril",
+    "Enalapril",
+    "Captopril"
+   ]
+  },
+  {
+   "name": "Enalapril",
+   "class": "ACE inhibitors",
+   "system": "Cardiovascular & blood",
+   "x": 157,
+   "y": 56,
+   "neighbours": [
+    "Ramipril",
+    "Lisinopril",
+    "Perindopril",
+    "Captopril"
+   ]
+  },
+  {
+   "name": "Captopril",
+   "class": "ACE inhibitors",
+   "system": "Cardiovascular & blood",
+   "x": 133,
+   "y": -1,
+   "neighbours": [
+    "Ramipril",
+    "Lisinopril",
+    "Perindopril",
+    "Enalapril"
+   ]
+  },
+  {
+   "name": "Valsartan",
+   "class": "ARBs",
+   "system": "Cardiovascular & blood",
+   "x": 430,
+   "y": -36,
+   "neighbours": [
+    "Losartan",
+    "Candesartan",
+    "Irbesartan",
+    "Telmisartan"
+   ]
+  },
+  {
+   "name": "Losartan",
+   "class": "ARBs",
+   "system": "Cardiovascular & blood",
+   "x": 492,
+   "y": -1,
+   "neighbours": [
+    "Valsartan",
+    "Candesartan",
+    "Irbesartan",
+    "Telmisartan"
+   ]
+  },
+  {
+   "name": "Candesartan",
+   "class": "ARBs",
+   "system": "Cardiovascular & blood",
+   "x": 468,
+   "y": 56,
+   "neighbours": [
+    "Valsartan",
+    "Losartan",
+    "Irbesartan",
+    "Telmisartan"
+   ]
+  },
+  {
+   "name": "Irbesartan",
+   "class": "ARBs",
+   "system": "Cardiovascular & blood",
+   "x": 392,
+   "y": 56,
+   "neighbours": [
+    "Valsartan",
+    "Losartan",
+    "Candesartan",
+    "Telmisartan"
+   ]
+  },
+  {
+   "name": "Telmisartan",
+   "class": "ARBs",
+   "system": "Cardiovascular & blood",
+   "x": 368,
+   "y": -1,
+   "neighbours": [
+    "Valsartan",
+    "Losartan",
+    "Candesartan",
+    "Irbesartan"
+   ]
+  },
+  {
+   "name": "Sacubitril/valsartan",
+   "class": "ARNI",
+   "system": "Cardiovascular & blood",
+   "x": 665,
+   "y": 15,
+   "neighbours": []
+  },
+  {
+   "name": "Hydrochlorothiazide",
+   "class": "Thiazide-like diuretics",
+   "system": "Cardiovascular & blood",
+   "x": 195,
+   "y": 125,
+   "neighbours": [
+    "Chlorthalidone",
+    "Indapamide"
+   ]
+  },
+  {
+   "name": "Chlorthalidone",
+   "class": "Thiazide-like diuretics",
+   "system": "Cardiovascular & blood",
+   "x": 239,
+   "y": 185,
+   "neighbours": [
+    "Hydrochlorothiazide",
+    "Indapamide"
+   ]
+  },
+  {
+   "name": "Indapamide",
+   "class": "Thiazide-like diuretics",
+   "system": "Cardiovascular & blood",
+   "x": 151,
+   "y": 185,
+   "neighbours": [
+    "Hydrochlorothiazide",
+    "Chlorthalidone"
+   ]
+  },
+  {
+   "name": "Furosemide",
+   "class": "Loop diuretics",
+   "system": "Cardiovascular & blood",
+   "x": 430,
+   "y": 125,
+   "neighbours": [
+    "Bumetanide",
+    "Ethacrynic acid"
+   ]
+  },
+  {
+   "name": "Bumetanide",
+   "class": "Loop diuretics",
+   "system": "Cardiovascular & blood",
+   "x": 474,
+   "y": 185,
+   "neighbours": [
+    "Furosemide",
+    "Ethacrynic acid"
+   ]
+  },
+  {
+   "name": "Ethacrynic acid",
+   "class": "Loop diuretics",
+   "system": "Cardiovascular & blood",
+   "x": 386,
+   "y": 185,
+   "neighbours": [
+    "Furosemide",
+    "Bumetanide"
+   ]
+  },
+  {
+   "name": "Spironolactone",
+   "class": "Potassium-sparing diuretics",
+   "system": "Cardiovascular & blood",
+   "x": 665,
+   "y": 125,
+   "neighbours": [
+    "Eplerenone",
+    "Amiloride"
+   ]
+  },
+  {
+   "name": "Eplerenone",
+   "class": "Potassium-sparing diuretics",
+   "system": "Cardiovascular & blood",
+   "x": 709,
+   "y": 185,
+   "neighbours": [
+    "Spironolactone",
+    "Amiloride"
+   ]
+  },
+  {
+   "name": "Amiloride",
+   "class": "Potassium-sparing diuretics",
+   "system": "Cardiovascular & blood",
+   "x": 621,
+   "y": 185,
+   "neighbours": [
+    "Spironolactone",
+    "Eplerenone"
+   ]
+  },
+  {
+   "name": "Amlodipine",
+   "class": "Dihydropyridine CCBs",
+   "system": "Cardiovascular & blood",
+   "x": 195,
+   "y": 275,
+   "neighbours": [
+    "Nifedipine",
+    "Felodipine"
+   ]
+  },
+  {
+   "name": "Nifedipine",
+   "class": "Dihydropyridine CCBs",
+   "system": "Cardiovascular & blood",
+   "x": 239,
+   "y": 335,
+   "neighbours": [
+    "Amlodipine",
+    "Felodipine"
+   ]
+  },
+  {
+   "name": "Felodipine",
+   "class": "Dihydropyridine CCBs",
+   "system": "Cardiovascular & blood",
+   "x": 151,
+   "y": 335,
+   "neighbours": [
+    "Amlodipine",
+    "Nifedipine"
+   ]
+  },
+  {
+   "name": "Verapamil",
+   "class": "Non-dihydropyridine CCBs",
+   "system": "Cardiovascular & blood",
+   "x": 430,
+   "y": 281,
+   "neighbours": [
+    "Diltiazem"
+   ]
+  },
+  {
+   "name": "Diltiazem",
+   "class": "Non-dihydropyridine CCBs",
+   "system": "Cardiovascular & blood",
+   "x": 430,
+   "y": 349,
+   "neighbours": [
+    "Verapamil"
+   ]
+  },
+  {
+   "name": "Metoprolol",
+   "class": "Beta blockers",
+   "system": "Cardiovascular & blood",
+   "x": 665,
+   "y": 259,
+   "neighbours": [
+    "Bisoprolol",
+    "Atenolol",
+    "Carvedilol",
+    "Nebivolol",
+    "Propranolol"
+   ]
+  },
+  {
+   "name": "Bisoprolol",
+   "class": "Beta blockers",
+   "system": "Cardiovascular & blood",
+   "x": 727,
+   "y": 287,
+   "neighbours": [
+    "Metoprolol",
+    "Atenolol",
+    "Carvedilol",
+    "Nebivolol",
+    "Propranolol"
+   ]
+  },
+  {
+   "name": "Atenolol",
+   "class": "Beta blockers",
+   "system": "Cardiovascular & blood",
+   "x": 727,
+   "y": 343,
+   "neighbours": [
+    "Metoprolol",
+    "Bisoprolol",
+    "Carvedilol",
+    "Nebivolol",
+    "Propranolol"
+   ]
+  },
+  {
+   "name": "Carvedilol",
+   "class": "Beta blockers",
+   "system": "Cardiovascular & blood",
+   "x": 665,
+   "y": 371,
+   "neighbours": [
+    "Metoprolol",
+    "Bisoprolol",
+    "Atenolol",
+    "Nebivolol",
+    "Propranolol"
+   ]
+  },
+  {
+   "name": "Nebivolol",
+   "class": "Beta blockers",
+   "system": "Cardiovascular & blood",
+   "x": 603,
+   "y": 343,
+   "neighbours": [
+    "Metoprolol",
+    "Bisoprolol",
+    "Atenolol",
+    "Carvedilol",
+    "Propranolol"
+   ]
+  },
+  {
+   "name": "Propranolol",
+   "class": "Beta blockers",
+   "system": "Cardiovascular & blood",
+   "x": 603,
+   "y": 287,
+   "neighbours": [
+    "Metoprolol",
+    "Bisoprolol",
+    "Atenolol",
+    "Carvedilol",
+    "Nebivolol"
+   ]
+  },
+  {
+   "name": "Doxazosin",
+   "class": "Alpha blockers",
+   "system": "Cardiovascular & blood",
+   "x": 195,
+   "y": 425,
+   "neighbours": [
+    "Prazosin",
+    "Terazosin"
+   ]
+  },
+  {
+   "name": "Prazosin",
+   "class": "Alpha blockers",
+   "system": "Cardiovascular & blood",
+   "x": 239,
+   "y": 485,
+   "neighbours": [
+    "Doxazosin",
+    "Terazosin"
+   ]
+  },
+  {
+   "name": "Terazosin",
+   "class": "Alpha blockers",
+   "system": "Cardiovascular & blood",
+   "x": 151,
+   "y": 485,
+   "neighbours": [
+    "Doxazosin",
+    "Prazosin"
+   ]
+  },
+  {
+   "name": "Atorvastatin",
+   "class": "Statins",
+   "system": "Cardiovascular & blood",
+   "x": 430,
+   "y": 420,
+   "neighbours": [
+    "Rosuvastatin",
+    "Simvastatin",
+    "Pravastatin"
+   ]
+  },
+  {
+   "name": "Rosuvastatin",
+   "class": "Statins",
+   "system": "Cardiovascular & blood",
+   "x": 488,
+   "y": 465,
+   "neighbours": [
+    "Atorvastatin",
+    "Simvastatin",
+    "Pravastatin"
+   ]
+  },
+  {
+   "name": "Simvastatin",
+   "class": "Statins",
+   "system": "Cardiovascular & blood",
+   "x": 430,
+   "y": 510,
+   "neighbours": [
+    "Atorvastatin",
+    "Rosuvastatin",
+    "Pravastatin"
+   ]
+  },
+  {
+   "name": "Pravastatin",
+   "class": "Statins",
+   "system": "Cardiovascular & blood",
+   "x": 372,
+   "y": 465,
+   "neighbours": [
+    "Atorvastatin",
+    "Rosuvastatin",
+    "Simvastatin"
+   ]
+  },
+  {
+   "name": "Ezetimibe",
+   "class": "Cholesterol absorption inhibitor",
+   "system": "Cardiovascular & blood",
+   "x": 665,
+   "y": 465,
+   "neighbours": []
+  },
+  {
+   "name": "Fenofibrate",
+   "class": "Fibrates",
+   "system": "Cardiovascular & blood",
+   "x": 195,
+   "y": 581,
+   "neighbours": [
+    "Gemfibrozil"
+   ]
+  },
+  {
+   "name": "Gemfibrozil",
+   "class": "Fibrates",
+   "system": "Cardiovascular & blood",
+   "x": 195,
+   "y": 649,
+   "neighbours": [
+    "Fenofibrate"
+   ]
+  },
+  {
+   "name": "Acetylsalicylic acid",
+   "class": "Antiplatelets",
+   "system": "Cardiovascular & blood",
+   "x": 430,
+   "y": 570,
+   "neighbours": [
+    "Clopidogrel",
+    "Ticagrelor",
+    "Prasugrel"
+   ]
+  },
+  {
+   "name": "Clopidogrel",
+   "class": "Antiplatelets",
+   "system": "Cardiovascular & blood",
+   "x": 488,
+   "y": 615,
+   "neighbours": [
+    "Acetylsalicylic acid",
+    "Ticagrelor",
+    "Prasugrel"
+   ]
+  },
+  {
+   "name": "Ticagrelor",
+   "class": "Antiplatelets",
+   "system": "Cardiovascular & blood",
+   "x": 430,
+   "y": 660,
+   "neighbours": [
+    "Acetylsalicylic acid",
+    "Clopidogrel",
+    "Prasugrel"
+   ]
+  },
+  {
+   "name": "Prasugrel",
+   "class": "Antiplatelets",
+   "system": "Cardiovascular & blood",
+   "x": 372,
+   "y": 615,
+   "neighbours": [
+    "Acetylsalicylic acid",
+    "Clopidogrel",
+    "Ticagrelor"
+   ]
+  },
+  {
+   "name": "Apixaban",
+   "class": "Anticoagulants (DOACs)",
+   "system": "Cardiovascular & blood",
+   "x": 665,
+   "y": 570,
+   "neighbours": [
+    "Rivaroxaban",
+    "Edoxaban",
+    "Dabigatran"
+   ]
+  },
+  {
+   "name": "Rivaroxaban",
+   "class": "Anticoagulants (DOACs)",
+   "system": "Cardiovascular & blood",
+   "x": 723,
+   "y": 615,
+   "neighbours": [
+    "Apixaban",
+    "Edoxaban",
+    "Dabigatran"
+   ]
+  },
+  {
+   "name": "Edoxaban",
+   "class": "Anticoagulants (DOACs)",
+   "system": "Cardiovascular & blood",
+   "x": 665,
+   "y": 660,
+   "neighbours": [
+    "Apixaban",
+    "Rivaroxaban",
+    "Dabigatran"
+   ]
+  },
+  {
+   "name": "Dabigatran",
+   "class": "Anticoagulants (DOACs)",
+   "system": "Cardiovascular & blood",
+   "x": 607,
+   "y": 615,
+   "neighbours": [
+    "Apixaban",
+    "Rivaroxaban",
+    "Edoxaban"
+   ]
+  },
+  {
+   "name": "Warfarin",
+   "class": "Anticoagulants (other)",
+   "system": "Cardiovascular & blood",
+   "x": 195,
+   "y": 720,
+   "neighbours": [
+    "Heparin",
+    "Enoxaparin",
+    "Dalteparin"
+   ]
+  },
+  {
+   "name": "Heparin",
+   "class": "Anticoagulants (other)",
+   "system": "Cardiovascular & blood",
+   "x": 253,
+   "y": 765,
+   "neighbours": [
+    "Warfarin",
+    "Enoxaparin",
+    "Dalteparin"
+   ]
+  },
+  {
+   "name": "Enoxaparin",
+   "class": "Anticoagulants (other)",
+   "system": "Cardiovascular & blood",
+   "x": 195,
+   "y": 810,
+   "neighbours": [
+    "Warfarin",
+    "Heparin",
+    "Dalteparin"
+   ]
+  },
+  {
+   "name": "Dalteparin",
+   "class": "Anticoagulants (other)",
+   "system": "Cardiovascular & blood",
+   "x": 137,
+   "y": 765,
+   "neighbours": [
+    "Warfarin",
+    "Heparin",
+    "Enoxaparin"
+   ]
+  },
+  {
+   "name": "Nitroglycerin",
+   "class": "Nitrates",
+   "system": "Cardiovascular & blood",
+   "x": 430,
+   "y": 731,
+   "neighbours": [
+    "Isosorbide mononitrate"
+   ]
+  },
+  {
+   "name": "Isosorbide mononitrate",
+   "class": "Nitrates",
+   "system": "Cardiovascular & blood",
+   "x": 430,
+   "y": 799,
+   "neighbours": [
+    "Nitroglycerin"
+   ]
+  },
+  {
+   "name": "Amiodarone",
+   "class": "Antiarrhythmics",
+   "system": "Cardiovascular & blood",
+   "x": 665,
+   "y": 714,
+   "neighbours": [
+    "Flecainide",
+    "Propafenone",
+    "Sotalol",
+    "Digoxin"
+   ]
+  },
+  {
+   "name": "Flecainide",
+   "class": "Antiarrhythmics",
+   "system": "Cardiovascular & blood",
+   "x": 727,
+   "y": 749,
+   "neighbours": [
+    "Amiodarone",
+    "Propafenone",
+    "Sotalol",
+    "Digoxin"
+   ]
+  },
+  {
+   "name": "Propafenone",
+   "class": "Antiarrhythmics",
+   "system": "Cardiovascular & blood",
+   "x": 703,
+   "y": 806,
+   "neighbours": [
+    "Amiodarone",
+    "Flecainide",
+    "Sotalol",
+    "Digoxin"
+   ]
+  },
+  {
+   "name": "Sotalol",
+   "class": "Antiarrhythmics",
+   "system": "Cardiovascular & blood",
+   "x": 627,
+   "y": 806,
+   "neighbours": [
+    "Amiodarone",
+    "Flecainide",
+    "Propafenone",
+    "Digoxin"
+   ]
+  },
+  {
+   "name": "Digoxin",
+   "class": "Antiarrhythmics",
+   "system": "Cardiovascular & blood",
+   "x": 603,
+   "y": 749,
+   "neighbours": [
+    "Amiodarone",
+    "Flecainide",
+    "Propafenone",
+    "Sotalol"
+   ]
+  },
+  {
+   "name": "Metformin",
+   "class": "Metformin",
+   "system": "Diabetes & endocrine",
+   "x": 845,
+   "y": 95,
+   "neighbours": []
+  },
+  {
+   "name": "Gliclazide",
+   "class": "Sulfonylureas",
+   "system": "Diabetes & endocrine",
+   "x": 1080,
+   "y": 55,
+   "neighbours": [
+    "Glimepiride",
+    "Glyburide"
+   ]
+  },
+  {
+   "name": "Glimepiride",
+   "class": "Sulfonylureas",
+   "system": "Diabetes & endocrine",
+   "x": 1124,
+   "y": 115,
+   "neighbours": [
+    "Gliclazide",
+    "Glyburide"
+   ]
+  },
+  {
+   "name": "Glyburide",
+   "class": "Sulfonylureas",
+   "system": "Diabetes & endocrine",
+   "x": 1036,
+   "y": 115,
+   "neighbours": [
+    "Gliclazide",
+    "Glimepiride"
+   ]
+  },
+  {
+   "name": "Repaglinide",
+   "class": "Meglitinides",
+   "system": "Diabetes & endocrine",
+   "x": 1315,
+   "y": 95,
+   "neighbours": []
+  },
+  {
+   "name": "Sitagliptin",
+   "class": "DPP-4 inhibitors",
+   "system": "Diabetes & endocrine",
+   "x": 845,
+   "y": 205,
+   "neighbours": [
+    "Linagliptin",
+    "Saxagliptin"
+   ]
+  },
+  {
+   "name": "Linagliptin",
+   "class": "DPP-4 inhibitors",
+   "system": "Diabetes & endocrine",
+   "x": 889,
+   "y": 265,
+   "neighbours": [
+    "Sitagliptin",
+    "Saxagliptin"
+   ]
+  },
+  {
+   "name": "Saxagliptin",
+   "class": "DPP-4 inhibitors",
+   "system": "Diabetes & endocrine",
+   "x": 801,
+   "y": 265,
+   "neighbours": [
+    "Sitagliptin",
+    "Linagliptin"
+   ]
+  },
+  {
+   "name": "Semaglutide",
+   "class": "GLP-1 receptor agonists",
+   "system": "Diabetes & endocrine",
+   "x": 1080,
+   "y": 205,
+   "neighbours": [
+    "Dulaglutide",
+    "Liraglutide"
+   ]
+  },
+  {
+   "name": "Dulaglutide",
+   "class": "GLP-1 receptor agonists",
+   "system": "Diabetes & endocrine",
+   "x": 1124,
+   "y": 265,
+   "neighbours": [
+    "Semaglutide",
+    "Liraglutide"
+   ]
+  },
+  {
+   "name": "Liraglutide",
+   "class": "GLP-1 receptor agonists",
+   "system": "Diabetes & endocrine",
+   "x": 1036,
+   "y": 265,
+   "neighbours": [
+    "Semaglutide",
+    "Dulaglutide"
+   ]
+  },
+  {
+   "name": "Empagliflozin",
+   "class": "SGLT2 inhibitors",
+   "system": "Diabetes & endocrine",
+   "x": 1315,
+   "y": 205,
+   "neighbours": [
+    "Dapagliflozin",
+    "Canagliflozin"
+   ]
+  },
+  {
+   "name": "Dapagliflozin",
+   "class": "SGLT2 inhibitors",
+   "system": "Diabetes & endocrine",
+   "x": 1359,
+   "y": 265,
+   "neighbours": [
+    "Empagliflozin",
+    "Canagliflozin"
+   ]
+  },
+  {
+   "name": "Canagliflozin",
+   "class": "SGLT2 inhibitors",
+   "system": "Diabetes & endocrine",
+   "x": 1271,
+   "y": 265,
+   "neighbours": [
+    "Empagliflozin",
+    "Dapagliflozin"
+   ]
+  },
+  {
+   "name": "Insulin glargine",
+   "class": "Insulins",
+   "system": "Diabetes & endocrine",
+   "x": 845,
+   "y": 339,
+   "neighbours": [
+    "Insulin detemir",
+    "Insulin aspart",
+    "Insulin lispro",
+    "Insulin regular",
+    "Insulin NPH"
+   ]
+  },
+  {
+   "name": "Insulin detemir",
+   "class": "Insulins",
+   "system": "Diabetes & endocrine",
+   "x": 907,
+   "y": 367,
+   "neighbours": [
+    "Insulin glargine",
+    "Insulin aspart",
+    "Insulin lispro",
+    "Insulin regular",
+    "Insulin NPH"
+   ]
+  },
+  {
+   "name": "Insulin aspart",
+   "class": "Insulins",
+   "system": "Diabetes & endocrine",
+   "x": 907,
+   "y": 423,
+   "neighbours": [
+    "Insulin glargine",
+    "Insulin detemir",
+    "Insulin lispro",
+    "Insulin regular",
+    "Insulin NPH"
+   ]
+  },
+  {
+   "name": "Insulin lispro",
+   "class": "Insulins",
+   "system": "Diabetes & endocrine",
+   "x": 845,
+   "y": 451,
+   "neighbours": [
+    "Insulin glargine",
+    "Insulin detemir",
+    "Insulin aspart",
+    "Insulin regular",
+    "Insulin NPH"
+   ]
+  },
+  {
+   "name": "Insulin regular",
+   "class": "Insulins",
+   "system": "Diabetes & endocrine",
+   "x": 783,
+   "y": 423,
+   "neighbours": [
+    "Insulin glargine",
+    "Insulin detemir",
+    "Insulin aspart",
+    "Insulin lispro",
+    "Insulin NPH"
+   ]
+  },
+  {
+   "name": "Insulin NPH",
+   "class": "Insulins",
+   "system": "Diabetes & endocrine",
+   "x": 783,
+   "y": 367,
+   "neighbours": [
+    "Insulin glargine",
+    "Insulin detemir",
+    "Insulin aspart",
+    "Insulin lispro",
+    "Insulin regular"
+   ]
+  },
+  {
+   "name": "Pioglitazone",
+   "class": "Thiazolidinediones",
+   "system": "Diabetes & endocrine",
+   "x": 1080,
+   "y": 395,
+   "neighbours": []
+  },
+  {
+   "name": "Acarbose",
+   "class": "Alpha-glucosidase inhibitor",
+   "system": "Diabetes & endocrine",
+   "x": 1315,
+   "y": 395,
+   "neighbours": []
+  },
+  {
+   "name": "Levothyroxine",
+   "class": "Thyroid drugs",
+   "system": "Diabetes & endocrine",
+   "x": 845,
+   "y": 505,
+   "neighbours": [
+    "Methimazole",
+    "Propylthiouracil"
+   ]
+  },
+  {
+   "name": "Methimazole",
+   "class": "Thyroid drugs",
+   "system": "Diabetes & endocrine",
+   "x": 889,
+   "y": 565,
+   "neighbours": [
+    "Levothyroxine",
+    "Propylthiouracil"
+   ]
+  },
+  {
+   "name": "Propylthiouracil",
+   "class": "Thyroid drugs",
+   "system": "Diabetes & endocrine",
+   "x": 801,
+   "y": 565,
+   "neighbours": [
+    "Levothyroxine",
+    "Methimazole"
+   ]
+  },
+  {
+   "name": "Prednisone",
+   "class": "Corticosteroids (systemic)",
+   "system": "Diabetes & endocrine",
+   "x": 1080,
+   "y": 500,
+   "neighbours": [
+    "Dexamethasone",
+    "Hydrocortisone",
+    "Methylprednisolone"
+   ]
+  },
+  {
+   "name": "Dexamethasone",
+   "class": "Corticosteroids (systemic)",
+   "system": "Diabetes & endocrine",
+   "x": 1138,
+   "y": 545,
+   "neighbours": [
+    "Prednisone",
+    "Hydrocortisone",
+    "Methylprednisolone"
+   ]
+  },
+  {
+   "name": "Hydrocortisone",
+   "class": "Corticosteroids (systemic)",
+   "system": "Diabetes & endocrine",
+   "x": 1080,
+   "y": 590,
+   "neighbours": [
+    "Prednisone",
+    "Dexamethasone",
+    "Methylprednisolone"
+   ]
+  },
+  {
+   "name": "Methylprednisolone",
+   "class": "Corticosteroids (systemic)",
+   "system": "Diabetes & endocrine",
+   "x": 1022,
+   "y": 545,
+   "neighbours": [
+    "Prednisone",
+    "Dexamethasone",
+    "Hydrocortisone"
+   ]
+  },
+  {
+   "name": "Omeprazole",
+   "class": "Proton pump inhibitors",
+   "system": "Gastrointestinal",
+   "x": 1512,
+   "y": 189,
+   "neighbours": [
+    "Pantoprazole",
+    "Esomeprazole",
+    "Lansoprazole",
+    "Rabeprazole"
+   ]
+  },
+  {
+   "name": "Pantoprazole",
+   "class": "Proton pump inhibitors",
+   "system": "Gastrointestinal",
+   "x": 1574,
+   "y": 224,
+   "neighbours": [
+    "Omeprazole",
+    "Esomeprazole",
+    "Lansoprazole",
+    "Rabeprazole"
+   ]
+  },
+  {
+   "name": "Esomeprazole",
+   "class": "Proton pump inhibitors",
+   "system": "Gastrointestinal",
+   "x": 1550,
+   "y": 281,
+   "neighbours": [
+    "Omeprazole",
+    "Pantoprazole",
+    "Lansoprazole",
+    "Rabeprazole"
+   ]
+  },
+  {
+   "name": "Lansoprazole",
+   "class": "Proton pump inhibitors",
+   "system": "Gastrointestinal",
+   "x": 1474,
+   "y": 281,
+   "neighbours": [
+    "Omeprazole",
+    "Pantoprazole",
+    "Esomeprazole",
+    "Rabeprazole"
+   ]
+  },
+  {
+   "name": "Rabeprazole",
+   "class": "Proton pump inhibitors",
+   "system": "Gastrointestinal",
+   "x": 1450,
+   "y": 224,
+   "neighbours": [
+    "Omeprazole",
+    "Pantoprazole",
+    "Esomeprazole",
+    "Lansoprazole"
+   ]
+  },
+  {
+   "name": "Famotidine",
+   "class": "H2 receptor blockers",
+   "system": "Gastrointestinal",
+   "x": 1748,
+   "y": 200,
+   "neighbours": [
+    "Cimetidine",
+    "Ranitidine (withdrawn in Canada)"
+   ]
+  },
+  {
+   "name": "Cimetidine",
+   "class": "H2 receptor blockers",
+   "system": "Gastrointestinal",
+   "x": 1792,
+   "y": 260,
+   "neighbours": [
+    "Famotidine",
+    "Ranitidine (withdrawn in Canada)"
+   ]
+  },
+  {
+   "name": "Ranitidine (withdrawn in Canada)",
+   "class": "H2 receptor blockers",
+   "system": "Gastrointestinal",
+   "x": 1704,
+   "y": 260,
+   "neighbours": [
+    "Famotidine",
+    "Cimetidine"
+   ]
+  },
+  {
+   "name": "Metoclopramide",
+   "class": "Antiemetics / prokinetics",
+   "system": "Gastrointestinal",
+   "x": 1512,
+   "y": 350,
+   "neighbours": [
+    "Domperidone",
+    "Ondansetron"
+   ]
+  },
+  {
+   "name": "Domperidone",
+   "class": "Antiemetics / prokinetics",
+   "system": "Gastrointestinal",
+   "x": 1556,
+   "y": 410,
+   "neighbours": [
+    "Metoclopramide",
+    "Ondansetron"
+   ]
+  },
+  {
+   "name": "Ondansetron",
+   "class": "Antiemetics / prokinetics",
+   "system": "Gastrointestinal",
+   "x": 1468,
+   "y": 410,
+   "neighbours": [
+    "Metoclopramide",
+    "Domperidone"
+   ]
+  },
+  {
+   "name": "Loperamide",
+   "class": "Antidiarrheal",
+   "system": "Gastrointestinal",
+   "x": 1748,
+   "y": 390,
+   "neighbours": []
+  },
+  {
+   "name": "Polyethylene glycol 3350",
+   "class": "Laxatives",
+   "system": "Gastrointestinal",
+   "x": 1512,
+   "y": 495,
+   "neighbours": [
+    "Lactulose",
+    "Senna",
+    "Docusate"
+   ]
+  },
+  {
+   "name": "Lactulose",
+   "class": "Laxatives",
+   "system": "Gastrointestinal",
+   "x": 1570,
+   "y": 540,
+   "neighbours": [
+    "Polyethylene glycol 3350",
+    "Senna",
+    "Docusate"
+   ]
+  },
+  {
+   "name": "Senna",
+   "class": "Laxatives",
+   "system": "Gastrointestinal",
+   "x": 1512,
+   "y": 585,
+   "neighbours": [
+    "Polyethylene glycol 3350",
+    "Lactulose",
+    "Docusate"
+   ]
+  },
+  {
+   "name": "Docusate",
+   "class": "Laxatives",
+   "system": "Gastrointestinal",
+   "x": 1454,
+   "y": 540,
+   "neighbours": [
+    "Polyethylene glycol 3350",
+    "Lactulose",
+    "Senna"
+   ]
+  },
+  {
+   "name": "Mesalamine",
+   "class": "IBD 5-ASA",
+   "system": "Gastrointestinal",
+   "x": 1748,
+   "y": 540,
+   "neighbours": []
+  },
+  {
+   "name": "Salbutamol",
+   "class": "Short-acting beta2 agonists",
+   "system": "Respiratory",
+   "x": 312,
+   "y": 750,
+   "neighbours": []
+  },
+  {
+   "name": "Formoterol",
+   "class": "Long-acting beta2 agonists",
+   "system": "Respiratory",
+   "x": 548,
+   "y": 710,
+   "neighbours": [
+    "Salmeterol",
+    "Indacaterol"
+   ]
+  },
+  {
+   "name": "Salmeterol",
+   "class": "Long-acting beta2 agonists",
+   "system": "Respiratory",
+   "x": 592,
+   "y": 770,
+   "neighbours": [
+    "Formoterol",
+    "Indacaterol"
+   ]
+  },
+  {
+   "name": "Indacaterol",
+   "class": "Long-acting beta2 agonists",
+   "system": "Respiratory",
+   "x": 504,
+   "y": 770,
+   "neighbours": [
+    "Formoterol",
+    "Salmeterol"
+   ]
+  },
+  {
+   "name": "Budesonide",
+   "class": "Inhaled corticosteroids",
+   "system": "Respiratory",
+   "x": 312,
+   "y": 855,
+   "neighbours": [
+    "Fluticasone",
+    "Beclomethasone",
+    "Ciclesonide"
+   ]
+  },
+  {
+   "name": "Fluticasone",
+   "class": "Inhaled corticosteroids",
+   "system": "Respiratory",
+   "x": 370,
+   "y": 900,
+   "neighbours": [
+    "Budesonide",
+    "Beclomethasone",
+    "Ciclesonide"
+   ]
+  },
+  {
+   "name": "Beclomethasone",
+   "class": "Inhaled corticosteroids",
+   "system": "Respiratory",
+   "x": 312,
+   "y": 945,
+   "neighbours": [
+    "Budesonide",
+    "Fluticasone",
+    "Ciclesonide"
+   ]
+  },
+  {
+   "name": "Ciclesonide",
+   "class": "Inhaled corticosteroids",
+   "system": "Respiratory",
+   "x": 254,
+   "y": 900,
+   "neighbours": [
+    "Budesonide",
+    "Fluticasone",
+    "Beclomethasone"
+   ]
+  },
+  {
+   "name": "Tiotropium",
+   "class": "Long-acting muscarinic antagonists",
+   "system": "Respiratory",
+   "x": 548,
+   "y": 860,
+   "neighbours": [
+    "Glycopyrronium",
+    "Umeclidinium"
+   ]
+  },
+  {
+   "name": "Glycopyrronium",
+   "class": "Long-acting muscarinic antagonists",
+   "system": "Respiratory",
+   "x": 592,
+   "y": 920,
+   "neighbours": [
+    "Tiotropium",
+    "Umeclidinium"
+   ]
+  },
+  {
+   "name": "Umeclidinium",
+   "class": "Long-acting muscarinic antagonists",
+   "system": "Respiratory",
+   "x": 504,
+   "y": 920,
+   "neighbours": [
+    "Tiotropium",
+    "Glycopyrronium"
+   ]
+  },
+  {
+   "name": "Ipratropium",
+   "class": "Short-acting muscarinic antagonist",
+   "system": "Respiratory",
+   "x": 312,
+   "y": 1050,
+   "neighbours": []
+  },
+  {
+   "name": "Montelukast",
+   "class": "Leukotriene antagonist",
+   "system": "Respiratory",
+   "x": 548,
+   "y": 1050,
+   "neighbours": []
+  },
+  {
+   "name": "Sertraline",
+   "class": "SSRIs",
+   "system": "CNS & mental health",
+   "x": 845,
+   "y": 544,
+   "neighbours": [
+    "Escitalopram",
+    "Citalopram",
+    "Fluoxetine",
+    "Paroxetine",
+    "Fluvoxamine"
+   ]
+  },
+  {
+   "name": "Escitalopram",
+   "class": "SSRIs",
+   "system": "CNS & mental health",
+   "x": 907,
+   "y": 572,
+   "neighbours": [
+    "Sertraline",
+    "Citalopram",
+    "Fluoxetine",
+    "Paroxetine",
+    "Fluvoxamine"
+   ]
+  },
+  {
+   "name": "Citalopram",
+   "class": "SSRIs",
+   "system": "CNS & mental health",
+   "x": 907,
+   "y": 628,
+   "neighbours": [
+    "Sertraline",
+    "Escitalopram",
+    "Fluoxetine",
+    "Paroxetine",
+    "Fluvoxamine"
+   ]
+  },
+  {
+   "name": "Fluoxetine",
+   "class": "SSRIs",
+   "system": "CNS & mental health",
+   "x": 845,
+   "y": 656,
+   "neighbours": [
+    "Sertraline",
+    "Escitalopram",
+    "Citalopram",
+    "Paroxetine",
+    "Fluvoxamine"
+   ]
+  },
+  {
+   "name": "Paroxetine",
+   "class": "SSRIs",
+   "system": "CNS & mental health",
+   "x": 783,
+   "y": 628,
+   "neighbours": [
+    "Sertraline",
+    "Escitalopram",
+    "Citalopram",
+    "Fluoxetine",
+    "Fluvoxamine"
+   ]
+  },
+  {
+   "name": "Fluvoxamine",
+   "class": "SSRIs",
+   "system": "CNS & mental health",
+   "x": 783,
+   "y": 572,
+   "neighbours": [
+    "Sertraline",
+    "Escitalopram",
+    "Citalopram",
+    "Fluoxetine",
+    "Paroxetine"
+   ]
+  },
+  {
+   "name": "Venlafaxine",
+   "class": "SNRIs",
+   "system": "CNS & mental health",
+   "x": 1080,
+   "y": 560,
+   "neighbours": [
+    "Duloxetine",
+    "Desvenlafaxine"
+   ]
+  },
+  {
+   "name": "Duloxetine",
+   "class": "SNRIs",
+   "system": "CNS & mental health",
+   "x": 1124,
+   "y": 620,
+   "neighbours": [
+    "Venlafaxine",
+    "Desvenlafaxine"
+   ]
+  },
+  {
+   "name": "Desvenlafaxine",
+   "class": "SNRIs",
+   "system": "CNS & mental health",
+   "x": 1036,
+   "y": 620,
+   "neighbours": [
+    "Venlafaxine",
+    "Duloxetine"
+   ]
+  },
+  {
+   "name": "Amitriptyline",
+   "class": "Tricyclic antidepressants",
+   "system": "CNS & mental health",
+   "x": 1315,
+   "y": 566,
+   "neighbours": [
+    "Nortriptyline"
+   ]
+  },
+  {
+   "name": "Nortriptyline",
+   "class": "Tricyclic antidepressants",
+   "system": "CNS & mental health",
+   "x": 1315,
+   "y": 634,
+   "neighbours": [
+    "Amitriptyline"
+   ]
+  },
+  {
+   "name": "Bupropion",
+   "class": "Other antidepressants",
+   "system": "CNS & mental health",
+   "x": 845,
+   "y": 710,
+   "neighbours": [
+    "Mirtazapine",
+    "Trazodone"
+   ]
+  },
+  {
+   "name": "Mirtazapine",
+   "class": "Other antidepressants",
+   "system": "CNS & mental health",
+   "x": 889,
+   "y": 770,
+   "neighbours": [
+    "Bupropion",
+    "Trazodone"
+   ]
+  },
+  {
+   "name": "Trazodone",
+   "class": "Other antidepressants",
+   "system": "CNS & mental health",
+   "x": 801,
+   "y": 770,
+   "neighbours": [
+    "Bupropion",
+    "Mirtazapine"
+   ]
+  },
+  {
+   "name": "Lorazepam",
+   "class": "Benzodiazepines",
+   "system": "CNS & mental health",
+   "x": 1080,
+   "y": 699,
+   "neighbours": [
+    "Clonazepam",
+    "Diazepam",
+    "Alprazolam",
+    "Temazepam"
+   ]
+  },
+  {
+   "name": "Clonazepam",
+   "class": "Benzodiazepines",
+   "system": "CNS & mental health",
+   "x": 1142,
+   "y": 734,
+   "neighbours": [
+    "Lorazepam",
+    "Diazepam",
+    "Alprazolam",
+    "Temazepam"
+   ]
+  },
+  {
+   "name": "Diazepam",
+   "class": "Benzodiazepines",
+   "system": "CNS & mental health",
+   "x": 1118,
+   "y": 791,
+   "neighbours": [
+    "Lorazepam",
+    "Clonazepam",
+    "Alprazolam",
+    "Temazepam"
+   ]
+  },
+  {
+   "name": "Alprazolam",
+   "class": "Benzodiazepines",
+   "system": "CNS & mental health",
+   "x": 1042,
+   "y": 791,
+   "neighbours": [
+    "Lorazepam",
+    "Clonazepam",
+    "Diazepam",
+    "Temazepam"
+   ]
+  },
+  {
+   "name": "Temazepam",
+   "class": "Benzodiazepines",
+   "system": "CNS & mental health",
+   "x": 1018,
+   "y": 734,
+   "neighbours": [
+    "Lorazepam",
+    "Clonazepam",
+    "Diazepam",
+    "Alprazolam"
+   ]
+  },
+  {
+   "name": "Zopiclone",
+   "class": "Z-drugs",
+   "system": "CNS & mental health",
+   "x": 1315,
+   "y": 716,
+   "neighbours": [
+    "Zolpidem"
+   ]
+  },
+  {
+   "name": "Zolpidem",
+   "class": "Z-drugs",
+   "system": "CNS & mental health",
+   "x": 1315,
+   "y": 784,
+   "neighbours": [
+    "Zopiclone"
+   ]
+  },
+  {
+   "name": "Risperidone",
+   "class": "Atypical antipsychotics",
+   "system": "CNS & mental health",
+   "x": 845,
+   "y": 849,
+   "neighbours": [
+    "Olanzapine",
+    "Quetiapine",
+    "Aripiprazole",
+    "Clozapine"
+   ]
+  },
+  {
+   "name": "Olanzapine",
+   "class": "Atypical antipsychotics",
+   "system": "CNS & mental health",
+   "x": 907,
+   "y": 884,
+   "neighbours": [
+    "Risperidone",
+    "Quetiapine",
+    "Aripiprazole",
+    "Clozapine"
+   ]
+  },
+  {
+   "name": "Quetiapine",
+   "class": "Atypical antipsychotics",
+   "system": "CNS & mental health",
+   "x": 883,
+   "y": 941,
+   "neighbours": [
+    "Risperidone",
+    "Olanzapine",
+    "Aripiprazole",
+    "Clozapine"
+   ]
+  },
+  {
+   "name": "Aripiprazole",
+   "class": "Atypical antipsychotics",
+   "system": "CNS & mental health",
+   "x": 807,
+   "y": 941,
+   "neighbours": [
+    "Risperidone",
+    "Olanzapine",
+    "Quetiapine",
+    "Clozapine"
+   ]
+  },
+  {
+   "name": "Clozapine",
+   "class": "Atypical antipsychotics",
+   "system": "CNS & mental health",
+   "x": 783,
+   "y": 884,
+   "neighbours": [
+    "Risperidone",
+    "Olanzapine",
+    "Quetiapine",
+    "Aripiprazole"
+   ]
+  },
+  {
+   "name": "Haloperidol",
+   "class": "Typical antipsychotics",
+   "system": "CNS & mental health",
+   "x": 1080,
+   "y": 900,
+   "neighbours": []
+  },
+  {
+   "name": "Lithium",
+   "class": "Mood stabilizer",
+   "system": "CNS & mental health",
+   "x": 1315,
+   "y": 900,
+   "neighbours": []
+  },
+  {
+   "name": "Levetiracetam",
+   "class": "Antiseizure medicines",
+   "system": "CNS & mental health",
+   "x": 845,
+   "y": 994,
+   "neighbours": [
+    "Valproic acid",
+    "Carbamazepine",
+    "Lamotrigine",
+    "Phenytoin",
+    "Topiramate"
+   ]
+  },
+  {
+   "name": "Valproic acid",
+   "class": "Antiseizure medicines",
+   "system": "CNS & mental health",
+   "x": 907,
+   "y": 1022,
+   "neighbours": [
+    "Levetiracetam",
+    "Carbamazepine",
+    "Lamotrigine",
+    "Phenytoin",
+    "Topiramate"
+   ]
+  },
+  {
+   "name": "Carbamazepine",
+   "class": "Antiseizure medicines",
+   "system": "CNS & mental health",
+   "x": 907,
+   "y": 1078,
+   "neighbours": [
+    "Levetiracetam",
+    "Valproic acid",
+    "Lamotrigine",
+    "Phenytoin",
+    "Topiramate"
+   ]
+  },
+  {
+   "name": "Lamotrigine",
+   "class": "Antiseizure medicines",
+   "system": "CNS & mental health",
+   "x": 845,
+   "y": 1106,
+   "neighbours": [
+    "Levetiracetam",
+    "Valproic acid",
+    "Carbamazepine",
+    "Phenytoin",
+    "Topiramate"
+   ]
+  },
+  {
+   "name": "Phenytoin",
+   "class": "Antiseizure medicines",
+   "system": "CNS & mental health",
+   "x": 783,
+   "y": 1078,
+   "neighbours": [
+    "Levetiracetam",
+    "Valproic acid",
+    "Carbamazepine",
+    "Lamotrigine",
+    "Topiramate"
+   ]
+  },
+  {
+   "name": "Topiramate",
+   "class": "Antiseizure medicines",
+   "system": "CNS & mental health",
+   "x": 783,
+   "y": 1022,
+   "neighbours": [
+    "Levetiracetam",
+    "Valproic acid",
+    "Carbamazepine",
+    "Lamotrigine",
+    "Phenytoin"
+   ]
+  },
+  {
+   "name": "Gabapentin",
+   "class": "Gabapentinoids",
+   "system": "CNS & mental health",
+   "x": 1080,
+   "y": 1016,
+   "neighbours": [
+    "Pregabalin"
+   ]
+  },
+  {
+   "name": "Pregabalin",
+   "class": "Gabapentinoids",
+   "system": "CNS & mental health",
+   "x": 1080,
+   "y": 1084,
+   "neighbours": [
+    "Gabapentin"
+   ]
+  },
+  {
+   "name": "Sumatriptan",
+   "class": "Triptans",
+   "system": "CNS & mental health",
+   "x": 1315,
+   "y": 1010,
+   "neighbours": [
+    "Rizatriptan",
+    "Zolmitriptan"
+   ]
+  },
+  {
+   "name": "Rizatriptan",
+   "class": "Triptans",
+   "system": "CNS & mental health",
+   "x": 1359,
+   "y": 1070,
+   "neighbours": [
+    "Sumatriptan",
+    "Zolmitriptan"
+   ]
+  },
+  {
+   "name": "Zolmitriptan",
+   "class": "Triptans",
+   "system": "CNS & mental health",
+   "x": 1271,
+   "y": 1070,
+   "neighbours": [
+    "Sumatriptan",
+    "Rizatriptan"
+   ]
+  },
+  {
+   "name": "Donepezil",
+   "class": "Dementia drugs",
+   "system": "CNS & mental health",
+   "x": 845,
+   "y": 1160,
+   "neighbours": [
+    "Rivastigmine",
+    "Memantine"
+   ]
+  },
+  {
+   "name": "Rivastigmine",
+   "class": "Dementia drugs",
+   "system": "CNS & mental health",
+   "x": 889,
+   "y": 1220,
+   "neighbours": [
+    "Donepezil",
+    "Memantine"
+   ]
+  },
+  {
+   "name": "Memantine",
+   "class": "Dementia drugs",
+   "system": "CNS & mental health",
+   "x": 801,
+   "y": 1220,
+   "neighbours": [
+    "Donepezil",
+    "Rivastigmine"
+   ]
+  },
+  {
+   "name": "Levodopa/carbidopa",
+   "class": "Parkinson drugs",
+   "system": "CNS & mental health",
+   "x": 1080,
+   "y": 1160,
+   "neighbours": [
+    "Pramipexole",
+    "Ropinirole"
+   ]
+  },
+  {
+   "name": "Pramipexole",
+   "class": "Parkinson drugs",
+   "system": "CNS & mental health",
+   "x": 1124,
+   "y": 1220,
+   "neighbours": [
+    "Levodopa/carbidopa",
+    "Ropinirole"
+   ]
+  },
+  {
+   "name": "Ropinirole",
+   "class": "Parkinson drugs",
+   "system": "CNS & mental health",
+   "x": 1036,
+   "y": 1220,
+   "neighbours": [
+    "Levodopa/carbidopa",
+    "Pramipexole"
+   ]
+  },
+  {
+   "name": "Methylphenidate",
+   "class": "ADHD stimulants",
+   "system": "CNS & mental health",
+   "x": 1315,
+   "y": 1160,
+   "neighbours": [
+    "Lisdexamfetamine",
+    "Mixed amphetamine salts"
+   ]
+  },
+  {
+   "name": "Lisdexamfetamine",
+   "class": "ADHD stimulants",
+   "system": "CNS & mental health",
+   "x": 1359,
+   "y": 1220,
+   "neighbours": [
+    "Methylphenidate",
+    "Mixed amphetamine salts"
+   ]
+  },
+  {
+   "name": "Mixed amphetamine salts",
+   "class": "ADHD stimulants",
+   "system": "CNS & mental health",
+   "x": 1271,
+   "y": 1220,
+   "neighbours": [
+    "Methylphenidate",
+    "Lisdexamfetamine"
+   ]
+  },
+  {
+   "name": "Acetaminophen",
+   "class": "Acetaminophen",
+   "system": "Pain & inflammation",
+   "x": 1512,
+   "y": 710,
+   "neighbours": []
+  },
+  {
+   "name": "Ibuprofen",
+   "class": "NSAIDs",
+   "system": "Pain & inflammation",
+   "x": 1748,
+   "y": 659,
+   "neighbours": [
+    "Naproxen",
+    "Diclofenac",
+    "Celecoxib",
+    "Ketorolac"
+   ]
+  },
+  {
+   "name": "Naproxen",
+   "class": "NSAIDs",
+   "system": "Pain & inflammation",
+   "x": 1810,
+   "y": 694,
+   "neighbours": [
+    "Ibuprofen",
+    "Diclofenac",
+    "Celecoxib",
+    "Ketorolac"
+   ]
+  },
+  {
+   "name": "Diclofenac",
+   "class": "NSAIDs",
+   "system": "Pain & inflammation",
+   "x": 1786,
+   "y": 751,
+   "neighbours": [
+    "Ibuprofen",
+    "Naproxen",
+    "Celecoxib",
+    "Ketorolac"
+   ]
+  },
+  {
+   "name": "Celecoxib",
+   "class": "NSAIDs",
+   "system": "Pain & inflammation",
+   "x": 1710,
+   "y": 751,
+   "neighbours": [
+    "Ibuprofen",
+    "Naproxen",
+    "Diclofenac",
+    "Ketorolac"
+   ]
+  },
+  {
+   "name": "Ketorolac",
+   "class": "NSAIDs",
+   "system": "Pain & inflammation",
+   "x": 1686,
+   "y": 694,
+   "neighbours": [
+    "Ibuprofen",
+    "Naproxen",
+    "Diclofenac",
+    "Celecoxib"
+   ]
+  },
+  {
+   "name": "Morphine",
+   "class": "Opioids",
+   "system": "Pain & inflammation",
+   "x": 1512,
+   "y": 804,
+   "neighbours": [
+    "Hydromorphone",
+    "Oxycodone",
+    "Codeine",
+    "Tramadol",
+    "Fentanyl"
+   ]
+  },
+  {
+   "name": "Hydromorphone",
+   "class": "Opioids",
+   "system": "Pain & inflammation",
+   "x": 1574,
+   "y": 832,
+   "neighbours": [
+    "Morphine",
+    "Oxycodone",
+    "Codeine",
+    "Tramadol",
+    "Fentanyl"
+   ]
+  },
+  {
+   "name": "Oxycodone",
+   "class": "Opioids",
+   "system": "Pain & inflammation",
+   "x": 1574,
+   "y": 888,
+   "neighbours": [
+    "Morphine",
+    "Hydromorphone",
+    "Codeine",
+    "Tramadol",
+    "Fentanyl"
+   ]
+  },
+  {
+   "name": "Codeine",
+   "class": "Opioids",
+   "system": "Pain & inflammation",
+   "x": 1512,
+   "y": 916,
+   "neighbours": [
+    "Morphine",
+    "Hydromorphone",
+    "Oxycodone",
+    "Tramadol",
+    "Fentanyl"
+   ]
+  },
+  {
+   "name": "Tramadol",
+   "class": "Opioids",
+   "system": "Pain & inflammation",
+   "x": 1450,
+   "y": 888,
+   "neighbours": [
+    "Morphine",
+    "Hydromorphone",
+    "Oxycodone",
+    "Codeine",
+    "Fentanyl"
+   ]
+  },
+  {
+   "name": "Fentanyl",
+   "class": "Opioids",
+   "system": "Pain & inflammation",
+   "x": 1450,
+   "y": 832,
+   "neighbours": [
+    "Morphine",
+    "Hydromorphone",
+    "Oxycodone",
+    "Codeine",
+    "Tramadol"
+   ]
+  },
+  {
+   "name": "Naloxone",
+   "class": "Opioid antagonist",
+   "system": "Pain & inflammation",
+   "x": 1748,
+   "y": 860,
+   "neighbours": []
+  },
+  {
+   "name": "Colchicine",
+   "class": "Gout drugs",
+   "system": "Pain & inflammation",
+   "x": 1512,
+   "y": 970,
+   "neighbours": [
+    "Allopurinol",
+    "Febuxostat"
+   ]
+  },
+  {
+   "name": "Allopurinol",
+   "class": "Gout drugs",
+   "system": "Pain & inflammation",
+   "x": 1556,
+   "y": 1030,
+   "neighbours": [
+    "Colchicine",
+    "Febuxostat"
+   ]
+  },
+  {
+   "name": "Febuxostat",
+   "class": "Gout drugs",
+   "system": "Pain & inflammation",
+   "x": 1468,
+   "y": 1030,
+   "neighbours": [
+    "Colchicine",
+    "Allopurinol"
+   ]
+  },
+  {
+   "name": "Methotrexate",
+   "class": "DMARDs",
+   "system": "Pain & inflammation",
+   "x": 1748,
+   "y": 976,
+   "neighbours": [
+    "Hydroxychloroquine"
+   ]
+  },
+  {
+   "name": "Hydroxychloroquine",
+   "class": "DMARDs",
+   "system": "Pain & inflammation",
+   "x": 1748,
+   "y": 1044,
+   "neighbours": [
+    "Methotrexate"
+   ]
+  },
+  {
+   "name": "Amoxicillin",
+   "class": "Penicillins",
+   "system": "Anti-infectives",
+   "x": 415,
+   "y": 1135,
+   "neighbours": [
+    "Penicillin V",
+    "Cloxacillin",
+    "Amoxicillin/clavulanate"
+   ]
+  },
+  {
+   "name": "Penicillin V",
+   "class": "Penicillins",
+   "system": "Anti-infectives",
+   "x": 473,
+   "y": 1180,
+   "neighbours": [
+    "Amoxicillin",
+    "Cloxacillin",
+    "Amoxicillin/clavulanate"
+   ]
+  },
+  {
+   "name": "Cloxacillin",
+   "class": "Penicillins",
+   "system": "Anti-infectives",
+   "x": 415,
+   "y": 1225,
+   "neighbours": [
+    "Amoxicillin",
+    "Penicillin V",
+    "Amoxicillin/clavulanate"
+   ]
+  },
+  {
+   "name": "Amoxicillin/clavulanate",
+   "class": "Penicillins",
+   "system": "Anti-infectives",
+   "x": 357,
+   "y": 1180,
+   "neighbours": [
+    "Amoxicillin",
+    "Penicillin V",
+    "Cloxacillin"
+   ]
+  },
+  {
+   "name": "Cephalexin",
+   "class": "Cephalosporins",
+   "system": "Anti-infectives",
+   "x": 650,
+   "y": 1135,
+   "neighbours": [
+    "Cefuroxime",
+    "Cefixime",
+    "Ceftriaxone"
+   ]
+  },
+  {
+   "name": "Cefuroxime",
+   "class": "Cephalosporins",
+   "system": "Anti-infectives",
+   "x": 708,
+   "y": 1180,
+   "neighbours": [
+    "Cephalexin",
+    "Cefixime",
+    "Ceftriaxone"
+   ]
+  },
+  {
+   "name": "Cefixime",
+   "class": "Cephalosporins",
+   "system": "Anti-infectives",
+   "x": 650,
+   "y": 1225,
+   "neighbours": [
+    "Cephalexin",
+    "Cefuroxime",
+    "Ceftriaxone"
+   ]
+  },
+  {
+   "name": "Ceftriaxone",
+   "class": "Cephalosporins",
+   "system": "Anti-infectives",
+   "x": 592,
+   "y": 1180,
+   "neighbours": [
+    "Cephalexin",
+    "Cefuroxime",
+    "Cefixime"
+   ]
+  },
+  {
+   "name": "Azithromycin",
+   "class": "Macrolides",
+   "system": "Anti-infectives",
+   "x": 885,
+   "y": 1140,
+   "neighbours": [
+    "Clarithromycin",
+    "Erythromycin"
+   ]
+  },
+  {
+   "name": "Clarithromycin",
+   "class": "Macrolides",
+   "system": "Anti-infectives",
+   "x": 929,
+   "y": 1200,
+   "neighbours": [
+    "Azithromycin",
+    "Erythromycin"
+   ]
+  },
+  {
+   "name": "Erythromycin",
+   "class": "Macrolides",
+   "system": "Anti-infectives",
+   "x": 841,
+   "y": 1200,
+   "neighbours": [
+    "Azithromycin",
+    "Clarithromycin"
+   ]
+  },
+  {
+   "name": "Ciprofloxacin",
+   "class": "Fluoroquinolones",
+   "system": "Anti-infectives",
+   "x": 415,
+   "y": 1290,
+   "neighbours": [
+    "Levofloxacin",
+    "Moxifloxacin"
+   ]
+  },
+  {
+   "name": "Levofloxacin",
+   "class": "Fluoroquinolones",
+   "system": "Anti-infectives",
+   "x": 459,
+   "y": 1350,
+   "neighbours": [
+    "Ciprofloxacin",
+    "Moxifloxacin"
+   ]
+  },
+  {
+   "name": "Moxifloxacin",
+   "class": "Fluoroquinolones",
+   "system": "Anti-infectives",
+   "x": 371,
+   "y": 1350,
+   "neighbours": [
+    "Ciprofloxacin",
+    "Levofloxacin"
+   ]
+  },
+  {
+   "name": "Doxycycline",
+   "class": "Tetracyclines",
+   "system": "Anti-infectives",
+   "x": 650,
+   "y": 1296,
+   "neighbours": [
+    "Minocycline"
+   ]
+  },
+  {
+   "name": "Minocycline",
+   "class": "Tetracyclines",
+   "system": "Anti-infectives",
+   "x": 650,
+   "y": 1364,
+   "neighbours": [
+    "Doxycycline"
+   ]
+  },
+  {
+   "name": "Trimethoprim/sulfamethoxazole",
+   "class": "Other antibacterials",
+   "system": "Anti-infectives",
+   "x": 885,
+   "y": 1279,
+   "neighbours": [
+    "Nitrofurantoin",
+    "Metronidazole",
+    "Vancomycin",
+    "Gentamicin"
+   ]
+  },
+  {
+   "name": "Nitrofurantoin",
+   "class": "Other antibacterials",
+   "system": "Anti-infectives",
+   "x": 947,
+   "y": 1314,
+   "neighbours": [
+    "Trimethoprim/sulfamethoxazole",
+    "Metronidazole",
+    "Vancomycin",
+    "Gentamicin"
+   ]
+  },
+  {
+   "name": "Metronidazole",
+   "class": "Other antibacterials",
+   "system": "Anti-infectives",
+   "x": 923,
+   "y": 1371,
+   "neighbours": [
+    "Trimethoprim/sulfamethoxazole",
+    "Nitrofurantoin",
+    "Vancomycin",
+    "Gentamicin"
+   ]
+  },
+  {
+   "name": "Vancomycin",
+   "class": "Other antibacterials",
+   "system": "Anti-infectives",
+   "x": 847,
+   "y": 1371,
+   "neighbours": [
+    "Trimethoprim/sulfamethoxazole",
+    "Nitrofurantoin",
+    "Metronidazole",
+    "Gentamicin"
+   ]
+  },
+  {
+   "name": "Gentamicin",
+   "class": "Other antibacterials",
+   "system": "Anti-infectives",
+   "x": 823,
+   "y": 1314,
+   "neighbours": [
+    "Trimethoprim/sulfamethoxazole",
+    "Nitrofurantoin",
+    "Metronidazole",
+    "Vancomycin"
+   ]
+  },
+  {
+   "name": "Fluconazole",
+   "class": "Antifungals",
+   "system": "Anti-infectives",
+   "x": 415,
+   "y": 1435,
+   "neighbours": [
+    "Ketoconazole",
+    "Clotrimazole",
+    "Terbinafine"
+   ]
+  },
+  {
+   "name": "Ketoconazole",
+   "class": "Antifungals",
+   "system": "Anti-infectives",
+   "x": 473,
+   "y": 1480,
+   "neighbours": [
+    "Fluconazole",
+    "Clotrimazole",
+    "Terbinafine"
+   ]
+  },
+  {
+   "name": "Clotrimazole",
+   "class": "Antifungals",
+   "system": "Anti-infectives",
+   "x": 415,
+   "y": 1525,
+   "neighbours": [
+    "Fluconazole",
+    "Ketoconazole",
+    "Terbinafine"
+   ]
+  },
+  {
+   "name": "Terbinafine",
+   "class": "Antifungals",
+   "system": "Anti-infectives",
+   "x": 357,
+   "y": 1480,
+   "neighbours": [
+    "Fluconazole",
+    "Ketoconazole",
+    "Clotrimazole"
+   ]
+  },
+  {
+   "name": "Valacyclovir",
+   "class": "Antivirals",
+   "system": "Anti-infectives",
+   "x": 650,
+   "y": 1446,
+   "neighbours": [
+    "Oseltamivir"
+   ]
+  },
+  {
+   "name": "Oseltamivir",
+   "class": "Antivirals",
+   "system": "Anti-infectives",
+   "x": 650,
+   "y": 1514,
+   "neighbours": [
+    "Valacyclovir"
+   ]
+  },
+  {
+   "name": "Alendronate",
+   "class": "Bisphosphonates",
+   "system": "Bone, allergy, eye & urinary",
+   "x": 1215,
+   "y": 1140,
+   "neighbours": [
+    "Risedronate",
+    "Zoledronic acid"
+   ]
+  },
+  {
+   "name": "Risedronate",
+   "class": "Bisphosphonates",
+   "system": "Bone, allergy, eye & urinary",
+   "x": 1259,
+   "y": 1200,
+   "neighbours": [
+    "Alendronate",
+    "Zoledronic acid"
+   ]
+  },
+  {
+   "name": "Zoledronic acid",
+   "class": "Bisphosphonates",
+   "system": "Bone, allergy, eye & urinary",
+   "x": 1171,
+   "y": 1200,
+   "neighbours": [
+    "Alendronate",
+    "Risedronate"
+   ]
+  },
+  {
+   "name": "Denosumab",
+   "class": "RANKL inhibitor",
+   "system": "Bone, allergy, eye & urinary",
+   "x": 1450,
+   "y": 1180,
+   "neighbours": []
+  },
+  {
+   "name": "Cetirizine",
+   "class": "Antihistamines",
+   "system": "Bone, allergy, eye & urinary",
+   "x": 1685,
+   "y": 1135,
+   "neighbours": [
+    "Loratadine",
+    "Fexofenadine",
+    "Diphenhydramine"
+   ]
+  },
+  {
+   "name": "Loratadine",
+   "class": "Antihistamines",
+   "system": "Bone, allergy, eye & urinary",
+   "x": 1743,
+   "y": 1180,
+   "neighbours": [
+    "Cetirizine",
+    "Fexofenadine",
+    "Diphenhydramine"
+   ]
+  },
+  {
+   "name": "Fexofenadine",
+   "class": "Antihistamines",
+   "system": "Bone, allergy, eye & urinary",
+   "x": 1685,
+   "y": 1225,
+   "neighbours": [
+    "Cetirizine",
+    "Loratadine",
+    "Diphenhydramine"
+   ]
+  },
+  {
+   "name": "Diphenhydramine",
+   "class": "Antihistamines",
+   "system": "Bone, allergy, eye & urinary",
+   "x": 1627,
+   "y": 1180,
+   "neighbours": [
+    "Cetirizine",
+    "Loratadine",
+    "Fexofenadine"
+   ]
+  },
+  {
+   "name": "Latanoprost",
+   "class": "Glaucoma eye drops",
+   "system": "Bone, allergy, eye & urinary",
+   "x": 1215,
+   "y": 1296,
+   "neighbours": [
+    "Timolol eye drops"
+   ]
+  },
+  {
+   "name": "Timolol eye drops",
+   "class": "Glaucoma eye drops",
+   "system": "Bone, allergy, eye & urinary",
+   "x": 1215,
+   "y": 1364,
+   "neighbours": [
+    "Latanoprost"
+   ]
+  },
+  {
+   "name": "Finasteride",
+   "class": "5-alpha-reductase inhibitors",
+   "system": "Bone, allergy, eye & urinary",
+   "x": 1450,
+   "y": 1296,
+   "neighbours": [
+    "Dutasteride"
+   ]
+  },
+  {
+   "name": "Dutasteride",
+   "class": "5-alpha-reductase inhibitors",
+   "system": "Bone, allergy, eye & urinary",
+   "x": 1450,
+   "y": 1364,
+   "neighbours": [
+    "Finasteride"
+   ]
+  },
+  {
+   "name": "Oxybutynin",
+   "class": "Overactive bladder drugs",
+   "system": "Bone, allergy, eye & urinary",
+   "x": 1685,
+   "y": 1290,
+   "neighbours": [
+    "Solifenacin",
+    "Mirabegron"
+   ]
+  },
+  {
+   "name": "Solifenacin",
+   "class": "Overactive bladder drugs",
+   "system": "Bone, allergy, eye & urinary",
+   "x": 1729,
+   "y": 1350,
+   "neighbours": [
+    "Oxybutynin",
+    "Mirabegron"
+   ]
+  },
+  {
+   "name": "Mirabegron",
+   "class": "Overactive bladder drugs",
+   "system": "Bone, allergy, eye & urinary",
+   "x": 1641,
+   "y": 1350,
+   "neighbours": [
+    "Oxybutynin",
+    "Solifenacin"
+   ]
+  },
+  {
+   "name": "Ferrous sulfate",
+   "class": "Supplements",
+   "system": "Bone, allergy, eye & urinary",
+   "x": 1215,
+   "y": 1435,
+   "neighbours": [
+    "Folic acid",
+    "Vitamin B12",
+    "Vitamin D"
+   ]
+  },
+  {
+   "name": "Folic acid",
+   "class": "Supplements",
+   "system": "Bone, allergy, eye & urinary",
+   "x": 1273,
+   "y": 1480,
+   "neighbours": [
+    "Ferrous sulfate",
+    "Vitamin B12",
+    "Vitamin D"
+   ]
+  },
+  {
+   "name": "Vitamin B12",
+   "class": "Supplements",
+   "system": "Bone, allergy, eye & urinary",
+   "x": 1215,
+   "y": 1525,
+   "neighbours": [
+    "Ferrous sulfate",
+    "Folic acid",
+    "Vitamin D"
+   ]
+  },
+  {
+   "name": "Vitamin D",
+   "class": "Supplements",
+   "system": "Bone, allergy, eye & urinary",
+   "x": 1157,
+   "y": 1480,
+   "neighbours": [
+    "Ferrous sulfate",
+    "Folic acid",
+    "Vitamin B12"
+   ]
+  }
+ ],
+ "note": "Study aid only. Verify against current Canadian references. No doses."
+};
 
-  // Canvas & Camera
+  document.getElementById("studyNote").textContent = DATA.note || "";
+
+  const sysByName = {};
+  for (const s of DATA.systems) sysByName[s.name] = s;
+
+  const clsByName = {};
+  for (const c of DATA.classes) clsByName[c.name] = c;
+
+  const drugByName = {};
+  for (const d of DATA.drugs) drugByName[d.name] = d;
+
+  // Precompute system bounding radii around each system's (x, y)
+  const sysBounds = DATA.systems.map(s => {
+    const sDrugs = DATA.drugs.filter(d => d.system === s.name);
+    let maxDx = 120, maxDy = 100;
+    for (const d of sDrugs) {
+      maxDx = Math.max(maxDx, Math.abs(d.x - s.x) + 45);
+      maxDy = Math.max(maxDy, Math.abs(d.y - s.y) + 45);
+    }
+    return { sys: s, rx: maxDx, ry: maxDy };
+  });
+
   const canvas = document.getElementById("mapCanvas");
   const ctx = canvas.getContext("2d");
   let dpr = window.devicePixelRatio || 1;
   let W = window.innerWidth, H = window.innerHeight;
 
-  const cam = { x: 0, y: 20, zoom: 1, tx: 0, ty: 20, tzoom: 1 };
-  let activeSystem = "all";
+  const CW = (DATA.canvas && DATA.canvas.width) || 2050;
+  const CH = (DATA.canvas && DATA.canvas.height) || 1580;
+
+  const cam = { x: CW / 2, y: CH / 2, zoom: 0.5, tx: CW / 2, ty: CH / 2, tzoom: 0.5 };
   let selectedDrug = null;
   let hoveredDrug = null;
 
@@ -1071,9 +4209,9 @@
   resize();
 
   function fitAll() {
-    const minDim = Math.min(W, H);
-    cam.tx = 0; cam.ty = 20;
-    cam.tzoom = Math.max(0.45, Math.min(1.05, minDim / 960));
+    cam.tx = CW / 2;
+    cam.ty = CH / 2;
+    cam.tzoom = Math.min(W / CW, H / CH) * 0.88;
   }
   fitAll();
   cam.x = cam.tx; cam.y = cam.ty; cam.zoom = cam.tzoom;
@@ -1100,7 +4238,6 @@
   }
 
   function draw() {
-    // Smooth camera interpolation
     cam.x += (cam.tx - cam.x) * 0.16;
     cam.y += (cam.ty - cam.y) * 0.16;
     cam.zoom += (cam.tzoom - cam.zoom) * 0.16;
@@ -1109,63 +4246,83 @@
     ctx.fillStyle = "#0b1120";
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle grid
-    const gridStep = 80 * cam.zoom;
-    if (gridStep > 18) {
-      ctx.strokeStyle = "rgba(148, 163, 184, 0.045)";
-      ctx.lineWidth = 1;
-      const ox = ((-cam.x * cam.zoom + W / 2) % gridStep + gridStep) % gridStep;
-      const oy = ((-cam.y * cam.zoom + H / 2) % gridStep + gridStep) % gridStep;
-      ctx.beginPath();
-      for (let x = ox; x < W; x += gridStep) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
-      for (let y = oy; y < H; y += gridStep) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
-      ctx.stroke();
-    }
+    // 1. System region blobs & large faint labels
+    for (const sb of sysBounds) {
+      const s = sb.sys;
+      const sc = worldToScreen(s.x, s.y);
+      const rx = sb.rx * cam.zoom;
+      const ry = sb.ry * cam.zoom;
 
-    // 1. System region blobs & labels
-    for (const [sysKey, sys] of Object.entries(SYSTEMS)) {
-      if (activeSystem !== "all" && activeSystem !== sysKey) continue;
-      const sysDrugs = drugs.filter(d => d.system === sysKey);
-      if (!sysDrugs.length) continue;
-
-      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-      for (const d of sysDrugs) {
-        if (d.x < minX) minX = d.x; if (d.x > maxX) maxX = d.x;
-        if (d.y < minY) minY = d.y; if (d.y > maxY) maxY = d.y;
-      }
-      const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
-      const rx = ((maxX - minX) / 2 + 46) * cam.zoom;
-      const ry = ((maxY - minY) / 2 + 46) * cam.zoom;
-      const sc = worldToScreen(cx, cy);
-
-      const grad = ctx.createRadialGradient(sc.x, sc.y, Math.min(rx, ry) * 0.2, sc.x, sc.y, Math.max(rx, ry));
-      grad.addColorStop(0, hexToRgba(sys.color, 0.14));
-      grad.addColorStop(1, hexToRgba(sys.color, 0.01));
+      const grad = ctx.createRadialGradient(sc.x, sc.y, Math.min(rx, ry) * 0.15, sc.x, sc.y, Math.max(rx, ry));
+      grad.addColorStop(0, hexToRgba(s.color, 0.14));
+      grad.addColorStop(1, hexToRgba(s.color, 0.01));
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.ellipse(sc.x, sc.y, rx, ry, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = hexToRgba(sys.color, 0.22);
+      ctx.strokeStyle = hexToRgba(s.color, 0.22);
       ctx.lineWidth = 1.2;
       ctx.stroke();
 
-      // System label
-      ctx.fillStyle = hexToRgba(sys.color, 0.92);
-      ctx.font = `700 ${Math.max(11, Math.min(16, 13 * cam.zoom))}px -apple-system, sans-serif`;
+      ctx.fillStyle = hexToRgba(s.color, 0.28);
+      ctx.font = `800 ${Math.max(14, Math.min(28, 22 * cam.zoom))}px -apple-system, sans-serif`;
       ctx.textAlign = "center";
-      ctx.fillText(sys.label, sc.x, sc.y - ry + 16);
+      ctx.fillText(s.name, sc.x, sc.y - ry + 26 * Math.max(0.7, cam.zoom));
     }
 
-    // 2. Connecting lines to same-class neighbours when a drug is selected
+    // 2. Class labels at class centre x, y
+    ctx.textAlign = "center";
+    const clsFontSize = Math.max(9, Math.min(13, 11 * Math.sqrt(cam.zoom)));
+    ctx.font = `600 ${clsFontSize}px -apple-system, sans-serif`;
+    for (const c of DATA.classes) {
+      const p = worldToScreen(c.x, c.y);
+      if (p.x < -80 || p.x > W + 80 || p.y < -40 || p.y > H + 40) continue;
+      ctx.fillStyle = "rgba(203, 213, 225, 0.55)";
+      ctx.fillText(c.name, p.x, p.y - 8);
+    }
+
+    // 3. Connections for selected drug
+    let nbSet = null;
+    let relSet = null;
     if (selectedDrug) {
-      const neighbours = drugs.filter(d => d.clsId === selectedDrug.clsId && d.name !== selectedDrug.name);
+      nbSet = new Set(selectedDrug.neighbours || []);
+      const clsObj = clsByName[selectedDrug.class];
+      const relClasses = (clsObj && clsObj.related) || [];
+      relSet = new Set();
+      for (const rc of relClasses) {
+        const rcObj = clsByName[rc];
+        if (rcObj && rcObj.drugs) {
+          for (const dn of rcObj.drugs) relSet.add(dn);
+        }
+      }
+
       const s0 = worldToScreen(selectedDrug.x, selectedDrug.y);
-      const sysColor = SYSTEMS[selectedDrug.system].color;
-      ctx.strokeStyle = hexToRgba(sysColor, 0.65);
-      ctx.lineWidth = 1.8;
-      for (const nb of neighbours) {
-        const s1 = worldToScreen(nb.x, nb.y);
+      const sysColor = sysByName[selectedDrug.system].color;
+
+      // Dashed lines to related-class drugs
+      ctx.save();
+      ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = hexToRgba(sysColor, 0.35);
+      ctx.lineWidth = 1.3;
+      for (const dn of relSet) {
+        const rd = drugByName[dn];
+        if (!rd) continue;
+        const s1 = worldToScreen(rd.x, rd.y);
+        ctx.beginPath();
+        ctx.moveTo(s0.x, s0.y);
+        ctx.lineTo(s1.x, s1.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Solid bright lines to same-class neighbours
+      ctx.strokeStyle = hexToRgba(sysColor, 0.85);
+      ctx.lineWidth = 2.0;
+      for (const dn of nbSet) {
+        const nd = drugByName[dn];
+        if (!nd) continue;
+        const s1 = worldToScreen(nd.x, nd.y);
         ctx.beginPath();
         ctx.moveTo(s0.x, s0.y);
         ctx.lineTo(s1.x, s1.y);
@@ -1173,36 +4330,43 @@
       }
     }
 
-    // 3. Draw drug dots
-    const baseR = Math.max(3.5, Math.min(8, 4.8 * Math.sqrt(cam.zoom)));
-    for (const d of drugs) {
-      if (activeSystem !== "all" && d.system !== activeSystem) continue;
+    // 4. Drug dots at exact x, y
+    const baseR = Math.max(3.5, Math.min(8, 5.0 * Math.sqrt(cam.zoom)));
+    const fullZoom = Math.min(W / CW, H / CH) * 0.88;
+    const labelAlpha = Math.max(0, Math.min(1, (cam.zoom - fullZoom * 1.35) / (fullZoom * 0.9)));
+
+    for (const d of DATA.drugs) {
       const p = worldToScreen(d.x, d.y);
       if (p.x < -30 || p.x > W + 30 || p.y < -30 || p.y > H + 30) continue;
 
       const isSel = selectedDrug && selectedDrug.name === d.name;
-      const isNeighbour = selectedDrug && selectedDrug.clsId === d.clsId && !isSel;
+      const isNb = nbSet && nbSet.has(d.name);
+      const isRel = relSet && relSet.has(d.name);
       const isHov = hoveredDrug && hoveredDrug.name === d.name;
-      const dimmed = selectedDrug && !isSel && !isNeighbour;
+      const dimmed = selectedDrug && !isSel && !isNb && !isRel;
 
-      const col = SYSTEMS[d.system].color;
+      const col = sysByName[d.system].color;
+      const r = isSel ? baseR * 1.7 : (isNb || isHov ? baseR * 1.25 : baseR);
+
       ctx.beginPath();
-      ctx.arc(p.x, p.y, isSel ? baseR * 1.7 : (isNeighbour || isHov ? baseR * 1.3 : baseR), 0, Math.PI * 2);
-      ctx.fillStyle = dimmed ? hexToRgba(col, 0.22) : col;
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.fillStyle = dimmed ? hexToRgba(col, 0.18) : (isRel && !isNb ? hexToRgba(col, 0.72) : col);
       ctx.fill();
 
-      if (isSel || isNeighbour) {
+      if (isSel || isNb) {
         ctx.strokeStyle = "#ffffff";
         ctx.lineWidth = isSel ? 2.5 : 1.4;
         ctx.stroke();
       }
 
-      // Labels appear on zoom, hover, or selection/neighbour
-      if (cam.zoom >= 1.55 || isSel || isNeighbour || isHov) {
-        ctx.font = `${isSel ? "700" : "500"} ${isSel ? 13 : 11}px -apple-system, sans-serif`;
-        ctx.textAlign = "left";
-        ctx.fillStyle = dimmed ? "rgba(241,245,249,0.25)" : "#f8fafc";
-        ctx.fillText(d.name, p.x + baseR + 5, p.y + 4);
+      if (isSel || isNb || isHov || labelAlpha > 0.05) {
+        const alpha = (isSel || isNb || isHov) ? 1 : (dimmed ? labelAlpha * 0.2 : labelAlpha * 0.92);
+        if (alpha > 0.02) {
+          ctx.font = `${isSel ? "700" : "500"} ${isSel ? 13 : 11}px -apple-system, sans-serif`;
+          ctx.textAlign = "left";
+          ctx.fillStyle = `rgba(248, 250, 252, ${alpha.toFixed(2)})`;
+          ctx.fillText(d.name, p.x + r + 5, p.y + 4);
+        }
       }
     }
 
@@ -1210,11 +4374,9 @@
   }
   requestAnimationFrame(draw);
 
-  // Hit testing
   function findDrugAt(sx, sy) {
     let best = null, bestDist = 18;
-    for (const d of drugs) {
-      if (activeSystem !== "all" && d.system !== activeSystem) continue;
+    for (const d of DATA.drugs) {
       const p = worldToScreen(d.x, d.y);
       const dist = Math.hypot(p.x - sx, p.y - sy);
       if (dist < bestDist) { bestDist = dist; best = d; }
@@ -1222,10 +4384,7 @@
     return best;
   }
 
-  // Pan & Zoom interactions
-  let isDragging = false, dragMoved = false, lastX = 0, lastY = 0;
-  let pinchDist = 0;
-
+  let isDragging = false, dragMoved = false, lastX = 0, lastY = 0, pinchDist = 0;
   canvas.addEventListener("pointerdown", e => {
     isDragging = true; dragMoved = false;
     lastX = e.clientX; lastY = e.clientY;
@@ -1251,7 +4410,7 @@
     canvas.classList.remove("dragging");
     if (!dragMoved) {
       const hit = findDrugAt(e.clientX, e.clientY);
-      if (hit) selectDrug(hit, false);
+      if (hit) selectDrug(hit, true);
     }
   });
 
@@ -1259,7 +4418,7 @@
     e.preventDefault();
     const factor = e.deltaY < 0 ? 1.15 : 0.87;
     const before = screenToWorld(e.clientX, e.clientY);
-    cam.tzoom = Math.max(0.35, Math.min(5, cam.tzoom * factor));
+    cam.tzoom = Math.max(0.2, Math.min(5, cam.tzoom * factor));
     cam.zoom = cam.tzoom;
     const after = screenToWorld(e.clientX, e.clientY);
     cam.tx += before.x - after.x;
@@ -1267,7 +4426,6 @@
     cam.x = cam.tx; cam.y = cam.ty;
   }, { passive: false });
 
-  // Touch pinch-to-zoom
   canvas.addEventListener("touchstart", e => {
     if (e.touches.length === 2) {
       pinchDist = Math.hypot(
@@ -1283,96 +4441,75 @@
         e.touches[0].clientY - e.touches[1].clientY
       );
       if (pinchDist > 0) {
-        cam.tzoom = Math.max(0.35, Math.min(5, cam.tzoom * (nd / pinchDist)));
+        cam.tzoom = Math.max(0.2, Math.min(5, cam.tzoom * (nd / pinchDist)));
         cam.zoom = cam.tzoom;
       }
       pinchDist = nd;
     }
   }, { passive: true });
 
-  // Zoom buttons
   document.getElementById("zoomInBtn").onclick = () => { cam.tzoom = Math.min(5, cam.tzoom * 1.35); };
-  document.getElementById("zoomOutBtn").onclick = () => { cam.tzoom = Math.max(0.35, cam.tzoom * 0.74); };
+  document.getElementById("zoomOutBtn").onclick = () => { cam.tzoom = Math.max(0.2, cam.tzoom * 0.74); };
   document.getElementById("resetBtn").onclick = () => { selectedDrug = null; closePanel(); fitAll(); };
 
-  // Select drug & open panel
   const detailPanel = document.getElementById("detailPanel");
   function selectDrug(d, fly = true) {
     selectedDrug = d;
-    if (activeSystem !== "all" && activeSystem !== d.system) {
-      activeSystem = "all";
-      updatePills();
-    }
     if (fly) {
       cam.tx = d.x;
-      cam.ty = d.y + 35;
-      cam.tzoom = Math.max(cam.tzoom, 2.2);
+      cam.ty = d.y + 40;
+      cam.tzoom = Math.max(cam.tzoom, 1.5);
     }
+    const sys = sysByName[d.system];
+    const cls = clsByName[d.class];
+
     document.getElementById("dpName").textContent = d.name;
-    const sys = SYSTEMS[d.system];
     document.getElementById("dpBadges").innerHTML =
-      `<span class="badge" style="border:1px solid ${sys.color}; color:${sys.color}">${sys.label}</span>` +
-      `<span class="badge">${d.clsName}</span>`;
-    document.getElementById("dpMech").textContent = d.mechanism;
+      `<span class="badge" style="border:1px solid ${sys.color}; color:${sys.color}">${sys.name}</span>` +
+      `<span class="badge">${d.class}</span>`;
+    document.getElementById("dpMech").textContent = cls ? cls.mechanism : "";
 
     const nbWrap = document.getElementById("dpNeighbours");
     nbWrap.innerHTML = "";
-    const nbs = drugs.filter(x => x.clsId === d.clsId && x.name !== d.name);
-    if (nbs.length === 0) {
+    const nbs = d.neighbours || [];
+    if (!nbs.length) {
       nbWrap.innerHTML = `<span style="font-size:12px;color:var(--muted)">Unique in this class</span>`;
     } else {
-      for (const nb of nbs) {
+      for (const nbName of nbs) {
+        const nbDrug = drugByName[nbName];
+        if (!nbDrug) continue;
         const chip = document.createElement("button");
         chip.className = "nb-chip";
-        chip.textContent = nb.name;
-        chip.onclick = () => selectDrug(nb, true);
+        chip.textContent = nbName;
+        chip.onclick = () => selectDrug(nbDrug, true);
         nbWrap.appendChild(chip);
       }
     }
 
     const pts = document.getElementById("dpPoints");
-    pts.innerHTML = d.points.map(p => `<li>${p}</li>`).join("");
+    pts.innerHTML = (cls && cls.points ? cls.points : []).map(p => `<li>${p}</li>`).join("");
     detailPanel.classList.add("open");
   }
-  function closePanel() {
-    detailPanel.classList.remove("open");
-  }
+  function closePanel() { detailPanel.classList.remove("open"); }
   document.getElementById("dpClose").onclick = () => { selectedDrug = null; closePanel(); };
 
-  // System pills
-  const pillsRow = document.getElementById("pillsRow");
-  function buildPills() {
-    pillsRow.innerHTML = "";
-    const allBtn = document.createElement("button");
-    allBtn.className = "sys-pill active";
-    allBtn.dataset.sys = "all";
-    allBtn.textContent = `All (${drugs.length})`;
-    allBtn.onclick = () => { activeSystem = "all"; updatePills(); fitAll(); };
-    pillsRow.appendChild(allBtn);
-
-    for (const [k, s] of Object.entries(SYSTEMS)) {
-      const count = drugs.filter(d => d.system === k).length;
-      const btn = document.createElement("button");
-      btn.className = "sys-pill";
-      btn.dataset.sys = k;
-      btn.innerHTML = `<span class="sys-dot" style="background:${s.color}"></span>${s.label} (${count})`;
-      btn.onclick = () => {
-        activeSystem = k;
-        updatePills();
-        const sc = SYS_CENTERS[k];
-        if (sc) { cam.tx = sc.x; cam.ty = sc.y; cam.tzoom = 1.25; }
-      };
-      pillsRow.appendChild(btn);
-    }
+  // Legend of 8 systems
+  const legendRow = document.getElementById("legendRow");
+  for (const s of DATA.systems) {
+    const btn = document.createElement("button");
+    btn.className = "sys-pill";
+    btn.innerHTML = `<span class="sys-dot" style="background:${s.color}"></span>${s.name}`;
+    btn.onclick = () => {
+      selectedDrug = null;
+      closePanel();
+      cam.tx = s.x;
+      cam.ty = s.y;
+      cam.tzoom = 1.05;
+    };
+    legendRow.appendChild(btn);
   }
-  function updatePills() {
-    pillsRow.querySelectorAll(".sys-pill").forEach(el => {
-      el.classList.toggle("active", el.dataset.sys === activeSystem);
-    });
-  }
-  buildPills();
 
-  // Search autocomplete
+  // Search autocomplete over 231 drugs
   const searchInput = document.getElementById("searchInput");
   const clearBtn = document.getElementById("clearBtn");
   const acBox = document.getElementById("autocomplete");
@@ -1381,15 +4518,15 @@
     const q = searchInput.value.trim().toLowerCase();
     clearBtn.classList.toggle("show", q.length > 0);
     if (!q) { acBox.classList.remove("open"); return; }
-    const matches = drugs.filter(d =>
-      d.name.toLowerCase().includes(q) || d.clsName.toLowerCase().includes(q)
+    const matches = DATA.drugs.filter(d =>
+      d.name.toLowerCase().includes(q) || d.class.toLowerCase().includes(q)
     ).slice(0, 12);
     if (!matches.length) { acBox.classList.remove("open"); return; }
     acBox.innerHTML = "";
     for (const m of matches) {
       const item = document.createElement("div");
       item.className = "ac-item";
-      item.innerHTML = `<span class="ac-name">${m.name}</span><span class="ac-meta">${m.clsName} &middot; ${SYSTEMS[m.system].label}</span>`;
+      item.innerHTML = `<span class="ac-name">${m.name}</span><span class="ac-meta">${m.class} &middot; ${m.system}</span>`;
       item.onclick = () => {
         searchInput.value = m.name;
         acBox.classList.remove("open");
@@ -1409,23 +4546,6 @@
   document.addEventListener("click", e => {
     if (!e.target.closest(".search-wrap")) acBox.classList.remove("open");
   });
-
-  // Classes quick-jump popover
-  const classPopover = document.getElementById("classPopover");
-  const cpList = document.getElementById("cpList");
-  document.getElementById("classesBtn").onclick = () => classPopover.classList.toggle("open");
-  document.getElementById("cpClose").onclick = () => classPopover.classList.remove("open");
-  for (const c of CLASSES) {
-    const item = document.createElement("div");
-    item.className = "cp-item";
-    item.innerHTML = `<span><span class="sys-dot" style="display:inline-block;margin-right:6px;background:${SYSTEMS[c.system].color}"></span>${c.name}</span><span class="cp-count">${c.drugs.length}</span>`;
-    item.onclick = () => {
-      classPopover.classList.remove("open");
-      const first = drugs.find(d => d.clsId === c.id);
-      if (first) selectDrug(first, true);
-    };
-    cpList.appendChild(item);
-  }
 })();
 </script>
 </body>
