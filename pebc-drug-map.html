@@ -1,655 +1,244 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>PEBC Drug Map — Interactive Mechanism Explorer</title>
-  <style>
-    :root {
-      --bg: #090f1d;
-      --panel: rgba(15, 23, 42, 0.92);
-      --panel-solid: #111a2e;
-      --border: rgba(148, 163, 184, 0.18);
-      --border-strong: rgba(148, 163, 184, 0.32);
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --shadow: 0 18px 44px rgba(2, 6, 23, 0.55);
-    }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>PEBC Drug Map — Interactive Mechanism &amp; Class Atlas</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --surface: rgba(15, 23, 42, 0.92);
+    --surface-solid: #0f172a;
+    --border: rgba(148, 163, 184, 0.18);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    touch-action: none;
+  }
+  #mapCanvas {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    display: block; cursor: grab;
+  }
+  #mapCanvas.dragging { cursor: grabbing; }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  /* Top floating bar */
+  .top-ui {
+    position: fixed; top: 12px; left: 12px; right: 12px; z-index: 20;
+    display: flex; flex-direction: column; gap: 8px;
+    pointer-events: none;
+  }
+  .search-row {
+    display: flex; gap: 8px; align-items: center; max-width: 520px; width: 100%;
+    pointer-events: auto;
+  }
+  .search-wrap {
+    position: relative; flex: 1;
+  }
+  .search-input {
+    width: 100%; padding: 11px 36px 11px 38px;
+    background: var(--surface); backdrop-filter: blur(12px);
+    border: 1px solid var(--border); border-radius: 14px;
+    color: var(--text); font-size: 15px; outline: none;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  }
+  .search-input:focus { border-color: var(--accent); }
+  .search-icon {
+    position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+    color: var(--muted); font-size: 15px; pointer-events: none;
+  }
+  .clear-btn {
+    position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+    background: none; border: none; color: var(--muted); font-size: 18px;
+    cursor: pointer; display: none; padding: 4px;
+  }
+  .clear-btn.show { display: block; }
 
-    html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      -webkit-font-smoothing: antialiased;
-    }
+  .autocomplete {
+    position: absolute; top: calc(100% + 6px); left: 0; right: 0;
+    background: var(--surface-solid); border: 1px solid var(--border);
+    border-radius: 12px; max-height: 260px; overflow-y: auto;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.6); display: none; z-index: 30;
+  }
+  .autocomplete.open { display: block; }
+  .ac-item {
+    padding: 10px 14px; cursor: pointer; display: flex;
+    justify-content: space-between; align-items: center; gap: 8px;
+    border-bottom: 1px solid rgba(148,163,184,0.08);
+  }
+  .ac-item:last-child { border-bottom: none; }
+  .ac-item:hover, .ac-item.active { background: rgba(56, 189, 248, 0.14); }
+  .ac-name { font-weight: 600; font-size: 14px; }
+  .ac-meta { font-size: 12px; color: var(--muted); text-align: right; }
 
-    #map-canvas {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      display: block;
-      cursor: grab;
-      touch-action: none;
-    }
-    #map-canvas.dragging { cursor: grabbing; }
+  .classes-btn {
+    padding: 11px 14px; background: var(--surface); backdrop-filter: blur(12px);
+    border: 1px solid var(--border); border-radius: 14px; color: var(--text);
+    font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  }
+  .classes-btn:hover { border-color: var(--accent); }
 
-    /* Top HUD */
-    .top-hud {
-      position: fixed;
-      top: 12px;
-      left: 12px;
-      right: 12px;
-      z-index: 20;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      pointer-events: none;
-    }
+  /* System pills */
+  .pills-row {
+    display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px;
+    pointer-events: auto; scrollbar-width: none;
+  }
+  .pills-row::-webkit-scrollbar { display: none; }
+  .sys-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 11px; border-radius: 999px;
+    background: var(--surface); backdrop-filter: blur(10px);
+    border: 1px solid var(--border); color: var(--muted);
+    font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    transition: all 0.15s;
+  }
+  .sys-pill.active { color: var(--text); border-color: rgba(255,255,255,0.35); background: rgba(30, 41, 59, 0.95); }
+  .sys-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 
-    .top-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: nowrap;
-      pointer-events: auto;
-    }
+  /* Zoom controls */
+  .zoom-controls {
+    position: fixed; left: 12px; bottom: 28px; z-index: 20;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .zoom-btn {
+    width: 38px; height: 38px; border-radius: 10px;
+    background: var(--surface); backdrop-filter: blur(10px);
+    border: 1px solid var(--border); color: var(--text);
+    font-size: 18px; font-weight: 600; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+  }
+  .zoom-btn:hover { border-color: var(--accent); }
 
-    .brand-chip {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 13px;
-      border-radius: 14px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      flex-shrink: 0;
-      box-shadow: var(--shadow);
-    }
+  /* Study aid note */
+  .study-note {
+    position: fixed; left: 12px; bottom: 8px; z-index: 15;
+    font-size: 11px; color: rgba(148, 163, 184, 0.65);
+    pointer-events: none;
+  }
 
-    .brand-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: linear-gradient(135deg, #38bdf8, #a78bfa);
-      box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
-    }
+  /* Class jump popover */
+  .class-popover {
+    position: fixed; top: 64px; right: 12px; width: min(320px, calc(100vw - 24px));
+    max-height: 65vh; overflow-y: auto; z-index: 35;
+    background: var(--surface-solid); border: 1px solid var(--border);
+    border-radius: 16px; padding: 12px; display: none;
+    box-shadow: 0 16px 40px rgba(0,0,0,0.65);
+  }
+  .class-popover.open { display: block; }
+  .cp-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border);
+  }
+  .cp-title { font-size: 14px; font-weight: 700; }
+  .cp-close { background: none; border: none; color: var(--muted); font-size: 20px; cursor: pointer; }
+  .cp-item {
+    padding: 8px 10px; border-radius: 8px; cursor: pointer;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 13px;
+  }
+  .cp-item:hover { background: rgba(56, 189, 248, 0.12); }
+  .cp-count { font-size: 11px; color: var(--muted); }
 
-    .brand-title {
-      font-size: 0.9rem;
-      font-weight: 700;
-      letter-spacing: -0.01em;
-      white-space: nowrap;
-    }
+  /* Detail panel */
+  .detail-panel {
+    position: fixed; right: 12px; bottom: 12px; width: min(380px, calc(100vw - 24px));
+    max-height: 62vh; overflow-y: auto; z-index: 25;
+    background: var(--surface); backdrop-filter: blur(16px);
+    border: 1px solid var(--border); border-radius: 18px;
+    padding: 16px; box-shadow: 0 16px 48px rgba(0,0,0,0.65);
+    transform: translateY(120%); transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .detail-panel.open { transform: translateY(0); }
+  .dp-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .dp-name { font-size: 20px; font-weight: 700; line-height: 1.2; }
+  .dp-close {
+    background: rgba(148,163,184,0.12); border: none; color: var(--text);
+    width: 28px; height: 28px; border-radius: 50%; font-size: 16px; cursor: pointer; flex-shrink: 0;
+  }
+  .dp-badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+  .badge {
+    font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+    background: rgba(148,163,184,0.14); color: var(--text);
+  }
+  .dp-sec-title {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--muted); margin: 12px 0 5px; font-weight: 700;
+  }
+  .dp-mech { font-size: 13.5px; line-height: 1.45; color: #e2e8f0; }
+  .dp-points { padding-left: 16px; font-size: 13px; line-height: 1.45; color: #cbd5e1; }
+  .dp-points li { margin-bottom: 4px; }
+  .neighbours-wrap { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .nb-chip {
+    font-size: 12px; padding: 4px 10px; border-radius: 999px;
+    background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.3);
+    color: #bae6fd; cursor: pointer;
+  }
+  .nb-chip:hover { background: rgba(56, 189, 248, 0.25); }
 
-    .brand-count {
-      font-size: 0.72rem;
-      font-weight: 600;
-      color: var(--muted);
-      background: rgba(148, 163, 184, 0.14);
-      padding: 2px 7px;
-      border-radius: 999px;
-    }
-
-    .search-wrap {
-      position: relative;
-      flex: 1;
-      max-width: 420px;
-      min-width: 0;
-    }
-
-    .search-input {
-      width: 100%;
-      height: 40px;
-      padding: 0 36px 0 36px;
-      border-radius: 14px;
-      border: 1px solid var(--border-strong);
-      background: var(--panel);
-      color: var(--text);
-      font-family: inherit;
-      font-size: 0.9rem;
-      outline: none;
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      box-shadow: var(--shadow);
-      transition: border-color 0.2s ease, box-shadow 0.2s ease;
-    }
-
-    .search-input:focus {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22), var(--shadow);
-    }
-
-    .search-input::placeholder { color: #7c8ea6; }
-
-    .search-icon {
-      position: absolute;
-      left: 12px;
-      top: 50%;
-      transform: translateY(-50%);
-      color: var(--muted);
-      pointer-events: none;
-    }
-
-    .search-clear {
-      position: absolute;
-      right: 8px;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 24px;
-      height: 24px;
-      border: none;
-      border-radius: 50%;
-      background: rgba(148, 163, 184, 0.18);
-      color: var(--text);
-      font-size: 0.85rem;
-      cursor: pointer;
-      display: none;
-      place-items: center;
-    }
-
-    .search-clear.visible { display: grid; }
-
-    .autocomplete {
-      position: absolute;
-      top: 46px;
-      left: 0;
-      right: 0;
-      max-height: 280px;
-      overflow-y: auto;
-      background: var(--panel-solid);
-      border: 1px solid var(--border-strong);
-      border-radius: 14px;
-      box-shadow: var(--shadow);
-      display: none;
-      z-index: 40;
-    }
-
-    .autocomplete.open { display: block; }
-
-    .ac-item {
-      width: 100%;
-      text-align: left;
-      background: transparent;
-      border: none;
-      border-bottom: 1px solid rgba(148, 163, 184, 0.1);
-      color: var(--text);
-      padding: 10px 13px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      font-family: inherit;
-    }
-
-    .ac-item:last-child { border-bottom: none; }
-    .ac-item:hover, .ac-item.active { background: rgba(56, 189, 248, 0.14); }
-
-    .ac-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
-    .ac-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
-    .ac-name { font-size: 0.88rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .ac-meta { font-size: 0.73rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-    .btn-classes {
-      height: 40px;
-      padding: 0 13px;
-      border-radius: 14px;
-      border: 1px solid var(--border-strong);
-      background: var(--panel);
-      color: var(--text);
-      font-family: inherit;
-      font-size: 0.82rem;
-      font-weight: 650;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      box-shadow: var(--shadow);
-    }
-
-    .btn-classes:hover, .btn-classes.active {
-      border-color: var(--accent);
-      background: rgba(56, 189, 248, 0.16);
-    }
-
-    /* System Filter Strip */
-    .filter-strip {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      overflow-x: auto;
-      padding-bottom: 2px;
-      scrollbar-width: none;
-      pointer-events: auto;
-    }
-    .filter-strip::-webkit-scrollbar { display: none; }
-
-    .sys-pill {
-      appearance: none;
-      border: 1px solid var(--border);
-      background: var(--panel);
-      color: #cbd5e1;
-      font-family: inherit;
-      font-size: 0.74rem;
-      font-weight: 600;
-      padding: 6px 11px;
-      border-radius: 999px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      white-space: nowrap;
-      flex-shrink: 0;
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      transition: all 0.2s ease;
-    }
-
-    .sys-pill:hover { border-color: var(--border-strong); color: #ffffff; }
-    .sys-pill.active {
-      background: rgba(241, 245, 249, 0.94);
-      color: #090f1d;
-      border-color: #ffffff;
-    }
-
-    .sys-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-
-    /* Zoom Controls */
-    .zoom-controls {
-      position: fixed;
-      right: 14px;
-      bottom: 42px;
-      z-index: 18;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .zoom-btn {
-      width: 38px;
-      height: 38px;
-      border-radius: 12px;
-      border: 1px solid var(--border-strong);
-      background: var(--panel);
-      color: var(--text);
-      font-size: 1.05rem;
-      font-weight: 700;
-      cursor: pointer;
-      display: grid;
-      place-items: center;
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      box-shadow: var(--shadow);
-    }
-
-    .zoom-btn:hover { border-color: var(--accent); color: var(--accent); }
-
-    /* Disclaimer Footer */
-    .study-note {
-      position: fixed;
-      left: 14px;
-      bottom: 10px;
-      z-index: 15;
-      font-size: 0.7rem;
-      color: rgba(148, 163, 184, 0.78);
-      background: rgba(9, 15, 29, 0.72);
-      padding: 4px 10px;
-      border-radius: 999px;
-      border: 1px solid rgba(148, 163, 184, 0.14);
-      pointer-events: none;
-    }
-
-    /* Drug Detail Panel (Right Drawer on Desktop, Bottom Sheet on Mobile) */
-    .detail-panel {
-      position: fixed;
-      top: 106px;
-      right: 14px;
-      bottom: 42px;
-      width: 360px;
-      max-width: calc(100vw - 28px);
-      background: var(--panel);
-      border: 1px solid var(--border-strong);
-      border-radius: 20px;
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      box-shadow: var(--shadow);
-      z-index: 30;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      transform: translateX(120%);
-      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .detail-panel.open { transform: translateX(0); }
-
-    .detail-header {
-      padding: 16px 18px 12px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .detail-title {
-      font-size: 1.18rem;
-      font-weight: 750;
-      letter-spacing: -0.02em;
-      line-height: 1.2;
-    }
-
-    .detail-badges {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 7px;
-    }
-
-    .detail-badge {
-      font-size: 0.72rem;
-      font-weight: 650;
-      padding: 3px 9px;
-      border-radius: 999px;
-      background: rgba(148, 163, 184, 0.15);
-      color: #e2e8f0;
-      border: 1px solid rgba(148, 163, 184, 0.22);
-    }
-
-    .detail-badge.clickable { cursor: pointer; }
-    .detail-badge.clickable:hover { border-color: var(--accent); color: #ffffff; }
-
-    .btn-close {
-      width: 30px;
-      height: 30px;
-      border-radius: 50%;
-      border: 1px solid var(--border);
-      background: rgba(148, 163, 184, 0.1);
-      color: var(--muted);
-      font-size: 1rem;
-      cursor: pointer;
-      display: grid;
-      place-items: center;
-      flex-shrink: 0;
-    }
-
-    .btn-close:hover { color: #ffffff; border-color: var(--border-strong); }
-
-    .detail-body {
-      padding: 14px 18px 18px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    .section-label {
-      font-size: 0.69rem;
-      font-weight: 750;
-      text-transform: uppercase;
-      letter-spacing: 0.09em;
-      color: var(--muted);
-      margin-bottom: 5px;
-    }
-
-    .mech-text {
-      font-size: 0.9rem;
-      line-height: 1.5;
-      color: #e2e8f0;
-    }
-
-    .pebc-list {
-      list-style: none;
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-    }
-
-    .pebc-list li {
-      font-size: 0.84rem;
-      line-height: 1.44;
-      color: #cbd5e1;
-      padding: 8px 10px;
-      border-radius: 10px;
-      background: rgba(30, 41, 59, 0.62);
-      border: 1px solid rgba(148, 163, 184, 0.14);
-    }
-
-    .chip-wrap {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-
-    .neighbour-chip {
-      appearance: none;
-      border: 1px solid rgba(148, 163, 184, 0.24);
-      background: rgba(30, 41, 59, 0.7);
-      color: #e2e8f0;
-      font-family: inherit;
-      font-size: 0.77rem;
-      font-weight: 600;
-      padding: 5px 10px;
-      border-radius: 999px;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .neighbour-chip:hover {
-      border-color: var(--accent);
-      background: rgba(56, 189, 248, 0.18);
-      color: #ffffff;
-    }
-
-    .neighbour-chip.related {
-      border-style: dashed;
-      color: #94a3b8;
-    }
-
-    /* Classes Drawer */
-    .classes-drawer {
-      position: fixed;
-      top: 106px;
-      left: 14px;
-      bottom: 42px;
-      width: 320px;
-      max-width: calc(100vw - 28px);
-      background: var(--panel);
-      border: 1px solid var(--border-strong);
-      border-radius: 20px;
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      box-shadow: var(--shadow);
-      z-index: 29;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      transform: translateX(-120%);
-      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .classes-drawer.open { transform: translateX(0); }
-
-    .drawer-head {
-      padding: 14px 16px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .drawer-title { font-size: 0.92rem; font-weight: 700; }
-
-    .drawer-list {
-      padding: 10px 12px 16px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .drawer-sys-title {
-      font-size: 0.71rem;
-      font-weight: 750;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      margin-bottom: 6px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .class-btn {
-      width: 100%;
-      text-align: left;
-      background: rgba(30, 41, 59, 0.55);
-      border: 1px solid rgba(148, 163, 184, 0.14);
-      color: #e2e8f0;
-      font-family: inherit;
-      font-size: 0.8rem;
-      font-weight: 600;
-      padding: 7px 10px;
-      border-radius: 10px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 5px;
-    }
-
-    .class-btn:hover { border-color: var(--accent); background: rgba(56, 189, 248, 0.14); }
-    .class-btn span.cnt { font-size: 0.72rem; color: var(--muted); }
-
-    /* Mobile Bottom Sheet Layout */
-    @media (max-width: 720px) {
-      .brand-chip .brand-title { display: none; }
-      .brand-chip { padding: 8px 10px; }
-      .detail-panel {
-        top: auto;
-        left: 8px;
-        right: 8px;
-        bottom: 8px;
-        width: auto;
-        max-width: none;
-        max-height: 54vh;
-        transform: translateY(115%);
-      }
-      .detail-panel.open { transform: translateY(0); }
-      .classes-drawer {
-        top: 104px;
-        left: 8px;
-        right: 8px;
-        bottom: 12px;
-        width: auto;
-        max-width: none;
-      }
-      .study-note { font-size: 0.64rem; left: 8px; bottom: 8px; max-width: calc(100vw - 68px); }
-      .zoom-controls { right: 8px; bottom: 14px; }
-    }
-  </style>
+  @media (max-width: 640px) {
+    .detail-panel { left: 10px; right: 10px; bottom: 10px; width: auto; max-height: 52vh; }
+    .zoom-controls { bottom: 32px; }
+  }
+</style>
 </head>
 <body>
-  <canvas id="map-canvas" aria-label="Interactive PEBC drug mechanism map"></canvas>
 
-  <!-- Top Controls -->
-  <header class="top-hud">
-    <div class="top-row">
-      <div class="brand-chip" title="PEBC Part I Drug Mechanism Map">
-        <span class="brand-dot" aria-hidden="true"></span>
-        <span class="brand-title">PEBC Drug Map</span>
-        <span id="drug-count-badge" class="brand-count">0</span>
-      </div>
+<canvas id="mapCanvas"></canvas>
 
-      <div class="search-wrap">
-        <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="11" cy="11" r="8"></circle>
-          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-        </svg>
-        <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search drug or class (e.g. omeprazole, metformin, SSRI)..." aria-label="Search drugs or classes" />
-        <button id="search-clear" class="search-clear" type="button" aria-label="Clear search">&times;</button>
-        <div id="autocomplete" class="autocomplete" role="listbox" aria-label="Search suggestions"></div>
-      </div>
-
-      <button id="btn-classes" class="btn-classes" type="button" aria-expanded="false">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line>
-          <line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line>
-        </svg>
-        Classes
-      </button>
+<div class="top-ui">
+  <div class="search-row">
+    <div class="search-wrap">
+      <span class="search-icon">&#128269;</span>
+      <input id="searchInput" class="search-input" type="text" placeholder="Search drug or class (e.g. omeprazole, SSRI)..." autocomplete="off" />
+      <button id="clearBtn" class="clear-btn" title="Clear">&times;</button>
+      <div id="autocomplete" class="autocomplete"></div>
     </div>
-
-    <nav id="filter-strip" class="filter-strip" aria-label="Filter by body system"></nav>
-  </header>
-
-  <!-- Classes Jump Drawer -->
-  <aside id="classes-drawer" class="classes-drawer" aria-label="Jump to drug class">
-    <div class="drawer-head">
-      <span class="drawer-title">Jump to Drug Class</span>
-      <button id="btn-close-drawer" class="btn-close" type="button" aria-label="Close classes drawer">&times;</button>
-    </div>
-    <div id="drawer-list" class="drawer-list"></div>
-  </aside>
-
-  <!-- Drug Detail Panel -->
-  <aside id="detail-panel" class="detail-panel" aria-live="polite" aria-label="Selected drug details">
-    <div class="detail-header">
-      <div>
-        <h2 id="detail-name" class="detail-title">Drug Name</h2>
-        <div id="detail-badges" class="detail-badges"></div>
-      </div>
-      <button id="btn-close-detail" class="btn-close" type="button" aria-label="Close drug details">&times;</button>
-    </div>
-    <div class="detail-body">
-      <div>
-        <div class="section-label">Mechanism of Action</div>
-        <p id="detail-mech" class="mech-text"></p>
-      </div>
-      <div>
-        <div class="section-label">High-Yield PEBC Points</div>
-        <ul id="detail-pebc" class="pebc-list"></ul>
-      </div>
-      <div>
-        <div class="section-label">Same-Class Neighbours</div>
-        <div id="detail-neighbours" class="chip-wrap"></div>
-      </div>
-      <div id="detail-related-wrap">
-        <div class="section-label">Nearby Related Classes</div>
-        <div id="detail-related" class="chip-wrap"></div>
-      </div>
-    </div>
-  </aside>
-
-  <!-- Zoom Controls -->
-  <div class="zoom-controls" aria-label="Map zoom controls">
-    <button id="btn-zoom-in" class="zoom-btn" type="button" title="Zoom in">+</button>
-    <button id="btn-zoom-out" class="zoom-btn" type="button" title="Zoom out">&minus;</button>
-    <button id="btn-reset" class="zoom-btn" type="button" title="Reset view">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path>
-      </svg>
-    </button>
+    <button id="classesBtn" class="classes-btn">Classes</button>
   </div>
+  <div id="pillsRow" class="pills-row"></div>
+</div>
 
-  <div class="study-note">Study aid only — verify against current CPS/RxTx, INESSS, and clinical references.</div>
+<div id="classPopover" class="class-popover">
+  <div class="cp-header">
+    <span class="cp-title">Jump to Drug Class</span>
+    <button id="cpClose" class="cp-close">&times;</button>
+  </div>
+  <div id="cpList"></div>
+</div>
 
-  <script>
-    (function () {
-      // ================================================================
-      // 1. BODY SYSTEMS & REGIONS (Deterministic Constellation Layout)
-      // ================================================================
+<div class="zoom-controls">
+  <button id="zoomInBtn" class="zoom-btn" title="Zoom in">+</button>
+  <button id="zoomOutBtn" class="zoom-btn" title="Zoom out">&minus;</button>
+  <button id="resetBtn" class="zoom-btn" title="Reset view">&#8982;</button>
+</div>
+
+<div class="study-note">Study aid only &mdash; verify against current references.</div>
+
+<div id="detailPanel" class="detail-panel">
+  <div class="dp-top">
+    <div>
+      <div id="dpName" class="dp-name"></div>
+    </div>
+    <button id="dpClose" class="dp-close">&times;</button>
+  </div>
+  <div id="dpBadges" class="dp-badges"></div>
+  <div class="dp-sec-title">Mechanism</div>
+  <div id="dpMech" class="dp-mech"></div>
+  <div class="dp-sec-title">Same-Class Neighbours</div>
+  <div id="dpNeighbours" class="neighbours-wrap"></div>
+  <div class="dp-sec-title">High-Yield PEBC Points</div>
+  <ul id="dpPoints" class="dp-points"></ul>
+</div>
+
+<script>
+(() => {
       const SYSTEMS = {
         cv:    { id: "cv",    name: "Cardiovascular",     color: "#f87171", cx: -760, cy: -340, rx: 410, ry: 310 },
         endo:  { id: "endo",  name: "Diabetes & Endocrine", color: "#fbbf24", cx: 40,   cy: -480, rx: 320, ry: 220 },
@@ -1407,868 +996,437 @@
       // 3. BUILD DETERMINISTIC GRAPH DATA
       // ================================================================
       const classMap = {};
-      const drugs = [];
-      const GOLDEN_ANGLE = 2.399963229728653;
 
-      CLASSES.forEach((cls) => {
-        const sys = SYSTEMS[cls.system];
-        const cx = sys.cx + cls.dx;
-        const cy = sys.cy + cls.dy;
-        const clsObj = {
-          ...cls,
-          cx,
-          cy,
-          color: sys.color,
-          systemName: sys.name,
-          drugList: []
-        };
-        classMap[cls.id] = clsObj;
 
-        const n = cls.drugs.length;
-        cls.drugs.forEach((item, idx) => {
-          const obj = typeof item === "string" ? { n: item } : item;
-          let x = cx, y = cy;
-          if (n === 2) {
-            x = cx + (idx === 0 ? -16 : 16);
-            y = cy + (idx === 0 ? -4 : 4);
-          } else if (n > 2) {
-            const angle = idx * GOLDEN_ANGLE + (cls.id.charCodeAt(0) * 0.3);
-            const r = idx === 0 ? 0 : 18 + Math.sqrt(idx) * 14.5;
-            x = cx + Math.cos(angle) * r;
-            y = cy + Math.sin(angle) * r;
-          }
+  // Deterministic layout: place each system in a spacious 2D region,
+  // and within each system pack classes in tight sub-clusters so same-mechanism drugs sit side-by-side.
+  const SYS_CENTERS = {
+    cv:    { x: -380, y: -180 },
+    endo:  { x:  120, y: -260 },
+    gi:    { x:  420, y:  -20 },
+    resp:  { x: -420, y:  180 },
+    cns:   { x:  -30, y:  110 },
+    pain:  { x:  260, y:  250 },
+    inf:   { x:  430, y: -260 },
+    other: { x: -160, y:  340 }
+  };
 
-          const drug = {
-            id: cls.id + ":" + obj.n.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-            name: obj.n,
-            classId: cls.id,
-            className: cls.name,
-            systemId: cls.system,
-            systemName: sys.name,
-            color: sys.color,
-            x,
-            y,
-            mech: obj.m || cls.mech,
-            pebc: obj.p || cls.pebc
-          };
-          drugs.push(drug);
-          clsObj.drugList.push(drug);
+  const drugs = [];
+  const classCenters = {};
+  const sysClasses = {};
+  for (const c of CLASSES) {
+    if (!sysClasses[c.system]) sysClasses[c.system] = [];
+    sysClasses[c.system].push(c);
+  }
+
+  for (const [sysKey, clsList] of Object.entries(sysClasses)) {
+    const sc = SYS_CENTERS[sysKey] || { x: 0, y: 0 };
+    const nCls = clsList.length;
+    const cols = Math.ceil(Math.sqrt(nCls));
+    const spacing = 78;
+    clsList.forEach((c, idx) => {
+      const row = Math.floor(idx / cols);
+      const col = idx % cols;
+      const cx = sc.x + (col - (cols - 1) / 2) * spacing;
+      const cy = sc.y + (row - (Math.ceil(nCls / cols) - 1) / 2) * spacing;
+      classCenters[c.id] = { x: cx, y: cy, cls: c };
+
+      const nDrugs = c.drugs.length;
+      c.drugs.forEach((dName, di) => {
+        // Tight spiral/ring around class center
+        const angle = (di / Math.max(1, nDrugs)) * Math.PI * 2 + idx * 0.7;
+        const r = nDrugs === 1 ? 0 : 12 + Math.floor(di / 6) * 11;
+        drugs.push({
+          name: dName,
+          clsId: c.id,
+          clsName: c.name,
+          system: c.system,
+          mechanism: c.mechanism,
+          points: c.points,
+          x: cx + Math.cos(angle) * r,
+          y: cy + Math.sin(angle) * r
         });
       });
+    });
+  }
 
-      // Expose data count for verification & badge
-      const drugCountBadge = document.getElementById("drug-count-badge");
-      drugCountBadge.textContent = drugs.length + " drugs";
+  // Canvas & Camera
+  const canvas = document.getElementById("mapCanvas");
+  const ctx = canvas.getContext("2d");
+  let dpr = window.devicePixelRatio || 1;
+  let W = window.innerWidth, H = window.innerHeight;
 
-      // ================================================================
-      // 4. CAMERA & INTERACTION STATE
-      // ================================================================
-      const canvas = document.getElementById("map-canvas");
-      const ctx = canvas.getContext("2d");
+  const cam = { x: 0, y: 20, zoom: 1, tx: 0, ty: 20, tzoom: 1 };
+  let activeSystem = "all";
+  let selectedDrug = null;
+  let hoveredDrug = null;
 
-      let W = window.innerWidth;
-      let H = window.innerHeight;
-      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    canvas.style.width = W + "px"; canvas.style.height = H + "px";
+  }
+  window.addEventListener("resize", resize);
+  resize();
 
-      const cam = { x: 0, y: 80, zoom: 0.44 };
-      let targetCam = null; // { x, y, zoom, t0, dur, startX, startY, startZ }
-      let activeSystem = "all";
-      let selectedDrug = null;
-      let selectedClassId = null;
-      let hoveredDrug = null;
+  function fitAll() {
+    const minDim = Math.min(W, H);
+    cam.tx = 0; cam.ty = 20;
+    cam.tzoom = Math.max(0.45, Math.min(1.05, minDim / 960));
+  }
+  fitAll();
+  cam.x = cam.tx; cam.y = cam.ty; cam.zoom = cam.tzoom;
 
-      function getDefaultCam() {
-        const worldW = 2480;
-        const worldH = 1660;
-        const padX = W < 640 ? 24 : 70;
-        const padY = W < 640 ? 150 : 145;
-        const z = Math.min((W - padX * 2) / worldW, (H - padY * 2) / worldH);
-        return { x: -10, y: 75, zoom: Math.max(0.22, Math.min(0.68, z)) };
+  function worldToScreen(wx, wy) {
+    return {
+      x: (wx - cam.x) * cam.zoom + W / 2,
+      y: (wy - cam.y) * cam.zoom + H / 2
+    };
+  }
+  function screenToWorld(sx, sy) {
+    return {
+      x: (sx - W / 2) / cam.zoom + cam.x,
+      y: (sy - H / 2) / cam.zoom + cam.y
+    };
+  }
+
+  function hexToRgba(hex, a) {
+    const h = hex.replace("#", "");
+    const r = parseInt(h.substring(0, 2), 16);
+    const g = parseInt(h.substring(2, 4), 16);
+    const b = parseInt(h.substring(4, 6), 16);
+    return `rgba(${r},${g},${b},${a})`;
+  }
+
+  function draw() {
+    // Smooth camera interpolation
+    cam.x += (cam.tx - cam.x) * 0.16;
+    cam.y += (cam.ty - cam.y) * 0.16;
+    cam.zoom += (cam.tzoom - cam.zoom) * 0.16;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = "#0b1120";
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle grid
+    const gridStep = 80 * cam.zoom;
+    if (gridStep > 18) {
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.045)";
+      ctx.lineWidth = 1;
+      const ox = ((-cam.x * cam.zoom + W / 2) % gridStep + gridStep) % gridStep;
+      const oy = ((-cam.y * cam.zoom + H / 2) % gridStep + gridStep) % gridStep;
+      ctx.beginPath();
+      for (let x = ox; x < W; x += gridStep) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+      for (let y = oy; y < H; y += gridStep) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+      ctx.stroke();
+    }
+
+    // 1. System region blobs & labels
+    for (const [sysKey, sys] of Object.entries(SYSTEMS)) {
+      if (activeSystem !== "all" && activeSystem !== sysKey) continue;
+      const sysDrugs = drugs.filter(d => d.system === sysKey);
+      if (!sysDrugs.length) continue;
+
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const d of sysDrugs) {
+        if (d.x < minX) minX = d.x; if (d.x > maxX) maxX = d.x;
+        if (d.y < minY) minY = d.y; if (d.y > maxY) maxY = d.y;
       }
+      const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+      const rx = ((maxX - minX) / 2 + 46) * cam.zoom;
+      const ry = ((maxY - minY) / 2 + 46) * cam.zoom;
+      const sc = worldToScreen(cx, cy);
 
-      function resize() {
-        W = window.innerWidth;
-        H = window.innerHeight;
-        dpr = Math.min(window.devicePixelRatio || 1, 2);
-        canvas.width = Math.round(W * dpr);
-        canvas.height = Math.round(H * dpr);
-        canvas.style.width = W + "px";
-        canvas.style.height = H + "px";
-        needsDraw = true;
-      }
+      const grad = ctx.createRadialGradient(sc.x, sc.y, Math.min(rx, ry) * 0.2, sc.x, sc.y, Math.max(rx, ry));
+      grad.addColorStop(0, hexToRgba(sys.color, 0.14));
+      grad.addColorStop(1, hexToRgba(sys.color, 0.01));
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(sc.x, sc.y, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
 
-      function worldToScreen(wx, wy) {
-        return {
-          x: (wx - cam.x) * cam.zoom + W / 2,
-          y: (wy - cam.y) * cam.zoom + H / 2
-        };
-      }
+      ctx.strokeStyle = hexToRgba(sys.color, 0.22);
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
 
-      function screenToWorld(sx, sy) {
-        return {
-          x: (sx - W / 2) / cam.zoom + cam.x,
-          y: (sy - H / 2) / cam.zoom + cam.y
-        };
-      }
+      // System label
+      ctx.fillStyle = hexToRgba(sys.color, 0.92);
+      ctx.font = `700 ${Math.max(11, Math.min(16, 13 * cam.zoom))}px -apple-system, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.fillText(sys.label, sc.x, sc.y - ry + 16);
+    }
 
-      function flyTo(x, y, zoom, dur = 520) {
-        targetCam = {
-          startX: cam.x,
-          startY: cam.y,
-          startZ: cam.zoom,
-          x,
-          y,
-          zoom: Math.max(0.2, Math.min(3.8, zoom)),
-          t0: performance.now(),
-          dur
-        };
-        needsDraw = true;
-      }
-
-      function resetView() {
-        activeSystem = "all";
-        selectedDrug = null;
-        selectedClassId = null;
-        closeDetailPanel();
-        updateSystemPills();
-        const def = getDefaultCam();
-        flyTo(def.x, def.y, def.zoom, 480);
-      }
-
-      // ================================================================
-      // 5. RENDERING LOOP (Canvas 2D, 60fps smooth)
-      // ================================================================
-      let needsDraw = true;
-
-      function hexToRgba(hex, a) {
-        const n = parseInt(hex.slice(1), 16);
-        return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
-      }
-
-      function drawPillLabel(text, sx, sy, bg, fg, fontSize, borderCol) {
-        ctx.font = `600 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-        const tw = ctx.measureText(text).width;
-        const px = 8, py = 4;
-        const rw = tw + px * 2;
-        const rh = fontSize + py * 2;
-        const rx = sx - rw / 2;
-        const ry = sy - rh / 2;
-
+    // 2. Connecting lines to same-class neighbours when a drug is selected
+    if (selectedDrug) {
+      const neighbours = drugs.filter(d => d.clsId === selectedDrug.clsId && d.name !== selectedDrug.name);
+      const s0 = worldToScreen(selectedDrug.x, selectedDrug.y);
+      const sysColor = SYSTEMS[selectedDrug.system].color;
+      ctx.strokeStyle = hexToRgba(sysColor, 0.65);
+      ctx.lineWidth = 1.8;
+      for (const nb of neighbours) {
+        const s1 = worldToScreen(nb.x, nb.y);
         ctx.beginPath();
-        const r = rh / 2;
-        ctx.moveTo(rx + r, ry);
-        ctx.arcTo(rx + rw, ry, rx + rw, ry + rh, r);
-        ctx.arcTo(rx + rw, ry + rh, rx, ry + rh, r);
-        ctx.arcTo(rx, ry + rh, rx, ry, r);
-        ctx.arcTo(rx, ry, rx + rw, ry, r);
-        ctx.closePath();
-        ctx.fillStyle = bg;
-        ctx.fill();
-        if (borderCol) {
-          ctx.strokeStyle = borderCol;
-          ctx.lineWidth = 1;
-          ctx.stroke();
-        }
-        ctx.fillStyle = fg;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(text, sx, sy + 0.5);
+        ctx.moveTo(s0.x, s0.y);
+        ctx.lineTo(s1.x, s1.y);
+        ctx.stroke();
+      }
+    }
+
+    // 3. Draw drug dots
+    const baseR = Math.max(3.5, Math.min(8, 4.8 * Math.sqrt(cam.zoom)));
+    for (const d of drugs) {
+      if (activeSystem !== "all" && d.system !== activeSystem) continue;
+      const p = worldToScreen(d.x, d.y);
+      if (p.x < -30 || p.x > W + 30 || p.y < -30 || p.y > H + 30) continue;
+
+      const isSel = selectedDrug && selectedDrug.name === d.name;
+      const isNeighbour = selectedDrug && selectedDrug.clsId === d.clsId && !isSel;
+      const isHov = hoveredDrug && hoveredDrug.name === d.name;
+      const dimmed = selectedDrug && !isSel && !isNeighbour;
+
+      const col = SYSTEMS[d.system].color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, isSel ? baseR * 1.7 : (isNeighbour || isHov ? baseR * 1.3 : baseR), 0, Math.PI * 2);
+      ctx.fillStyle = dimmed ? hexToRgba(col, 0.22) : col;
+      ctx.fill();
+
+      if (isSel || isNeighbour) {
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = isSel ? 2.5 : 1.4;
+        ctx.stroke();
       }
 
-      function draw(now) {
-        if (targetCam) {
-          const p = Math.min(1, (now - targetCam.t0) / targetCam.dur);
-          const e = 1 - Math.pow(1 - p, 3);
-          cam.x = targetCam.startX + (targetCam.x - targetCam.startX) * e;
-          cam.y = targetCam.startY + (targetCam.y - targetCam.startY) * e;
-          cam.zoom = targetCam.startZ + (targetCam.zoom - targetCam.startZ) * e;
-          if (p >= 1) targetCam = null;
-          needsDraw = true;
-        }
-
-        const isPulsing = Boolean(selectedDrug);
-        if (!needsDraw && !isPulsing) {
-          requestAnimationFrame(draw);
-          return;
-        }
-        needsDraw = false;
-
-        ctx.save();
-        ctx.scale(dpr, dpr);
-
-        // Deep space-biotech background
-        ctx.fillStyle = "#090f1d";
-        ctx.fillRect(0, 0, W, H);
-
-        // Subtle coordinate grid dots
-        const gridStep = 140;
-        const tl = screenToWorld(0, 0);
-        const br = screenToWorld(W, H);
-        const gx0 = Math.floor(tl.x / gridStep) * gridStep;
-        const gy0 = Math.floor(tl.y / gridStep) * gridStep;
-        ctx.fillStyle = "rgba(148, 163, 184, 0.09)";
-        for (let gx = gx0; gx <= br.x; gx += gridStep) {
-          for (let gy = gy0; gy <= br.y; gy += gridStep) {
-            const p = worldToScreen(gx, gy);
-            ctx.fillRect(p.x - 1, p.y - 1, 2, 2);
-          }
-        }
-
-        // Determine focus sets
-        const focusClassId = selectedDrug ? selectedDrug.classId : selectedClassId;
-        const focusCls = focusClassId ? classMap[focusClassId] : null;
-        const relatedSet = new Set(focusCls && focusCls.near ? focusCls.near : []);
-
-        // 1. System Region Nebulae
-        Object.values(SYSTEMS).forEach((sys) => {
-          const c = worldToScreen(sys.cx, sys.cy);
-          const rx = sys.rx * cam.zoom;
-          const ry = sys.ry * cam.zoom;
-          const dimmed = (activeSystem !== "all" && activeSystem !== sys.id) || (focusCls && focusCls.system !== sys.id);
-          const alpha = dimmed ? 0.035 : 0.12;
-
-          ctx.save();
-          ctx.translate(c.x, c.y);
-          ctx.scale(1, ry / rx);
-          const grad = ctx.createRadialGradient(0, 0, rx * 0.1, 0, 0, rx);
-          grad.addColorStop(0, hexToRgba(sys.color, alpha));
-          grad.addColorStop(0.7, hexToRgba(sys.color, alpha * 0.35));
-          grad.addColorStop(1, hexToRgba(sys.color, 0));
-          ctx.fillStyle = grad;
-          ctx.beginPath();
-          ctx.arc(0, 0, rx, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-        });
-
-        // 2. Subtle intra-class constellation lines
-        CLASSES.forEach((cls) => {
-          const cObj = classMap[cls.id];
-          const isFocus = focusClassId === cls.id;
-          const isRelated = relatedSet.has(cls.id);
-          const sysDim = activeSystem !== "all" && activeSystem !== cls.system;
-
-          if (cObj.drugList.length < 2) return;
-          if (!isFocus && !isRelated && (focusClassId || sysDim)) return;
-
-          ctx.save();
-          ctx.strokeStyle = isFocus
-            ? hexToRgba(cObj.color, 0.72)
-            : isRelated
-              ? hexToRgba(cObj.color, 0.28)
-              : hexToRgba(cObj.color, 0.13);
-          ctx.lineWidth = isFocus ? 1.8 : 1;
-
-          if (selectedDrug && isFocus) {
-            // Connect selected drug directly to every same-class neighbour
-            const sp = worldToScreen(selectedDrug.x, selectedDrug.y);
-            cObj.drugList.forEach((other) => {
-              if (other.id === selectedDrug.id) return;
-              const op = worldToScreen(other.x, other.y);
-              ctx.beginPath();
-              ctx.moveTo(sp.x, sp.y);
-              ctx.lineTo(op.x, op.y);
-              ctx.stroke();
-            });
-          } else {
-            // Subtle hub spokes
-            const hub = worldToScreen(cObj.cx, cObj.cy);
-            cObj.drugList.forEach((d) => {
-              const dp = worldToScreen(d.x, d.y);
-              ctx.beginPath();
-              ctx.moveTo(hub.x, hub.y);
-              ctx.lineTo(dp.x, dp.y);
-              ctx.stroke();
-            });
-          }
-          ctx.restore();
-        });
-
-        // 2b. Dashed links from focused class to nearby related classes
-        if (focusCls && focusCls.near) {
-          const fc = worldToScreen(focusCls.cx, focusCls.cy);
-          ctx.save();
-          ctx.setLineDash([5, 5]);
-          ctx.strokeStyle = hexToRgba(focusCls.color, 0.35);
-          ctx.lineWidth = 1.3;
-          focusCls.near.forEach((nid) => {
-            const nObj = classMap[nid];
-            if (!nObj) return;
-            const nc = worldToScreen(nObj.cx, nObj.cy);
-            ctx.beginPath();
-            ctx.moveTo(fc.x, fc.y);
-            ctx.lineTo(nc.x, nc.y);
-            ctx.stroke();
-          });
-          ctx.restore();
-        }
-
-        // 3. Drug Dots
-        const baseR = Math.max(3.6, Math.min(9.5, 5.5 * Math.pow(cam.zoom, 0.55)));
-        drugs.forEach((d) => {
-          const p = worldToScreen(d.x, d.y);
-          if (p.x < -30 || p.x > W + 30 || p.y < -30 || p.y > H + 30) return;
-
-          const isSelected = selectedDrug && selectedDrug.id === d.id;
-          const isHovered = hoveredDrug && hoveredDrug.id === d.id;
-          const isSameClass = focusClassId === d.classId;
-          const isRelated = relatedSet.has(d.classId);
-          const sysMatch = activeSystem === "all" || activeSystem === d.systemId;
-
-          let alpha = 0.92;
-          let r = baseR;
-
-          if (focusClassId) {
-            if (isSelected) { alpha = 1; r = baseR * 1.45; }
-            else if (isSameClass) { alpha = 0.98; r = baseR * 1.18; }
-            else if (isRelated) { alpha = 0.65; r = baseR * 0.98; }
-            else { alpha = 0.16; r = baseR * 0.82; }
-          } else if (!sysMatch) {
-            alpha = 0.12;
-            r = baseR * 0.8;
-          } else if (isHovered) {
-            r = baseR * 1.32;
-            alpha = 1;
-          }
-
-          // Pulsing halo for selected drug
-          if (isSelected) {
-            const pulse = (Math.sin(now * 0.0055) + 1) * 0.5;
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, r + 6 + pulse * 8, 0, Math.PI * 2);
-            ctx.strokeStyle = hexToRgba(d.color, 0.65 - pulse * 0.45);
-            ctx.lineWidth = 2.2;
-            ctx.stroke();
-
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, r + 4, 0, Math.PI * 2);
-            ctx.fillStyle = hexToRgba(d.color, 0.28);
-            ctx.fill();
-          } else if (isSameClass && focusClassId) {
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, r + 3, 0, Math.PI * 2);
-            ctx.fillStyle = hexToRgba(d.color, 0.22);
-            ctx.fill();
-          }
-
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-          ctx.fillStyle = isSelected ? "#ffffff" : hexToRgba(d.color, alpha);
-          ctx.fill();
-
-          if (isSelected || (isSameClass && focusClassId)) {
-            ctx.strokeStyle = isSelected ? d.color : "rgba(255,255,255,0.65)";
-            ctx.lineWidth = isSelected ? 2.5 : 1.1;
-            ctx.stroke();
-          }
-        });
-
-        // 4. Region Labels (always clean at default zoom; fade softly when zoomed deep)
-        const regionAlpha = Math.max(0.28, Math.min(0.95, 1.35 - cam.zoom * 0.55));
-        Object.values(SYSTEMS).forEach((sys) => {
-          const topPt = worldToScreen(sys.cx, sys.cy - sys.ry * 0.82);
-          if (topPt.x < -120 || topPt.x > W + 120 || topPt.y < -40 || topPt.y > H + 40) return;
-          const dim = (activeSystem !== "all" && activeSystem !== sys.id) || (focusCls && focusCls.system !== sys.id);
-          const a = dim ? 0.22 : regionAlpha;
-          drawPillLabel(
-            sys.name.toUpperCase(),
-            topPt.x,
-            topPt.y,
-            `rgba(11, 18, 34, ${(0.82 * a).toFixed(2)})`,
-            hexToRgba(sys.color, a),
-            W < 640 ? 10.5 : 11.5,
-            hexToRgba(sys.color, 0.42 * a)
-          );
-        });
-
-        // 5. Class Labels (appear on medium zoom OR when system/class is focused)
-        const showClassLabels = cam.zoom >= 0.72 || activeSystem !== "all" || Boolean(focusClassId);
-        if (showClassLabels) {
-          CLASSES.forEach((cls) => {
-            const cObj = classMap[cls.id];
-            const isFocus = focusClassId === cls.id;
-            const isRelated = relatedSet.has(cls.id);
-            const sysMatch = activeSystem === "all" || activeSystem === cls.system;
-
-            if (focusClassId && !isFocus && !isRelated && cam.zoom < 1.15) return;
-            if (!focusClassId && !sysMatch) return;
-
-            const p = worldToScreen(cObj.cx, cObj.cy - 44);
-            if (p.x < -100 || p.x > W + 100 || p.y < -30 || p.y > H + 30) return;
-
-            const alpha = isFocus ? 1 : isRelated ? 0.88 : Math.min(0.88, (cam.zoom - 0.55) * 2.2 + (activeSystem !== "all" ? 0.85 : 0));
-            if (alpha <= 0.08) return;
-
-            drawPillLabel(
-              cObj.name,
-              p.x,
-              p.y,
-              `rgba(15, 23, 42, ${(0.84 * alpha).toFixed(2)})`,
-              isFocus ? "#ffffff" : `rgba(226, 232, 240, ${alpha.toFixed(2)})`,
-              10.5,
-              isFocus ? hexToRgba(cObj.color, 0.85) : hexToRgba(cObj.color, 0.3 * alpha)
-            );
-          });
-        }
-
-        // 6. Drug Labels (appear on close zoom, hover, or focused class)
-        drugs.forEach((d) => {
-          const isSelected = selectedDrug && selectedDrug.id === d.id;
-          const isHovered = hoveredDrug && hoveredDrug.id === d.id;
-          const isSameClass = focusClassId === d.classId;
-          const show = isSelected || isHovered || isSameClass || (cam.zoom >= 1.42 && (activeSystem === "all" || activeSystem === d.systemId));
-          if (!show) return;
-
-          const p = worldToScreen(d.x, d.y);
-          if (p.x < -80 || p.x > W + 80 || p.y < -30 || p.y > H + 30) return;
-
-          drawPillLabel(
-            d.name,
-            p.x,
-            p.y - baseR - 13,
-            isSelected ? d.color : "rgba(9, 15, 29, 0.9)",
-            isSelected ? "#090f1d" : "#f8fafc",
-            isSelected ? 11.5 : 10.5,
-            isSelected ? "#ffffff" : hexToRgba(d.color, 0.55)
-          );
-        });
-
-        ctx.restore();
-        requestAnimationFrame(draw);
+      // Labels appear on zoom, hover, or selection/neighbour
+      if (cam.zoom >= 1.55 || isSel || isNeighbour || isHov) {
+        ctx.font = `${isSel ? "700" : "500"} ${isSel ? 13 : 11}px -apple-system, sans-serif`;
+        ctx.textAlign = "left";
+        ctx.fillStyle = dimmed ? "rgba(241,245,249,0.25)" : "#f8fafc";
+        ctx.fillText(d.name, p.x + baseR + 5, p.y + 4);
       }
+    }
 
-      // ================================================================
-      // 6. HIT TESTING, PAN, PINCH-ZOOM & WHEEL ZOOM
-      // ================================================================
-      function findDrugAt(sx, sy) {
-        const w = screenToWorld(sx, sy);
-        const hitWorld = Math.max(16, 22 / cam.zoom);
-        let best = null, bestDist = hitWorld * hitWorld;
-        for (let i = 0; i < drugs.length; i++) {
-          const d = drugs[i];
-          const dx = d.x - w.x, dy = d.y - w.y;
-          const d2 = dx * dx + dy * dy;
-          if (d2 < bestDist) {
-            bestDist = d2;
-            best = d;
-          }
-        }
-        return best;
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+
+  // Hit testing
+  function findDrugAt(sx, sy) {
+    let best = null, bestDist = 18;
+    for (const d of drugs) {
+      if (activeSystem !== "all" && d.system !== activeSystem) continue;
+      const p = worldToScreen(d.x, d.y);
+      const dist = Math.hypot(p.x - sx, p.y - sy);
+      if (dist < bestDist) { bestDist = dist; best = d; }
+    }
+    return best;
+  }
+
+  // Pan & Zoom interactions
+  let isDragging = false, dragMoved = false, lastX = 0, lastY = 0;
+  let pinchDist = 0;
+
+  canvas.addEventListener("pointerdown", e => {
+    isDragging = true; dragMoved = false;
+    lastX = e.clientX; lastY = e.clientY;
+    canvas.classList.add("dragging");
+  });
+  window.addEventListener("pointermove", e => {
+    if (isDragging) {
+      const dx = e.clientX - lastX, dy = e.clientY - lastY;
+      if (Math.hypot(dx, dy) > 3) dragMoved = true;
+      cam.tx -= dx / cam.zoom;
+      cam.ty -= dy / cam.zoom;
+      cam.x = cam.tx; cam.y = cam.ty;
+      lastX = e.clientX; lastY = e.clientY;
+    } else {
+      const hit = findDrugAt(e.clientX, e.clientY);
+      hoveredDrug = hit;
+      canvas.style.cursor = hit ? "pointer" : "grab";
+    }
+  });
+  window.addEventListener("pointerup", e => {
+    if (!isDragging) return;
+    isDragging = false;
+    canvas.classList.remove("dragging");
+    if (!dragMoved) {
+      const hit = findDrugAt(e.clientX, e.clientY);
+      if (hit) selectDrug(hit, false);
+    }
+  });
+
+  canvas.addEventListener("wheel", e => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.15 : 0.87;
+    const before = screenToWorld(e.clientX, e.clientY);
+    cam.tzoom = Math.max(0.35, Math.min(5, cam.tzoom * factor));
+    cam.zoom = cam.tzoom;
+    const after = screenToWorld(e.clientX, e.clientY);
+    cam.tx += before.x - after.x;
+    cam.ty += before.y - after.y;
+    cam.x = cam.tx; cam.y = cam.ty;
+  }, { passive: false });
+
+  // Touch pinch-to-zoom
+  canvas.addEventListener("touchstart", e => {
+    if (e.touches.length === 2) {
+      pinchDist = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+    }
+  }, { passive: true });
+  canvas.addEventListener("touchmove", e => {
+    if (e.touches.length === 2) {
+      const nd = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      if (pinchDist > 0) {
+        cam.tzoom = Math.max(0.35, Math.min(5, cam.tzoom * (nd / pinchDist)));
+        cam.zoom = cam.tzoom;
       }
+      pinchDist = nd;
+    }
+  }, { passive: true });
 
-      let pointers = new Map();
-      let dragStart = null;
-      let didDrag = false;
-      let pinchStartDist = 0;
-      let pinchStartZoom = 1;
-      let pinchWorldMid = null;
+  // Zoom buttons
+  document.getElementById("zoomInBtn").onclick = () => { cam.tzoom = Math.min(5, cam.tzoom * 1.35); };
+  document.getElementById("zoomOutBtn").onclick = () => { cam.tzoom = Math.max(0.35, cam.tzoom * 0.74); };
+  document.getElementById("resetBtn").onclick = () => { selectedDrug = null; closePanel(); fitAll(); };
 
-      canvas.addEventListener("pointerdown", (e) => {
-        canvas.setPointerCapture(e.pointerId);
-        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        targetCam = null;
+  // Select drug & open panel
+  const detailPanel = document.getElementById("detailPanel");
+  function selectDrug(d, fly = true) {
+    selectedDrug = d;
+    if (activeSystem !== "all" && activeSystem !== d.system) {
+      activeSystem = "all";
+      updatePills();
+    }
+    if (fly) {
+      cam.tx = d.x;
+      cam.ty = d.y + 35;
+      cam.tzoom = Math.max(cam.tzoom, 2.2);
+    }
+    document.getElementById("dpName").textContent = d.name;
+    const sys = SYSTEMS[d.system];
+    document.getElementById("dpBadges").innerHTML =
+      `<span class="badge" style="border:1px solid ${sys.color}; color:${sys.color}">${sys.label}</span>` +
+      `<span class="badge">${d.clsName}</span>`;
+    document.getElementById("dpMech").textContent = d.mechanism;
 
-        if (pointers.size === 1) {
-          dragStart = { x: e.clientX, y: e.clientY, camX: cam.x, camY: cam.y };
-          didDrag = false;
-          canvas.classList.add("dragging");
-        } else if (pointers.size === 2) {
-          const pts = Array.from(pointers.values());
-          pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-          pinchStartZoom = cam.zoom;
-          pinchWorldMid = screenToWorld((pts[0].x + pts[1].x) / 2, (pts[0].y + pts[1].y) / 2);
-          didDrag = true;
-        }
-      });
-
-      canvas.addEventListener("pointermove", (e) => {
-        if (pointers.has(e.pointerId)) {
-          pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-          if (pointers.size === 1 && dragStart) {
-            const dx = e.clientX - dragStart.x;
-            const dy = e.clientY - dragStart.y;
-            if (Math.hypot(dx, dy) > 4) didDrag = true;
-            cam.x = dragStart.camX - dx / cam.zoom;
-            cam.y = dragStart.camY - dy / cam.zoom;
-            needsDraw = true;
-          } else if (pointers.size === 2 && pinchStartDist > 0) {
-            const pts = Array.from(pointers.values());
-            const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-            const midX = (pts[0].x + pts[1].x) / 2;
-            const midY = (pts[0].y + pts[1].y) / 2;
-            cam.zoom = Math.max(0.2, Math.min(4.0, pinchStartZoom * (dist / pinchStartDist)));
-            cam.x = pinchWorldMid.x - (midX - W / 2) / cam.zoom;
-            cam.y = pinchWorldMid.y - (midY - H / 2) / cam.zoom;
-            needsDraw = true;
-          }
-        } else {
-          // Hover state on desktop
-          const h = findDrugAt(e.clientX, e.clientY);
-          if (h !== hoveredDrug) {
-            hoveredDrug = h;
-            canvas.style.cursor = h ? "pointer" : "grab";
-            needsDraw = true;
-          }
-        }
-      });
-
-      function onPointerUp(e) {
-        pointers.delete(e.pointerId);
-        if (pointers.size === 0) {
-          canvas.classList.remove("dragging");
-          if (!didDrag) {
-            const hit = findDrugAt(e.clientX, e.clientY);
-            if (hit) {
-              selectDrug(hit, true);
-            } else {
-              selectedDrug = null;
-              selectedClassId = null;
-              closeDetailPanel();
-              needsDraw = true;
-            }
-          }
-          dragStart = null;
-        }
+    const nbWrap = document.getElementById("dpNeighbours");
+    nbWrap.innerHTML = "";
+    const nbs = drugs.filter(x => x.clsId === d.clsId && x.name !== d.name);
+    if (nbs.length === 0) {
+      nbWrap.innerHTML = `<span style="font-size:12px;color:var(--muted)">Unique in this class</span>`;
+    } else {
+      for (const nb of nbs) {
+        const chip = document.createElement("button");
+        chip.className = "nb-chip";
+        chip.textContent = nb.name;
+        chip.onclick = () => selectDrug(nb, true);
+        nbWrap.appendChild(chip);
       }
-      canvas.addEventListener("pointerup", onPointerUp);
-      canvas.addEventListener("pointercancel", onPointerUp);
+    }
 
-      canvas.addEventListener("wheel", (e) => {
-        e.preventDefault();
-        targetCam = null;
-        const factor = e.deltaY < 0 ? 1.15 : 0.87;
-        const before = screenToWorld(e.clientX, e.clientY);
-        cam.zoom = Math.max(0.2, Math.min(4.0, cam.zoom * factor));
-        cam.x = before.x - (e.clientX - W / 2) / cam.zoom;
-        cam.y = before.y - (e.clientY - H / 2) / cam.zoom;
-        needsDraw = true;
-      }, { passive: false });
+    const pts = document.getElementById("dpPoints");
+    pts.innerHTML = d.points.map(p => `<li>${p}</li>`).join("");
+    detailPanel.classList.add("open");
+  }
+  function closePanel() {
+    detailPanel.classList.remove("open");
+  }
+  document.getElementById("dpClose").onclick = () => { selectedDrug = null; closePanel(); };
 
-      // ================================================================
-      // 7. SELECTION, DETAIL PANEL, SEARCH & CLASS JUMP
-      // ================================================================
-      const detailPanel = document.getElementById("detail-panel");
-      const detailName = document.getElementById("detail-name");
-      const detailBadges = document.getElementById("detail-badges");
-      const detailMech = document.getElementById("detail-mech");
-      const detailPebc = document.getElementById("detail-pebc");
-      const detailNeighbours = document.getElementById("detail-neighbours");
-      const detailRelatedWrap = document.getElementById("detail-related-wrap");
-      const detailRelated = document.getElementById("detail-related");
+  // System pills
+  const pillsRow = document.getElementById("pillsRow");
+  function buildPills() {
+    pillsRow.innerHTML = "";
+    const allBtn = document.createElement("button");
+    allBtn.className = "sys-pill active";
+    allBtn.dataset.sys = "all";
+    allBtn.textContent = `All (${drugs.length})`;
+    allBtn.onclick = () => { activeSystem = "all"; updatePills(); fitAll(); };
+    pillsRow.appendChild(allBtn);
 
-      function closeDetailPanel() {
-        detailPanel.classList.remove("open");
-      }
+    for (const [k, s] of Object.entries(SYSTEMS)) {
+      const count = drugs.filter(d => d.system === k).length;
+      const btn = document.createElement("button");
+      btn.className = "sys-pill";
+      btn.dataset.sys = k;
+      btn.innerHTML = `<span class="sys-dot" style="background:${s.color}"></span>${s.label} (${count})`;
+      btn.onclick = () => {
+        activeSystem = k;
+        updatePills();
+        const sc = SYS_CENTERS[k];
+        if (sc) { cam.tx = sc.x; cam.ty = sc.y; cam.tzoom = 1.25; }
+      };
+      pillsRow.appendChild(btn);
+    }
+  }
+  function updatePills() {
+    pillsRow.querySelectorAll(".sys-pill").forEach(el => {
+      el.classList.toggle("active", el.dataset.sys === activeSystem);
+    });
+  }
+  buildPills();
 
-      function selectDrug(drug, shouldFly = true) {
-        selectedDrug = drug;
-        selectedClassId = drug.classId;
-        activeSystem = "all";
-        updateSystemPills();
-        closeClassesDrawer();
+  // Search autocomplete
+  const searchInput = document.getElementById("searchInput");
+  const clearBtn = document.getElementById("clearBtn");
+  const acBox = document.getElementById("autocomplete");
 
-        // Populate panel
-        detailName.textContent = drug.name;
-        detailBadges.innerHTML = "";
+  searchInput.addEventListener("input", () => {
+    const q = searchInput.value.trim().toLowerCase();
+    clearBtn.classList.toggle("show", q.length > 0);
+    if (!q) { acBox.classList.remove("open"); return; }
+    const matches = drugs.filter(d =>
+      d.name.toLowerCase().includes(q) || d.clsName.toLowerCase().includes(q)
+    ).slice(0, 12);
+    if (!matches.length) { acBox.classList.remove("open"); return; }
+    acBox.innerHTML = "";
+    for (const m of matches) {
+      const item = document.createElement("div");
+      item.className = "ac-item";
+      item.innerHTML = `<span class="ac-name">${m.name}</span><span class="ac-meta">${m.clsName} &middot; ${SYSTEMS[m.system].label}</span>`;
+      item.onclick = () => {
+        searchInput.value = m.name;
+        acBox.classList.remove("open");
+        selectDrug(m, true);
+      };
+      acBox.appendChild(item);
+    }
+    acBox.classList.add("open");
+  });
+  clearBtn.onclick = () => {
+    searchInput.value = "";
+    clearBtn.classList.remove("show");
+    acBox.classList.remove("open");
+    selectedDrug = null;
+    closePanel();
+  };
+  document.addEventListener("click", e => {
+    if (!e.target.closest(".search-wrap")) acBox.classList.remove("open");
+  });
 
-        const sysBadge = document.createElement("span");
-        sysBadge.className = "detail-badge";
-        sysBadge.style.borderColor = hexToRgba(drug.color, 0.55);
-        sysBadge.style.color = drug.color;
-        sysBadge.textContent = drug.systemName;
-        detailBadges.appendChild(sysBadge);
-
-        const clsBadge = document.createElement("button");
-        clsBadge.type = "button";
-        clsBadge.className = "detail-badge clickable";
-        clsBadge.textContent = drug.className;
-        clsBadge.title = "Focus whole class";
-        clsBadge.addEventListener("click", () => selectClass(drug.classId));
-        detailBadges.appendChild(clsBadge);
-
-        detailMech.textContent = drug.mech;
-
-        detailPebc.innerHTML = "";
-        drug.pebc.forEach((pt) => {
-          const li = document.createElement("li");
-          li.textContent = pt;
-          detailPebc.appendChild(li);
-        });
-
-        const clsObj = classMap[drug.classId];
-        detailNeighbours.innerHTML = "";
-        const others = clsObj.drugList.filter((d) => d.id !== drug.id);
-        if (others.length === 0) {
-          const span = document.createElement("span");
-          span.className = "mech-text";
-          span.style.color = "#94a3b8";
-          span.style.fontSize = "0.82rem";
-          span.textContent = "Unique agent in this class on the map.";
-          detailNeighbours.appendChild(span);
-        } else {
-          others.forEach((other) => {
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "neighbour-chip";
-            btn.textContent = other.name;
-            btn.addEventListener("click", () => selectDrug(other, true));
-            detailNeighbours.appendChild(btn);
-          });
-        }
-
-        // Nearby related classes
-        detailRelated.innerHTML = "";
-        if (clsObj.near && clsObj.near.length > 0) {
-          detailRelatedWrap.style.display = "block";
-          clsObj.near.forEach((nid) => {
-            const rel = classMap[nid];
-            if (!rel) return;
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "neighbour-chip related";
-            btn.textContent = rel.name + " (" + rel.drugList.length + ")";
-            btn.addEventListener("click", () => selectClass(rel.id));
-            detailRelated.appendChild(btn);
-          });
-        } else {
-          detailRelatedWrap.style.display = "none";
-        }
-
-        detailPanel.classList.add("open");
-
-        if (shouldFly) {
-          const targetZ = W < 720 ? 1.55 : 1.75;
-          const offsetX = W >= 720 ? 140 / targetZ : 0;
-          const offsetY = W < 720 ? 110 / targetZ : 0;
-          flyTo(drug.x + offsetX, drug.y + offsetY, targetZ, 520);
-        }
-        needsDraw = true;
-      }
-
-      function selectClass(classId) {
-        const cls = classMap[classId];
-        if (!cls) return;
-        selectedDrug = null;
-        selectedClassId = classId;
-        activeSystem = "all";
-        updateSystemPills();
-        closeClassesDrawer();
-        closeDetailPanel();
-        const targetZ = W < 720 ? 1.4 : 1.6;
-        flyTo(cls.cx, cls.cy, targetZ, 520);
-        needsDraw = true;
-      }
-
-      function focusSystem(sysId) {
-        activeSystem = sysId;
-        selectedDrug = null;
-        selectedClassId = null;
-        closeDetailPanel();
-        updateSystemPills();
-        if (sysId === "all") {
-          const def = getDefaultCam();
-          flyTo(def.x, def.y, def.zoom, 480);
-        } else {
-          const sys = SYSTEMS[sysId];
-          const z = Math.min((W - 80) / (sys.rx * 2.4), (H - 170) / (sys.ry * 2.4));
-          flyTo(sys.cx, sys.cy, Math.max(0.65, Math.min(1.4, z)), 520);
-        }
-        needsDraw = true;
-      }
-
-      // Build System Filter Pills
-      const filterStrip = document.getElementById("filter-strip");
-      function buildSystemPills() {
-        const allBtn = document.createElement("button");
-        allBtn.type = "button";
-        allBtn.className = "sys-pill active";
-        allBtn.dataset.sys = "all";
-        allBtn.textContent = "All Systems (" + drugs.length + ")";
-        allBtn.addEventListener("click", () => focusSystem("all"));
-        filterStrip.appendChild(allBtn);
-
-        Object.values(SYSTEMS).forEach((sys) => {
-          const cnt = drugs.filter((d) => d.systemId === sys.id).length;
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "sys-pill";
-          btn.dataset.sys = sys.id;
-          btn.innerHTML = `<span class="sys-dot" style="background:${sys.color}"></span>${sys.name} (${cnt})`;
-          btn.addEventListener("click", () => focusSystem(sys.id));
-          filterStrip.appendChild(btn);
-        });
-      }
-
-      function updateSystemPills() {
-        filterStrip.querySelectorAll(".sys-pill").forEach((el) => {
-          el.classList.toggle("active", el.dataset.sys === activeSystem);
-        });
-      }
-
-      // Build Classes Drawer
-      const classesDrawer = document.getElementById("classes-drawer");
-      const btnClasses = document.getElementById("btn-classes");
-      const drawerList = document.getElementById("drawer-list");
-
-      function closeClassesDrawer() {
-        classesDrawer.classList.remove("open");
-        btnClasses.classList.remove("active");
-        btnClasses.setAttribute("aria-expanded", "false");
-      }
-
-      function buildClassesDrawer() {
-        Object.values(SYSTEMS).forEach((sys) => {
-          const group = document.createElement("div");
-          const heading = document.createElement("div");
-          heading.className = "drawer-sys-title";
-          heading.style.color = sys.color;
-          heading.innerHTML = `<span class="sys-dot" style="background:${sys.color}"></span>${sys.name}`;
-          group.appendChild(heading);
-
-          CLASSES.filter((c) => c.system === sys.id).forEach((c) => {
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "class-btn";
-            btn.innerHTML = `<span>${c.name}</span><span class="cnt">${c.drugs.length}</span>`;
-            btn.addEventListener("click", () => selectClass(c.id));
-            group.appendChild(btn);
-          });
-          drawerList.appendChild(group);
-        });
-      }
-
-      btnClasses.addEventListener("click", () => {
-        const isOpen = classesDrawer.classList.toggle("open");
-        btnClasses.classList.toggle("active", isOpen);
-        btnClasses.setAttribute("aria-expanded", String(isOpen));
-      });
-      document.getElementById("btn-close-drawer").addEventListener("click", closeClassesDrawer);
-      document.getElementById("btn-close-detail").addEventListener("click", () => {
-        selectedDrug = null;
-        selectedClassId = null;
-        closeDetailPanel();
-        needsDraw = true;
-      });
-
-      // Search & Autocomplete
-      const searchInput = document.getElementById("search-input");
-      const searchClear = document.getElementById("search-clear");
-      const autocomplete = document.getElementById("autocomplete");
-      let acResults = [];
-      let acIndex = -1;
-
-      function runSearch(q) {
-        const query = q.trim().toLowerCase();
-        searchClear.classList.toggle("visible", query.length > 0);
-        if (!query) {
-          autocomplete.classList.remove("open");
-          acResults = [];
-          return;
-        }
-
-        const drugMatches = drugs
-          .filter((d) => d.name.toLowerCase().includes(query) || d.className.toLowerCase().includes(query))
-          .sort((a, b) => {
-            const aStarts = a.name.toLowerCase().startsWith(query) ? 0 : 1;
-            const bStarts = b.name.toLowerCase().startsWith(query) ? 0 : 1;
-            return aStarts - bStarts || a.name.localeCompare(b.name);
-          })
-          .slice(0, 10)
-          .map((d) => ({ type: "drug", item: d }));
-
-        const classMatches = CLASSES
-          .filter((c) => c.name.toLowerCase().includes(query))
-          .slice(0, 4)
-          .map((c) => ({ type: "class", item: classMap[c.id] }));
-
-        acResults = [...drugMatches, ...classMatches];
-        acIndex = acResults.length > 0 ? 0 : -1;
-
-        autocomplete.innerHTML = "";
-        if (acResults.length === 0) {
-          const empty = document.createElement("div");
-          empty.className = "ac-item";
-          empty.style.color = "#94a3b8";
-          empty.textContent = "No matching drug or class found.";
-          autocomplete.appendChild(empty);
-        } else {
-          acResults.forEach((res, idx) => {
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "ac-item" + (idx === 0 ? " active" : "");
-            if (res.type === "drug") {
-              btn.innerHTML = `<span class="ac-left"><span class="ac-dot" style="background:${res.item.color}"></span><span class="ac-name">${res.item.name}</span></span><span class="ac-meta">${res.item.className}</span>`;
-              btn.addEventListener("click", () => {
-                searchInput.value = res.item.name;
-                autocomplete.classList.remove("open");
-                selectDrug(res.item, true);
-              });
-            } else {
-              btn.innerHTML = `<span class="ac-left"><span class="ac-dot" style="background:${res.item.color}"></span><span class="ac-name">${res.item.name}</span></span><span class="ac-meta">Class · ${res.item.drugList.length} drugs</span>`;
-              btn.addEventListener("click", () => {
-                searchInput.value = res.item.name;
-                autocomplete.classList.remove("open");
-                selectClass(res.item.id);
-              });
-            }
-            autocomplete.appendChild(btn);
-          });
-        }
-        autocomplete.classList.add("open");
-      }
-
-      searchInput.addEventListener("input", () => runSearch(searchInput.value));
-      searchInput.addEventListener("keydown", (e) => {
-        if (!autocomplete.classList.contains("open") || acResults.length === 0) return;
-        if (e.key === "ArrowDown") {
-          e.preventDefault();
-          acIndex = (acIndex + 1) % acResults.length;
-          autocomplete.querySelectorAll(".ac-item").forEach((el, i) => el.classList.toggle("active", i === acIndex));
-        } else if (e.key === "ArrowUp") {
-          e.preventDefault();
-          acIndex = (acIndex - 1 + acResults.length) % acResults.length;
-          autocomplete.querySelectorAll(".ac-item").forEach((el, i) => el.classList.toggle("active", i === acIndex));
-        } else if (e.key === "Enter" && acIndex >= 0) {
-          e.preventDefault();
-          const chosen = acResults[acIndex];
-          autocomplete.classList.remove("open");
-          if (chosen.type === "drug") {
-            searchInput.value = chosen.item.name;
-            selectDrug(chosen.item, true);
-          } else {
-            searchInput.value = chosen.item.name;
-            selectClass(chosen.item.id);
-          }
-        } else if (e.key === "Escape") {
-          autocomplete.classList.remove("open");
-        }
-      });
-
-      searchClear.addEventListener("click", () => {
-        searchInput.value = "";
-        searchClear.classList.remove("visible");
-        autocomplete.classList.remove("open");
-        searchInput.focus();
-      });
-
-      document.addEventListener("click", (e) => {
-        if (!e.target.closest(".search-wrap")) autocomplete.classList.remove("open");
-      });
-
-      // Zoom buttons
-      document.getElementById("btn-zoom-in").addEventListener("click", () => flyTo(cam.x, cam.y, cam.zoom * 1.4, 240));
-      document.getElementById("btn-zoom-out").addEventListener("click", () => flyTo(cam.x, cam.y, cam.zoom * 0.72, 240));
-      document.getElementById("btn-reset").addEventListener("click", resetView);
-
-      // Init
-      buildSystemPills();
-      buildClassesDrawer();
-      resize();
-      const def = getDefaultCam();
-      cam.x = def.x; cam.y = def.y; cam.zoom = def.zoom;
-      window.addEventListener("resize", resize);
-      requestAnimationFrame(draw);
-    })();
-  </script>
+  // Classes quick-jump popover
+  const classPopover = document.getElementById("classPopover");
+  const cpList = document.getElementById("cpList");
+  document.getElementById("classesBtn").onclick = () => classPopover.classList.toggle("open");
+  document.getElementById("cpClose").onclick = () => classPopover.classList.remove("open");
+  for (const c of CLASSES) {
+    const item = document.createElement("div");
+    item.className = "cp-item";
+    item.innerHTML = `<span><span class="sys-dot" style="display:inline-block;margin-right:6px;background:${SYSTEMS[c.system].color}"></span>${c.name}</span><span class="cp-count">${c.drugs.length}</span>`;
+    item.onclick = () => {
+      classPopover.classList.remove("open");
+      const first = drugs.find(d => d.clsId === c.id);
+      if (first) selectDrug(first, true);
+    };
+    cpList.appendChild(item);
+  }
+})();
+</script>
 </body>
 </html>
