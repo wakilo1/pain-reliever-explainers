@@ -1,0 +1,2274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PEBC Drug Map — Interactive Mechanism Explorer</title>
+  <style>
+    :root {
+      --bg: #090f1d;
+      --panel: rgba(15, 23, 42, 0.92);
+      --panel-solid: #111a2e;
+      --border: rgba(148, 163, 184, 0.18);
+      --border-strong: rgba(148, 163, 184, 0.32);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --shadow: 0 18px 44px rgba(2, 6, 23, 0.55);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #map-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+    #map-canvas.dragging { cursor: grabbing; }
+
+    /* Top HUD */
+    .top-hud {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .top-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: nowrap;
+      pointer-events: auto;
+    }
+
+    .brand-chip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 13px;
+      border-radius: 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      flex-shrink: 0;
+      box-shadow: var(--shadow);
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #38bdf8, #a78bfa);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
+    }
+
+    .brand-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+
+    .brand-count {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--muted);
+      background: rgba(148, 163, 184, 0.14);
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    .search-wrap {
+      position: relative;
+      flex: 1;
+      max-width: 420px;
+      min-width: 0;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 40px;
+      padding: 0 36px 0 36px;
+      border-radius: 14px;
+      border: 1px solid var(--border-strong);
+      background: var(--panel);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.9rem;
+      outline: none;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: var(--shadow);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .search-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22), var(--shadow);
+    }
+
+    .search-input::placeholder { color: #7c8ea6; }
+
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 24px;
+      height: 24px;
+      border: none;
+      border-radius: 50%;
+      background: rgba(148, 163, 184, 0.18);
+      color: var(--text);
+      font-size: 0.85rem;
+      cursor: pointer;
+      display: none;
+      place-items: center;
+    }
+
+    .search-clear.visible { display: grid; }
+
+    .autocomplete {
+      position: absolute;
+      top: 46px;
+      left: 0;
+      right: 0;
+      max-height: 280px;
+      overflow-y: auto;
+      background: var(--panel-solid);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      display: none;
+      z-index: 40;
+    }
+
+    .autocomplete.open { display: block; }
+
+    .ac-item {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+      color: var(--text);
+      padding: 10px 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-family: inherit;
+    }
+
+    .ac-item:last-child { border-bottom: none; }
+    .ac-item:hover, .ac-item.active { background: rgba(56, 189, 248, 0.14); }
+
+    .ac-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .ac-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+    .ac-name { font-size: 0.88rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ac-meta { font-size: 0.73rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .btn-classes {
+      height: 40px;
+      padding: 0 13px;
+      border-radius: 14px;
+      border: 1px solid var(--border-strong);
+      background: var(--panel);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 650;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: var(--shadow);
+    }
+
+    .btn-classes:hover, .btn-classes.active {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.16);
+    }
+
+    /* System Filter Strip */
+    .filter-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+      pointer-events: auto;
+    }
+    .filter-strip::-webkit-scrollbar { display: none; }
+
+    .sys-pill {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: #cbd5e1;
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition: all 0.2s ease;
+    }
+
+    .sys-pill:hover { border-color: var(--border-strong); color: #ffffff; }
+    .sys-pill.active {
+      background: rgba(241, 245, 249, 0.94);
+      color: #090f1d;
+      border-color: #ffffff;
+    }
+
+    .sys-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+    /* Zoom Controls */
+    .zoom-controls {
+      position: fixed;
+      right: 14px;
+      bottom: 42px;
+      z-index: 18;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .zoom-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: var(--panel);
+      color: var(--text);
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: var(--shadow);
+    }
+
+    .zoom-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Disclaimer Footer */
+    .study-note {
+      position: fixed;
+      left: 14px;
+      bottom: 10px;
+      z-index: 15;
+      font-size: 0.7rem;
+      color: rgba(148, 163, 184, 0.78);
+      background: rgba(9, 15, 29, 0.72);
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      pointer-events: none;
+    }
+
+    /* Drug Detail Panel (Right Drawer on Desktop, Bottom Sheet on Mobile) */
+    .detail-panel {
+      position: fixed;
+      top: 106px;
+      right: 14px;
+      bottom: 42px;
+      width: 360px;
+      max-width: calc(100vw - 28px);
+      background: var(--panel);
+      border: 1px solid var(--border-strong);
+      border-radius: 20px;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: var(--shadow);
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transform: translateX(120%);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .detail-panel.open { transform: translateX(0); }
+
+    .detail-header {
+      padding: 16px 18px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .detail-title {
+      font-size: 1.18rem;
+      font-weight: 750;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .detail-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 7px;
+    }
+
+    .detail-badge {
+      font-size: 0.72rem;
+      font-weight: 650;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.15);
+      color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+
+    .detail-badge.clickable { cursor: pointer; }
+    .detail-badge.clickable:hover { border-color: var(--accent); color: #ffffff; }
+
+    .btn-close {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: rgba(148, 163, 184, 0.1);
+      color: var(--muted);
+      font-size: 1rem;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .btn-close:hover { color: #ffffff; border-color: var(--border-strong); }
+
+    .detail-body {
+      padding: 14px 18px 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .section-label {
+      font-size: 0.69rem;
+      font-weight: 750;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .mech-text {
+      font-size: 0.9rem;
+      line-height: 1.5;
+      color: #e2e8f0;
+    }
+
+    .pebc-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .pebc-list li {
+      font-size: 0.84rem;
+      line-height: 1.44;
+      color: #cbd5e1;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(30, 41, 59, 0.62);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+
+    .chip-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .neighbour-chip {
+      appearance: none;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      background: rgba(30, 41, 59, 0.7);
+      color: #e2e8f0;
+      font-family: inherit;
+      font-size: 0.77rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .neighbour-chip:hover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.18);
+      color: #ffffff;
+    }
+
+    .neighbour-chip.related {
+      border-style: dashed;
+      color: #94a3b8;
+    }
+
+    /* Classes Drawer */
+    .classes-drawer {
+      position: fixed;
+      top: 106px;
+      left: 14px;
+      bottom: 42px;
+      width: 320px;
+      max-width: calc(100vw - 28px);
+      background: var(--panel);
+      border: 1px solid var(--border-strong);
+      border-radius: 20px;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: var(--shadow);
+      z-index: 29;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transform: translateX(-120%);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .classes-drawer.open { transform: translateX(0); }
+
+    .drawer-head {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .drawer-title { font-size: 0.92rem; font-weight: 700; }
+
+    .drawer-list {
+      padding: 10px 12px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .drawer-sys-title {
+      font-size: 0.71rem;
+      font-weight: 750;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .class-btn {
+      width: 100%;
+      text-align: left;
+      background: rgba(30, 41, 59, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      color: #e2e8f0;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 7px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 5px;
+    }
+
+    .class-btn:hover { border-color: var(--accent); background: rgba(56, 189, 248, 0.14); }
+    .class-btn span.cnt { font-size: 0.72rem; color: var(--muted); }
+
+    /* Mobile Bottom Sheet Layout */
+    @media (max-width: 720px) {
+      .brand-chip .brand-title { display: none; }
+      .brand-chip { padding: 8px 10px; }
+      .detail-panel {
+        top: auto;
+        left: 8px;
+        right: 8px;
+        bottom: 8px;
+        width: auto;
+        max-width: none;
+        max-height: 54vh;
+        transform: translateY(115%);
+      }
+      .detail-panel.open { transform: translateY(0); }
+      .classes-drawer {
+        top: 104px;
+        left: 8px;
+        right: 8px;
+        bottom: 12px;
+        width: auto;
+        max-width: none;
+      }
+      .study-note { font-size: 0.64rem; left: 8px; bottom: 8px; max-width: calc(100vw - 68px); }
+      .zoom-controls { right: 8px; bottom: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="map-canvas" aria-label="Interactive PEBC drug mechanism map"></canvas>
+
+  <!-- Top Controls -->
+  <header class="top-hud">
+    <div class="top-row">
+      <div class="brand-chip" title="PEBC Part I Drug Mechanism Map">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-title">PEBC Drug Map</span>
+        <span id="drug-count-badge" class="brand-count">0</span>
+      </div>
+
+      <div class="search-wrap">
+        <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input id="search-input" class="search-input" type="search" autocomplete="off" spellcheck="false" placeholder="Search drug or class (e.g. omeprazole, metformin, SSRI)..." aria-label="Search drugs or classes" />
+        <button id="search-clear" class="search-clear" type="button" aria-label="Clear search">&times;</button>
+        <div id="autocomplete" class="autocomplete" role="listbox" aria-label="Search suggestions"></div>
+      </div>
+
+      <button id="btn-classes" class="btn-classes" type="button" aria-expanded="false">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line>
+          <line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line>
+        </svg>
+        Classes
+      </button>
+    </div>
+
+    <nav id="filter-strip" class="filter-strip" aria-label="Filter by body system"></nav>
+  </header>
+
+  <!-- Classes Jump Drawer -->
+  <aside id="classes-drawer" class="classes-drawer" aria-label="Jump to drug class">
+    <div class="drawer-head">
+      <span class="drawer-title">Jump to Drug Class</span>
+      <button id="btn-close-drawer" class="btn-close" type="button" aria-label="Close classes drawer">&times;</button>
+    </div>
+    <div id="drawer-list" class="drawer-list"></div>
+  </aside>
+
+  <!-- Drug Detail Panel -->
+  <aside id="detail-panel" class="detail-panel" aria-live="polite" aria-label="Selected drug details">
+    <div class="detail-header">
+      <div>
+        <h2 id="detail-name" class="detail-title">Drug Name</h2>
+        <div id="detail-badges" class="detail-badges"></div>
+      </div>
+      <button id="btn-close-detail" class="btn-close" type="button" aria-label="Close drug details">&times;</button>
+    </div>
+    <div class="detail-body">
+      <div>
+        <div class="section-label">Mechanism of Action</div>
+        <p id="detail-mech" class="mech-text"></p>
+      </div>
+      <div>
+        <div class="section-label">High-Yield PEBC Points</div>
+        <ul id="detail-pebc" class="pebc-list"></ul>
+      </div>
+      <div>
+        <div class="section-label">Same-Class Neighbours</div>
+        <div id="detail-neighbours" class="chip-wrap"></div>
+      </div>
+      <div id="detail-related-wrap">
+        <div class="section-label">Nearby Related Classes</div>
+        <div id="detail-related" class="chip-wrap"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Zoom Controls -->
+  <div class="zoom-controls" aria-label="Map zoom controls">
+    <button id="btn-zoom-in" class="zoom-btn" type="button" title="Zoom in">+</button>
+    <button id="btn-zoom-out" class="zoom-btn" type="button" title="Zoom out">&minus;</button>
+    <button id="btn-reset" class="zoom-btn" type="button" title="Reset view">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path>
+      </svg>
+    </button>
+  </div>
+
+  <div class="study-note">Study aid only — verify against current CPS/RxTx, INESSS, and clinical references.</div>
+
+  <script>
+    (function () {
+      // ================================================================
+      // 1. BODY SYSTEMS & REGIONS (Deterministic Constellation Layout)
+      // ================================================================
+      const SYSTEMS = {
+        cv:    { id: "cv",    name: "Cardiovascular",     color: "#f87171", cx: -760, cy: -340, rx: 410, ry: 310 },
+        endo:  { id: "endo",  name: "Diabetes & Endocrine", color: "#fbbf24", cx: 40,   cy: -480, rx: 320, ry: 220 },
+        inf:   { id: "inf",   name: "Anti-Infectives",    color: "#34d399", cx: 790,  cy: -340, rx: 350, ry: 270 },
+        gi:    { id: "gi",    name: "GI",                 color: "#38bdf8", cx: -840, cy: 230,  rx: 270, ry: 210 },
+        resp:  { id: "resp",  name: "Respiratory",        color: "#2dd4bf", cx: -110, cy: 50,   rx: 250, ry: 185 },
+        cns:   { id: "cns",   name: "CNS & Psychiatry",   color: "#a78bfa", cx: 700,  cy: 290,  rx: 390, ry: 310 },
+        pain:  { id: "pain",  name: "Pain & Inflammation", color: "#fb7185", cx: -60,  cy: 470,  rx: 265, ry: 180 },
+        other: { id: "other", name: "Other High-Yield",   color: "#a3e635", cx: -700, cy: 610,  rx: 290, ry: 185 }
+      };
+
+      // ================================================================
+      // 2. DRUG CLASSES & DRUGS (Mechanism-focused, PEBC Part I, No doses)
+      // ================================================================
+      const CLASSES = [
+        // ---------- CARDIOVASCULAR ----------
+        {
+          id: "acei", name: "ACE Inhibitors", system: "cv", dx: -230, dy: -165, near: ["arb", "arni", "diur_k"],
+          mech: "Inhibits angiotensin-converting enzyme (ACE), blocking angiotensin II formation and reducing bradykinin breakdown to lower blood pressure and cardiac workload.",
+          pebc: [
+            "Key adverse effects: dry cough (bradykinin), hyperkalemia, acute rise in serum creatinine, and rare angioedema.",
+            "Teratogenic: contraindicated in pregnancy; avoid 'Triple Whammy' (ACEi/ARB + diuretic + NSAID).",
+            "Monitor serum potassium and renal function (SCr/eGFR) within 1–2 weeks of initiation or titration."
+          ],
+          drugs: [
+            "Ramipril", "Perindopril", "Lisinopril", "Enalapril", "Trandolapril", "Quinapril"
+          ]
+        },
+        {
+          id: "arb", name: "ARBs", system: "cv", dx: -75, dy: -185, near: ["acei", "arni", "diur_k"],
+          mech: "Selectively blocks angiotensin II type-1 (AT1) receptors, causing vasodilation and reduced aldosterone secretion without accumulating bradykinin.",
+          pebc: [
+            "Much lower risk of dry cough and angioedema than ACE inhibitors; preferred alternative when ACEi cough occurs.",
+            "Contraindicated in pregnancy; monitor serum potassium and SCr/eGFR after initiation.",
+            "Do not combine with an ACE inhibitor or aliskiren due to hyperkalemia and renal injury risk."
+          ],
+          drugs: [
+            "Candesartan", "Valsartan", "Losartan", "Irbesartan", "Telmisartan", "Olmesartan"
+          ]
+        },
+        {
+          id: "arni", name: "ARNI", system: "cv", dx: 45, dy: -145, near: ["arb", "acei", "bb"],
+          mech: "Combines neprilysin inhibition (preserving natriuretic peptides) with AT1 receptor blockade to reduce mortality and hospitalizations in HFrEF.",
+          pebc: [
+            "Requires a strict 36-hour washout period when switching from an ACE inhibitor to prevent severe angioedema.",
+            "Key adverse effects: symptomatic hypotension, hyperkalemia, and renal function changes.",
+            "Contraindicated in pregnancy and in patients with a history of angioedema."
+          ],
+          drugs: ["Sacubitril/Valsartan"]
+        },
+        {
+          id: "bb", name: "Beta-Blockers", system: "cv", dx: 180, dy: -145, near: ["ccb_nondhp", "antiarr", "arni"],
+          mech: "Blocks beta-adrenergic receptors on the heart and kidneys, decreasing heart rate, contractility, and renin release.",
+          pebc: [
+            "Do not stop abruptly (rebound tachycardia/angina); taper gradually when discontinuing.",
+            "Non-selective agents can mask tachycardia/tremor symptoms of hypoglycemia (sweating remains) and worsen bronchospasm.",
+            "Cardioselective (beta-1) agents like bisoprolol and metoprolol are preferred when airway disease is present."
+          ],
+          drugs: [
+            { n: "Bisoprolol", p: ["Beta-1 selective; one of the evidence-based beta-blockers for HFrEF.", "Do not stop abruptly; monitor heart rate and blood pressure."] },
+            { n: "Metoprolol", p: ["Beta-1 selective; widely used in hypertension, angina, rate control, and HFrEF (succinate/extended-release).", "Take with or immediately after meals to improve absorption consistency."] },
+            { n: "Carvedilol", m: "Blocks beta-1, beta-2, and alpha-1 receptors, providing both heart rate reduction and peripheral vasodilation.", p: ["Evidence-based for HFrEF; take with food to reduce orthostatic hypotension.", "Non-selective beta blockade requires caution in asthma/COPD."] },
+            "Atenolol",
+            { n: "Propranolol", m: "Non-selective beta-1 and beta-2 blocker that crosses the blood–brain barrier.", p: ["Used for essential tremor, migraine prophylaxis, and thyroid storm symptom control.", "Avoid in asthma; can mask adrenergic signs of hypoglycemia."] },
+            "Nadolol",
+            { n: "Labetalol", m: "Combined alpha-1 and non-selective beta blocker that lowers blood pressure without markedly reducing uteroplacental perfusion.", p: ["First-line oral option for hypertension in pregnancy.", "Monitor for orthostatic hypotension and bradycardia."] }
+          ]
+        },
+        {
+          id: "ccb_dhp", name: "CCBs (Dihydropyridine)", system: "cv", dx: -250, dy: -20, near: ["ccb_nondhp", "vaso"],
+          mech: "Blocks L-type calcium channels primarily in vascular smooth muscle, causing potent peripheral arterial vasodilation.",
+          pebc: [
+            "Classic adverse effects: dose-dependent peripheral (ankle) edema, flushing, headache, and reflex tachycardia.",
+            "Peripheral edema does not respond well to loop diuretics; combining with an ACEi/ARB helps reduce it.",
+            "CYP3A4 substrates: counsel to avoid grapefruit juice (especially with felodipine and nifedipine)."
+          ],
+          drugs: [
+            "Amlodipine",
+            { n: "Nifedipine", p: ["Extended-release formulation is used for hypertension and pregnancy HTN; never crush or chew.", "Avoid immediate-release capsules for acute BP lowering due to reflex tachycardia/ischemia."] },
+            "Felodipine"
+          ]
+        },
+        {
+          id: "ccb_nondhp", name: "CCBs (Non-DHP)", system: "cv", dx: -115, dy: -25, near: ["ccb_dhp", "bb", "antiarr"],
+          mech: "Blocks L-type calcium channels in cardiac nodal tissue and vascular smooth muscle, slowing AV conduction and heart rate.",
+          pebc: [
+            "Avoid in HFrEF (negative inotropes) and use caution with beta-blockers (additive bradycardia / AV block).",
+            "Moderate CYP3A4 and P-gp inhibitors: watch for interactions with simvastatin, apixaban, and digoxin.",
+            "Verapamil commonly causes constipation; counsel on fluids and fibre."
+          ],
+          drugs: ["Diltiazem", "Verapamil"]
+        },
+        {
+          id: "diur_loop", name: "Loop Diuretics", system: "cv", dx: -265, dy: 120, near: ["diur_thz", "diur_k"],
+          mech: "Inhibits the Na+/K+/2Cl- cotransporter in the thick ascending loop of Henle, producing potent diuresis and natriuresis.",
+          pebc: [
+            "Key adverse effects: hypokalemia, hypomagnesemia, volume depletion, hyperuricemia (gout flares), and ototoxicity at high IV rates.",
+            "Remains effective even at low eGFR (< 30 mL/min), unlike most thiazides.",
+            "Take earlier in the day to avoid nocturia; monitor weight, electrolytes, and renal function."
+          ],
+          drugs: ["Furosemide", "Bumetanide"]
+        },
+        {
+          id: "diur_thz", name: "Thiazide & Thiazide-Like", system: "cv", dx: -135, dy: 125, near: ["diur_loop", "diur_k", "acei"],
+          mech: "Inhibits the Na+/Cl- symporter in the distal convoluted tubule, promoting sodium and water excretion while conserving calcium.",
+          pebc: [
+            "Key adverse effects: hypokalemia, hyponatremia, hyperuricemia (gout), hypercalcemia, and mild hyperglycemia.",
+            "Photosensitivity risk; counsel on sunscreen and taking in the morning to avoid nocturia.",
+            "Chlorthalidone and indapamide are longer-acting thiazide-like options preferred by Hypertension Canada."
+          ],
+          drugs: ["Hydrochlorothiazide", "Chlorthalidone", "Indapamide"]
+        },
+        {
+          id: "diur_k", name: "K+-Sparing / MRAs", system: "cv", dx: -5, dy: 120, near: ["diur_loop", "diur_thz", "acei", "arb"],
+          mech: "Antagonizes aldosterone (mineralocorticoid) receptors or epithelial Na+ channels in the collecting duct, excreting sodium while retaining potassium.",
+          pebc: [
+            "Major risk: hyperkalemia, especially when combined with ACEi/ARBs or in chronic kidney disease.",
+            "Spironolactone reduces mortality in HFrEF but can cause gynecomastia (eplerenone is more selective).",
+            "Counsel patients to avoid potassium-containing salt substitutes."
+          ],
+          drugs: ["Spironolactone", "Eplerenone", "Amiloride"]
+        },
+        {
+          id: "statins", name: "Statins", system: "cv", dx: 185, dy: 10, near: ["lipids_other"],
+          mech: "Competitively inhibits HMG-CoA reductase in the liver, decreasing cholesterol synthesis and upregulating hepatic LDL receptors.",
+          pebc: [
+            "Key adverse effects: myalgias (rarely rhabdomyolysis) and mild liver enzyme elevation; check baseline CK/ALT if indicated.",
+            "Simvastatin and atorvastatin are CYP3A4 substrates (watch clarithromycin, azoles, grapefruit); rosuvastatin/pravastatin have fewer CYP interactions.",
+            "Contraindicated in pregnancy and breastfeeding; short-acting simvastatin works best in the evening."
+          ],
+          drugs: ["Atorvastatin", "Rosuvastatin", "Simvastatin", "Pravastatin"]
+        },
+        {
+          id: "lipids_other", name: "Non-Statin Lipid Agents", system: "cv", dx: 315, dy: 15, near: ["statins"],
+          mech: "Lowers LDL-C or triglycerides via intestinal NPC1L1 blockade (ezetimibe), PCSK9 inhibition, or PPAR-alpha activation (fibrates).",
+          pebc: [
+            "Ezetimibe blocks intestinal cholesterol absorption (NPC1L1) and is well tolerated as add-on to statins.",
+            "PCSK9 inhibitors (evolocumab, alirocumab) are subcutaneous monoclonal antibodies that dramatically lower LDL-C.",
+            "Fenofibrate lowers triglycerides; monitor renal function and myopathy risk when combined with statins."
+          ],
+          drugs: [
+            { n: "Ezetimibe", m: "Inhibits the NPC1L1 sterol transporter in the small intestine, reducing dietary and biliary cholesterol absorption." },
+            { n: "Evolocumab", m: "Monoclonal antibody that inhibits PCSK9, preventing LDL-receptor degradation and sharply lowering plasma LDL-C." },
+            { n: "Alirocumab", m: "Monoclonal antibody that inhibits PCSK9, increasing hepatic LDL-receptor recycling to lower LDL-C." },
+            { n: "Fenofibrate", m: "Activates PPAR-alpha to increase lipoprotein lipase activity, lowering triglycerides and modestly raising HDL-C." }
+          ]
+        },
+        {
+          id: "antiplatelet", name: "Antiplatelets", system: "cv", dx: 135, dy: 165, near: ["anticoag"],
+          mech: "Inhibits platelet activation and aggregation via COX-1 (ASA) or P2Y12 ADP-receptor blockade to prevent arterial thrombosis.",
+          pebc: [
+            "Major risk: bleeding (GI and bruising); consider PPI gastroprotection in high-risk dual antiplatelet therapy (DAPT).",
+            "Clopidogrel is a prodrug requiring CYP2C19 activation — avoid strong CYP2C19 inhibitors like omeprazole/esomeprazole (use pantoprazole).",
+            "Ticagrelor can cause reversible dyspnea and ventricular pauses; avoid high-dose ASA with ticagrelor."
+          ],
+          drugs: [
+            { n: "ASA (Aspirin)", m: "Irreversibly acetylates platelet COX-1, blocking thromboxane A2 synthesis for the lifespan of the platelet." },
+            { n: "Clopidogrel", m: "Prodrug that irreversibly blocks platelet P2Y12 ADP receptors after hepatic CYP2C19 activation." },
+            { n: "Ticagrelor", m: "Direct-acting, reversible P2Y12 receptor antagonist that rapidly inhibits platelet aggregation without hepatic activation." },
+            { n: "Prasugrel", m: "Irreversible P2Y12 receptor antagonist used in ACS/PCI; contraindicated in patients with prior stroke or TIA." }
+          ]
+        },
+        {
+          id: "anticoag", name: "Anticoagulants", system: "cv", dx: 275, dy: 165, near: ["antiplatelet"],
+          mech: "Inhibits coagulation cascade factors (Factor Xa, thrombin, or vitamin K-dependent clotting factors) to prevent venous and atrial thromboembolism.",
+          pebc: [
+            "Major risk: bleeding; counsel on red-flag bleeding signs (melena, hematuria, severe headache) and avoiding OTC NSAIDs.",
+            "DOACs require periodic renal function (CrCl) monitoring; rivaroxaban therapeutic doses must be taken with food.",
+            "Warfarin requires INR monitoring, consistent dietary vitamin K intake, and vigilance for CYP2C9/antibiotic interactions."
+          ],
+          drugs: [
+            { n: "Apixaban", m: "Direct oral Factor Xa inhibitor with lower renal dependence than dabigatran and no routine INR monitoring." },
+            { n: "Rivaroxaban", m: "Direct oral Factor Xa inhibitor; higher therapeutic doses require food for optimal bioavailability." },
+            { n: "Edoxaban", m: "Direct oral Factor Xa inhibitor; requires parenteral lead-in for acute VTE and caution if CrCl > 95 mL/min in AF." },
+            { n: "Dabigatran", m: "Direct oral thrombin (Factor IIa) inhibitor; reversed by idarucizumab.", p: ["Store in original blister/bottle to protect from moisture; never open capsules.", "High renal elimination (~80%) and higher dyspepsia risk than Factor Xa inhibitors."] },
+            { n: "Warfarin", m: "Inhibits vitamin K epoxide reductase (VKORC1), reducing hepatic synthesis of Factors II, VII, IX, X, and proteins C/S.", p: ["Monitor INR; keep dietary vitamin K intake consistent rather than eliminating greens.", "Avoid in pregnancy; numerous drug interactions (TMP-SMX, metronidazole, amiodarone, fluconazole)."] },
+            { n: "Enoxaparin", m: "Low-molecular-weight heparin that binds antithrombin III to preferentially inhibit Factor Xa." },
+            { n: "Dalteparin", m: "Low-molecular-weight heparin that enhances antithrombin III inhibition of Factor Xa." },
+            { n: "Heparin", m: "Binds antithrombin III to rapidly inactivate both thrombin (Factor IIa) and Factor Xa; reversed by protamine sulfate.", p: ["Monitor aPTT and platelets for heparin-induced thrombocytopenia (HIT).", "Preferred parenteral option in severe renal impairment (CrCl < 30 mL/min)."] }
+          ]
+        },
+        {
+          id: "antiarr", name: "Antiarrhythmics & Vasodilators", system: "cv", dx: 300, dy: -115, near: ["bb", "ccb_nondhp"],
+          mech: "Modulates cardiac ion channels, vagal tone, or nitric oxide-mediated vasodilation to control arrhythmias or relieve angina.",
+          pebc: [
+            "Amiodarone has a very long half-life and multi-organ toxicities (thyroid, pulmonary fibrosis, liver, corneal, photosensitivity) plus major CYP/P-gp inhibition.",
+            "Digoxin has a narrow therapeutic index; hypokalemia, hypomagnesemia, and renal impairment increase toxicity risk (visual halos, nausea, arrhythmias).",
+            "Nitrates are strictly contraindicated with PDE-5 inhibitors (sildenafil, tadalafil) due to severe hypotension; provide a daily nitrate-free interval."
+          ],
+          drugs: [
+            { n: "Amiodarone", m: "Class III antiarrhythmic blocking potassium channels (plus Na+, Ca2+, and beta receptors) to prolong action potential duration." },
+            { n: "Digoxin", m: "Inhibits cardiac Na+/K+-ATPase and increases vagal tone, slowing AV conduction and mildly increasing contractility." },
+            { n: "Flecainide", m: "Class IC sodium channel blocker used for rhythm control in structurally normal hearts." },
+            { n: "Sotalol", m: "Non-selective beta-blocker with Class III potassium-channel blocking activity; monitor QTc and renal function." },
+            { n: "Nitroglycerin", m: "Releases nitric oxide to relax venous and coronary vascular smooth muscle, reducing preload and myocardial oxygen demand.", p: ["Sublingual spray/tablets for acute angina: sit down before use; call 911 if pain persists.", "Contraindicated with PDE-5 inhibitors; patches require a daily 10–12 h nitrate-free period."] },
+            { n: "Isosorbide Mononitrate", m: "Long-acting organic nitrate that dilates capacitance veins to prevent chronic angina." },
+            { n: "Hydralazine", m: "Direct arterial vasodilator; combined with nitrates in HFrEF (especially Black patients) or used in pregnancy HTN." }
+          ]
+        },
+
+        // ---------- DIABETES & ENDOCRINE ----------
+        {
+          id: "biguanide", name: "Biguanide", system: "endo", dx: -210, dy: -90, near: ["sglt2", "glp1", "dpp4", "su"],
+          mech: "Decreases hepatic gluconeogenesis and improves peripheral insulin sensitivity via AMPK activation without stimulating insulin secretion.",
+          pebc: [
+            "First-line therapy for type 2 diabetes: weight-neutral with minimal hypoglycemia risk alone.",
+            "GI upset (diarrhea, nausea) is common initially — take with meals and titrate slowly; long-term use can lower vitamin B12.",
+            "Rare lactic acidosis risk: hold during acute dehydrating illness ('SADMANS') or contrast dye if eGFR is low; contraindicated if eGFR < 30 mL/min."
+          ],
+          drugs: ["Metformin"]
+        },
+        {
+          id: "sglt2", name: "SGLT2 Inhibitors", system: "endo", dx: -115, dy: -120, near: ["biguanide", "glp1"],
+          mech: "Blocks sodium-glucose cotransporter 2 in the proximal renal tubule, increasing urinary glucose excretion independently of insulin.",
+          pebc: [
+            "Proven cardiorenal benefits: reduces heart failure hospitalizations and slows CKD progression even without diabetes.",
+            "Key adverse effects: genital mycotic infections, volume depletion/orthostasis, and rare euglycemic DKA.",
+            "Hold during acute illness, dehydration, or prior to surgery ('SADMANS' sick-day rules)."
+          ],
+          drugs: ["Empagliflozin", "Dapagliflozin", "Canagliflozin"]
+        },
+        {
+          id: "glp1", name: "GLP-1 / GIP Agonists", system: "endo", dx: 20, dy: -125, near: ["dpp4", "sglt2", "biguanide"],
+          mech: "Activates incretin receptors to enhance glucose-dependent insulin secretion, suppress glucagon, slow gastric emptying, and promote satiety.",
+          pebc: [
+            "High A1c reduction, significant weight loss, and cardiovascular benefit (semaglutide, liraglutide, dulaglutide).",
+            "Common GI adverse effects (nausea, vomiting) improve with slow titration; do not combine with DPP-4 inhibitors.",
+            "Contraindicated in personal or family history of medullary thyroid carcinoma (MTC) or MEN2."
+          ],
+          drugs: [
+            "Semaglutide", "Liraglutide", "Dulaglutide",
+            { n: "Tirzepatide", m: "Dual GIP and GLP-1 receptor agonist that enhances glucose-dependent insulin release and reduces appetite." }
+          ]
+        },
+        {
+          id: "dpp4", name: "DPP-4 Inhibitors", system: "endo", dx: 155, dy: -110, near: ["glp1", "biguanide"],
+          mech: "Inhibits dipeptidyl peptidase-4, prolonging the action of endogenous GLP-1 and GIP to boost glucose-dependent insulin release.",
+          pebc: [
+            "Weight-neutral, oral, well tolerated, and low risk of hypoglycemia.",
+            "Do not combine with GLP-1 receptor agonists (overlapping pathway); watch for rare pancreatitis or joint pain.",
+            "Most require renal dose adjustment except linagliptin (primarily biliary elimination); avoid saxagliptin in heart failure."
+          ],
+          drugs: ["Sitagliptin", "Linagliptin", "Saxagliptin", "Alogliptin"]
+        },
+        {
+          id: "su", name: "Sulfonylureas & Meglitinides", system: "endo", dx: -195, dy: 45, near: ["biguanide", "tzd", "ins_rapid"],
+          mech: "Closes ATP-sensitive potassium channels on pancreatic beta cells, triggering glucose-independent insulin release.",
+          pebc: [
+            "Major adverse effects: hypoglycemia and weight gain; counsel patients on recognizing and treating lows (Rule of 15).",
+            "Gliclazide is preferred over glyburide in Canada (especially in older adults or CKD) due to much lower severe hypoglycemia risk.",
+            "Repaglinide is short-acting and taken with meals — skip the dose if a meal is skipped."
+          ],
+          drugs: ["Gliclazide", "Glyburide", "Glimepiride", "Repaglinide"]
+        },
+        {
+          id: "tzd", name: "Thiazolidinedione", system: "endo", dx: -90, dy: 80, near: ["su", "biguanide"],
+          mech: "Activates nuclear PPAR-gamma receptors to enhance insulin sensitivity in adipose tissue, skeletal muscle, and liver.",
+          pebc: [
+            "Causes fluid retention and edema: contraindicated in heart failure.",
+            "Associated with weight gain and increased fracture risk (especially in postmenopausal women).",
+            "Low hypoglycemia risk when used alone, but takes several weeks for full glycemic effect."
+          ],
+          drugs: ["Pioglitazone"]
+        },
+        {
+          id: "ins_rapid", name: "Insulins (Bolus / Rapid)", system: "endo", dx: 25, dy: 40, near: ["ins_basal", "su"],
+          mech: "Binds tyrosine kinase insulin receptors on muscle, fat, and liver cells to rapidly trigger GLUT4 glucose uptake after meals.",
+          pebc: [
+            "Major risk: hypoglycemia (< 4.0 mmol/L); counsel on Rule of 15 and matching timing to meals.",
+            "Rapid analogues (lispro, aspart, glulisine) act quickly before meals; regular insulin has a slower onset.",
+            "Rotate subcutaneous injection sites to prevent lipohypertrophy; renal impairment lowers insulin clearance."
+          ],
+          drugs: ["Insulin Lispro", "Insulin Aspart", "Insulin Glulisine", "Insulin Regular"]
+        },
+        {
+          id: "ins_basal", name: "Insulins (Basal / Intermediate)", system: "endo", dx: 145, dy: 45, near: ["ins_rapid"],
+          mech: "Provides steady background insulin receptor activation to suppress hepatic glucose output between meals and overnight.",
+          pebc: [
+            "Long-acting analogues (glargine, detemir, degludec) have a flatter profile and less nocturnal hypoglycemia than NPH.",
+            "NPH is cloudy and must be gently rolled/resuspended before injection; glargine/degludec are clear solutions.",
+            "Store unopened pens in the fridge; opened pens keep at room temperature for 28–56 days depending on product."
+          ],
+          drugs: ["Insulin Glargine", "Insulin Detemir", "Insulin Degludec", "Insulin NPH"]
+        },
+        {
+          id: "thyroid", name: "Thyroid Agents", system: "endo", dx: 265, dy: -20, near: ["steroids"],
+          mech: "Replaces endogenous T4 hormone (levothyroxine) or inhibits thyroid peroxidase to block thyroid hormone synthesis (methimazole, PTU).",
+          pebc: [
+            "Levothyroxine: take on an empty stomach (30–60 min before breakfast) and separate by ≥ 4 h from calcium, iron, and antacids.",
+            "Monitor TSH 6–8 weeks after starting or changing levothyroxine; maintain consistent brand if possible.",
+            "Methimazole is first-line for hyperthyroidism except in 1st trimester pregnancy (PTU preferred); counsel on agranulocytosis (sore throat/fever)."
+          ],
+          drugs: ["Levothyroxine", "Methimazole", "Propylthiouracil"]
+        },
+        {
+          id: "steroids", name: "Systemic Corticosteroids", system: "endo", dx: 255, dy: 100, near: ["thyroid"],
+          mech: "Binds intracellular glucocorticoid receptors to broadly suppress inflammatory gene transcription and immune cell activation.",
+          pebc: [
+            "Short-term: insomnia (take in morning with food), hyperglycemia, mood changes, and GI irritation.",
+            "Long-term: HPA-axis suppression (taper after prolonged use), osteoporosis, cataracts, infection risk, and hypertension.",
+            "Counsel patients not to stop abruptly after > 2–3 weeks of therapy."
+          ],
+          drugs: ["Prednisone", "Dexamethasone", "Hydrocortisone"]
+        },
+
+        // ---------- ANTI-INFECTIVES ----------
+        {
+          id: "pcn", name: "Penicillins", system: "inf", dx: -210, dy: -135, near: ["ceph", "carbapenem"],
+          mech: "Beta-lactam antibiotics that bind penicillin-binding proteins (PBPs) to inhibit bacterial cell wall peptidoglycan cross-linking (bactericidal).",
+          pebc: [
+            "Assess true IgE-mediated allergy history (anaphylaxis/hives) vs benign intolerance before avoiding beta-lactams.",
+            "Amoxicillin/clavulanate causes more diarrhea — take with meals; cloxacillin is best on an empty stomach.",
+            "Common first-line choices for strep pharyngitis (Pen V / amoxicillin) and acute otitis media."
+          ],
+          drugs: ["Amoxicillin", "Amoxicillin/Clavulanate", "Penicillin V", "Cloxacillin", "Piperacillin/Tazobactam"]
+        },
+        {
+          id: "ceph", name: "Cephalosporins", system: "inf", dx: -55, dy: -145, near: ["pcn", "carbapenem"],
+          mech: "Beta-lactam antibiotics that inhibit bacterial cell wall synthesis via PBPs, with spectrum shifting from Gram-positive (1st gen) to Gram-negative (3rd gen).",
+          pebc: [
+            "Cross-reactivity with penicillin allergy is very low and driven by R1 side-chain similarity (not the beta-lactam ring).",
+            "Cephalexin/cefazolin (1st gen) cover MSSA/streptococci; ceftriaxone (3rd gen) covers CNS/gonorrhea/CAP.",
+            "Monitor for C. difficile diarrhea with broad-spectrum agents."
+          ],
+          drugs: ["Cephalexin", "Cefazolin", "Cefuroxime", "Cefixime", "Ceftriaxone"]
+        },
+        {
+          id: "carbapenem", name: "Carbapenems", system: "inf", dx: 95, dy: -145, near: ["ceph", "pcn"],
+          mech: "Ultra-broad-spectrum beta-lactams resistant to most beta-lactamases (including ESBLs) that block bacterial cell wall synthesis.",
+          pebc: [
+            "Reserve for severe/ESBL infections; ertapenem lacks Pseudomonas coverage unlike meropenem.",
+            "Major interaction: markedly decreases valproic acid serum levels, risking breakthrough seizures — avoid combination.",
+            "Adjust for renal impairment to minimize CNS/seizure risk."
+          ],
+          drugs: ["Meropenem", "Ertapenem"]
+        },
+        {
+          id: "macro", name: "Macrolides", system: "inf", dx: -200, dy: 15, near: ["tetra", "fq"],
+          mech: "Binds the 50S bacterial ribosomal subunit to inhibit protein synthesis, covering atypical respiratory pathogens.",
+          pebc: [
+            "QTc prolongation risk — check concomitant QTc-prolonging drugs and electrolytes.",
+            "Clarithromycin and erythromycin are strong CYP3A4 inhibitors (major statin/DOAC/CCB interactions); azithromycin has minimal CYP inhibition.",
+            "Common adverse effect: GI cramping and nausea."
+          ],
+          drugs: ["Azithromycin", "Clarithromycin", "Erythromycin"]
+        },
+        {
+          id: "tetra", name: "Tetracyclines", system: "inf", dx: -65, dy: 20, near: ["macro", "fq"],
+          mech: "Binds the 30S bacterial ribosomal subunit to inhibit protein synthesis (bacteriostatic), covering atypicals, Lyme, acne, and MRSA.",
+          pebc: [
+            "Chelation: separate by ≥ 2 hours from divalent/trivalent cations (calcium, iron, magnesium, antacids).",
+            "Counsel on strong photosensitivity (sunscreen) and pill esophagitis (full glass of water, stay upright ≥ 30 min).",
+            "Avoid in pregnancy and children < 8 years (permanent tooth discoloration)."
+          ],
+          drugs: ["Doxycycline", "Minocycline"]
+        },
+        {
+          id: "fq", name: "Fluoroquinolones", system: "inf", dx: 80, dy: 15, near: ["macro", "tetra", "abx_other"],
+          mech: "Inhibits bacterial DNA gyrase (topoisomerase II) and topoisomerase IV, halting DNA replication (bactericidal).",
+          pebc: [
+            "Reserve when safer alternatives fail due to tendonitis/tendon rupture, peripheral neuropathy, CNS effects, and QTc prolongation.",
+            "Chelation: separate from dairy/calcium/iron/antacids; ciprofloxacin inhibits CYP1A2 (watch theophylline, tizanidine).",
+            "Levofloxacin and moxifloxacin are 'respiratory' FQs; ciprofloxacin covers Pseudomonas and UTIs."
+          ],
+          drugs: ["Ciprofloxacin", "Levofloxacin", "Moxifloxacin"]
+        },
+        {
+          id: "abx_other", name: "Urinary, Anaerobic & MRSA Agents", system: "inf", dx: 225, dy: -20, near: ["fq", "pcn"],
+          mech: "Targets folate synthesis (TMP-SMX), bacterial DNA (metronidazole, nitrofurantoin), 50S ribosome (clindamycin), or Gram-positive cell walls (vancomycin).",
+          pebc: [
+            "TMP-SMX: monitor for hyperkalemia (especially with ACEi/ARB), SCr bump, rash/SJS, and strong warfarin potentiation.",
+            "Nitrofurantoin: first-line for uncomplicated cystitis (take with food); avoid if CrCl < 30 mL/min or for pyelonephritis.",
+            "Metronidazole: metallic taste and alcohol avoidance (disulfiram-like reaction); clindamycin carries high C. difficile risk."
+          ],
+          drugs: [
+            { n: "TMP-SMX", m: "Sequentially blocks two steps in bacterial folic acid synthesis (dihydropteroate synthase and DHFR)." },
+            { n: "Nitrofurantoin", m: "Converted by bacterial flavoproteins into reactive intermediates that damage DNA and ribosomes in the urinary tract." },
+            { n: "Fosfomycin", m: "Inhibits MurA (enolpyruvyl transferase), blocking an early step in bacterial cell wall synthesis; single-dose oral cystitis option." },
+            { n: "Metronidazole", m: "Forms cytotoxic free radicals inside anaerobic bacteria and protozoa, disrupting DNA." },
+            { n: "Clindamycin", m: "Binds the 50S ribosomal subunit to block protein synthesis in anaerobes and Gram-positive cocci." },
+            { n: "Vancomycin", m: "Glycopeptide that binds D-Ala-D-Ala cell wall precursors (IV for MRSA; oral only for C. difficile — not absorbed)." }
+          ]
+        },
+        {
+          id: "antiviral", name: "Antivirals", system: "inf", dx: -135, dy: 155, near: ["antifungal"],
+          mech: "Inhibits viral DNA polymerase (acyclovir/valacyclovir), neuraminidase (oseltamivir), or SARS-CoV-2 main protease (nirmatrelvir).",
+          pebc: [
+            "Most effective when started early (within 48 h for influenza/oseltamivir; within 72 h for shingles/valacyclovir).",
+            "Valacyclovir/acyclovir require good hydration and renal adjustment to prevent crystal nephropathy/neurotoxicity.",
+            "Nirmatrelvir/ritonavir (Paxlovid): ritonavir is a potent CYP3A4 inhibitor — always screen the full medication list for interactions."
+          ],
+          drugs: ["Valacyclovir", "Acyclovir", "Oseltamivir", "Nirmatrelvir/Ritonavir"]
+        },
+        {
+          id: "antifungal", name: "Antifungals", system: "inf", dx: 115, dy: 155, near: ["antiviral"],
+          mech: "Disrupts fungal ergosterol synthesis (azoles via 14-alpha-demethylase; terbinafine via squalene epoxidase) or binds ergosterol directly (nystatin).",
+          pebc: [
+            "Azoles (fluconazole, itraconazole) are strong CYP inhibitors (watch warfarin, statins, DOACs) and can prolong QTc.",
+            "Oral terbinafine is first-line for dermatophyte onychomycosis; monitor liver enzymes and warn about taste disturbance.",
+            "Nystatin oral suspension: swish and swallow (or hold in mouth) for oral candidiasis."
+          ],
+          drugs: ["Fluconazole", "Itraconazole", "Terbinafine", "Nystatin", "Clotrimazole"]
+        },
+
+        // ---------- GI ----------
+        {
+          id: "ppi", name: "PPIs", system: "gi", dx: -120, dy: -90, near: ["h2ra", "cyto"],
+          mech: "Irreversibly inhibits the gastric parietal cell H+/K+-ATPase proton pump, providing potent, prolonged acid suppression.",
+          pebc: [
+            "Take 30–60 minutes before the first meal of the day (except dexlansoprazole, which can be taken without regard to meals).",
+            "Long-term risks: hypomagnesemia, vitamin B12 deficiency, C. difficile infection, and osteoporotic fracture — deprescribe when no longer indicated.",
+            "Omeprazole and esomeprazole inhibit CYP2C19 (avoid with clopidogrel; prefer pantoprazole)."
+          ],
+          drugs: ["Omeprazole", "Esomeprazole", "Pantoprazole", "Rabeprazole", "Lansoprazole", "Dexlansoprazole"]
+        },
+        {
+          id: "h2ra", name: "H2 Blockers", system: "gi", dx: 45, dy: -90, near: ["ppi", "cyto"],
+          mech: "Competitively blocks histamine H2 receptors on gastric parietal cells, decreasing basal and nocturnal acid secretion.",
+          pebc: [
+            "Faster onset than PPIs for occasional heartburn, but tachyphylaxis (tolerance) can develop with continuous daily use.",
+            "Famotidine has minimal CYP interactions compared with older cimetidine; adjust in moderate-to-severe renal impairment.",
+            "Useful step-down option when deprescribing long-term PPIs."
+          ],
+          drugs: ["Famotidine", "Nizatidine"]
+        },
+        {
+          id: "cyto", name: "Mucosal Protectants", system: "gi", dx: 150, dy: -35, near: ["ppi", "h2ra"],
+          mech: "Coats gastric mucosa and ulcers (sucralfate) or provides antimicrobial/antisecretory bismuth effects in the GI tract.",
+          pebc: [
+            "Sucralfate binds many oral drugs (levothyroxine, fluoroquinolones, phenytoin) — separate by at least 2 hours.",
+            "Bismuth subsalicylate causes harmless black tongue/stools; avoid in children/teens with viral illness (Reye syndrome risk)."
+          ],
+          drugs: ["Sucralfate", "Bismuth Subsalicylate"]
+        },
+        {
+          id: "antiemetic", name: "Antiemetics", system: "gi", dx: -125, dy: 65, near: ["laxative"],
+          mech: "Blocks nausea/vomiting pathways via 5-HT3 (ondansetron), dopamine D2 (metoclopramide/domperidone), or H1/muscarinic receptors.",
+          pebc: [
+            "Ondansetron can cause constipation, headache, and QTc prolongation.",
+            "Metoclopramide crosses the BBB (extrapyramidal symptoms / tardive dyskinesia risk); domperidone avoids EPS but carries QTc risk.",
+            "Doxylamine/pyridoxine is first-line for nausea and vomiting of pregnancy; dimenhydrinate causes drowsiness/anticholinergic effects."
+          ],
+          drugs: [
+            { n: "Ondansetron", m: "Selective 5-HT3 serotonin receptor antagonist in the GI tract and chemoreceptor trigger zone." },
+            { n: "Metoclopramide", m: "Dopamine D2 antagonist with prokinetic effects that accelerates gastric emptying." },
+            { n: "Domperidone", m: "Peripheral dopamine D2 antagonist that enhances gastric motility with minimal CNS entry." },
+            { n: "Dimenhydrinate", m: "First-generation H1 antihistamine with anticholinergic activity effective for motion sickness." },
+            { n: "Prochlorperazine", m: "Phenothiazine dopamine D2 antagonist used for severe nausea/vomiting and acute migraine." },
+            { n: "Doxylamine/Pyridoxine", m: "Delayed-release H1 antihistamine plus vitamin B6 combination, first-line for pregnancy nausea." }
+          ]
+        },
+        {
+          id: "laxative", name: "Laxatives", system: "gi", dx: 65, dy: 70, near: ["antiemetic", "gi_other"],
+          mech: "Relieves constipation by drawing water into stool (osmotic), adding stool bulk (fibre), or directly stimulating colonic motility.",
+          pebc: [
+            "PEG 3350 is first-line for chronic constipation (well tolerated, minimal cramping/bloating).",
+            "Stimulant laxatives (senna, bisacodyl) are preferred for opioid-induced constipation (do not use docusate alone — ineffective).",
+            "Psyllium requires adequate water intake to prevent choking/obstruction; avoid bulk-forming agents in opioid constipation."
+          ],
+          drugs: ["PEG 3350", "Lactulose", "Senna", "Bisacodyl", "Psyllium", "Docusate"]
+        },
+        {
+          id: "gi_other", name: "Antidiarrheals & IBD", system: "gi", dx: 165, dy: 110, near: ["laxative"],
+          mech: "Slows gut peristalsis via peripheral mu-opioid receptors (loperamide) or reduces colonic mucosal inflammation (mesalamine).",
+          pebc: [
+            "Loperamide: avoid in bloody diarrhea or high fever (invasive bacterial dysentery); high misuse doses risk fatal arrhythmias.",
+            "Mesalamine (5-ASA) is first-line for mild-to-moderate ulcerative colitis; monitor renal function periodically."
+          ],
+          drugs: ["Loperamide", "Mesalamine"]
+        },
+
+        // ---------- RESPIRATORY ----------
+        {
+          id: "saba", name: "SABA (Relievers)", system: "resp", dx: -145, dy: -65, near: ["laba", "ics"],
+          mech: "Short-acting beta-2 adrenergic agonist that rapidly relaxes bronchial smooth muscle for acute bronchospasm relief.",
+          pebc: [
+            "Frequent SABA use (> 2–3 times/week) signals poorly controlled asthma; CTS/GINA prefer ICS-formoterol reliever strategy.",
+            "Common adverse effects: tremor, palpitations/tachycardia, and mild hypokalemia at high doses.",
+            "Counsel on proper inhaler technique and using a spacer with MDIs."
+          ],
+          drugs: ["Salbutamol", "Terbutaline"]
+        },
+        {
+          id: "laba", name: "LABA", system: "resp", dx: -20, dy: -75, near: ["saba", "ics", "lama"],
+          mech: "Long-acting beta-2 agonist providing sustained bronchodilation for 12–24 hours in asthma (with ICS) and COPD.",
+          pebc: [
+            "NEVER use LABA monotherapy in asthma (increases risk of severe exacerbations and asthma-related death) — always pair with ICS.",
+            "Formoterol has a rapid onset (~3 min), making budesonide/formoterol suitable as both controller and reliever (MART).",
+            "Watch for tremor, tachycardia, and additive beta-2 effects."
+          ],
+          drugs: ["Formoterol", "Salmeterol", "Vilanterol"]
+        },
+        {
+          id: "ics", name: "Inhaled Corticosteroids", system: "resp", dx: 120, dy: -55, near: ["laba", "saba", "ltra"],
+          mech: "Reduces airway eosinophilic inflammation, mucus hypersecretion, and bronchial hyperresponsiveness locally in the lungs.",
+          pebc: [
+            "Cornerstone of asthma controller therapy; full benefit may take 1–4 weeks of regular use.",
+            "Counsel patients to rinse mouth and spit after every inhalation to prevent oral thrush (candidiasis) and hoarseness.",
+            "Ciclesonide is a prodrug activated in the lungs with lower oral candidiasis risk."
+          ],
+          drugs: ["Budesonide", "Fluticasone Propionate", "Fluticasone Furoate", "Beclomethasone", "Ciclesonide", "Mometasone"]
+        },
+        {
+          id: "lama", name: "LAMA / SAMA (Anticholinergics)", system: "resp", dx: -110, dy: 65, near: ["laba", "saba"],
+          mech: "Blocks muscarinic M3 receptors on airway smooth muscle to prevent acetylcholine-mediated bronchoconstriction.",
+          pebc: [
+            "First-line maintenance bronchodilators in COPD (often combined with LABA); tiotropium also used as add-on in severe asthma.",
+            "Key adverse effects: dry mouth, urinary retention (caution in BPH), and angle-closure glaucoma if sprayed in eyes.",
+            "Counsel never to swallow HandiHaler/Breezhaler inhalation capsules."
+          ],
+          drugs: ["Tiotropium", "Umeclidinium", "Glycopyrronium", "Ipratropium"]
+        },
+        {
+          id: "ltra", name: "Leukotriene Modifier", system: "resp", dx: 45, dy: 75, near: ["ics"],
+          mech: "Antagonizes cysteinyl leukotriene (CysLT1) receptors, reducing bronchoconstriction, airway edema, and allergic inflammation.",
+          pebc: [
+            "Oral add-on option in asthma (especially aspirin-exacerbated respiratory disease or concomitant allergic rhinitis).",
+            "Health Canada / FDA warning: monitor for neuropsychiatric events (agitation, nightmares, depression, suicidal thoughts).",
+            "Not for acute asthma attacks; take once daily in the evening."
+          ],
+          drugs: ["Montelukast"]
+        },
+        {
+          id: "resp_other", name: "Nasal & Cough Agents", system: "resp", dx: 155, dy: 75, near: ["ics"],
+          mech: "Reduces nasal mucosal inflammation (intranasal steroids) or suppresses the medullary cough reflex (dextromethorphan).",
+          pebc: [
+            "Intranasal corticosteroids are first-line for moderate-to-severe allergic rhinitis; aim nozzle slightly away from the nasal septum.",
+            "Dextromethorphan: risk of serotonin syndrome when combined with MAOIs, SSRIs, or SNRIs."
+          ],
+          drugs: ["Fluticasone Nasal", "Mometasone Nasal", "Dextromethorphan", "Guaifenesin"]
+        },
+
+        // ---------- CNS & PSYCHIATRY ----------
+        {
+          id: "ssri", name: "SSRIs", system: "cns", dx: -235, dy: -165, near: ["snri", "atyp_ad", "tca"],
+          mech: "Selectively inhibits the presynaptic serotonin transporter (SERT), increasing synaptic serotonin to treat depression and anxiety disorders.",
+          pebc: [
+            "Full antidepressant effect takes 4–8 weeks; taper gradually to avoid discontinuation syndrome (especially paroxetine).",
+            "Key adverse effects: GI upset, sexual dysfunction, hyponatremia (SIADH in elderly), and increased bleeding risk with NSAIDs/anticoagulants.",
+            "Citalopram/escitalopram carry dose-related QTc prolongation; fluoxetine/paroxetine inhibit CYP2D6 (avoid with tamoxifen)."
+          ],
+          drugs: ["Sertraline", "Escitalopram", "Citalopram", "Fluoxetine", "Paroxetine", "Fluvoxamine"]
+        },
+        {
+          id: "snri", name: "SNRIs", system: "cns", dx: -80, dy: -175, near: ["ssri", "atyp_ad", "tca"],
+          mech: "Inhibits both serotonin (SERT) and norepinephrine (NET) reuptake transporters, treating mood, anxiety, and neuropathic pain.",
+          pebc: [
+            "Can increase blood pressure (especially venlafaxine) — monitor BP periodically.",
+            "Duloxetine is also first-line for diabetic neuropathy and fibromyalgia; avoid in severe hepatic/renal impairment.",
+            "Venlafaxine has a short half-life and prominent withdrawal symptoms if doses are missed — taper slowly."
+          ],
+          drugs: ["Venlafaxine", "Desvenlafaxine", "Duloxetine"]
+        },
+        {
+          id: "atyp_ad", name: "Atypical Antidepressants", system: "cns", dx: 70, dy: -165, near: ["ssri", "snri"],
+          mech: "Modulates dopamine/norepinephrine reuptake (bupropion), alpha-2/5-HT receptors (mirtazapine), or 5-HT2A/H1 receptors (trazodone).",
+          pebc: [
+            "Bupropion: no sexual dysfunction and helps smoking cessation, but lowers seizure threshold (contraindicated in seizure/eating disorders).",
+            "Mirtazapine: sedating and stimulates appetite/weight gain (helpful in elderly patients with insomnia and weight loss).",
+            "Trazodone: widely used off-label for insomnia; warn about orthostatic hypotension and rare priapism."
+          ],
+          drugs: ["Bupropion", "Mirtazapine", "Trazodone", "Vortioxetine"]
+        },
+        {
+          id: "tca", name: "TCAs", system: "cns", dx: 215, dy: -155, near: ["snri", "ssri"],
+          mech: "Inhibits serotonin and norepinephrine reuptake while also blocking muscarinic, H1, and alpha-1 receptors; used for neuropathic pain and migraine.",
+          pebc: [
+            "Strong anticholinergic effects (dry mouth, constipation, urinary retention, confusion) — avoid in older adults (Beers Criteria).",
+            "Orthostatic hypotension and cardiac conduction toxicity (QRS/QT prolongation) make overdose potentially fatal.",
+            "Nortriptyline is better tolerated (less anticholinergic/orthostatic) than amitriptyline."
+          ],
+          drugs: ["Amitriptyline", "Nortriptyline", "Clomipramine"]
+        },
+        {
+          id: "antipsych", name: "Antipsychotics", system: "cns", dx: -215, dy: 5, near: ["mood", "benzo"],
+          mech: "Blocks central dopamine D2 receptors (and 5-HT2A receptors for 2nd-generation agents) to reduce psychotic and manic symptoms.",
+          pebc: [
+            "2nd-gen agents (olanzapine, quetiapine, clozapine) carry metabolic risks: monitor weight, waist, lipids, and glucose/A1c.",
+            "1st-gen (haloperidol) and risperidone carry higher EPS and hyperprolactinemia risk; monitor for tardive dyskinesia and QTc.",
+            "Clozapine (treatment-resistant schizophrenia): mandatory regular ANC blood monitoring for agranulocytosis, plus myocarditis and severe constipation."
+          ],
+          drugs: ["Quetiapine", "Risperidone", "Olanzapine", "Aripiprazole", "Clozapine", "Haloperidol"]
+        },
+        {
+          id: "mood", name: "Mood Stabilizers", system: "cns", dx: -60, dy: 15, near: ["antipsych", "aed"],
+          mech: "Modulates intracellular second messengers (lithium) or enhances GABA / blocks Na+ channels (valproate) to stabilize bipolar disorder.",
+          pebc: [
+            "Lithium: narrow therapeutic index; NSAIDs, ACEi/ARBs, thiazides, and dehydration increase lithium levels → toxicity (tremor, ataxia, confusion).",
+            "Monitor lithium trough levels, renal function (eGFR), and thyroid function (TSH).",
+            "Valproic acid: highly teratogenic (neural tube defects), hepatotoxicity, weight gain, and inhibited by carbapenems."
+          ],
+          drugs: ["Lithium", "Valproic Acid"]
+        },
+        {
+          id: "benzo", name: "Benzodiazepines & Z-Drugs", system: "cns", dx: 95, dy: 10, near: ["antipsych", "opioids"],
+          mech: "Allosterically enhances GABA-A chloride channel opening frequency, producing anxiolytic, sedative, muscle-relaxant, and anticonvulsant effects.",
+          pebc: [
+            "Avoid long-term use due to tolerance, dependence, falls, and cognitive impairment (especially in older adults — Beers Criteria).",
+            "Dangerous respiratory depression when combined with opioids or alcohol.",
+            "Lorazepam is preferred in hepatic impairment (glucuronidation only — 'LOT': Lorazepam, Oxazepam, Temazepam); zopiclone causes metallic taste."
+          ],
+          drugs: ["Lorazepam", "Clonazepam", "Diazepam", "Alprazolam", "Zopiclone"]
+        },
+        {
+          id: "aed", name: "Antiepileptics", system: "cns", dx: 245, dy: 15, near: ["mood", "benzo"],
+          mech: "Stabilizes hyperexcitable neuronal membranes via voltage-gated Na+ or Ca2+ channels (alpha-2-delta) or synaptic vesicle protein SV2A.",
+          pebc: [
+            "Carbamazepine & phenytoin are potent CYP inducers (reduce efficacy of DOACs, OCPs); screen HLA-B*1502 in Asian ancestry before carbamazepine (SJS/TEN).",
+            "Lamotrigine: slow titration is essential to prevent SJS/TEN (valproate doubles lamotrigine levels).",
+            "Gabapentin/pregabalin treat neuropathic pain; adjust for renal function and warn about sedation, dizziness, and peripheral edema."
+          ],
+          drugs: ["Levetiracetam", "Lamotrigine", "Carbamazepine", "Phenytoin", "Gabapentin", "Pregabalin", "Topiramate"]
+        },
+        {
+          id: "opioids", name: "Opioids & Reversal", system: "cns", dx: -130, dy: 165, near: ["benzo", "nsaid"],
+          mech: "Activates central and peripheral mu-opioid receptors to inhibit ascending pain transmission and alter pain perception.",
+          pebc: [
+            "Constipation does NOT develop tolerance — always recommend a stimulant laxative (e.g. senna) with regular opioid therapy.",
+            "Major risks: sedation, respiratory depression (avoid benzodiazepines/alcohol), and dependence — offer take-home naloxone.",
+            "Codeine and tramadol rely on CYP2D6 activation (variable efficacy/toxicity); morphine active metabolites accumulate in renal failure (prefer hydromorphone)."
+          ],
+          drugs: [
+            "Morphine", "Hydromorphone", "Oxycodone", "Codeine", "Tramadol", "Fentanyl",
+            { n: "Buprenorphine", m: "Partial mu-opioid agonist with high receptor affinity and a ceiling effect on respiratory depression; first-line for opioid use disorder." },
+            { n: "Naloxone", m: "Competitive mu-opioid receptor antagonist that rapidly reverses opioid-induced respiratory depression." }
+          ]
+        },
+        {
+          id: "neuro_other", name: "ADHD, Parkinson’s & Dementia", system: "cns", dx: 120, dy: 165, near: ["atyp_ad"],
+          mech: "Increases synaptic dopamine/norepinephrine (stimulants, levodopa) or inhibits acetylcholinesterase (donepezil) to support cognition and motor control.",
+          pebc: [
+            "Stimulants (methylphenidate, lisdexamfetamine): take in the morning to minimize insomnia; monitor BP, heart rate, and appetite/growth.",
+            "Levodopa/carbidopa: carbidopa blocks peripheral conversion to reduce nausea; high-protein meals can compete with absorption.",
+            "Donepezil: GI upset, vivid dreams, and bradycardia/syncope risk (use caution with beta-blockers)."
+          ],
+          drugs: ["Methylphenidate", "Lisdexamfetamine", "Levodopa/Carbidopa", "Donepezil"]
+        },
+
+        // ---------- PAIN & INFLAMMATION ----------
+        {
+          id: "nsaid", name: "Non-Selective NSAIDs", system: "pain", dx: -135, dy: -65, near: ["cox2", "apap", "gout"],
+          mech: "Reversibly inhibits COX-1 and COX-2 enzymes, lowering prostaglandin synthesis to reduce pain, fever, and peripheral inflammation.",
+          pebc: [
+            "Use lowest effective dose for shortest duration; take with food and consider PPI gastroprotection if high GI risk.",
+            "Avoid in severe CKD (eGFR < 30), active GI bleed, 3rd trimester pregnancy (caution ≥ 20 weeks), and 'Triple Whammy' (ACEi/ARB + diuretic).",
+            "Ibuprofen can interfere with cardioprotective ASA if taken concurrently — space ibuprofen ≥ 30 min after or ≥ 8 h before immediate-release ASA."
+          ],
+          drugs: ["Ibuprofen", "Naproxen", "Diclofenac", "Ketorolac", "Indomethacin", "Meloxicam"]
+        },
+        {
+          id: "cox2", name: "COX-2 Selective NSAID", system: "pain", dx: 25, dy: -80, near: ["nsaid", "apap"],
+          mech: "Selectively inhibits inducible COX-2 to relieve pain and inflammation while sparing gastric and platelet COX-1.",
+          pebc: [
+            "Lower GI ulcer risk than non-selective NSAIDs and does not inhibit platelet aggregation.",
+            "Still carries renal (afferent vasoconstriction) and cardiovascular thrombotic risks; avoid in sulfonamide allergy.",
+            "Avoid in severe renal impairment and late pregnancy."
+          ],
+          drugs: ["Celecoxib"]
+        },
+        {
+          id: "apap", name: "Central Analgesic", system: "pain", dx: 145, dy: -55, near: ["nsaid", "cox2"],
+          mech: "Inhibits central prostaglandin synthesis (peroxidase site of COX in CNS) and modulates descending pain pathways without significant peripheral anti-inflammatory action.",
+          pebc: [
+            "First-line for mild-to-moderate pain and fever in patients with GI, renal, CV risk, or pregnancy.",
+            "Watch hidden sources in combination cold/pain products; overdose depletes glutathione → toxic NAPQI hepatotoxicity (antidote: N-acetylcysteine).",
+            "Regular high daily intake can elevate INR in patients on warfarin."
+          ],
+          drugs: ["Acetaminophen"]
+        },
+        {
+          id: "triptans", name: "Triptans (Migraine)", system: "pain", dx: -115, dy: 65, near: ["nsaid"],
+          mech: "Selectively agonizes 5-HT1B/1D receptors to constrict dilated cranial vessels and inhibit trigeminal CGRP/pain signaling.",
+          pebc: [
+            "Take at the onset of migraine headache pain (not during aura); avoid overuse (medication-overuse headache).",
+            "Contraindicated in ischemic heart disease, uncontrolled hypertension, or prior stroke/TIA.",
+            "Warn about transient chest/neck tightness ('triptan sensations') and serotonin syndrome risk with SSRIs/SNRIs."
+          ],
+          drugs: ["Sumatriptan", "Rizatriptan", "Zolmitriptan", "Eletriptan"]
+        },
+        {
+          id: "gout", name: "Gout Therapy", system: "pain", dx: 35, dy: 70, near: ["nsaid", "dmards"],
+          mech: "Halts neutrophil migration in acute flares (colchicine) or inhibits xanthine oxidase to lower serum uric acid long-term (allopurinol, febuxostat).",
+          pebc: [
+            "Do NOT stop allopurinol during an acute flare; when starting urate-lowering therapy, co-prescribe flare prophylaxis (NSAID or colchicine).",
+            "Allopurinol: screen HLA-B*5801 in high-risk Asian ancestry (SJS/DRESS) and avoid with azathioprine (severe myelosuppression).",
+            "Colchicine has a narrow therapeutic index and major CYP3A4/P-gp interactions (avoid clarithromycin); GI diarrhea is an early toxicity sign."
+          ],
+          drugs: ["Colchicine", "Allopurinol", "Febuxostat"]
+        },
+        {
+          id: "dmards", name: "DMARDs", system: "pain", dx: 155, dy: 70, near: ["gout", "nsaid"],
+          mech: "Suppresses autoimmune joint inflammation by inhibiting folate/purine pathways (methotrexate) or toll-like receptor signaling (hydroxychloroquine).",
+          pebc: [
+            "Methotrexate for RA is dosed ONCE WEEKLY (never daily — major PEBC safety pearl!); supplement with folic acid and avoid in pregnancy.",
+            "Monitor CBC, LFTs, and renal function on methotrexate; avoid TMP-SMX (additive bone marrow toxicity).",
+            "Hydroxychloroquine requires baseline and periodic ophthalmology (retinal) screening."
+          ],
+          drugs: ["Methotrexate", "Hydroxychloroquine"]
+        },
+
+        // ---------- OTHER HIGH-YIELD ----------
+        {
+          id: "bisphos", name: "Bisphosphonates", system: "other", dx: -165, dy: -65, near: ["contracep"],
+          mech: "Binds bone hydroxyapatite and inhibits osteoclast-mediated bone resorption, increasing bone mineral density in osteoporosis.",
+          pebc: [
+            "Oral administration pearl: take first thing in the morning with plain water only, stay upright ≥ 30 min, and wait ≥ 30 min before food/other meds.",
+            "Ensure adequate calcium and vitamin D intake (separate calcium from oral bisphosphonate).",
+            "Rare long-term risks: osteonecrosis of the jaw (ONJ) and atypical femoral fractures — consider a drug holiday after 5 years if lower risk."
+          ],
+          drugs: ["Alendronate", "Risedronate", "Zoledronic Acid"]
+        },
+        {
+          id: "antihist", name: "Antihistamines", system: "other", dx: 0, dy: -70, near: ["glaucoma"],
+          mech: "Blocks peripheral (2nd-gen) or central + peripheral (1st-gen) histamine H1 receptors to relieve allergic rhinitis and urticaria.",
+          pebc: [
+            "2nd-generation agents (cetirizine, loratadine, fexofenadine, bilastine) are preferred — minimal sedation and anticholinergic effects.",
+            "Bilastine and fexofenadine: take away from fruit juices (OATP inhibition lowers absorption); bilastine on an empty stomach.",
+            "1st-generation agents (diphenhydramine, hydroxyzine) cause marked sedation/falls and anticholinergic delirium — avoid in older adults."
+          ],
+          drugs: ["Cetirizine", "Loratadine", "Fexofenadine", "Bilastine", "Diphenhydramine", "Hydroxyzine"]
+        },
+        {
+          id: "glaucoma", name: "Glaucoma Drops", system: "other", dx: 155, dy: -60, near: ["antihist"],
+          mech: "Lowers intraocular pressure by increasing uveoscleral outflow (prostaglandin analogues) or decreasing aqueous humor production (beta-blockers, CAIs, alpha-2 agonists).",
+          pebc: [
+            "Latanoprost (first-line): apply in the evening; can cause irreversible iris darkening, eyelash growth, and mild eye redness.",
+            "Timolol eye drops can be absorbed systemically — watch for bradycardia and bronchospasm in asthma/COPD; teach nasolacrimal occlusion.",
+            "Wait at least 5 minutes between different ophthalmic drops."
+          ],
+          drugs: ["Latanoprost", "Timolol Ophthalmic", "Brimonidine", "Dorzolamide"]
+        },
+        {
+          id: "bph", name: "BPH Therapy", system: "other", dx: -120, dy: 70, near: ["bisphos"],
+          mech: "Relaxes prostatic smooth muscle via alpha-1A blockade (tamsulosin) or shrinks prostate volume via 5-alpha-reductase inhibition (finasteride, dutasteride).",
+          pebc: [
+            "Alpha-1 blockers give rapid symptom relief; warn about orthostatic hypotension (less with uroselective tamsulosin) and intraoperative floppy iris syndrome (cataract surgery).",
+            "5-alpha-reductase inhibitors take 3–6 months for full effect, lower PSA by ~50%, and cause sexual side effects.",
+            "Pregnant women must NOT handle crushed or broken finasteride/dutasteride tablets/capsules (teratogenic to male fetus)."
+          ],
+          drugs: ["Tamsulosin", "Alfuzosin", "Finasteride", "Dutasteride"]
+        },
+        {
+          id: "contracep", name: "Contraceptives & EC", system: "other", dx: 110, dy: 70, near: ["bph"],
+          mech: "Suppresses ovulation (LH surge) and thickens cervical mucus via estrogen/progestin or selective progesterone receptor modulation (ulipristal).",
+          pebc: [
+            "Combined hormonal contraceptives: contraindicated in migraine with aura, smokers ≥ 35 years, history of VTE, or uncontrolled HTN.",
+            "Enzyme inducers (rifampin, carbamazepine, phenytoin, St. John's wort) reduce hormonal contraceptive efficacy.",
+            "Emergency contraception: ulipristal is effective up to 5 days and more effective than levonorgestrel in higher BMI; wait 5 days after ulipristal before restarting hormonal contraception."
+          ],
+          drugs: ["Ethinyl Estradiol/Levonorgestrel", "Norethindrone", "Levonorgestrel EC", "Ulipristal"]
+        }
+      ];
+
+      // ================================================================
+      // 3. BUILD DETERMINISTIC GRAPH DATA
+      // ================================================================
+      const classMap = {};
+      const drugs = [];
+      const GOLDEN_ANGLE = 2.399963229728653;
+
+      CLASSES.forEach((cls) => {
+        const sys = SYSTEMS[cls.system];
+        const cx = sys.cx + cls.dx;
+        const cy = sys.cy + cls.dy;
+        const clsObj = {
+          ...cls,
+          cx,
+          cy,
+          color: sys.color,
+          systemName: sys.name,
+          drugList: []
+        };
+        classMap[cls.id] = clsObj;
+
+        const n = cls.drugs.length;
+        cls.drugs.forEach((item, idx) => {
+          const obj = typeof item === "string" ? { n: item } : item;
+          let x = cx, y = cy;
+          if (n === 2) {
+            x = cx + (idx === 0 ? -16 : 16);
+            y = cy + (idx === 0 ? -4 : 4);
+          } else if (n > 2) {
+            const angle = idx * GOLDEN_ANGLE + (cls.id.charCodeAt(0) * 0.3);
+            const r = idx === 0 ? 0 : 18 + Math.sqrt(idx) * 14.5;
+            x = cx + Math.cos(angle) * r;
+            y = cy + Math.sin(angle) * r;
+          }
+
+          const drug = {
+            id: cls.id + ":" + obj.n.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+            name: obj.n,
+            classId: cls.id,
+            className: cls.name,
+            systemId: cls.system,
+            systemName: sys.name,
+            color: sys.color,
+            x,
+            y,
+            mech: obj.m || cls.mech,
+            pebc: obj.p || cls.pebc
+          };
+          drugs.push(drug);
+          clsObj.drugList.push(drug);
+        });
+      });
+
+      // Expose data count for verification & badge
+      const drugCountBadge = document.getElementById("drug-count-badge");
+      drugCountBadge.textContent = drugs.length + " drugs";
+
+      // ================================================================
+      // 4. CAMERA & INTERACTION STATE
+      // ================================================================
+      const canvas = document.getElementById("map-canvas");
+      const ctx = canvas.getContext("2d");
+
+      let W = window.innerWidth;
+      let H = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      const cam = { x: 0, y: 80, zoom: 0.44 };
+      let targetCam = null; // { x, y, zoom, t0, dur, startX, startY, startZ }
+      let activeSystem = "all";
+      let selectedDrug = null;
+      let selectedClassId = null;
+      let hoveredDrug = null;
+
+      function getDefaultCam() {
+        const worldW = 2480;
+        const worldH = 1660;
+        const padX = W < 640 ? 24 : 70;
+        const padY = W < 640 ? 150 : 145;
+        const z = Math.min((W - padX * 2) / worldW, (H - padY * 2) / worldH);
+        return { x: -10, y: 75, zoom: Math.max(0.22, Math.min(0.68, z)) };
+      }
+
+      function resize() {
+        W = window.innerWidth;
+        H = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(W * dpr);
+        canvas.height = Math.round(H * dpr);
+        canvas.style.width = W + "px";
+        canvas.style.height = H + "px";
+        needsDraw = true;
+      }
+
+      function worldToScreen(wx, wy) {
+        return {
+          x: (wx - cam.x) * cam.zoom + W / 2,
+          y: (wy - cam.y) * cam.zoom + H / 2
+        };
+      }
+
+      function screenToWorld(sx, sy) {
+        return {
+          x: (sx - W / 2) / cam.zoom + cam.x,
+          y: (sy - H / 2) / cam.zoom + cam.y
+        };
+      }
+
+      function flyTo(x, y, zoom, dur = 520) {
+        targetCam = {
+          startX: cam.x,
+          startY: cam.y,
+          startZ: cam.zoom,
+          x,
+          y,
+          zoom: Math.max(0.2, Math.min(3.8, zoom)),
+          t0: performance.now(),
+          dur
+        };
+        needsDraw = true;
+      }
+
+      function resetView() {
+        activeSystem = "all";
+        selectedDrug = null;
+        selectedClassId = null;
+        closeDetailPanel();
+        updateSystemPills();
+        const def = getDefaultCam();
+        flyTo(def.x, def.y, def.zoom, 480);
+      }
+
+      // ================================================================
+      // 5. RENDERING LOOP (Canvas 2D, 60fps smooth)
+      // ================================================================
+      let needsDraw = true;
+
+      function hexToRgba(hex, a) {
+        const n = parseInt(hex.slice(1), 16);
+        return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+      }
+
+      function drawPillLabel(text, sx, sy, bg, fg, fontSize, borderCol) {
+        ctx.font = `600 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+        const tw = ctx.measureText(text).width;
+        const px = 8, py = 4;
+        const rw = tw + px * 2;
+        const rh = fontSize + py * 2;
+        const rx = sx - rw / 2;
+        const ry = sy - rh / 2;
+
+        ctx.beginPath();
+        const r = rh / 2;
+        ctx.moveTo(rx + r, ry);
+        ctx.arcTo(rx + rw, ry, rx + rw, ry + rh, r);
+        ctx.arcTo(rx + rw, ry + rh, rx, ry + rh, r);
+        ctx.arcTo(rx, ry + rh, rx, ry, r);
+        ctx.arcTo(rx, ry, rx + rw, ry, r);
+        ctx.closePath();
+        ctx.fillStyle = bg;
+        ctx.fill();
+        if (borderCol) {
+          ctx.strokeStyle = borderCol;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+        ctx.fillStyle = fg;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(text, sx, sy + 0.5);
+      }
+
+      function draw(now) {
+        if (targetCam) {
+          const p = Math.min(1, (now - targetCam.t0) / targetCam.dur);
+          const e = 1 - Math.pow(1 - p, 3);
+          cam.x = targetCam.startX + (targetCam.x - targetCam.startX) * e;
+          cam.y = targetCam.startY + (targetCam.y - targetCam.startY) * e;
+          cam.zoom = targetCam.startZ + (targetCam.zoom - targetCam.startZ) * e;
+          if (p >= 1) targetCam = null;
+          needsDraw = true;
+        }
+
+        const isPulsing = Boolean(selectedDrug);
+        if (!needsDraw && !isPulsing) {
+          requestAnimationFrame(draw);
+          return;
+        }
+        needsDraw = false;
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        // Deep space-biotech background
+        ctx.fillStyle = "#090f1d";
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle coordinate grid dots
+        const gridStep = 140;
+        const tl = screenToWorld(0, 0);
+        const br = screenToWorld(W, H);
+        const gx0 = Math.floor(tl.x / gridStep) * gridStep;
+        const gy0 = Math.floor(tl.y / gridStep) * gridStep;
+        ctx.fillStyle = "rgba(148, 163, 184, 0.09)";
+        for (let gx = gx0; gx <= br.x; gx += gridStep) {
+          for (let gy = gy0; gy <= br.y; gy += gridStep) {
+            const p = worldToScreen(gx, gy);
+            ctx.fillRect(p.x - 1, p.y - 1, 2, 2);
+          }
+        }
+
+        // Determine focus sets
+        const focusClassId = selectedDrug ? selectedDrug.classId : selectedClassId;
+        const focusCls = focusClassId ? classMap[focusClassId] : null;
+        const relatedSet = new Set(focusCls && focusCls.near ? focusCls.near : []);
+
+        // 1. System Region Nebulae
+        Object.values(SYSTEMS).forEach((sys) => {
+          const c = worldToScreen(sys.cx, sys.cy);
+          const rx = sys.rx * cam.zoom;
+          const ry = sys.ry * cam.zoom;
+          const dimmed = (activeSystem !== "all" && activeSystem !== sys.id) || (focusCls && focusCls.system !== sys.id);
+          const alpha = dimmed ? 0.035 : 0.12;
+
+          ctx.save();
+          ctx.translate(c.x, c.y);
+          ctx.scale(1, ry / rx);
+          const grad = ctx.createRadialGradient(0, 0, rx * 0.1, 0, 0, rx);
+          grad.addColorStop(0, hexToRgba(sys.color, alpha));
+          grad.addColorStop(0.7, hexToRgba(sys.color, alpha * 0.35));
+          grad.addColorStop(1, hexToRgba(sys.color, 0));
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(0, 0, rx, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        // 2. Subtle intra-class constellation lines
+        CLASSES.forEach((cls) => {
+          const cObj = classMap[cls.id];
+          const isFocus = focusClassId === cls.id;
+          const isRelated = relatedSet.has(cls.id);
+          const sysDim = activeSystem !== "all" && activeSystem !== cls.system;
+
+          if (cObj.drugList.length < 2) return;
+          if (!isFocus && !isRelated && (focusClassId || sysDim)) return;
+
+          ctx.save();
+          ctx.strokeStyle = isFocus
+            ? hexToRgba(cObj.color, 0.72)
+            : isRelated
+              ? hexToRgba(cObj.color, 0.28)
+              : hexToRgba(cObj.color, 0.13);
+          ctx.lineWidth = isFocus ? 1.8 : 1;
+
+          if (selectedDrug && isFocus) {
+            // Connect selected drug directly to every same-class neighbour
+            const sp = worldToScreen(selectedDrug.x, selectedDrug.y);
+            cObj.drugList.forEach((other) => {
+              if (other.id === selectedDrug.id) return;
+              const op = worldToScreen(other.x, other.y);
+              ctx.beginPath();
+              ctx.moveTo(sp.x, sp.y);
+              ctx.lineTo(op.x, op.y);
+              ctx.stroke();
+            });
+          } else {
+            // Subtle hub spokes
+            const hub = worldToScreen(cObj.cx, cObj.cy);
+            cObj.drugList.forEach((d) => {
+              const dp = worldToScreen(d.x, d.y);
+              ctx.beginPath();
+              ctx.moveTo(hub.x, hub.y);
+              ctx.lineTo(dp.x, dp.y);
+              ctx.stroke();
+            });
+          }
+          ctx.restore();
+        });
+
+        // 2b. Dashed links from focused class to nearby related classes
+        if (focusCls && focusCls.near) {
+          const fc = worldToScreen(focusCls.cx, focusCls.cy);
+          ctx.save();
+          ctx.setLineDash([5, 5]);
+          ctx.strokeStyle = hexToRgba(focusCls.color, 0.35);
+          ctx.lineWidth = 1.3;
+          focusCls.near.forEach((nid) => {
+            const nObj = classMap[nid];
+            if (!nObj) return;
+            const nc = worldToScreen(nObj.cx, nObj.cy);
+            ctx.beginPath();
+            ctx.moveTo(fc.x, fc.y);
+            ctx.lineTo(nc.x, nc.y);
+            ctx.stroke();
+          });
+          ctx.restore();
+        }
+
+        // 3. Drug Dots
+        const baseR = Math.max(3.6, Math.min(9.5, 5.5 * Math.pow(cam.zoom, 0.55)));
+        drugs.forEach((d) => {
+          const p = worldToScreen(d.x, d.y);
+          if (p.x < -30 || p.x > W + 30 || p.y < -30 || p.y > H + 30) return;
+
+          const isSelected = selectedDrug && selectedDrug.id === d.id;
+          const isHovered = hoveredDrug && hoveredDrug.id === d.id;
+          const isSameClass = focusClassId === d.classId;
+          const isRelated = relatedSet.has(d.classId);
+          const sysMatch = activeSystem === "all" || activeSystem === d.systemId;
+
+          let alpha = 0.92;
+          let r = baseR;
+
+          if (focusClassId) {
+            if (isSelected) { alpha = 1; r = baseR * 1.45; }
+            else if (isSameClass) { alpha = 0.98; r = baseR * 1.18; }
+            else if (isRelated) { alpha = 0.65; r = baseR * 0.98; }
+            else { alpha = 0.16; r = baseR * 0.82; }
+          } else if (!sysMatch) {
+            alpha = 0.12;
+            r = baseR * 0.8;
+          } else if (isHovered) {
+            r = baseR * 1.32;
+            alpha = 1;
+          }
+
+          // Pulsing halo for selected drug
+          if (isSelected) {
+            const pulse = (Math.sin(now * 0.0055) + 1) * 0.5;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, r + 6 + pulse * 8, 0, Math.PI * 2);
+            ctx.strokeStyle = hexToRgba(d.color, 0.65 - pulse * 0.45);
+            ctx.lineWidth = 2.2;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, r + 4, 0, Math.PI * 2);
+            ctx.fillStyle = hexToRgba(d.color, 0.28);
+            ctx.fill();
+          } else if (isSameClass && focusClassId) {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, r + 3, 0, Math.PI * 2);
+            ctx.fillStyle = hexToRgba(d.color, 0.22);
+            ctx.fill();
+          }
+
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+          ctx.fillStyle = isSelected ? "#ffffff" : hexToRgba(d.color, alpha);
+          ctx.fill();
+
+          if (isSelected || (isSameClass && focusClassId)) {
+            ctx.strokeStyle = isSelected ? d.color : "rgba(255,255,255,0.65)";
+            ctx.lineWidth = isSelected ? 2.5 : 1.1;
+            ctx.stroke();
+          }
+        });
+
+        // 4. Region Labels (always clean at default zoom; fade softly when zoomed deep)
+        const regionAlpha = Math.max(0.28, Math.min(0.95, 1.35 - cam.zoom * 0.55));
+        Object.values(SYSTEMS).forEach((sys) => {
+          const topPt = worldToScreen(sys.cx, sys.cy - sys.ry * 0.82);
+          if (topPt.x < -120 || topPt.x > W + 120 || topPt.y < -40 || topPt.y > H + 40) return;
+          const dim = (activeSystem !== "all" && activeSystem !== sys.id) || (focusCls && focusCls.system !== sys.id);
+          const a = dim ? 0.22 : regionAlpha;
+          drawPillLabel(
+            sys.name.toUpperCase(),
+            topPt.x,
+            topPt.y,
+            `rgba(11, 18, 34, ${(0.82 * a).toFixed(2)})`,
+            hexToRgba(sys.color, a),
+            W < 640 ? 10.5 : 11.5,
+            hexToRgba(sys.color, 0.42 * a)
+          );
+        });
+
+        // 5. Class Labels (appear on medium zoom OR when system/class is focused)
+        const showClassLabels = cam.zoom >= 0.72 || activeSystem !== "all" || Boolean(focusClassId);
+        if (showClassLabels) {
+          CLASSES.forEach((cls) => {
+            const cObj = classMap[cls.id];
+            const isFocus = focusClassId === cls.id;
+            const isRelated = relatedSet.has(cls.id);
+            const sysMatch = activeSystem === "all" || activeSystem === cls.system;
+
+            if (focusClassId && !isFocus && !isRelated && cam.zoom < 1.15) return;
+            if (!focusClassId && !sysMatch) return;
+
+            const p = worldToScreen(cObj.cx, cObj.cy - 44);
+            if (p.x < -100 || p.x > W + 100 || p.y < -30 || p.y > H + 30) return;
+
+            const alpha = isFocus ? 1 : isRelated ? 0.88 : Math.min(0.88, (cam.zoom - 0.55) * 2.2 + (activeSystem !== "all" ? 0.85 : 0));
+            if (alpha <= 0.08) return;
+
+            drawPillLabel(
+              cObj.name,
+              p.x,
+              p.y,
+              `rgba(15, 23, 42, ${(0.84 * alpha).toFixed(2)})`,
+              isFocus ? "#ffffff" : `rgba(226, 232, 240, ${alpha.toFixed(2)})`,
+              10.5,
+              isFocus ? hexToRgba(cObj.color, 0.85) : hexToRgba(cObj.color, 0.3 * alpha)
+            );
+          });
+        }
+
+        // 6. Drug Labels (appear on close zoom, hover, or focused class)
+        drugs.forEach((d) => {
+          const isSelected = selectedDrug && selectedDrug.id === d.id;
+          const isHovered = hoveredDrug && hoveredDrug.id === d.id;
+          const isSameClass = focusClassId === d.classId;
+          const show = isSelected || isHovered || isSameClass || (cam.zoom >= 1.42 && (activeSystem === "all" || activeSystem === d.systemId));
+          if (!show) return;
+
+          const p = worldToScreen(d.x, d.y);
+          if (p.x < -80 || p.x > W + 80 || p.y < -30 || p.y > H + 30) return;
+
+          drawPillLabel(
+            d.name,
+            p.x,
+            p.y - baseR - 13,
+            isSelected ? d.color : "rgba(9, 15, 29, 0.9)",
+            isSelected ? "#090f1d" : "#f8fafc",
+            isSelected ? 11.5 : 10.5,
+            isSelected ? "#ffffff" : hexToRgba(d.color, 0.55)
+          );
+        });
+
+        ctx.restore();
+        requestAnimationFrame(draw);
+      }
+
+      // ================================================================
+      // 6. HIT TESTING, PAN, PINCH-ZOOM & WHEEL ZOOM
+      // ================================================================
+      function findDrugAt(sx, sy) {
+        const w = screenToWorld(sx, sy);
+        const hitWorld = Math.max(16, 22 / cam.zoom);
+        let best = null, bestDist = hitWorld * hitWorld;
+        for (let i = 0; i < drugs.length; i++) {
+          const d = drugs[i];
+          const dx = d.x - w.x, dy = d.y - w.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < bestDist) {
+            bestDist = d2;
+            best = d;
+          }
+        }
+        return best;
+      }
+
+      let pointers = new Map();
+      let dragStart = null;
+      let didDrag = false;
+      let pinchStartDist = 0;
+      let pinchStartZoom = 1;
+      let pinchWorldMid = null;
+
+      canvas.addEventListener("pointerdown", (e) => {
+        canvas.setPointerCapture(e.pointerId);
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        targetCam = null;
+
+        if (pointers.size === 1) {
+          dragStart = { x: e.clientX, y: e.clientY, camX: cam.x, camY: cam.y };
+          didDrag = false;
+          canvas.classList.add("dragging");
+        } else if (pointers.size === 2) {
+          const pts = Array.from(pointers.values());
+          pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          pinchStartZoom = cam.zoom;
+          pinchWorldMid = screenToWorld((pts[0].x + pts[1].x) / 2, (pts[0].y + pts[1].y) / 2);
+          didDrag = true;
+        }
+      });
+
+      canvas.addEventListener("pointermove", (e) => {
+        if (pointers.has(e.pointerId)) {
+          pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (pointers.size === 1 && dragStart) {
+            const dx = e.clientX - dragStart.x;
+            const dy = e.clientY - dragStart.y;
+            if (Math.hypot(dx, dy) > 4) didDrag = true;
+            cam.x = dragStart.camX - dx / cam.zoom;
+            cam.y = dragStart.camY - dy / cam.zoom;
+            needsDraw = true;
+          } else if (pointers.size === 2 && pinchStartDist > 0) {
+            const pts = Array.from(pointers.values());
+            const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+            const midX = (pts[0].x + pts[1].x) / 2;
+            const midY = (pts[0].y + pts[1].y) / 2;
+            cam.zoom = Math.max(0.2, Math.min(4.0, pinchStartZoom * (dist / pinchStartDist)));
+            cam.x = pinchWorldMid.x - (midX - W / 2) / cam.zoom;
+            cam.y = pinchWorldMid.y - (midY - H / 2) / cam.zoom;
+            needsDraw = true;
+          }
+        } else {
+          // Hover state on desktop
+          const h = findDrugAt(e.clientX, e.clientY);
+          if (h !== hoveredDrug) {
+            hoveredDrug = h;
+            canvas.style.cursor = h ? "pointer" : "grab";
+            needsDraw = true;
+          }
+        }
+      });
+
+      function onPointerUp(e) {
+        pointers.delete(e.pointerId);
+        if (pointers.size === 0) {
+          canvas.classList.remove("dragging");
+          if (!didDrag) {
+            const hit = findDrugAt(e.clientX, e.clientY);
+            if (hit) {
+              selectDrug(hit, true);
+            } else {
+              selectedDrug = null;
+              selectedClassId = null;
+              closeDetailPanel();
+              needsDraw = true;
+            }
+          }
+          dragStart = null;
+        }
+      }
+      canvas.addEventListener("pointerup", onPointerUp);
+      canvas.addEventListener("pointercancel", onPointerUp);
+
+      canvas.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        targetCam = null;
+        const factor = e.deltaY < 0 ? 1.15 : 0.87;
+        const before = screenToWorld(e.clientX, e.clientY);
+        cam.zoom = Math.max(0.2, Math.min(4.0, cam.zoom * factor));
+        cam.x = before.x - (e.clientX - W / 2) / cam.zoom;
+        cam.y = before.y - (e.clientY - H / 2) / cam.zoom;
+        needsDraw = true;
+      }, { passive: false });
+
+      // ================================================================
+      // 7. SELECTION, DETAIL PANEL, SEARCH & CLASS JUMP
+      // ================================================================
+      const detailPanel = document.getElementById("detail-panel");
+      const detailName = document.getElementById("detail-name");
+      const detailBadges = document.getElementById("detail-badges");
+      const detailMech = document.getElementById("detail-mech");
+      const detailPebc = document.getElementById("detail-pebc");
+      const detailNeighbours = document.getElementById("detail-neighbours");
+      const detailRelatedWrap = document.getElementById("detail-related-wrap");
+      const detailRelated = document.getElementById("detail-related");
+
+      function closeDetailPanel() {
+        detailPanel.classList.remove("open");
+      }
+
+      function selectDrug(drug, shouldFly = true) {
+        selectedDrug = drug;
+        selectedClassId = drug.classId;
+        activeSystem = "all";
+        updateSystemPills();
+        closeClassesDrawer();
+
+        // Populate panel
+        detailName.textContent = drug.name;
+        detailBadges.innerHTML = "";
+
+        const sysBadge = document.createElement("span");
+        sysBadge.className = "detail-badge";
+        sysBadge.style.borderColor = hexToRgba(drug.color, 0.55);
+        sysBadge.style.color = drug.color;
+        sysBadge.textContent = drug.systemName;
+        detailBadges.appendChild(sysBadge);
+
+        const clsBadge = document.createElement("button");
+        clsBadge.type = "button";
+        clsBadge.className = "detail-badge clickable";
+        clsBadge.textContent = drug.className;
+        clsBadge.title = "Focus whole class";
+        clsBadge.addEventListener("click", () => selectClass(drug.classId));
+        detailBadges.appendChild(clsBadge);
+
+        detailMech.textContent = drug.mech;
+
+        detailPebc.innerHTML = "";
+        drug.pebc.forEach((pt) => {
+          const li = document.createElement("li");
+          li.textContent = pt;
+          detailPebc.appendChild(li);
+        });
+
+        const clsObj = classMap[drug.classId];
+        detailNeighbours.innerHTML = "";
+        const others = clsObj.drugList.filter((d) => d.id !== drug.id);
+        if (others.length === 0) {
+          const span = document.createElement("span");
+          span.className = "mech-text";
+          span.style.color = "#94a3b8";
+          span.style.fontSize = "0.82rem";
+          span.textContent = "Unique agent in this class on the map.";
+          detailNeighbours.appendChild(span);
+        } else {
+          others.forEach((other) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "neighbour-chip";
+            btn.textContent = other.name;
+            btn.addEventListener("click", () => selectDrug(other, true));
+            detailNeighbours.appendChild(btn);
+          });
+        }
+
+        // Nearby related classes
+        detailRelated.innerHTML = "";
+        if (clsObj.near && clsObj.near.length > 0) {
+          detailRelatedWrap.style.display = "block";
+          clsObj.near.forEach((nid) => {
+            const rel = classMap[nid];
+            if (!rel) return;
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "neighbour-chip related";
+            btn.textContent = rel.name + " (" + rel.drugList.length + ")";
+            btn.addEventListener("click", () => selectClass(rel.id));
+            detailRelated.appendChild(btn);
+          });
+        } else {
+          detailRelatedWrap.style.display = "none";
+        }
+
+        detailPanel.classList.add("open");
+
+        if (shouldFly) {
+          const targetZ = W < 720 ? 1.55 : 1.75;
+          const offsetX = W >= 720 ? 140 / targetZ : 0;
+          const offsetY = W < 720 ? 110 / targetZ : 0;
+          flyTo(drug.x + offsetX, drug.y + offsetY, targetZ, 520);
+        }
+        needsDraw = true;
+      }
+
+      function selectClass(classId) {
+        const cls = classMap[classId];
+        if (!cls) return;
+        selectedDrug = null;
+        selectedClassId = classId;
+        activeSystem = "all";
+        updateSystemPills();
+        closeClassesDrawer();
+        closeDetailPanel();
+        const targetZ = W < 720 ? 1.4 : 1.6;
+        flyTo(cls.cx, cls.cy, targetZ, 520);
+        needsDraw = true;
+      }
+
+      function focusSystem(sysId) {
+        activeSystem = sysId;
+        selectedDrug = null;
+        selectedClassId = null;
+        closeDetailPanel();
+        updateSystemPills();
+        if (sysId === "all") {
+          const def = getDefaultCam();
+          flyTo(def.x, def.y, def.zoom, 480);
+        } else {
+          const sys = SYSTEMS[sysId];
+          const z = Math.min((W - 80) / (sys.rx * 2.4), (H - 170) / (sys.ry * 2.4));
+          flyTo(sys.cx, sys.cy, Math.max(0.65, Math.min(1.4, z)), 520);
+        }
+        needsDraw = true;
+      }
+
+      // Build System Filter Pills
+      const filterStrip = document.getElementById("filter-strip");
+      function buildSystemPills() {
+        const allBtn = document.createElement("button");
+        allBtn.type = "button";
+        allBtn.className = "sys-pill active";
+        allBtn.dataset.sys = "all";
+        allBtn.textContent = "All Systems (" + drugs.length + ")";
+        allBtn.addEventListener("click", () => focusSystem("all"));
+        filterStrip.appendChild(allBtn);
+
+        Object.values(SYSTEMS).forEach((sys) => {
+          const cnt = drugs.filter((d) => d.systemId === sys.id).length;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "sys-pill";
+          btn.dataset.sys = sys.id;
+          btn.innerHTML = `<span class="sys-dot" style="background:${sys.color}"></span>${sys.name} (${cnt})`;
+          btn.addEventListener("click", () => focusSystem(sys.id));
+          filterStrip.appendChild(btn);
+        });
+      }
+
+      function updateSystemPills() {
+        filterStrip.querySelectorAll(".sys-pill").forEach((el) => {
+          el.classList.toggle("active", el.dataset.sys === activeSystem);
+        });
+      }
+
+      // Build Classes Drawer
+      const classesDrawer = document.getElementById("classes-drawer");
+      const btnClasses = document.getElementById("btn-classes");
+      const drawerList = document.getElementById("drawer-list");
+
+      function closeClassesDrawer() {
+        classesDrawer.classList.remove("open");
+        btnClasses.classList.remove("active");
+        btnClasses.setAttribute("aria-expanded", "false");
+      }
+
+      function buildClassesDrawer() {
+        Object.values(SYSTEMS).forEach((sys) => {
+          const group = document.createElement("div");
+          const heading = document.createElement("div");
+          heading.className = "drawer-sys-title";
+          heading.style.color = sys.color;
+          heading.innerHTML = `<span class="sys-dot" style="background:${sys.color}"></span>${sys.name}`;
+          group.appendChild(heading);
+
+          CLASSES.filter((c) => c.system === sys.id).forEach((c) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "class-btn";
+            btn.innerHTML = `<span>${c.name}</span><span class="cnt">${c.drugs.length}</span>`;
+            btn.addEventListener("click", () => selectClass(c.id));
+            group.appendChild(btn);
+          });
+          drawerList.appendChild(group);
+        });
+      }
+
+      btnClasses.addEventListener("click", () => {
+        const isOpen = classesDrawer.classList.toggle("open");
+        btnClasses.classList.toggle("active", isOpen);
+        btnClasses.setAttribute("aria-expanded", String(isOpen));
+      });
+      document.getElementById("btn-close-drawer").addEventListener("click", closeClassesDrawer);
+      document.getElementById("btn-close-detail").addEventListener("click", () => {
+        selectedDrug = null;
+        selectedClassId = null;
+        closeDetailPanel();
+        needsDraw = true;
+      });
+
+      // Search & Autocomplete
+      const searchInput = document.getElementById("search-input");
+      const searchClear = document.getElementById("search-clear");
+      const autocomplete = document.getElementById("autocomplete");
+      let acResults = [];
+      let acIndex = -1;
+
+      function runSearch(q) {
+        const query = q.trim().toLowerCase();
+        searchClear.classList.toggle("visible", query.length > 0);
+        if (!query) {
+          autocomplete.classList.remove("open");
+          acResults = [];
+          return;
+        }
+
+        const drugMatches = drugs
+          .filter((d) => d.name.toLowerCase().includes(query) || d.className.toLowerCase().includes(query))
+          .sort((a, b) => {
+            const aStarts = a.name.toLowerCase().startsWith(query) ? 0 : 1;
+            const bStarts = b.name.toLowerCase().startsWith(query) ? 0 : 1;
+            return aStarts - bStarts || a.name.localeCompare(b.name);
+          })
+          .slice(0, 10)
+          .map((d) => ({ type: "drug", item: d }));
+
+        const classMatches = CLASSES
+          .filter((c) => c.name.toLowerCase().includes(query))
+          .slice(0, 4)
+          .map((c) => ({ type: "class", item: classMap[c.id] }));
+
+        acResults = [...drugMatches, ...classMatches];
+        acIndex = acResults.length > 0 ? 0 : -1;
+
+        autocomplete.innerHTML = "";
+        if (acResults.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "ac-item";
+          empty.style.color = "#94a3b8";
+          empty.textContent = "No matching drug or class found.";
+          autocomplete.appendChild(empty);
+        } else {
+          acResults.forEach((res, idx) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "ac-item" + (idx === 0 ? " active" : "");
+            if (res.type === "drug") {
+              btn.innerHTML = `<span class="ac-left"><span class="ac-dot" style="background:${res.item.color}"></span><span class="ac-name">${res.item.name}</span></span><span class="ac-meta">${res.item.className}</span>`;
+              btn.addEventListener("click", () => {
+                searchInput.value = res.item.name;
+                autocomplete.classList.remove("open");
+                selectDrug(res.item, true);
+              });
+            } else {
+              btn.innerHTML = `<span class="ac-left"><span class="ac-dot" style="background:${res.item.color}"></span><span class="ac-name">${res.item.name}</span></span><span class="ac-meta">Class · ${res.item.drugList.length} drugs</span>`;
+              btn.addEventListener("click", () => {
+                searchInput.value = res.item.name;
+                autocomplete.classList.remove("open");
+                selectClass(res.item.id);
+              });
+            }
+            autocomplete.appendChild(btn);
+          });
+        }
+        autocomplete.classList.add("open");
+      }
+
+      searchInput.addEventListener("input", () => runSearch(searchInput.value));
+      searchInput.addEventListener("keydown", (e) => {
+        if (!autocomplete.classList.contains("open") || acResults.length === 0) return;
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          acIndex = (acIndex + 1) % acResults.length;
+          autocomplete.querySelectorAll(".ac-item").forEach((el, i) => el.classList.toggle("active", i === acIndex));
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          acIndex = (acIndex - 1 + acResults.length) % acResults.length;
+          autocomplete.querySelectorAll(".ac-item").forEach((el, i) => el.classList.toggle("active", i === acIndex));
+        } else if (e.key === "Enter" && acIndex >= 0) {
+          e.preventDefault();
+          const chosen = acResults[acIndex];
+          autocomplete.classList.remove("open");
+          if (chosen.type === "drug") {
+            searchInput.value = chosen.item.name;
+            selectDrug(chosen.item, true);
+          } else {
+            searchInput.value = chosen.item.name;
+            selectClass(chosen.item.id);
+          }
+        } else if (e.key === "Escape") {
+          autocomplete.classList.remove("open");
+        }
+      });
+
+      searchClear.addEventListener("click", () => {
+        searchInput.value = "";
+        searchClear.classList.remove("visible");
+        autocomplete.classList.remove("open");
+        searchInput.focus();
+      });
+
+      document.addEventListener("click", (e) => {
+        if (!e.target.closest(".search-wrap")) autocomplete.classList.remove("open");
+      });
+
+      // Zoom buttons
+      document.getElementById("btn-zoom-in").addEventListener("click", () => flyTo(cam.x, cam.y, cam.zoom * 1.4, 240));
+      document.getElementById("btn-zoom-out").addEventListener("click", () => flyTo(cam.x, cam.y, cam.zoom * 0.72, 240));
+      document.getElementById("btn-reset").addEventListener("click", resetView);
+
+      // Init
+      buildSystemPills();
+      buildClassesDrawer();
+      resize();
+      const def = getDefaultCam();
+      cam.x = def.x; cam.y = def.y; cam.zoom = def.zoom;
+      window.addEventListener("resize", resize);
+      requestAnimationFrame(draw);
+    })();
+  </script>
+</body>
+</html>
