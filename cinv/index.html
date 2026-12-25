@@ -1,0 +1,1240 @@
+<!doctype html>
+<html lang="fr" data-system="heme">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapitre 111 : NVIC (Chimiothérapie) — Hémato-Oncologie (BEPC)</title>
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="stylesheet" href="../lib/book.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/med.js"></script>
+<script src="items.js"></script>
+<script src="../lib/pebc_bank.js"></script>
+<script src="audio/fr/timings.js"></script>
+<script>
+'use strict';
+
+MED.accent = '#e86b7a';
+const ROSE  = '#e86b7a';
+const CRIM  = '#f06565';
+const GOLD  = '#f2b84b';
+const BLUE  = '#6ec2f7';
+const GREEN = '#6fd38a';
+const PURP  = '#b08af5';
+const TEAL  = '#4ec9b0';
+
+const CHAPTER = {
+  number: 111,
+  label: 111,
+  title: 'Nausées et vomissements liés à la chimiothérapie (NVIC)',
+  unit: 'Hémato-Oncologie · BEPC',
+  minutes: 14,
+  language: 'fr',
+};
+
+const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+/* ---------- Reusable vector primitives for Chapter 111 ---------- */
+
+// Glowing particle dot
+function glowDot(p, r, fill, o = 1) {
+  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+// Build the reusable GI -> Vagus -> Brainstem neuropharmacology stage
+function cinvNeuroStage(w) {
+  const g = G(w);
+
+  // 1. GI mucosal wall (left)
+  mk('rect', { x: 90, y: 240, width: 310, height: 370, rx: 28, fill: 'rgba(232,107,122,0.09)', stroke: ROSE, 'stroke-width': 3 }, g);
+  medFitBoxText(g, 'MUQUEUSE DIGESTIVE', 90, 282, 310, { size: 20, fill: ROSE, weight: 800 });
+  medFitBoxText(g, 'Cellules entérochromaffines', 90, 312, 310, { size: 16, fill: MED.dim, weight: 600 });
+
+  // Enterochromaffin cells (3 rounded cells along GI wall)
+  const ecCells = [385, 455, 525].map((cy) => {
+    const cg = G(g, { x: 200, y: cy });
+    mk('rect', { x: -75, y: -24, width: 150, height: 48, rx: 14, fill: 'rgba(242,184,75,0.16)', stroke: GOLD, 'stroke-width': 2.5 }, cg);
+    medFitBoxText(cg, 'Cellule EC', -75, 7, 150, { size: 17, fill: GOLD, weight: 700 });
+    return cg;
+  });
+
+  // 5-HT3 receptor cup on vagus terminal (x=470, y=455)
+  const rec5ht3 = G(g, { x: 470, y: 455 });
+  path(rec5ht3, 'M-24 -32 C-6 -32, -6 32, -24 32 M-10 0 H24', { stroke: GOLD, 'stroke-width': 8, fill: 'none', 'stroke-linecap': 'round' });
+  const lab5ht3 = medLabel(g, 'Récepteur 5-HT₃', { x: 470, y: 530, size: 20, fill: GOLD, stroke: GOLD });
+
+  // 2. Vagus nerve axon pathway curving up to brainstem
+  const vagusD = 'M494 455 C610 455, 670 310, 860 310';
+  const vagusBg = path(g, vagusD, { stroke: 'rgba(242,184,75,0.22)', 'stroke-width': 22, fill: 'none', 'stroke-linecap': 'round' });
+  const vagusCore = path(g, vagusD, { stroke: GOLD, 'stroke-width': 6, fill: 'none', 'stroke-linecap': 'round', 'stroke-dasharray': '18 14' });
+  medLabel(g, 'Nerf vague (afférence aiguë)', { x: 675, y: 425, size: 19, fill: GOLD });
+
+  // Vagal action potential pulses
+  const pulses = Array.from({ length: 5 }, (_, i) => ({
+    el: glowDot(g, 9, '#fff6cc', 0.95),
+    halo: glowDot(g, 18, 'rgba(242,184,75,0.35)', 0.8),
+    phase: i / 5,
+  }));
+
+  // 5-HT particles moving from EC cells to 5-HT3 receptor
+  const htParticles = Array.from({ length: 12 }, (_, i) => ({
+    el: glowDot(g, 7, GOLD, 0.9),
+    row: i % 3,
+    phase: (i / 12),
+  }));
+
+  // 3. Brainstem / Medulla container (right)
+  mk('rect', { x: 860, y: 175, width: 650, height: 470, rx: 32, fill: 'rgba(110,194,247,0.07)', stroke: BLUE, 'stroke-width': 3 }, g);
+  medFitBoxText(g, 'TRONC CÉRÉBRAL · BULBE RACHIDIEN', 860, 218, 650, { size: 21, fill: BLUE, weight: 800 });
+
+  // CTZ / Area Postrema node
+  mk('rect', { x: 900, y: 255, width: 255, height: 125, rx: 18, fill: 'rgba(232,107,122,0.14)', stroke: ROSE, 'stroke-width': 2.5 }, g);
+  medFitBoxText(g, 'Zone gâchette (CTZ)', 900, 300, 255, { size: 20, fill: ROSE, weight: 800 });
+  medFitBoxText(g, 'Area postrema · D₂ / 5-HT₃', 900, 340, 255, { size: 16, fill: MED.chalk, weight: 600 });
+
+  // Vomiting Center node
+  mk('rect', { x: 1215, y: 255, width: 260, height: 125, rx: 18, fill: 'rgba(240,101,101,0.18)', stroke: CRIM, 'stroke-width': 3 }, g);
+  medFitBoxText(g, 'Centre du vomissement', 1215, 300, 260, { size: 20, fill: CRIM, weight: 800 });
+  medFitBoxText(g, 'H₁ · M₁ · NK-1 · 5-HT₃', 1215, 340, 260, { size: 16, fill: MED.chalk, weight: 600 });
+
+  // Arrow CTZ -> Vomiting Center
+  path(g, medArrowPath(1158, 318, 1210, 318, 12), { stroke: ROSE, 'stroke-width': 4, fill: 'none' });
+
+  // Substance P -> NK-1 delayed cascade box inside brainstem
+  mk('rect', { x: 900, y: 425, width: 575, height: 185, rx: 20, fill: 'rgba(176,138,245,0.10)', stroke: PURP, 'stroke-width': 2.5 }, g);
+  medFitBoxText(g, 'VOIE RETARDÉE (24–120 h) : SUBSTANCE P → NK-1', 900, 466, 575, { size: 18, fill: PURP, weight: 800 });
+
+  // NK-1 receptor cup inside delayed box
+  const recNK1 = G(g, { x: 1320, y: 535 });
+  path(recNK1, 'M-24 -26 C-6 -26, -6 26, -24 26 M-10 0 H22', { stroke: PURP, 'stroke-width': 8, fill: 'none', 'stroke-linecap': 'round' });
+  medLabel(g, 'NK-1', { x: 1395, y: 542, size: 20, fill: PURP, stroke: PURP });
+
+  // Substance P particles flowing toward NK-1
+  const spParticles = Array.from({ length: 10 }, (_, i) => ({
+    el: glowDot(g, 8, PURP, 0.9),
+    phase: i / 10,
+  }));
+  medLabel(g, 'Substance P', { x: 995, y: 542, size: 19, fill: PURP });
+
+  // Sample cubic Bezier point on vagus curve
+  function vagusPt(u) {
+    const t = clamp01(u), mt = 1 - t;
+    const x = mt*mt*mt*494 + 3*mt*mt*t*610 + 3*mt*t*t*670 + t*t*t*860;
+    const y = mt*mt*mt*455 + 3*mt*mt*t*455 + 3*mt*t*t*310 + t*t*t*310;
+    return [x, y];
+  }
+
+  g.tick = (t, { ht3Blocked = 0, nk1Blocked = 0, acuteGain = 1, delayedGain = 1 } = {}) => {
+    const aFlow = (1 - ht3Blocked) * acuteGain;
+    const dFlow = (1 - nk1Blocked) * delayedGain;
+
+    vagusCore.setAttribute('opacity', (0.18 + 0.82 * aFlow).toFixed(2));
+    vagusBg.setAttribute('opacity', (0.12 + 0.88 * aFlow).toFixed(2));
+
+    // Animate 5-HT particles
+    for (const p of htParticles) {
+      const u = (p.phase + t * 0.42) % 1;
+      const sy = [385, 455, 525][p.row];
+      const endX = ht3Blocked > 0.5 ? 395 : 454;
+      const px = 285 + u * (endX - 285);
+      const py = sy + (455 - sy) * u + Math.sin(u * 9 + p.row) * 8;
+      put(p.el, { x: px, y: py, o: acuteGain * (ht3Blocked > 0.5 ? (1 - u * 0.7) : 0.95) });
+    }
+
+    // Animate vagal impulses
+    for (const p of pulses) {
+      const u = (p.phase + t * 0.55) % 1;
+      const [px, py] = vagusPt(u);
+      put(p.el, { x: px, y: py, o: aFlow });
+      put(p.halo, { x: px, y: py, o: aFlow * 0.5 });
+    }
+
+    // Animate Substance P particles
+    for (const p of spParticles) {
+      const u = (p.phase + t * 0.36) % 1;
+      const endX = nk1Blocked > 0.5 ? 1235 : 1300;
+      const px = 1070 + u * (endX - 1070);
+      const py = 535 + Math.sin(u * 10 + p.phase * 12) * 14;
+      put(p.el, { x: px, y: py, o: delayedGain * (nk1Blocked > 0.5 ? (1 - u * 0.65) : 0.95) });
+    }
+
+    // Subtle pulse on EC cells
+    ecCells.forEach((c, idx) => {
+      const sc = 1 + 0.03 * acuteGain * Math.sin(t * 4 + idx * 1.4);
+      put(c, { s: sc });
+    });
+  };
+
+  return { g, rec5ht3, recNK1, lab5ht3 };
+}
+
+// Compute 0-120h emesis risk curve path string for a given acutePeak (0..1) and delayedPeak (0..1)
+function emesisWavePath(x0, yBase, w, maxH, acutePeak, delayedPeak) {
+  const pts = [];
+  const N = 60;
+  for (let i = 0; i <= N; i++) {
+    const h = (i / N) * 120; // hours 0..120
+    // Acute peak around 6h, decays by 24h
+    const a = acutePeak * Math.exp(-Math.pow((h - 6.5) / 7.5, 2));
+    // Delayed broad wave peaking around 48-60h, tailing to 120h
+    const d = delayedPeak * Math.exp(-Math.pow((h - 54) / 34, 2)) * clamp01((h - 14) / 14);
+    const val = Math.min(1, a + d);
+    const x = x0 + (h / 120) * w;
+    const y = yBase - val * maxH;
+    pts.push(`${i === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`);
+  }
+  return pts.join(' ');
+}
+
+/* ---------- BEATS ---------- */
+const BEATS = [
+
+// ============================================================================
+// PART 1: NEUROPHARMACOLOGY & 5 TYPES CHRONOLOGY
+// ============================================================================
+['intro', 'Chapitre 111 : NVIC (Chimiothérapie)', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.88 });
+  cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.2);
+  const w = cam.world;
+
+  // Living background emesis neural wave
+  const waveBg = path(w, '', { stroke: ROSE, 'stroke-width': 4, fill: 'none', opacity: 0.42 });
+  const wave2  = path(w, '', { stroke: GOLD, 'stroke-width': 3, fill: 'none', opacity: 0.35 });
+  const sparks = Array.from({ length: 16 }, (_, i) => ({
+    el: glowDot(w, i % 2 ? 5 : 4, i % 2 ? GOLD : ROSE, 0.65),
+    phase: i / 16,
+    lane: (i % 3 - 1) * 26,
+  }));
+
+  clockRun((t) => {
+    let d1 = '', d2 = '';
+    for (let i = 0; i <= 50; i++) {
+      const x = 120 + (i / 50) * 1360;
+      const y1 = 560 - Math.sin(i * 0.25 - t * 2.2) * 34 - Math.exp(-Math.pow((i - 12) / 5, 2)) * 85;
+      const y2 = 575 - Math.cos(i * 0.18 - t * 1.6) * 24 - Math.exp(-Math.pow((i - 32) / 9, 2)) * 60;
+      d1 += (i === 0 ? 'M' : 'L') + x.toFixed(1) + ' ' + y1.toFixed(1);
+      d2 += (i === 0 ? 'M' : 'L') + x.toFixed(1) + ' ' + y2.toFixed(1);
+    }
+    waveBg.setAttribute('d', d1);
+    wave2.setAttribute('d', d2);
+    for (const s of sparks) {
+      const u = (s.phase + t * 0.18) % 1;
+      const x = 140 + u * 1320;
+      const y = 550 + s.lane + Math.sin(u * 14 - t * 2.5) * 18;
+      put(s.el, { x, y });
+    }
+  }, D);
+
+  const titleG = G(p, { o: 0, y: 20 });
+  T(titleG, 'HÉMATO-ONCOLOGIE · CHAPITRE 111 · BC CANCER · ASCO · MASCC/ESMO 2024', {
+    x: 800, y: 122, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  });
+  T(titleG, 'Nausées et vomissements', { x: 800, y: 215, size: 70, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(titleG, 'liés à la chimiothérapie (NVIC)', { x: 800, y: 295, size: 54, weight: 800, fill: ROSE, anchor: 'middle' });
+  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+  show(medLabel(p, 'Prescription à heures fixes · JAMAIS PRN en prophylaxie', {
+    x: 800, y: 405, size: 26, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('rule1'));
+
+  show(medLabel(p, 'Maîtriser le Jour 1 du Cycle 1 = prévenir aiguë, retardée, anticipatoire et réfractaire', {
+    x: 800, y: 705, size: 22, fill: MED.chalk, o: 0, stroke: ROSE,
+  }), m('rule2'));
+}],
+
+['pathway', 'Neuropharmacologie : 5-HT₃ vs NK-1', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.95 });
+  const stage = cinvNeuroStage(cam.world);
+
+  medSectionTag(p, 'Partie 1 · Circuit neuropharmacologique');
+  medBadge(p, 'exam', m('nk1'));
+
+  // Camera choreography: zoom to GI 5-HT3 synapse, pull back for vagus, pan to brainstem NK-1
+  cam.to({ x: 430, y: 440, z: 1.28 }, m('gi', 0.2), 1.4);
+  cam.to({ x: 800, y: 430, z: 0.98 }, m('vagus', 0.2), 1.4);
+  cam.to({ x: 1140, y: 445, z: 1.22 }, m('nk1', 0.2), 1.4);
+  cam.to({ x: 800, y: 440, z: 0.96 }, m('nk1', 3.4), 1.2);
+
+  const cap1 = medLabel(p, 'Phase aiguë (0–24 h) : Sérotonine (5-HT) → 5-HT₃ vagal', {
+    x: 800, y: 740, size: 24, fill: GOLD, o: 0, stroke: GOLD,
+  });
+  const cap2 = medLabel(p, 'Phase retardée (24–120 h) : Substance P → NK-1 central', {
+    x: 800, y: 740, size: 24, fill: PURP, o: 0, stroke: PURP,
+  });
+  show(cap1, m('gi', 0.3));
+  hide(cap1, m('nk1', -0.1), 0.3);
+  show(cap2, m('nk1', 0.1));
+
+  clockRun((t) => {
+    const aGain = ramp(t, m('gi'), m('gi', 0.9));
+    const dGain = ramp(t, m('nk1'), m('nk1', 0.9));
+    stage.g.tick(t, { acuteGain: Math.max(0.25, aGain), delayedGain: dGain });
+  }, D);
+}],
+
+['docking', 'Amarrage des 4 cibles antiémétiques', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 445, z: 0.95 });
+  const stage = cinvNeuroStage(cam.world);
+  const w = cam.world;
+
+  medSectionTag(p, 'Partie 1 · Blocage réceptoriel ciblé');
+
+  // 4 drug shields flying in to dock on their targets
+  const d1 = medPill(w, { x: 470, y: 120, label: 'Ondansétron / Palono (5-HT₃)', color: GOLD, size: 19, o: 0 });
+  const d2 = medPill(w, { x: 1320, y: 720, label: 'Aprépitant / Nétupitant (NK-1)', color: PURP, size: 19, o: 0 });
+  const d3 = medPill(w, { x: 1028, y: 110, label: 'Dexaméthasone (central)', color: TEAL, size: 19, o: 0 });
+  const d4 = medPill(w, { x: 1345, y: 110, label: 'Olanzapine (D₂·5-HT·H₁·M₁)', color: GREEN, size: 19, o: 0 });
+
+  // Lock badges that pop when docked
+  const lock1 = medLabel(w, 'BLOQUÉ ✓', { x: 470, y: 398, size: 18, fill: GREEN, o: 0, stroke: GREEN });
+  const lock2 = medLabel(w, 'BLOQUÉ ✓', { x: 1320, y: 492, size: 18, fill: GREEN, o: 0, stroke: GREEN });
+
+  show(d1, m('ht3'), 0.35);
+  tw(d1, { y: 345 }, m('ht3', 0.3), 1.0, io);
+  show(lock1, m('ht3', 1.2), 0.3);
+
+  show(d2, m('nk1'), 0.35);
+  tw(d2, { y: 650 }, m('nk1', 0.3), 1.0, io);
+  show(lock2, m('nk1', 1.2), 0.3);
+
+  show(d3, m('dexa'), 0.35);
+  tw(d3, { y: 145 }, m('dexa', 0.2), 0.8, out);
+
+  show(d4, m('olanz'), 0.35);
+  tw(d4, { y: 145 }, m('olanz', 0.2), 0.8, out);
+
+  // Bottom summary bar
+  show(medLabel(p, 'Combiner des cibles distinctes = base obligatoire dès le risque modéré ou élevé', {
+    x: 800, y: 760, size: 22, fill: MED.chalk, o: 0, stroke: ROSE,
+  }), m('olanz', 1.2));
+
+  clockRun((t) => {
+    const b1 = ramp(t, m('ht3', 1.0), m('ht3', 1.6));
+    const b2 = ramp(t, m('nk1', 1.0), m('nk1', 1.6));
+    stage.g.tick(t, { ht3Blocked: b1, nk1Blocked: b2, acuteGain: 1, delayedGain: 1 });
+  }, D);
+}],
+
+['wave', 'Courbe 0–120 h : les 5 tableaux de NVIC', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 440, z: 1.0 });
+  const w = cam.world;
+
+  medSectionTag(p, 'Partie 1 · Chronologie des 5 tableaux');
+  medBadge(p, 'exam', m('ant'));
+
+  // Axes (world space)
+  const X0 = 260, X1 = 1440, YB = 610, YT = 190;
+  const xHour = (h) => X0 + ((h + 12) / 132) * (X1 - X0); // -12h .. +120h
+  const xZero = xHour(0);
+
+  // Subtle shaded zones
+  mk('rect', { x: X0, y: YT, width: xZero - X0, height: YB - YT, fill: 'rgba(176,138,245,0.08)' }, w);
+  mk('rect', { x: xZero, y: YT, width: xHour(24) - xZero, height: YB - YT, fill: 'rgba(240,101,101,0.09)' }, w);
+  mk('rect', { x: xHour(24), y: YT, width: X1 - xHour(24), height: YB - YT, fill: 'rgba(242,184,75,0.07)' }, w);
+
+  // Axes lines
+  path(w, `M${X0} ${YB} H${X1} M${xZero} ${YB} V${YT}`, { stroke: MED.dim, 'stroke-width': 3 });
+  path(w, `M${xHour(24)} ${YB} V${YT}`, { stroke: GOLD, 'stroke-width': 2.5, 'stroke-dasharray': '8 8', opacity: 0.7 });
+
+  // Time ticks
+  [[-12, 'Avant'], [0, '0 h (Chimio)'], [24, '24 h'], [48, '48 h'], [72, '72 h'], [96, '96 h'], [120, '120 h (5–7 j)']].forEach(([hr, lbl]) => {
+    const x = xHour(hr);
+    path(w, `M${x} ${YB} V${YB + 10}`, { stroke: MED.dim, 'stroke-width': 2.5 });
+    T(w, lbl, { x, y: YB + 36, size: 19, weight: 700, fill: hr === 0 ? ROSE : MED.dim, anchor: 'middle' });
+  });
+  T(w, 'Risque émétique', { x: xZero - 16, y: YT - 14, size: 19, weight: 700, fill: MED.dim, anchor: 'end' });
+
+  // Curves drawn dynamically with clockRun
+  const acuteCurve = path(w, '', { stroke: CRIM, 'stroke-width': 6, fill: 'none', 'stroke-linecap': 'round' });
+  const delayCurve = path(w, '', { stroke: GOLD, 'stroke-width': 6, fill: 'none', 'stroke-linecap': 'round' });
+  const antCurve   = path(w, '', { stroke: PURP, 'stroke-width': 5, fill: 'none', 'stroke-dasharray': '10 8', 'stroke-linecap': 'round', opacity: 0 });
+  const scanDot    = glowDot(w, 9, '#fff', 0);
+
+  // Labels
+  const lAcute = medLabel(w, 'AIGUË (0–24 h) · >90 % HEC · 5-HT₃', { x: xHour(16), y: 235, size: 20, fill: CRIM, o: 0, stroke: CRIM });
+  const lDelay = medLabel(w, 'RETARDÉE (≥24 h, 6–7 j) · ≤80 % cisplatine · Substance P / NK-1', { x: xHour(76), y: 315, size: 20, fill: GOLD, o: 0, stroke: GOLD });
+  const lAnt   = medLabel(w, 'ANTICIPATOIRE (~25 % au 4e cycle)', { x: xHour(4), y: 150, size: 20, fill: PURP, o: 0, stroke: PURP });
+  const lBreak = medLabel(w, 'PERCÉE (<5 j malgré prophylaxie) · RÉFRACTAIRE (cycles suivants)', { x: 840, y: 715, size: 21, fill: ROSE, o: 0, stroke: ROSE });
+
+  // Breakthrough arrow pointing at wave
+  const brkArr = path(w, medArrowPath(xHour(42), 515, xHour(42), 418, 12), { stroke: ROSE, 'stroke-width': 4, fill: 'none', opacity: 0 });
+
+  show(lAcute, m('acute', 0.6));
+  show(lDelay, m('delayed', 0.8));
+  show(antCurve, m('ant', 0.2));
+  show(lAnt, m('ant', 0.4));
+  show(brkArr, m('break', 0.2));
+  show(lBreak, m('break', 0.3));
+
+  // Camera zoom right onto the delayed peak, then pull back for overview
+  cam.to({ x: xHour(64), y: 420, z: 1.24 }, m('delayed', 0.5), 1.4);
+  cam.to({ x: 800, y: 440, z: 1.0 }, m('ant', -0.2), 1.2);
+
+  // Build anticipatory curve path
+  let dAnt = '';
+  for (let i = 0; i <= 20; i++) {
+    const h = -12 + (i / 20) * 12;
+    const v = Math.exp(-Math.pow((h + 3.5) / 3.8, 2)) * 0.58;
+    dAnt += `${i === 0 ? 'M' : 'L'}${xHour(h).toFixed(1)} ${(YB - v * 360).toFixed(1)}`;
+  }
+  antCurve.setAttribute('d', dAnt);
+
+  clockRun((t) => {
+    const qA = ramp(t, m('acute'), m('acute', 2.2));
+    const qD = ramp(t, m('delayed'), m('delayed', 2.4));
+
+    // Progressive acute path (0..26h)
+    let da = '';
+    const nA = Math.max(2, Math.floor(qA * 28));
+    for (let i = 0; i <= nA; i++) {
+      const h = (i / 28) * 26;
+      const v = 0.94 * Math.exp(-Math.pow((h - 6.5) / 6.5, 2));
+      da += `${i === 0 ? 'M' : 'L'}${xHour(h).toFixed(1)} ${(YB - v * 365).toFixed(1)}`;
+    }
+    acuteCurve.setAttribute('d', qA > 0.01 ? da : '');
+
+    // Progressive delayed path (18..120h)
+    let dd = '';
+    const nD = Math.max(2, Math.floor(qD * 44));
+    for (let i = 0; i <= nD; i++) {
+      const h = 18 + (i / 44) * 102;
+      const v = 0.78 * Math.exp(-Math.pow((h - 56) / 32, 2)) * clamp01((h - 18) / 10);
+      dd += `${i === 0 ? 'M' : 'L'}${xHour(h).toFixed(1)} ${(YB - v * 365).toFixed(1)}`;
+    }
+    delayCurve.setAttribute('d', qD > 0.01 ? dd : '');
+
+    // Moving glowing tip dot
+    if (qA > 0.02 && qA < 0.99) {
+      const h = qA * 26;
+      const v = 0.94 * Math.exp(-Math.pow((h - 6.5) / 6.5, 2));
+      put(scanDot, { x: xHour(h), y: YB - v * 365, o: 1 });
+    } else if (qD > 0.02 && qD < 0.99) {
+      const h = 18 + qD * 102;
+      const v = 0.78 * Math.exp(-Math.pow((h - 56) / 32, 2)) * clamp01((h - 18) / 10);
+      put(scanDot, { x: xHour(h), y: YB - v * 365, o: 1 });
+    } else {
+      put(scanDot, { o: 0 });
+    }
+  }, D);
+}],
+
+['q_goal_driver', 'Questions BEPC · Objectif & moteur principal', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('4_Mai 2019.docx#123'),
+    pebcMcq('4_Mai 2019.docx#121'),
+  ], done, 'Questions BEPC · Objectif & risque'),
+}],
+
+['blanks_chrono', 'Rappel éclair · Chiffres-clés des NVIC', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Vérification active · Repères chiffrés');
+  const ring = mk('circle', { cx: 800, cy: 295, r: 95, fill: 'rgba(232,107,122,0.08)', stroke: ROSE, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
+  T(p, '4 chiffres', { x: 800, y: 288, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(p, 'haute rentabilité BEPC', { x: 800, y: 322, size: 19, weight: 700, fill: ROSE, anchor: 'middle' });
+  medLabel(p, 'Seuil HEC · Phase retardée · Anticipatoire · Réduction CYP3A4', { x: 800, y: 445, size: 22, fill: MED.dim });
+  clockRun((t) => put(ring, { r: t * 14 }), D);
+}, {
+  ask: (done) => quiz(BAND_Q, [
+    {
+      id: 'c-111-chiffres',
+      prompt: ['Complétez les 4 repères chiffrés essentiels :'],
+      build: blanks([
+        { parts: ['HEC : risque aigu > ', { box: '90' }, ' %'],
+          why: 'HEC > 90 %, MEC 30–90 %, Faible 10–30 %, Minimal < 10 %.',
+          hint: 'Risque élevé : au-dessus de 90 %.' },
+        { parts: ['Phase retardée : dès ', { box: '24' }, ' h'],
+          why: 'Phase aiguë : 0–24 h (5-HT₃). Phase retardée : ≥ 24 h jusqu’à 6–7 jours (Substance P / NK-1).',
+          hint: 'La bascule aiguë → retardée se fait à 24 h.' },
+        { parts: ['Anticipatoire (4e cycle) : ~ ', { box: '25' }, ' %'],
+          why: 'Environ 25 % au 4e cycle, menant jusqu’à 30 % à refuser la poursuite de la chimiothérapie.',
+          hint: 'Un quart des patients au 4e cycle (25 %).' },
+        { parts: ['NK-1 + Dexa : réduire de ', { box: '50' }, ' %'],
+          why: 'Inhibition CYP3A4 par l’aprépitant / nétupitant : réduction ~50 % (20 mg → 12 mg au jour 1).',
+          hint: 'On divise la dose par deux (50 %).' },
+      ]),
+    },
+  ], done, 'Rappel éclair'),
+}],
+
+// ============================================================================
+// PART 2: EMETOGENICITY RISK GAUGE, TRAPS & INTERACTIVE SIMULATOR
+// ============================================================================
+['risk_gauge', 'Jauge d’émétogénicité & pile prophylactique', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 2 · Paliers de risque & protocoles');
+  medBadge(p, 'exam', m('high'));
+
+  // Left: Semi-circular animated gauge centered at (470, 505), R=245
+  const GX = 470, GY = 505, GR = 235;
+  const arcSeg = (a0, a1, col) => {
+    const r0 = (a0 * Math.PI) / 180, r1 = (a1 * Math.PI) / 180;
+    const x0 = GX + GR * Math.cos(r0), y0 = GY + GR * Math.sin(r0);
+    const x1 = GX + GR * Math.cos(r1), y1 = GY + GR * Math.sin(r1);
+    return path(p, `M${x0.toFixed(1)} ${y0.toFixed(1)} A${GR} ${GR} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`, {
+      stroke: col, 'stroke-width': 34, fill: 'none', 'stroke-linecap': 'butt',
+    });
+  };
+  arcSeg(-180, -152, TEAL);   // Minimal <10%
+  arcSeg(-150, -112, BLUE);   // Faible 10-30%
+  arcSeg(-110, -42, GOLD);    // Modéré 30-90%
+  arcSeg(-40, 0, CRIM);       // Élevé >90%
+
+  // Tier labels outside arc
+  medLabel(p, '<10 % Minimal', { x: 185, y: 455, size: 18, fill: TEAL });
+  medLabel(p, '10–30 % Faible', { x: 265, y: 270, size: 18, fill: BLUE });
+  medLabel(p, '30–90 % Modéré', { x: 560, y: 218, size: 19, fill: GOLD });
+  medLabel(p, '>90 % Élevé', { x: 745, y: 405, size: 20, fill: CRIM, stroke: CRIM });
+
+  // Sweeping needle
+  const needle = G(p, { x: GX, y: GY, r: -166 });
+  path(needle, 'M0 -10 L195 0 L0 10 Z', { fill: MED.chalk });
+  mk('circle', { cx: 0, cy: 0, r: 18, fill: ROSE, stroke: MED.chalk, 'stroke-width': 3 }, needle);
+
+  const gaugeRead = medLabel(p, 'MINIMAL (<10 %) · Aucune prophylaxie', { x: GX, y: 585, size: 22, fill: TEAL, stroke: TEAL });
+
+  // Right: Animated Regimen Stack Tower (x=1170)
+  const TX = 1175;
+  mk('rect', { x: 925, y: 175, width: 500, height: 435, rx: 24, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'PROTOCOLE DU JOUR 1', 925, 218, 500, { size: 22, fill: MED.dim, weight: 800 });
+
+  const stackPills = [
+    medPill(p, { x: TX, y: 545, label: '1. Antagoniste 5-HT₃ (aigu)', color: GOLD, size: 20, o: 0 }),
+    medPill(p, { x: TX, y: 465, label: '2. Dexaméthasone (aigu + retardé)', color: TEAL, size: 20, o: 0 }),
+    medPill(p, { x: TX, y: 385, label: '3. Antagoniste NK-1 (Substance P)', color: PURP, size: 20, o: 0 }),
+    medPill(p, { x: TX, y: 305, label: '4. Olanzapine (quadrithérapie HEC)', color: GREEN, size: 20, o: 0 }),
+  ];
+  const emptyNote = medLabel(p, 'Aucune prophylaxie d’usage', { x: TX, y: 415, size: 22, fill: TEAL });
+
+  show(medLabel(p, '★ Association de chimios → toujours calibrer sur l’agent le PLUS émétisant', {
+    x: 800, y: 710, size: 23, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('rule'));
+
+  const tMin = m('min'), tLow = m('low'), tMod = m('mod'), tHigh = m('high');
+  let lastTier = -1;
+  clockRun((t) => {
+    let ang = -166, tier = 0;
+    if (t >= tHigh) {
+      ang = -76 + 56 * ramp(t, tHigh, tHigh + 1.1);
+      tier = 3;
+    } else if (t >= tMod) {
+      ang = -132 + 56 * ramp(t, tMod, tMod + 1.0);
+      tier = 2;
+    } else if (t >= tLow) {
+      ang = -166 + 34 * ramp(t, tLow, tLow + 1.0);
+      tier = 1;
+    } else {
+      ang = -166 + Math.sin(t * 2.5) * 3;
+      tier = 0;
+    }
+    put(needle, { r: ang });
+    if (tier !== lastTier) {
+      lastTier = tier;
+      const titles = [
+        ['MINIMAL (<10 %) · Aucune prophylaxie', TEAL],
+        ['FAIBLE (10–30 %) · Monothérapie (Dexa ou 5-HT₃ ou D₂)', BLUE],
+        ['MODÉRÉ (30–90 %) · 5-HT₃ + Dexa (± escalade)', GOLD],
+        ['ÉLEVÉ (>90 %) · Quadrithérapie (Cisplatine, AC)', CRIM],
+      ];
+      gaugeRead.setText(titles[tier][0], titles[tier][1]);
+      put(emptyNote, { o: tier === 0 ? 1 : 0 });
+      stackPills.forEach((sp, i) => {
+        const active = (tier === 1 && i === 0) || (tier === 2 && i <= 1) || (tier === 3 && i <= 3);
+        put(sp, { o: active ? 1 : 0 });
+      });
+    }
+  }, D);
+}],
+
+['traps_chemo', 'Pièges d’examen : Carboplatine, AC, Oral & ICI', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 2 · 4 exceptions incontournables au BEPC');
+  medBadge(p, 'exam', m('carbo'));
+
+  // 4 clean visual mini-diagrams (2x2), NO bullet walls, strictly medFitBoxText
+  const cards = [
+    { x: 95,  y: 135, w: 675, h: 255, col: GOLD,  title: '1. CARBOPLATINE HAUTE DOSE', sub: 'Classé Modéré → escaladé à 3 agents', pill: '5-HT₃ + Dexa + NK-1 (sans olanzapine)', t: m('carbo') },
+    { x: 830, y: 135, w: 675, h: 255, col: ROSE,  title: '2. ANTHRACYCLINE + CYCLOPHOSPHAMIDE (AC)', sub: 'HEC, mais Dexa Jour 1 seulement !', pill: 'Cyclophosphamide > 1500 mg/m² = HEC', t: m('ac') },
+    { x: 95,  y: 420, w: 675, h: 255, col: PURP,  title: '3. VOIE ORALE & PERFUSION', sub: 'Procarbazine = seul agent oral HEC', pill: 'Ralentir perfusion cisplatine = ↓ vomissements', t: m('oral') },
+    { x: 830, y: 420, w: 675, h: 255, col: TEAL,  title: '4. IMMUNOTHÉRAPIE (ICI) & FACTEURS PATIENT', sub: 'ICI seul : 0 prophylaxie · + Chimio : garder Dexa', pill: 'Risque ↑ : <50 ans · ♀ · mal transports (≠ site tumoral)', t: m('ici') },
+  ];
+
+  const dots = [];
+  cards.forEach((c) => {
+    const g = G(p, { o: 0, y: 18 });
+    mk('rect', { x: c.x, y: c.y, width: c.w, height: c.h, rx: 20, fill: 'rgba(255,255,255,0.035)', stroke: c.col, 'stroke-width': 3 }, g);
+    // Animated pulsing accent bar at top of card
+    const bar = mk('rect', { x: c.x + 24, y: c.y + 18, width: 84, height: 6, rx: 3, fill: c.col }, g);
+    dots.push({ bar, x: c.x + 24, w: c.w - 48, col: c.col });
+    medFitBoxText(g, c.title, c.x, c.y + 62, c.w, { size: 22, fill: c.col, weight: 800 });
+    medFitBoxText(g, c.sub, c.x, c.y + 124, c.w, { size: 23, fill: MED.chalk, weight: 700 });
+    // Highlight pill inside card
+    mk('rect', { x: c.x + 28, y: c.y + 172, width: c.w - 56, height: 56, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: c.col, 'stroke-width': 2 }, g);
+    medFitBoxText(g, c.pill, c.x + 28, c.y + 206, c.w - 56, { size: 19, fill: c.col, weight: 700 });
+    tw(g, { o: 1, y: 0 }, c.t, 0.55, out);
+  });
+
+  clockRun((t) => {
+    dots.forEach((d, i) => {
+      const wBar = 72 + 28 * Math.sin(t * 2.4 + i * 1.3);
+      d.bar.setAttribute('width', wBar.toFixed(1));
+    });
+  }, D);
+}],
+
+['q_risk_hec', 'Questions BEPC · Facteurs & protocole HEC', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('15_Novembre 2013.docx#83'),
+    pebcMcq('9_Novembre 2016.docx#107'),
+    pebcMcq('2_Août 2020.docx#7'),
+  ], done, 'Questions BEPC · Risque & HEC'),
+}],
+
+['sim_cinv', 'Simulateur · Prescrire la prophylaxie NVIC', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Simulateur interactif · CINV Prophylaxis Builder');
+
+  // Top-left: Live Receptor Lock Panel (compact y=96..396 so BAND_Q never overlaps)
+  mk('rect', { x: 80, y: 96, width: 670, height: 300, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'VOIES RÉCEPTORIELLES ACTIVES', 80, 128, 670, { size: 18, fill: MED.dim, weight: 800 });
+
+  const recs = [
+    { key: 'ht3',  name: '5-HT₃ (aigu GI)',      y: 168, col: GOLD },
+    { key: 'nk1',  name: 'NK-1 (Substance P)',   y: 216, col: PURP },
+    { key: 'dexa', name: 'Inflam. / Cortico',    y: 264, col: TEAL },
+    { key: 'd2',   name: 'D₂ / Multi (CTZ)',     y: 312, col: GREEN },
+    { key: 'bzd',  name: 'Cortex / Anxiété',     y: 360, col: BLUE },
+  ];
+  const recUI = recs.map((r) => {
+    mk('rect', { x: 106, y: r.y - 18, width: 250, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: r.col, 'stroke-width': 2 }, p);
+    medFitBoxText(p, r.name, 106, r.y + 6, 250, { size: 17, fill: MED.chalk, weight: 700 });
+    mk('rect', { x: 376, y: r.y - 10, width: 230, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 376, y: r.y - 10, width: 180, height: 20, rx: 10, fill: CRIM }, p);
+    const st  = T(p, 'ACTIF', { x: 672, y: r.y + 6, size: 16, weight: 800, fill: CRIM, anchor: 'middle' });
+    return { ...r, bar, st };
+  });
+
+  // Top-right: Live 0–120 h Emesis Risk Curve (compact y=96..396)
+  mk('rect', { x: 780, y: 96, width: 740, height: 300, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  const scenTitle = medFitBoxText(p, 'Scénario : Cisplatine / AC (HEC >90 %)', 780, 128, 740, { size: 19, fill: ROSE, weight: 800 });
+
+  // Mini axes inside right panel
+  const CX0 = 835, CW = 640, CYB = 312, CMH = 148;
+  path(p, `M${CX0} ${CYB} H${CX0 + CW} M${CX0} ${CYB} V${CYB - CMH}`, { stroke: MED.dim, 'stroke-width': 2.5 });
+  path(p, `M${CX0 + CW * 0.2} ${CYB} V${CYB - CMH}`, { stroke: GOLD, 'stroke-width': 2, 'stroke-dasharray': '6 6', opacity: 0.65 });
+  T(p, '0 h', { x: CX0, y: CYB + 22, size: 15, fill: MED.dim, anchor: 'middle' });
+  T(p, '24 h', { x: CX0 + CW * 0.2, y: CYB + 22, size: 15, fill: GOLD, anchor: 'middle' });
+  T(p, '72 h', { x: CX0 + CW * 0.6, y: CYB + 22, size: 15, fill: MED.dim, anchor: 'middle' });
+  T(p, '120 h', { x: CX0 + CW, y: CYB + 22, size: 15, fill: MED.dim, anchor: 'middle' });
+
+  const baseWave = path(p, '', { stroke: 'rgba(240,101,101,0.28)', 'stroke-width': 3, fill: 'none', 'stroke-dasharray': '7 6' });
+  const liveWave = path(p, '', { stroke: CRIM, 'stroke-width': 5, fill: 'none', 'stroke-linecap': 'round' });
+  const riskRead = medLabel(p, 'Risque aigu : 95 % · Retardé : 80 %', { x: 1150, y: 368, size: 18, fill: CRIM, stroke: CRIM });
+
+  // Live clinical alert ribbon between top panels and quiz card
+  const alertRibbon = medLabel(p, 'Activez les agents ci-dessous pour construire le protocole optimal', {
+    x: 800, y: 426, size: 19, fill: GOLD, stroke: GOLD,
+  });
+
+  const SCENARIOS = {
+    hec:   { name: 'Scénario : Cisplatine / AC (HEC >90 %)', baseA: 0.95, baseD: 0.80, needBzd: 0 },
+    carbo: { name: 'Scénario : Carboplatine haute dose (MEC escaladé)', baseA: 0.72, baseD: 0.58, needBzd: 0 },
+    ant:   { name: 'Scénario : Nausées anticipatoires (4e cycle)', baseA: 0.85, baseD: 0.20, needBzd: 1 },
+    brk:   { name: 'Scénario : Épisode de percée (déjà sous 5-HT₃ + Dexa)', baseA: 0.62, baseD: 0.55, needBzd: 0 },
+  };
+
+  const sim = S.cinvSim = {
+    scen: 'hec',
+    drugs: { ht3: 1, nk1: 0, dexa: 1, olanz: 0, bzd: 0, d2: 0 },
+    render() {
+      const sc = SCENARIOS[this.scen];
+      const d = this.drugs;
+      scenTitle.textContent = sc.name;
+
+      // Compute residual risk
+      let a = sc.baseA, del = sc.baseD;
+      if (sc.needBzd) {
+        a = d.bzd ? 0.14 : 0.85;
+        del = d.bzd ? 0.10 : 0.22;
+      } else {
+        if (d.ht3)   { a *= 0.42; del *= 0.90; }
+        if (d.dexa)  { a *= 0.70; del *= 0.58; }
+        if (d.nk1)   { a *= 0.72; del *= 0.44; }
+        if (d.olanz) { a *= 0.62; del *= 0.50; }
+        if (d.d2)    { a *= 0.76; del *= 0.78; }
+      }
+      const aPct = Math.round(a * 100), dPct = Math.round(del * 100);
+
+      baseWave.setAttribute('d', emesisWavePath(CX0, CYB, CW, CMH, sc.baseA, sc.baseD));
+      liveWave.setAttribute('d', emesisWavePath(CX0, CYB, CW, CMH, a, del));
+      const wCol = (aPct <= 22 && dPct <= 22) ? GREEN : (aPct <= 45 ? GOLD : CRIM);
+      liveWave.setAttribute('stroke', wCol);
+      riskRead.setText(`Risque résiduel · Aigu : ${aPct} % · Retardé : ${dPct} %`, wCol);
+
+      // Update receptor bars
+      const blocked = {
+        ht3:  d.ht3 ? 1 : 0,
+        nk1:  d.nk1 ? 1 : 0,
+        dexa: d.dexa ? 1 : 0,
+        d2:   (d.olanz || d.d2) ? 1 : 0,
+        bzd:  d.bzd ? 1 : 0,
+      };
+      recUI.forEach((r) => {
+        const blk = blocked[r.key];
+        const needed = sc.needBzd ? (r.key === 'bzd') : (r.key !== 'bzd');
+        if (blk) {
+          r.bar.setAttribute('width', '42');
+          r.bar.setAttribute('fill', GREEN);
+          r.st.textContent = 'BLOQUÉ ✓';
+          r.st.setAttribute('fill', GREEN);
+        } else if (!needed) {
+          r.bar.setAttribute('width', '48');
+          r.bar.setAttribute('fill', MED.dim);
+          r.st.textContent = 'CALME';
+          r.st.setAttribute('fill', MED.dim);
+        } else {
+          r.bar.setAttribute('width', '210');
+          r.bar.setAttribute('fill', CRIM);
+          r.st.textContent = 'ACTIF !';
+          r.st.setAttribute('fill', CRIM);
+        }
+      });
+
+      // Live clinical safety / decision alert
+      if (d.olanz && d.d2) {
+        alertRibbon.setText('⚠ DANGER : Jamais Olanzapine + Prochlorpérazine (SEP / dyskinésie tardive !)', CRIM);
+      } else if (d.olanz && d.bzd) {
+        alertRibbon.setText('⚠ PRUDENCE : Olanzapine + Lorazépam → dépression cardiorespiratoire / sédation !', CRIM);
+      } else if (d.nk1 && !d.ht3 && !d.dexa && !d.olanz) {
+        alertRibbon.setText('⚠ ERREUR : Un antagoniste NK-1 ne s’emploie JAMAIS en monothérapie !', CRIM);
+      } else if (this.scen === 'hec' && d.ht3 && d.nk1 && d.dexa && d.olanz) {
+        alertRibbon.setText('✓ QUADRITHÉRAPIE HEC OPTIMALE ! Pensez à réduire la dexaméthasone de 50 % (CYP3A4)', GREEN);
+      } else if (this.scen === 'carbo' && d.ht3 && d.nk1 && d.dexa && !d.olanz) {
+        alertRibbon.setText('✓ TRITHÉRAPIE CARBOPLATINE HAUTE DOSE OPTIMALE (5-HT₃ + Dexa −50 % + NK-1)', GREEN);
+      } else if (this.scen === 'ant' && d.bzd) {
+        alertRibbon.setText('✓ LORAZÉPAM AVANT CHIMIO = choix exact contre le réflexe anticipatoire !', GREEN);
+      } else if (this.scen === 'brk' && (d.olanz || d.d2) && !(d.olanz && d.d2)) {
+        alertRibbon.setText('✓ AGENT DE SECOURS D’UNE AUTRE CLASSE : contrôle la percée !', GREEN);
+      } else if (d.nk1 && d.dexa) {
+        alertRibbon.setText('★ RAPPEL CYP3A4 : NK-1 + Dexaméthasone → réduire la dexaméthasone de 50 %', GOLD);
+      } else {
+        alertRibbon.setText('Ajustez les agents pour verrouiller les voies actives sans créer d’interaction', GOLD);
+      }
+    },
+    setScen(sc) {
+      this.scen = sc;
+      if (sc === 'brk') this.drugs = { ht3: 1, nk1: 0, dexa: 1, olanz: 0, bzd: 0, d2: 0 };
+      else if (sc === 'ant') this.drugs = { ht3: 0, nk1: 0, dexa: 0, olanz: 0, bzd: 0, d2: 0 };
+      else this.drugs = { ht3: 1, nk1: 0, dexa: 1, olanz: 0, bzd: 0, d2: 0 };
+      this.render();
+    },
+    toggle(k) { this.drugs[k] = this.drugs[k] ? 0 : 1; this.render(); },
+  };
+  sim.render();
+}, {
+  ask: (done) => quiz(BAND_Q, [
+    {
+      id: 'c-111-sim',
+      prompt: ['Testez le simulateur, puis : ', h('b', '', 'quelle association est interdite (SEP)'), ' ?'],
+      build(body, api) {
+        const sim = S.cinvSim;
+        const row1 = h('div', 'sim-controls');
+        const scenList = [
+          ['hec', 'Cisplatine / AC (HEC)'],
+          ['carbo', 'Carboplatine haute dose'],
+          ['ant', 'Anticipatoire'],
+          ['brk', 'Percée'],
+        ];
+        const sBtns = [];
+        scenList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => {
+            sim.setScen(k);
+            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            syncDrugs();
+          };
+          sBtns.push([k, b]);
+          row1.appendChild(b);
+        });
+
+        const row2 = h('div', 'sim-controls');
+        const drugList = [
+          ['ht3', '5-HT₃'],
+          ['nk1', 'NK-1'],
+          ['dexa', 'Dexaméthasone'],
+          ['olanz', 'Olanzapine'],
+          ['bzd', 'Lorazépam'],
+          ['d2', 'Prochlorpérazine (D₂)'],
+        ];
+        const dBtns = [];
+        const syncDrugs = () => dBtns.forEach(([kk, bb]) => {
+          bb.className = 'sim-btn' + (sim.drugs[kk] ? ' on safe' : '');
+        });
+        drugList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.drugs[k] ? ' on safe' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => { sim.toggle(k); syncDrugs(); };
+          dBtns.push([k, b]);
+          row2.appendChild(b);
+        });
+
+        body.append(row1, row2);
+        const qBox = h('div', '');
+        body.appendChild(qBox);
+        return choice(
+          [
+            ['Olanzapine + Prochlorpérazine (ou métoclopramide / halopéridol)'],
+            ['Ondansétron + Dexaméthasone + Aprépitant'],
+            ['Palonosétron + Nétupitant'],
+          ],
+          0,
+          'Exact ! Combiner l’olanzapine avec un antagoniste D₂ (métoclopramide, prochlorpérazine, halopéridol) provoque un blocage D₂ additif et majore les SEP / dyskinésie tardive.',
+          [
+            null,
+            'Cette trithérapie est une association standard sûre (en réduisant la dexaméthasone de 50 % avec l’aprépitant).',
+            'Nétupitant/palonosétron est une association orale fixe homologuée et sûre.',
+          ],
+          () => floatText('Jamais Olanzapine + D₂ !', 800, 400, GREEN)
+        )(qBox, api);
+      },
+    },
+  ], done, 'Simulateur · Prophylaxie NVIC'),
+}],
+
+['grid_tiers', 'Triage rapide · Protocoles par situation', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    {
+      id: 'c-111-grid',
+      prompt: ['Associez chaque scénario clinique au bon protocole antiémétique :'],
+      build: grid(
+        [
+          { parts: ['Cisplatine ou AC (HEC > 90 %)'], ans: ['quad'], why: 'Quadrithérapie : 5-HT₃ + Dexa + NK-1 + Olanzapine (Dexa J1 seulement pour AC).' },
+          { parts: ['Carboplatine haute dose'], ans: ['tri'], why: 'Modéré escaladé à 3 agents : 5-HT₃ + Dexa + NK-1 (sans olanzapine d’emblée).' },
+          { parts: ['Inhibiteur de point de contrôle seul (ICI)'], ans: ['none'], why: 'Un ICI seul ne nécessite aucune prophylaxie antiémétique d’usage.' },
+          { parts: ['Nausées avant d’arriver à la clinique'], ans: ['bzd'], why: 'Nausées anticipatoires : lorazépam avant la séance + thérapie comportementale.' },
+          { parts: ['Procarbazine orale'], ans: ['quad'], why: 'Seul agent oral classé hautement émétisant (HEC > 90 %).' },
+        ],
+        [
+          ['quad', 'HEC (4 agents)', CRIM, '1'],
+          ['tri',  'Trithérapie + NK-1', GOLD, '2'],
+          ['none', 'Aucune prophylaxie', TEAL, '3'],
+          ['bzd',  'Lorazépam avant', PURP, '4'],
+        ],
+        { multi: false, text: true }
+      ),
+    },
+  ], done, 'Triage rapide · NVIC'),
+}],
+
+// ============================================================================
+// PART 3: FINE PHARMACOLOGY, SIDE EFFECTS & INTERACTIONS
+// ============================================================================
+['setrons', 'Antagonistes 5-HT₃ : PK, QTc et effets indésirables', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 3 · Antagonistes des récepteurs 5-HT₃');
+  medBadge(p, 'exam', m('ae'));
+
+  // Left: Animated Half-life & Coverage Race (x=90..770, y=145..520)
+  mk('rect', { x: 90, y: 145, width: 680, height: 375, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: GOLD, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'DEMI-VIE & COUVERTURE (1re vs 2e GÉNÉRATION)', 90, 188, 680, { size: 20, fill: GOLD, weight: 800 });
+
+  medFitBoxText(p, 'Ondansétron = Granisétron (équivalents · ~4–9 h)', 115, 252, 630, { size: 19, fill: MED.chalk, anchor: 'start' });
+  mk('rect', { x: 133, y: 274, width: 590, height: 30, rx: 15, fill: 'rgba(255,255,255,0.08)' }, p);
+  const bar1 = mk('rect', { x: 133, y: 274, width: 10, height: 30, rx: 15, fill: GOLD }, p);
+  T(p, 'Phase aiguë (0–24 h)', { x: 133, y: 330, size: 17, fill: GOLD, weight: 700 });
+
+  medFitBoxText(p, 'Palonosétron IV (~40 h · PO seulement avec nétupitant)', 115, 392, 630, { size: 18, fill: MED.chalk, anchor: 'start' });
+  mk('rect', { x: 133, y: 416, width: 590, height: 30, rx: 15, fill: 'rgba(255,255,255,0.08)' }, p);
+  const bar2 = mk('rect', { x: 133, y: 416, width: 10, height: 30, rx: 15, fill: GREEN }, p);
+  T(p, 'Aiguë + Retardée en MEC !', { x: 133, y: 472, size: 17, fill: GREEN, weight: 700 });
+
+  // Right: Live scrolling ECG QTc monitor (x=820..1510, y=145..520)
+  mk('rect', { x: 820, y: 145, width: 690, height: 375, rx: 22, fill: '#101a17', stroke: CRIM, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'SURVEILLANCE CLASSE 5-HT₃ · ECG & EFFETS', 820, 188, 690, { size: 20, fill: CRIM, weight: 800 });
+
+  // ECG trace path
+  const ecgPath = path(p, '', { stroke: GREEN, 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+  const qtBracket = G(p, { o: 0 });
+  path(qtBracket, 'M1050 365 H1255 M1050 355 V375 M1255 355 V375', { stroke: CRIM, 'stroke-width': 3.5 });
+  medLabel(qtBracket, 'Allongement QTc !', { x: 1152, y: 405, size: 19, fill: CRIM, stroke: CRIM });
+  show(qtBracket, m('ae', 0.5));
+
+  // Bottom 3 clinical pearls (measured medLabels, zero overflow)
+  show(medLabel(p, 'Effets #1 : Céphalées + Constipation (laxatif)', {
+    x: 425, y: 615, size: 22, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('ae'));
+  show(medLabel(p, 'Effet plafond : inutile d’augmenter ou permuter', {
+    x: 1175, y: 615, size: 22, fill: CRIM, o: 0, stroke: CRIM,
+  }), m('ae', 0.8));
+  show(medLabel(p, 'Surveiller le syndrome sérotoninergique avec ISRS / bupropion / sérotoninergiques', {
+    x: 800, y: 705, size: 21, fill: MED.chalk, o: 0, stroke: ROSE,
+  }), m('ae', 1.6));
+
+  clockRun((t) => {
+    const q1 = ramp(t, m('equiv'), m('equiv', 1.4));
+    const q2 = ramp(t, m('palo'), m('palo', 1.6));
+    bar1.setAttribute('width', (16 + q1 * 185).toFixed(1));
+    bar2.setAttribute('width', (16 + q2 * 560).toFixed(1));
+
+    // Scrolling ECG with QTc stretch after m('ae')
+    const qtStretch = 1 + 0.55 * ramp(t, m('ae'), m('ae', 1.2));
+    const col = qtStretch > 1.25 ? CRIM : GREEN;
+    ecgPath.setAttribute('stroke', col);
+    let d = '';
+    const N = 90;
+    for (let i = 0; i <= N; i++) {
+      const x = 855 + (i / N) * 620;
+      const ph = ((i / N) * 2.2 - t * 0.42 + 10) % 1;
+      let y = 305;
+      if (ph > 0.12 && ph < 0.18) y -= 14 * Math.sin(((ph - 0.12) / 0.06) * Math.PI); // P
+      else if (ph > 0.24 && ph < 0.27) y += 16; // Q
+      else if (ph >= 0.27 && ph < 0.31) y -= 78 * Math.sin(((ph - 0.27) / 0.04) * Math.PI); // R
+      else if (ph >= 0.31 && ph < 0.34) y += 22; // S
+      else {
+        const tStart = 0.42 + 0.09 * (qtStretch - 1);
+        const tEnd = tStart + 0.14 * qtStretch;
+        if (ph > tStart && ph < tEnd) y -= 26 * Math.sin(((ph - tStart) / (tEnd - tStart)) * Math.PI); // T
+      }
+      d += `${i === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`;
+    }
+    ecgPath.setAttribute('d', d);
+  }, D);
+}],
+
+['q_setrons', 'Questions BEPC · Antagonistes 5-HT₃', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('12_MAI 2015.docx#272'),
+    pebcMcq('9_Novembre 2016.docx#109'),
+    pebcMcq('6_Mai 2018.docx#17'),
+    pebcMcq('3_Novembre 2019.docx#198'),
+  ], done, 'Questions BEPC · Antagonistes 5-HT₃'),
+}],
+
+['nk1_dexa', 'Interaction CYP3A4 : NK-1 × Dexaméthasone (−50 %)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 3 · Pharmacocinétique CYP3A4 & Corticoïdes');
+  medBadge(p, 'exam', m('halve'));
+
+  // Left: Animated Liver CYP3A4 Enzyme Reactor (x=100..780, y=150..540)
+  mk('rect', { x: 100, y: 150, width: 680, height: 390, rx: 24, fill: 'rgba(176,138,245,0.07)', stroke: PURP, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'MÉTABOLISME HÉPATIQUE CYP3A4', 100, 194, 680, { size: 21, fill: PURP, weight: 800 });
+
+  // CYP3A4 enzyme gear circle
+  const gear = G(p, { x: 440, y: 340 });
+  mk('circle', { cx: 0, cy: 0, r: 66, fill: 'rgba(20,30,27,0.9)', stroke: TEAL, 'stroke-width': 6, 'stroke-dasharray': '16 10' }, gear);
+  T(p, 'CYP3A4', { x: 440, y: 348, size: 24, weight: 800, fill: TEAL, anchor: 'middle' });
+
+  // Input Dexa pill & Inhibitor NK-1 pill
+  const dexaIn = medPill(p, { x: 225, y: 340, label: 'Dexaméthasone', color: TEAL, size: 19 });
+  const nkInh  = medPill(p, { x: 440, y: 475, label: 'Aprépitant / Nétupitant (INHIBITEUR)', color: PURP, size: 18, o: 0 });
+  show(nkInh, m('cyp', 0.2));
+  tw(nkInh, { y: 440 }, m('cyp', 0.4), 0.9, io);
+
+  // Metabolite flow dots leaving CYP3A4
+  const metabDots = Array.from({ length: 6 }, (_, i) => ({
+    el: glowDot(p, 7, TEAL, 0.9),
+    phase: i / 6,
+  }));
+  T(p, 'Clairance', { x: 655, y: 315, size: 18, weight: 700, fill: MED.dim, anchor: 'middle' });
+
+  // Right: Plasma Exposure Gauge (x=835..1505, y=150..540)
+  mk('rect', { x: 835, y: 150, width: 670, height: 390, rx: 24, fill: 'rgba(255,255,255,0.035)', stroke: TEAL, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'EXPOSITION PLASMATIQUE DEXAMÉTHASONE', 835, 194, 670, { size: 20, fill: TEAL, weight: 800 });
+
+  // Target green band
+  mk('rect', { x: 960, y: 335, width: 420, height: 48, rx: 8, fill: 'rgba(111,211,138,0.16)', stroke: GREEN, 'stroke-width': 2, 'stroke-dasharray': '6 6' }, p);
+  T(p, 'Zone cible', { x: 1438, y: 365, size: 17, weight: 700, fill: GREEN, anchor: 'middle' });
+
+  // Animated vertical level bar
+  mk('rect', { x: 1110, y: 235, width: 120, height: 235, rx: 14, fill: 'rgba(255,255,255,0.07)' }, p);
+  const lvlBar = mk('rect', { x: 1110, y: 350, width: 120, height: 120, rx: 14, fill: GREEN }, p);
+  const doseTag = medLabel(p, '20 mg sans NK-1 → Exposition 100 %', { x: 1170, y: 505, size: 20, fill: GREEN, stroke: GREEN });
+
+  // Bottom clinical pearls
+  show(medLabel(p, 'Fosaprépitant 150 mg IV (1 dose) = 3 j d’aprépitant PO · Contraceptifs oraux ↓ · JAMAIS NK-1 seul', {
+    x: 800, y: 615, size: 20, fill: PURP, o: 0, stroke: PURP,
+  }), m('extra'));
+  show(medLabel(p, 'Dexaméthasone : hyperglycémie (diabète) dès 1 sem. · Omettre si déjà dans le protocole chimio', {
+    x: 800, y: 695, size: 20, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('extra', 1.4));
+
+  const tCyp = m('cyp'), tHalve = m('halve');
+  let phaseIdx = -1;
+  clockRun((t) => {
+    const inh = ramp(t, tCyp + 0.5, tCyp + 1.4);
+    const halved = ramp(t, tHalve + 0.4, tHalve + 1.3);
+    // Spin gear slower when inhibited
+    put(gear, { r: t * (48 - 38 * inh) });
+
+    // Metabolite dots slow down when CYP3A4 inhibited
+    for (const d of metabDots) {
+      const u = (d.phase + t * (0.45 - 0.34 * inh)) % 1;
+      put(d.el, { x: 520 + u * 215, y: 340, o: 1 - 0.65 * inh });
+    }
+
+    // Exposure level: 100% -> 200% (surge) -> 100% (halved to 12 mg J1 / 8 mg J2-4)
+    const exp = 1 + 0.95 * inh - 0.95 * halved;
+    const hPx = Math.max(40, Math.min(225, exp * 112));
+    lvlBar.setAttribute('y', (470 - hPx).toFixed(1));
+    lvlBar.setAttribute('height', hPx.toFixed(1));
+    const col = exp > 1.35 ? CRIM : GREEN;
+    lvlBar.setAttribute('fill', col);
+
+    const ph = halved > 0.6 ? 2 : inh > 0.5 ? 1 : 0;
+    if (ph !== phaseIdx) {
+      phaseIdx = ph;
+      if (ph === 0) doseTag.setText('20 mg sans NK-1 → Exposition 100 %', GREEN);
+      else if (ph === 1) doseTag.setText('⚠ 20 mg + NK-1 → SURDOSAGE ~200 % !', CRIM);
+      else doseTag.setText('✓ Réduit −50 % : 12 mg J1 (8 mg J2–4) → 100 %', GREEN);
+    }
+  }, D);
+}],
+
+['q_nk1_dexa', 'Questions BEPC · CYP3A4 & Dexaméthasone', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('4_Mai 2019.docx#125'),
+    pebcMcq('6_Mai 2018.docx#16'),
+  ], done, 'Questions BEPC · CYP3A4 & Dexaméthasone'),
+}],
+
+['olanz_d2', 'Olanzapine & Antagonistes D₂ : pièges d’innocuité', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 3 · Interactions & contre-indications d’examen');
+  medBadge(p, 'exam', m('combo'));
+
+  // Top-center: Olanzapine hub with 4 receptor tags (wide enough for crisp single lines)
+  const hub = G(p, { x: 800, y: 195, o: 0 });
+  mk('rect', { x: -360, y: -56, width: 720, height: 112, rx: 22, fill: 'rgba(111,211,138,0.12)', stroke: GREEN, 'stroke-width': 3 }, hub);
+  medFitBoxText(hub, 'OLANZAPINE (prise au coucher → sédation)', -360, -10, 720, { size: 22, fill: GREEN, weight: 800 });
+  medFitBoxText(hub, 'Multi-récepteur : D₂ · 5-HT · H₁ · M₁  |  Rare : syndrome DRESS', -360, 28, 720, { size: 18, fill: MED.chalk, weight: 600 });
+  show(hub, m('olanz'));
+
+  // 3 Animated Collision Cards below
+  const traps = [
+    { x: 90,  y: 325, w: 445, h: 245, col: CRIM, pair: 'Olanzapine + D₂', sub: 'Métoclopramide · Prochlorpérazine · Halopéridol', risk: 'INTERDIT : SEP & dyskinésie tardive', t: m('combo') },
+    { x: 577, y: 325, w: 445, h: 245, col: GOLD, pair: 'Olanzapine + Benzodiazépine', sub: 'Lorazépam / Alprazolam', risk: 'Dépression cardiorespiratoire & sédation', t: m('combo', 1.2) },
+    { x: 1065, y: 325, w: 445, h: 245, col: ROSE, pair: 'Prochlorpérazine + Bupropion', sub: 'Phénothiazine + antidépresseur', risk: 'Abaissement additif du seuil convulsif !', t: m('bupropion') },
+  ];
+
+  const pulses = [];
+  traps.forEach((tr) => {
+    const g = G(p, { o: 0, y: 18 });
+    mk('rect', { x: tr.x, y: tr.y, width: tr.w, height: tr.h, rx: 20, fill: 'rgba(240,101,101,0.08)', stroke: tr.col, 'stroke-width': 3 }, g);
+    const badge = mk('circle', { cx: tr.x + tr.w - 30, cy: tr.y + 30, r: 10, fill: tr.col }, g);
+    pulses.push(badge);
+    medFitBoxText(g, tr.pair, tr.x, tr.y + 62, tr.w, { size: 22, fill: tr.col, weight: 800 });
+    medFitBoxText(g, tr.sub, tr.x, tr.y + 120, tr.w, { size: 18, fill: MED.dim, weight: 600 });
+    mk('rect', { x: tr.x + 22, y: tr.y + 162, width: tr.w - 44, height: 58, rx: 12, fill: 'rgba(16,24,21,0.9)', stroke: tr.col, 'stroke-width': 2 }, g);
+    medFitBoxText(g, tr.risk, tr.x + 22, tr.y + 196, tr.w - 44, { size: 18, fill: MED.chalk, weight: 700 });
+    tw(g, { o: 1, y: 0 }, tr.t, 0.55, out);
+  });
+
+  // Bottom strike-through banner: Dimenhydrinate & Scopolamine
+  const plac = medLabel(p, '✗ Dimenhydrinate (Gravol) & Scopolamine = pas mieux qu’un PLACEBO contre les NVIC !', {
+    x: 800, y: 675, size: 22, fill: CRIM, o: 0, stroke: CRIM,
+  });
+  show(plac, m('bupropion', 1.6));
+
+  clockRun((t) => {
+    pulses.forEach((c, i) => {
+      c.setAttribute('r', (8 + 4 * Math.abs(Math.sin(t * 3 + i))).toFixed(1));
+    });
+  }, D);
+}],
+
+['q_safety', 'Questions BEPC · Innocuité & Interactions', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('3_Novembre 2019.docx#199'),
+    pebcMcq('9_Novembre 2016.docx#108'),
+    pebcMcq('8_Mai 2017.docx#70'),
+  ], done, 'Questions BEPC · Innocuité'),
+}],
+
+// ============================================================================
+// PART 4: BREAKTHROUGH, ANTICIPATORY, ROUTES & RED FLAGS
+// ============================================================================
+['breakthrough', 'Percée, Réfractaire & Voies d’administration', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 4 · Secours en percée & choix de la voie');
+  medBadge(p, 'exam', m('route'));
+
+  // Top flow: Breakthrough decision
+  const node0 = medLabel(p, 'PERCÉE (<5 j malgré prophylaxie)', { x: 300, y: 215, size: 22, fill: CRIM, stroke: CRIM });
+  const arrBad  = path(p, medArrowPath(515, 215, 650, 165, 12), { stroke: CRIM, 'stroke-width': 3.5, 'stroke-dasharray': '6 6', fill: 'none', opacity: 0 });
+  const arrGood = path(p, medArrowPath(515, 215, 650, 275, 12), { stroke: GREEN, 'stroke-width': 4.5, fill: 'none', opacity: 0 });
+  const boxBad  = medLabel(p, '✗ NE PAS augmenter le 5-HT₃ / NK-1 ni permuter dans la classe', { x: 1065, y: 165, size: 20, fill: CRIM, o: 0, stroke: CRIM });
+  const boxGood = medLabel(p, '✓ AUTRE CLASSE : Olanzapine (1er choix) OU D₂ (Prochlorp. / Métoclo PRN)', { x: 1065, y: 275, size: 19, fill: GREEN, o: 0, stroke: GREEN });
+
+  show(arrBad, m('rescue', 0.3)); show(boxBad, m('rescue', 0.4));
+  show(arrGood, m('rescue', 0.8)); show(boxGood, m('rescue', 0.9));
+
+  // Middle: Animated 3-context Route Selector (y=390..585)
+  const routes = [
+    { x: 105,  w: 435, col: GREEN, title: 'VOIE ORALE (PO)', body: 'Privilégiée dès que le patient tolère les comprimés', tag: '1re intention' },
+    { x: 582,  w: 435, col: GOLD,  title: 'VOIE RECTALE (PR)', body: 'Patient qui vomit à DOMICILE → Prochlorpérazine 10 mg PR', tag: 'Évite l’urgence !' },
+    { x: 1060, w: 435, col: BLUE,  title: 'VOIE INTRAVEINEUSE (IV)', body: 'Patient HOSPITALISÉ qui vomit activement', tag: 'Milieu hospitalier' },
+  ];
+  const rCards = routes.map((r, i) => {
+    const g = G(p, { o: 0, y: 18 });
+    const rect = mk('rect', { x: r.x, y: 385, width: r.w, height: 195, rx: 18, fill: 'rgba(255,255,255,0.035)', stroke: r.col, 'stroke-width': 3 }, g);
+    medFitBoxText(g, r.title, r.x, 428, r.w, { size: 22, fill: r.col, weight: 800 });
+    medFitBoxText(g, r.body, r.x, 488, r.w, { size: 19, fill: MED.chalk, weight: 600 });
+    medFitBoxText(g, r.tag, r.x, 548, r.w, { size: 18, fill: r.col, weight: 700 });
+    tw(g, { o: 1, y: 0 }, m('route', i * 0.45), 0.5, out);
+    return rect;
+  });
+
+  // Bottom: Nabilone + Next cycle escalation
+  show(medLabel(p, 'Nabilone : réservé aux cas réfractaires (PO seulement) · Cycle suivant : intégrer l’agent de secours dès le JOUR 1 !', {
+    x: 800, y: 670, size: 20, fill: PURP, o: 0, stroke: PURP,
+  }), m('next'));
+
+  clockRun((t) => {
+    const active = Math.floor(t * 0.9) % 3;
+    rCards.forEach((rc, i) => {
+      rc.setAttribute('stroke-width', i === active ? '5' : '2.5');
+    });
+  }, D);
+}],
+
+['q_breakthrough', 'Questions BEPC · Percée & Réfractaire', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('13_Novembre 2014.docx#32'),
+    pebcMcq('13_Novembre 2014.docx#292'),
+    pebcMcq('6_Mai 2018.docx#89'),
+  ], done, 'Questions BEPC · Percée & Réfractaire'),
+}],
+
+['anticipatory', 'Nausées anticipatoires : réflexe conditionné', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 4 · Boucle pavlovienne & Benzodiazépines');
+  medBadge(p, 'exam', m('bzd'));
+
+  // Animated Pavlovian Conditioning Loop centered at (520, 415)
+  const LX = 520, LY = 415, LR = 165;
+  const loopRing = mk('circle', { cx: LX, cy: LY, r: LR, fill: 'none', stroke: PURP, 'stroke-width': 6, 'stroke-dasharray': '18 12' }, p);
+  const pulseDot = glowDot(p, 11, '#fff', 0.95);
+
+  // 3 loop nodes
+  medLabel(p, 'Stimulus (odeur / clinique)', { x: LX, y: LY - LR - 28, size: 20, fill: PURP, stroke: PURP });
+  medLabel(p, 'Cortex limbique / Anxiété', { x: LX + LR + 40, y: LY + 95, size: 19, fill: ROSE, stroke: ROSE });
+  medLabel(p, 'Nausée AVANT la chimio', { x: LX - LR - 40, y: LY + 95, size: 19, fill: CRIM, stroke: CRIM });
+
+  // Center text inside loop
+  medFitBoxText(p, 'Conditionnement', LX - 120, LY - 10, 240, { size: 21, fill: MED.chalk, weight: 800 });
+  medFitBoxText(p, '~25 % au 4e cycle', LX - 120, LY + 24, 240, { size: 18, fill: GOLD, weight: 700 });
+
+  // Right panel: Why 5-HT3 fails vs Why Lorazepam works
+  const failG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 935, y: 175, width: 575, height: 185, rx: 20, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 2.5 }, failG);
+  medFitBoxText(failG, '✗ POURQUOI 5-HT₃ ET D₂ ÉCHOUENT', 935, 222, 575, { size: 21, fill: CRIM, weight: 800 });
+  medFitBoxText(failG, 'Aucune sérotonine digestive n’est encore libérée avant la perfusion !', 935, 290, 575, { size: 20, fill: MED.chalk, weight: 600 });
+  tw(failG, { o: 1, x: 0 }, m('why'), 0.55, out);
+
+  const winG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 935, y: 395, width: 575, height: 225, rx: 20, fill: 'rgba(111,211,138,0.10)', stroke: GREEN, 'stroke-width': 3 }, winG);
+  medFitBoxText(winG, '✓ LORAZÉPAM (ou Alprazolam) AVANT CHIMIO', 935, 442, 575, { size: 21, fill: GREEN, weight: 800 });
+  medFitBoxText(winG, 'La veille + 1–2 h avant : anxiolytique + sédatif + amnésique', 935, 502, 575, { size: 19, fill: MED.chalk, weight: 700 });
+  medFitBoxText(winG, '+ Désensibilisation systématique & relaxation · Prévention #1 = Cycle 1 !', 935, 568, 575, { size: 18, fill: GOLD, weight: 700 });
+  tw(winG, { o: 1, x: 0 }, m('bzd'), 0.55, out);
+
+  // Shield breaking the loop at m('bzd')
+  const breaker = medPill(p, { x: LX, y: LY + LR, label: 'Lorazépam coupe la boucle ✓', color: GREEN, size: 19, o: 0 });
+  show(breaker, m('bzd', 0.4));
+
+  clockRun((t) => {
+    const calm = ramp(t, m('bzd', 0.4), m('bzd', 1.4));
+    const speed = 2.2 - 1.7 * calm;
+    const ang = t * speed - Math.PI / 2;
+    put(pulseDot, { x: LX + LR * Math.cos(ang), y: LY + LR * Math.sin(ang), o: 1 - 0.75 * calm });
+    loopRing.setAttribute('stroke', calm > 0.5 ? GREEN : PURP);
+  }, D);
+}],
+
+['q_anticipatory', 'Questions BEPC · NVIC anticipatoires', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('10_Mai 2016.docx#202'),
+    pebcMcq('2_Août 2020.docx#8'),
+  ], done, 'Questions BEPC · Anticipatoires'),
+}],
+
+['redflags', 'Diagnostics différentiels & Signaux d’alarme', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 4 · Écarter les autres causes & urgences');
+  medBadge(p, 'exam', m('flags'));
+
+  // Left: Animated Clinical Radar (cx=340, cy=425)
+  const RX = 340, RY = 425;
+  [165, 115, 65].forEach((r) => {
+    mk('circle', { cx: RX, cy: RY, r, fill: 'none', stroke: 'rgba(232,107,122,0.28)', 'stroke-width': 2 }, p);
+  });
+  const sweep = G(p, { x: RX, y: RY });
+  path(sweep, 'M0 0 L0 -165 A165 165 0 0 1 95 -135 Z', { fill: 'rgba(232,107,122,0.22)' });
+  path(sweep, 'M0 0 L0 -165', { stroke: ROSE, 'stroke-width': 3 });
+  mk('circle', { cx: RX, cy: RY, r: 10, fill: ROSE }, p);
+
+  mk('rect', { x: 90, y: 615, width: 495, height: 78, rx: 14, fill: 'rgba(20,30,27,0.9)', stroke: GOLD, 'stroke-width': 2 }, p);
+  medFitBoxText(p, 'Autres causes Rx : Opioïdes · Digoxine · ATB · Hypercalcémie', 90, 658, 495, { size: 18, fill: GOLD, weight: 700 });
+
+  // Right: 5 Red Flag rows
+  const flags = [
+    ['1. Oligurie / Orthostatisme', 'Déshydratation, alcalose métabolique, ↓K⁺/↓Cl⁻ (bilan rénal + Ca²⁺)', CRIM],
+    ['2. Distension + absence de selles', 'Occlusion intestinale (ne pas masquer par antiémétiques !)', GOLD],
+    ['3. Céphalée + déficit focal', 'Métastases cérébrales (examen neurologique immédiat)', ROSE],
+    ['4. Douleur thoracique post-vomissement', 'Déchirure œsophagienne (urgence chirurgicale)', CRIM],
+    ['5. Fièvre + éruption sous olanzapine', 'Syndrome DRESS · ou SEP sous D₂ (métoclopramide / prochlorp.)', PURP],
+  ];
+  flags.forEach(([title, desc, col], i) => {
+    const y = 155 + i * 112;
+    const g = G(p, { o: 0, x: 24 });
+    mk('rect', { x: 615, y, width: 895, height: 92, rx: 16, fill: 'rgba(255,255,255,0.035)', stroke: col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, title, 625, y + 36, 875, { size: 21, fill: col, weight: 800, anchor: 'start' });
+    medFitBoxText(g, desc, 625, y + 70, 875, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start' });
+    tw(g, { o: 1, x: 0 }, m('flags', i * 0.55), 0.45, out);
+  });
+
+  clockRun((t) => put(sweep, { r: t * 72 }), D);
+}],
+
+['summary', 'Synthèse réflexe · Chapitre 111 (BEPC)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Chapitre 111 · Synthèse finale');
+
+  const pillars = [
+    ['1. Chronologie & cibles', 'Aiguë (0–24 h) : 5-HT₃ · Retardée (≥24 h, 6–7 j) : NK-1 + Dexa · Heures fixes (jamais PRN)', GOLD],
+    ['2. Paliers & exceptions', 'HEC (>90 %) = 4 agents · Carboplatine HD = 3 agents (+NK-1) · AC = Dexa J1 · Procarbazine = seul PO HEC', ROSE],
+    ['3. Interactions & pièges', 'NK-1 → Dexa −50 % (CYP3A4) · Jamais Olanzapine + D₂ · Prochlorp. + Bupropion = convulsions · QTc & constipation (5-HT₃)', PURP],
+    ['4. Percée & anticipatoire', 'Percée : autre classe (Olanzapine ou D₂ ; PR 10 mg à domicile) · Anticipatoire : Lorazépam avant chimio · Gravol = placebo', GREEN],
+  ];
+
+  pillars.forEach(([hd, body, col], i) => {
+    const y = 135 + i * 124;
+    const g = G(p, { o: 0, x: -20 });
+    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start' });
+    medFitBoxText(g, body, 110, y + 76, 1380, { size: 19, fill: MED.chalk, weight: 600, anchor: 'start' });
+    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+  });
+
+  const stats = pebcBankStats();
+  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
+    x: 800, y: 690, size: 24, fill: ROSE, o: 0, stroke: ROSE,
+  }), m('end'));
+}],
+
+['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>
