@@ -5,11 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chapitre 1 : Hypertension artérielle — Cardiovasculaire (BEPC)</title>
 <link rel="stylesheet" href="../lib/engine.css">
+<link rel="stylesheet" href="../lib/book.css">
 <link rel="expect" href="#bar" blocking="render">
 </head>
 <body>
 <script src="../lib/engine.js"></script>
 <script src="../lib/med.js"></script>
+<script src="items.js"></script>
+<script src="../lib/pebc_bank.js"></script>
 <script src="audio/fr/timings.js"></script>
 <script>
 'use strict';
@@ -18,481 +21,802 @@ const CHAPTER = {
   number: 1,
   label: 1,
   title: 'Hypertension artérielle',
-  minutes: 8,
+  unit: 'Module Cardiovasculaire · BEPC',
+  minutes: 14,
   language: 'fr',
-  sources: [
-    { label: 'Hypertension Canada 2025 Primary Care Guideline (CMAJ)', url: 'https://www.cmaj.ca/content/197/20/E549' },
-    { label: 'Hypertension Canada — Tensiomètres validés', url: 'https://hypertension.ca/fr/healthcare-professionals/recommended-devices/' },
-    { label: 'Compendium of Therapeutic Choices (APhC) — Hypertension', url: 'https://www.pharmacists.ca/' },
-    { label: 'SOGC Guideline No. 426 — Hypertensive Disorders of Pregnancy', url: 'https://www.jogc.com/' }
-  ]
 };
 
-// Fixed-zone helper inside the 1600×900 stage:
-// Left zone (x 60..810): animated medical diagram
-// Right zone (x 850..1540): active key points + exam badge + 2025 alert
-function splitHeader(p, kicker, title) {
-  T(p, kicker.toUpperCase(), { x: 64, y: 62, size: 19, weight: 700, fill: MED.accent });
-  T(p, title, { x: 64, y: 106, size: 38, weight: 700, fill: MED.chalk });
-  path(p, 'M64 128H1536', { stroke: MED.edge, 'stroke-width': 1.5 });
-}
+const BAND_Q = { x: 80, y: 575, w: 1280, cls: 'band' };
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
-function kpItem(p, x, y, w, lines, { t0 = 0, exam = false } = {}) {
-  const h = 34 + lines.length * 34;
-  const g = G(p, { x, y, o: 0 });
-  mk('rect', {
-    x: 0, y: 0, width: w, height: h, rx: 14,
-    fill: exam ? '#2a2417' : MED.panel,
-    stroke: exam ? MED.amber : MED.edge,
-    'stroke-width': exam ? 2 : 1.5
-  }, g);
-  mk('rect', { x: 0, y: 12, width: 6, height: h - 24, rx: 3, fill: exam ? MED.amber : MED.accent }, g);
-  lines.forEach((ln, i) => {
-    T(g, ln, { x: 22, y: 38 + i * 34, size: 22, weight: i === 0 ? 700 : 500, fill: MED.chalk });
-  });
-  show(g, t0, .45);
-  return { g, h };
-}
-
-/* ---------- BEATS ---------- */
 const BEATS = [
-['intro', 'Hypertension artérielle : l\'enjeu', (m, D) => {
+/* ================= PARTIE 1 : MESURE, SEUILS 2025 & ORGANES ================= */
+['intro', 'Hypertension artérielle', (m, D) => {
   const p = panel(0);
-  const gTitle = G(p, { o: 0, y: 24 });
-  T(gTitle, 'Module Cardiovasculaire · Chapitre 1 · BEPC Partie I', { x: 800, y: 145, size: 26, fill: MED.dim, anchor: 'middle' });
-  T(gTitle, 'Hypertension artérielle', { x: 800, y: 235, size: 84, weight: 700, fill: MED.chalk, anchor: 'middle' });
-  tw(gTitle, { o: 1, y: 0 }, .15, .9, out);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.88 });
+  cam.to({ x: 800, y: 450, z: 1.0 }, 0.2, 2.2);
+  const w = cam.world;
 
-  // Heart + Brain + Vessel animated trio in centre
-  const heart = medHeart(p, { x: 420, y: 455, s: 1.25, o: 0 });
-  const vessel = medVessel(p, { x: 800, y: 455, w: 250, s: 1, o: 0 });
-  const brain = medBrain(p, { x: 1180, y: 455, s: 1.25, o: 0 });
-  show(heart, m('silent', -.3), .5);
-  show(vessel, m('silent'), .5);
-  show(brain, m('silent', .2), .5);
+  // Living vessel + beating heart across the middle-bottom
+  const vessel = medVessel(w, { x: 250, y: 560, w: 1100, h: 86, rbcCount: 16 });
+  const heart = medHeart(w, { x: 310, y: 520, s: 1.05 });
+  const brain = medBrain(w, { x: 1290, y: 520, s: 0.95 });
+  const pulseRing = mk('circle', { cx: 1290, cy: 520, r: 58, fill: 'none', stroke: MED.accent, 'stroke-width': 4, opacity: 0 }, w);
 
-  clockRun(t => {
-    const beat = 1 + 0.05 * Math.sin(t * 5.5) * Math.max(0, Math.sin(t * 5.5));
-    put(heart._pulse, { s: beat });
-    vessel._rbcs.forEach((r, idx) => {
-      const rx = ((idx * 55 + t * 90) % 220) - 110;
-      r.setAttribute('cx', rx);
-    });
-    if (t > m('silent')) {
-      brain._strokeSpot.setAttribute('opacity', 0.4 + 0.4 * Math.sin(t * 4));
-    }
+  clockRun((t) => {
+    heart.beat(t, 76);
+    vessel.tick(t, 0.24);
+    const k = (t * 0.9) % 1;
+    put(pulseRing, { s: 0.8 + k * 0.6, o: t > m('silent') ? (1 - k) * 0.75 : 0 });
   }, D);
 
-  const badge = medExamBadge(p, 610, 575, '★ 1er facteur de risque modifiable d\'AVC');
-  show(badge, m('silent', .4), .5);
+  // Clean chalkboard title (no boxes)
+  const titleG = G(p, { o: 0, y: 20 });
+  T(titleG, 'MODULE CARDIOVASCULAIRE · CHAPITRE 1 · HYPERTENSION CANADA 2025', {
+    x: 800, y: 128, size: 22, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  });
+  T(titleG, 'Hypertension artérielle', { x: 800, y: 224, size: 84, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
 
-  const goals = G(p, { o: 0 });
-  T(goals, '1. Prévenir atteinte cardiaque, cérébrale et rénale   ·   2. Descendre SOUS la cible   ·   3. Limiter les effets indésirables',
-    { x: 800, y: 710, size: 24, weight: 600, fill: MED.chalk, anchor: 'middle' });
-  show(goals, m('goals'), .6);
+  show(medRuns(p, [
+    ['Silencieuse — ', MED.dim],
+    ['1er facteur modifiable d’AVC', MED.accent],
+  ], { x: 800, y: 312, size: 36 }), m('silent'));
+
+  // Three concise treatment goals directly on the board
+  const goals = [
+    ['1. Protéger les organes', 360],
+    ['2. Descendre sous la cible', 800],
+    ['3. Éviter les effets indésirables', 1240],
+  ];
+  goals.forEach(([txt, gx], i) => {
+    const lb = medLabel(p, txt, { x: gx, y: 710, size: 24, fill: i === 0 ? MED.accent : MED.chalk, o: 0, stroke: 'rgba(255,255,255,0.16)' });
+    show(lb, m('goals', i * 0.65), 0.45);
+  });
 }],
 
-['mesure', 'Technique de mesure (MPAC-OS)', (m, D) => {
+['mesure', 'La mesurer correctement', (m, D) => {
   const p = panel(0);
-  splitHeader(p, '01 · Mesure exacte au comptoir et à domicile', 'Le piège n°1 : une fausse hypertension');
+  medSectionTag(p, 'Partie 1 · Technique de mesure');
+  medBadge(p, 'exam', m('split'));
 
-  // Left diagram: Monitor + Arm/Cuff rules
-  const diag = medPanel(p, 64, 154, 740, 680, { title: 'Protocole validé (Hypertension Canada)' });
-  const mon = medMonitor(diag, { x: 370, y: 210, sys: '132', dia: '82', s: 1.55, o: 0 });
-  show(mon, m('device'), .5);
+  // Split-screen two cameras (inspired by science/ch09 beat 6)
+  const camL = camera(p, D, { box: [80, 140, 690, 410], x: 800, y: 450, z: 1, bg: '#182420' });
+  const armL = medArmCuff(camL.world, { x: 640, y: 470, s: 1.05, armDeg: 0 });
+  const monL = medMonitor(camL.world, { x: 985, y: 440, s: 1.02, sys: 124, dia: 78 });
+  const camR = camera(p, D, { box: [830, 140, 690, 410], x: 800, y: 450, z: 1, bg: '#182420' });
+  const armR = medArmCuff(camR.world, { x: 640, y: 470, s: 1.05, armDeg: 38 });
+  const monR = medMonitor(camR.world, { x: 985, y: 440, s: 1.02, sys: 144, dia: 90 });
 
-  const c1 = T(diag, '✓ Appareil oscillométrique homologué uniquement', { x: 56, y: 390, size: 24, weight: 600, fill: MED.green, o: 0 });
-  const c2 = T(diag, '⚠ Brassard trop petit → TA faussement ÉLEVÉE', { x: 56, y: 448, size: 24, weight: 700, fill: MED.amber, o: 0 });
-  const c3 = T(diag, '⚠ Bras sous le cœur → faussement ÉLEVÉE (au-dessus = basse)', { x: 56, y: 506, size: 23, weight: 600, fill: MED.chalk, o: 0 });
-  const c4 = T(diag, '⏱ Repos 5 min · pas de caféine ni tabac depuis 30 min', { x: 56, y: 564, size: 23, weight: 600, fill: MED.blue, o: 0 });
-  show(c1, m('device', .3), .4);
-  show(c2, m('cuff'), .4);
-  show(c3, m('arm'), .4);
-  show(c4, m('arm', 1.4), .4);
+  put(camL.el, { o: 0 }); put(camR.el, { o: 0 });
+  show(camL.el, 0.2, 0.5);
+  show(camR.el, m('split', -0.2), 0.5);
 
-  // Right key points
-  show(medExamBadge(p, 848, 154, "★ POINT D'EXAMEN · TRÈS FRÉQUENT"), m('device'), .4);
-  kpItem(p, 848, 212, 688, ['Jamais une seule mesure en clinique', 'Toujours faire la moyenne d\'au moins 2 mesures.'], { t0: m('home') });
-  kpItem(p, 848, 338, 688, ['Protocole à domicile (référence)', '2 mesures matin et soir pendant 7 jours : corrèle mieux', 'aux issues cardiovasculaires que la mesure en clinique.'], { t0: m('home', .8), exam: true });
-  kpItem(p, 848, 498, 688, ['Caféine / tabac < 30 min ≠ blouse blanche', 'Reprendre la mesure au repos au lieu d\'ajuster le traitement.'], { t0: m('arm', 1.6), exam: true });
+  const labL = medLabel(p, '✓ Bras au cœur : vraie valeur', { x: 425, y: 518, size: 24, fill: MED.green, o: 0 });
+  const labR = medLabel(p, '✗ Bras bas / petit brassard : +15 à +20 mmHg', { x: 1175, y: 518, size: 22, fill: MED.accent, o: 0 });
+  show(labL, m('split', 0.1));
+  show(labR, m('split', 1.4));
+
+  clockRun((t) => {
+    const sq = 0.5 + 0.5 * Math.sin(t * 2.6);
+    armL.setArm(0, sq);
+    monL.setBP(124 + Math.sin(t * 1.4), 78, MED.green);
+    const drop = ramp(t, m('split', 0.8), m('split', 2.4));
+    armR.setArm(6 + 38 * drop, sq);
+    monR.setBP(124 + 20 * drop, 78 + 12 * drop, drop > 0.4 ? MED.accent : MED.green);
+  }, D);
+
+  show(medRuns(p, [
+    ['Avant la mesure : ', MED.dim],
+    ['ni caféine, ni tabac (30 min)', MED.gold],
+  ], { x: 800, y: 632, size: 34 }), m('prep'));
+
+  show(medRuns(p, [
+    ['Domicile : ', MED.dim],
+    ['2 mesures matin + soir × 7 jours', MED.blue],
+  ], { x: 800, y: 696, size: 34 }), m('home'));
 }],
 
 ['seuils', 'Seuils et cibles 2025', (m, D) => {
   const p = panel(0);
-  splitHeader(p, '02 · Diagnostic vs Pharmacothérapie', 'Hypertension Canada 2025 : deux seuils distincts');
+  medSectionTag(p, 'Partie 1 · Seuils et cibles');
+  medBadge(p, '2025', 0.2);
 
-  // Left: visual thermometer / threshold ladder
-  const diag = medPanel(p, 64, 154, 740, 680, { title: 'Échelle des seuils tensionnels (mmHg)' });
-  const ladder = [
-    { y: 120, h: 110, col: '#4a2026', stroke: MED.red, lbl: '≥ 140 / 90', sub: 'Pharmacothérapie pour TOUT adulte', t: m('treat') },
-    { y: 250, h: 130, col: '#332815', stroke: MED.amber, lbl: 'TAS 130 – 139', sub: 'Pharma si RISQUE CV ÉLEVÉ · sinon habitudes de vie (3-6 mois)', t: m('treat', 1.2) },
-    { y: 400, h: 110, col: '#1c2a3a', stroke: MED.blue, lbl: '≥ 130 / 80', sub: 'DIAGNOSTIC unifié (clinique, domicile, MAPA)', t: m('diag') },
-    { y: 530, h: 105, col: '#173026', stroke: MED.green, lbl: 'CIBLE : TAS < 130', sub: 'Pour tous · Diabète : < 130 / 80 (TAS < 120 si tolérée)', t: m('target') },
+  // Big horizontal animated BP scale from 110 to 160 mmHg
+  const X0 = 180, X1 = 1420, Y = 410;
+  const xOf = (s) => X0 + ((s - 110) / 50) * (X1 - X0);
+
+  // Colored zones
+  mk('rect', { x: xOf(110), y: Y - 24, width: xOf(130) - xOf(110), height: 48, rx: 10, fill: 'rgba(111,211,138,0.28)' }, p);
+  mk('rect', { x: xOf(130), y: Y - 24, width: xOf(140) - xOf(130), height: 48, fill: 'rgba(242,184,75,0.28)' }, p);
+  mk('rect', { x: xOf(140), y: Y - 24, width: xOf(160) - xOf(140), height: 48, rx: 10, fill: 'rgba(240,101,101,0.32)' }, p);
+  path(p, `M${X0} ${Y + 24}H${X1}`, { stroke: MED.chalk, 'stroke-width': 3 });
+
+  [110, 120, 130, 140, 150, 160].forEach((v) => {
+    const vx = xOf(v);
+    path(p, `M${vx} ${Y + 24}V${Y + 42}`, { stroke: MED.dim, 'stroke-width': 3 });
+    T(p, String(v), { x: vx, y: Y + 74, size: 26, weight: 700, fill: MED.chalk, anchor: 'middle' });
+  });
+  T(p, 'mmHg (systolique)', { x: X1, y: Y + 106, size: 20, fill: MED.dim, anchor: 'end' });
+
+  // Moving needle
+  const needle = G(p, { x: xOf(118), y: Y });
+  path(needle, 'M0 -54 L-14 -30 H14 Z', { fill: MED.chalk });
+  path(needle, 'M0 -30 V32', { stroke: MED.chalk, 'stroke-width': 5 });
+
+  // Threshold callouts
+  const cDiag = G(p, { o: 0 });
+  path(cDiag, `M${xOf(130)} ${Y - 120}V${Y - 28}`, { stroke: MED.gold, 'stroke-width': 4, 'stroke-dasharray': '6 6' });
+  medLabel(cDiag, 'Diagnostic unifié : ≥ 130/80', { x: xOf(130), y: Y - 144, size: 28, fill: MED.gold, stroke: MED.gold });
+  show(cDiag, m('diag'));
+
+  const cTreat = G(p, { o: 0 });
+  path(cTreat, `M${xOf(140)} ${Y - 220}V${Y - 28}`, { stroke: MED.accent, 'stroke-width': 4 });
+  medLabel(cTreat, 'Traitement tout adulte : ≥ 140/90', { x: xOf(140) + 20, y: Y - 244, size: 28, fill: MED.accent, stroke: MED.accent });
+  show(cTreat, m('treat'));
+
+  const cHigh = medLabel(p, 'Risque CV élevé (diabète, MRC, MCV, ≥ 75 ans) → traiter dès 130', {
+    x: 800, y: 580, size: 26, fill: MED.gold, o: 0, stroke: 'rgba(242,184,75,0.45)',
+  });
+  show(cHigh, m('high'));
+
+  const cTgt = medRuns(p, [
+    ['Cible pour tous : ', MED.dim],
+    ['TAS < 130 mmHg', MED.green],
+    ['   ·   Diabète : ', MED.dim],
+    ['< 130/80', MED.blue],
+  ], { x: 800, y: 676, size: 38 });
+  show(cTgt, m('target'));
+
+  clockRun((t) => {
+    const s = t < m('treat') ? 118 + 12 * ramp(t, m('diag'), m('diag', 1.6))
+            : t < m('high') ? 130 + 14 * ramp(t, m('treat'), m('treat', 1.4))
+            : t < m('target') ? 144 - 10 * ramp(t, m('high'), m('high', 1.4))
+            : 134 - 10 * ramp(t, m('target'), m('target', 1.5));
+    put(needle, { x: xOf(s) });
+  }, D);
+}],
+
+['q_seuils', 'Vérification · Seuils 2025', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Vérification active · Seuils 2025');
+  const mon = medMonitor(p, { x: 800, y: 295, s: 1.55, sys: 134, dia: 84 });
+  clockRun((t) => {
+    mon.setBP(134, 84, Math.sin(t * 3) > 0 ? MED.gold : '#ffd479');
+  }, D);
+  medLabel(p, 'Hypertension Canada 2025 — sans facteur de risque élevé', { x: 800, y: 472, size: 26, fill: MED.dim });
+}, {
+  ask: (done) => quiz(BAND_Q, [
+    {
+      id: 'c-seuils-2025',
+      prompt: ['Complétez les 3 chiffres clés ', h('b', '', '2025'), ' :'],
+      build: blanks([
+        { parts: ['Diagnostic unifié : ≥ ', { box: '130' }, ' / 80 mmHg'],
+          why: 'En 2025, un seul seuil diagnostique unifié : ≥ 130/80 mmHg.',
+          hint: 'Un seul seuil unifié en 2025 : 130/80 mmHg.' },
+        { parts: ['Traitement (risque standard) : ≥ ', { box: '140' }, ' / 90 mmHg'],
+          why: 'Sans risque CV élevé, on débute les médicaments à ≥ 140/90 mmHg.',
+          hint: 'Chez l’adulte à risque standard, la pharmacothérapie débute à 140/90.' },
+        { parts: ['Cible systolique (tous) : < ', { box: '130' }, ' mmHg'],
+          why: 'La cible unifiée est une systolique sous 130 mmHg (< 130/80 dans le diabète).',
+          hint: 'La cible systolique par défaut est sous 130 mmHg.' },
+      ]),
+    },
+  ], done, 'Vérification active'),
+}],
+
+['organes', 'Organes cibles et pièges', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 1 · Organes cibles');
+  medBadge(p, 'exam', m('trap'));
+
+  // Left: Systemic circulation (YES)
+  T(p, 'CIRCULATION SYSTÉMIQUE (ATTEINTE)', { x: 470, y: 145, size: 24, weight: 700, fill: MED.accent, anchor: 'middle' });
+  const heart = medHeart(p, { x: 470, y: 430, s: 0.72 });
+  const targets = [
+    ['Cerveau (AVC)', 230, 260, medBrain(p, { x: 230, y: 250, s: 0.62 })],
+    ['Rétine', 710, 260, medEye(p, { x: 710, y: 250, s: 0.68 })],
+    ['Reins', 230, 580, medKidney(p, { x: 230, y: 570, s: 0.68 })],
+    ['Gros vaisseaux', 710, 580, medVessel(p, { x: 600, y: 570, w: 220, h: 42, rbcCount: 5 })],
   ];
-  ladder.forEach(row => {
-    const g = G(diag, { x: 36, y: row.y, o: 0 });
-    mk('rect', { x: 0, y: 0, width: 668, height: row.h, rx: 14, fill: row.col, stroke: row.stroke, 'stroke-width': 2.5 }, g);
-    T(g, row.lbl, { x: 24, y: 42, size: 30, weight: 800, fill: row.stroke });
-    T(g, row.sub, { x: 24, y: 78, size: 20, weight: 600, fill: MED.chalk });
-    show(g, row.t, .5);
+  const links = targets.map(([lbl, tx, ty, el]) => {
+    const ln = path(p, `M470 430 L${tx} ${ty}`, { stroke: MED.accent, 'stroke-width': 4, 'stroke-dasharray': '10 10', opacity: 0.55 });
+    p.insertBefore(ln, heart);
+    medLabel(p, lbl, { x: tx, y: ty + 78, size: 22, fill: MED.chalk });
+    return { ln, el };
+  });
+  medLabel(p, 'Cœur (HVG · IC)', { x: 470, y: 530, size: 22, fill: MED.accent });
+
+  // Divider
+  path(p, 'M940 140 V700', { stroke: 'rgba(255,255,255,0.16)', 'stroke-width': 2, 'stroke-dasharray': '8 8' });
+
+  // Right: Traps (NO)
+  const trapG = G(p, { o: 0 });
+  T(trapG, 'PIÈGES D’EXAMEN (NON CAUSÉS PAR HTA)', { x: 1245, y: 145, size: 22, weight: 700, fill: MED.gold, anchor: 'middle' });
+  medLungs(trapG, { x: 1245, y: 285, s: 0.95 });
+  path(trapG, 'M1180 220 L1310 350 M1310 220 L1180 350', { stroke: MED.accent, 'stroke-width': 7, 'stroke-linecap': 'round' });
+  medLabel(trapG, 'Circulation pulmonaire / valves droites', { x: 1245, y: 400, size: 22, fill: MED.dim });
+  show(trapG, m('trap'));
+
+  const trap2G = G(p, { o: 0 });
+  medLabel(trap2G, '✗ Neuropathie périphérique (diabète)', { x: 1245, y: 515, size: 24, fill: MED.gold, stroke: 'rgba(242,184,75,0.4)' });
+  medLabel(trap2G, '✗ Dysfonction sexuelle (médicaments)', { x: 1245, y: 595, size: 24, fill: MED.gold, stroke: 'rgba(242,184,75,0.4)' });
+  show(trap2G, m('trap2'));
+
+  clockRun((t) => {
+    heart.beat(t, 78);
+    links[3].el.tick(t, 0.35);
+    links.forEach((l) => l.ln.setAttribute('stroke-dashoffset', String(-t * 48)));
+  }, D);
+}],
+
+['q_organes', 'Question BEPC · Organes cibles', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [pebcMcq('12_MAI 2015.docx#327')], done, 'Question BEPC · Organes cibles'),
+}],
+
+['causes', 'Causes médicamenteuses', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 1 · Causes secondaires & exogènes');
+  medBadge(p, 'exam', m('ains'));
+
+  const mon = medMonitor(p, { x: 350, y: 420, s: 1.55, sys: 126, dia: 78 });
+  medLabel(p, 'Vérifier les médicaments avant d’ajouter un 4e agent', { x: 800, y: 148, size: 30, fill: MED.chalk });
+
+  const ainsPill = medPill(p, { x: 1080, y: 265, label: 'AINS (ibuprofène, COX-2)', color: MED.accent, o: 0 });
+  const ainsSub = medLabel(p, 'Même en courte cure → bloque l’effet des antihypertenseurs', { x: 1080, y: 325, size: 22, fill: MED.gold, o: 0 });
+  show(ainsPill, m('ains')); show(ainsSub, m('ains', 0.6));
+
+  const others = [
+    ['Corticoïdes (prednisone)', 875, 440, MED.gold],
+    ['Contraceptifs (COC)', 1295, 440, MED.purple],
+    ['Décongestionnants', 875, 520, MED.blue],
+    ['ISRS · Stimulants', 1295, 520, MED.blue],
+    ['Excès de sodium · Alcool', 1085, 600, MED.accent],
+  ];
+  others.forEach(([lbl, ox, oy, col], i) => {
+    const pill = medPill(p, { x: ox, y: oy, label: lbl, color: col, o: 0 });
+    show(pill, m('others', i * 0.45), 0.35);
   });
 
-  // Right: 2025 Guideline alert + High risk definition
-  show(medAlert2025(p, 848, 154, 688,
-    'Anciens examens vs 2025',
-    'Avant 2025 : 140/90 clinique, 135/85 domicile. En 2025 : 130/80 partout.'), m('alert'), .5);
-  kpItem(p, 848, 260, 688, [
-    'Qu\'est-ce qu\'un RISQUE CV ÉLEVÉ ?',
-    '• Maladie CV établie (coronarienne, IC, AVC, MAP)',
-    '• Diabète sucré (cible < 130/80)',
-    '• Maladie rénale chronique (DFGe < 60 ou albuminurie)',
-    '• Âge > 75 ans ou score de Framingham ≥ 20 %'
-  ], { t0: m('treat', 1.4), exam: true });
-  kpItem(p, 848, 520, 688, [
-    'Piège classique à l\'examen',
-    '134/84 sans facteur de risque = hypertendu, mais',
-    'traité par habitudes de vie seules (pas d\'ordonnance).'
-  ], { t0: m('target', .5), exam: true });
+  clockRun((t) => {
+    const k1 = ramp(t, m('ains'), m('ains', 1.5));
+    const k2 = ramp(t, m('others'), m('others', 2.5));
+    const sys = 126 + 18 * k1 + 14 * k2;
+    const dia = 78 + 10 * k1 + 8 * k2;
+    mon.setBP(sys, dia, sys >= 140 ? MED.accent : sys >= 130 ? MED.gold : MED.green);
+  }, D);
 }],
 
-['q_seuils', 'Vérification : seuil diagnostique vs traitement', (m, D) => {
-  const p = panel(0);
-  splitHeader(p, 'Question piège · Seuils 2025', 'Distinguer le diagnostic de la pharmacothérapie');
-  const mon = medMonitor(p, { x: 800, y: 310, sys: '134', dia: '84', s: 1.7 });
-  T(p, 'Homme de 46 ans · Aucun antécédent · Aucun facteur de risque · Moyenne domicile 7 jours',
-    { x: 800, y: 465, size: 25, weight: 600, fill: MED.dim, anchor: 'middle' });
-}, {
-  ask: done => quiz(BAND, [{
-    prompt: 'Quelle est la conduite recommandée selon Hypertension Canada 2025 ?',
-    build: choice(
-      [
-        'Tension normale : dépistage de routine seulement',
-        'Hypertension : habitudes de vie seules, réévaluation dans 3 à 6 mois',
-        'Amorcer irbésartan / hydrochlorothiazide en comprimé unique',
-        'Amorcer un bêtabloquant en monothérapie'
-      ],
-      1,
-      'À 134/84 sans risque CV élevé, il est hypertendu (≥ 130/80) mais sous le seuil de pharmacothérapie (140/90).',
-      [
-        'depuis 2025, le seuil diagnostique unifié est de ≥ 130/80 mmHg. À 134/84, il est hypertendu.',
-        '',
-        'entre 130 et 139 de systolique, on ne prescrit que s\'il existe un risque cardiovasculaire élevé.',
-        'aucune indication de médicament ici, et les bêtabloquants ne sont jamais de 1re intention sans indication.'
-      ]
-    )
-  }], done, "★ QUESTION PIÈGE D'EXAMEN")
+['q_causes', 'Questions BEPC · Agents inducteurs', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('12_MAI 2015.docx#55'),
+    pebcMcq('14_mai 2014.docx#88'),
+  ], done, 'Questions BEPC · Agents inducteurs'),
 }],
 
-['urgence', 'Urgence hypertensive vs Poussée asymptomatique', (m, D) => {
-  const p = panel(0);
-  splitHeader(p, '03 · Triage au comptoir', 'Une mesure élevée sans symptôme n\'est PAS une urgence');
-
-  // Left: two contrasting cards
-  const er = medPanel(p, 64, 154, 740, 320, { title: 'URGENCE HYPERTENSIVE → Jour même', accent: MED.red, fill: '#2e1b1e' });
-  T(er, 'TA très élevée + ATTEINTE AIGUË DES ORGANES CIBLES :', { x: 26, y: 100, size: 23, weight: 700, fill: MED.red });
-  T(er, '• Douleur thoracique   • Essoufflement (dyspnée)', { x: 26, y: 150, size: 23, fill: MED.chalk });
-  T(er, '• Déficit neurologique  • Trouble visuel aigu', { x: 26, y: 192, size: 23, fill: MED.chalk });
-  T(er, '→ Orientation immédiate aux urgences (ou PAD ≥ 120)', { x: 26, y: 248, size: 23, weight: 700, fill: MED.amber });
-  show(er, m('er'), .5);
-
-  const asym = medPanel(p, 64, 504, 740, 320, { title: 'POUSSÉE ASYMPTOMATIQUE → Quelques jours', accent: MED.blue, fill: MED.panel });
-  T(asym, 'TA sévère mais AUCUN symptôme ni atteinte nouvelle :', { x: 26, y: 100, size: 23, weight: 700, fill: MED.blue });
-  T(asym, '• Évaluation médicale en quelques jours (non urgente)', { x: 26, y: 150, size: 23, fill: MED.chalk });
-  T(asym, '• ✕ NE JAMAIS abaisser rapidement au comptoir !', { x: 26, y: 205, size: 24, weight: 700, fill: MED.red });
-  T(asym, '  (Risque d\'ischémie cérébrale ou rénale)', { x: 26, y: 245, size: 21, fill: MED.dim });
-  show(asym, m('asymp'), .5);
-
-  // Right key points
-  show(medExamBadge(p, 848, 154, "★ POINT D'EXAMEN · TRIAGE"), m('symp'), .4);
-  kpItem(p, 848, 214, 688, ['La règle des symptômes', 'Ce sont les symptômes d\'organe cible (et non le chiffre seul)', 'qui dictent l\'envoi aux urgences le jour même.'], { t0: m('symp', .4), exam: true });
-  kpItem(p, 848, 374, 688, ['Délai de correction sécuritaire', 'En l\'absence de symptômes, la baisse se fait sur', 'quelques jours à quelques semaines, jamais en quelques heures.'], { t0: m('asymp', .8) });
-}],
-
-['organes', 'Organes cibles et causes exogènes', (m, D) => {
-  const p = panel(0);
-  splitHeader(p, '04 · Atteintes systémiques & Pièges', 'Ce que l\'HTA endommage vs ce qu\'elle épargne');
-
-  const diag = medPanel(p, 64, 154, 740, 680, { title: 'Organes cibles (Circulation systémique)' });
-  const h = medHeart(diag, { x: 140, y: 165, s: .85 });
-  T(diag, 'Cœur : HVG, IC, coronaropathie', { x: 240, y: 172, size: 23, weight: 600, fill: MED.chalk });
-  const b = medBrain(diag, { x: 140, y: 300, s: .85 });
-  T(diag, 'Cerveau : AVC, infarctus lacunaires', { x: 240, y: 306, size: 23, weight: 600, fill: MED.chalk });
-  const k = medKidney(diag, { x: 140, y: 440, s: .85 });
-  T(diag, 'Reins : IRC, albuminurie  |  Rétine & Gros vaisseaux', { x: 240, y: 446, size: 22, weight: 600, fill: MED.chalk });
-  show(diag, m('targets'), .5);
-
-  const nonT = G(diag, { x: 36, y: 540, o: 0 });
-  mk('rect', { x: 0, y: 0, width: 668, height: 112, rx: 14, fill: '#332815', stroke: MED.amber, 'stroke-width': 2 }, nonT);
-  T(nonT, '✕ PAS DES ATTEINTES DE L\'HTA (piège classique) :', { x: 20, y: 38, size: 21, weight: 800, fill: MED.amber });
-  T(nonT, '• Circulation pulmonaire (valve pulmonaire)', { x: 20, y: 70, size: 20, fill: MED.chalk });
-  T(nonT, '• Neuropathie périphérique et dysfonction sexuelle', { x: 20, y: 98, size: 20, fill: MED.chalk });
-  show(nonT, m('nontargets'), .5);
-
-  show(medExamBadge(p, 848, 154, "★ DOUBLE PIÈGE D'EXAMEN"), m('nontargets'), .4);
-  kpItem(p, 848, 214, 688, [
-    'Chercher une cause exogène avant d\'ajouter un agent',
-    '• AINS (même en courte cure ! atténuent IECA/ARA)',
-    '• Corticoïdes, contraceptifs oraux combinés',
-    '• Décongestionnants, ISRS, psychostimulants',
-    '• Excès d\'alcool ou de sodium alimentaire'
-  ], { t0: m('exo'), exam: true });
-}],
-
+/* ================= PARTIE 2 : HABITUDES DE VIE ================= */
 ['habitudes', 'Habitudes de vie chiffrées', (m, D) => {
   const p = panel(0);
-  splitHeader(p, '05 · Traitement non pharmacologique', 'Chiffres d\'impact et pièges potassium / tabac');
+  medSectionTag(p, 'Partie 2 · Habitudes de vie');
+  medBadge(p, 'exam', m('k'));
 
-  const diag = medPanel(p, 64, 154, 740, 680, { title: 'Baisse attendue sur la TA (mmHg)' });
-  const bars = [
-    { lbl: 'Régime DASH', val: '-11 / -6', w: 480, col: MED.green },
-    { lbl: 'Activité physique (30-60 min)', val: '-10 / -8', w: 440, col: MED.green },
-    { lbl: 'Perte de poids (4-5 kg)', val: '-7 / -6', w: 330, col: MED.blue },
-    { lbl: 'Sodium (< 2000 mg/j)', val: '-6 / -3', w: 280, col: MED.blue },
-    { lbl: 'Réduction alcool', val: '-5 / -2', w: 230, col: MED.purple },
-    { lbl: 'Hydratation (boire plus d\'eau)', val: '0 mmHg', w: 40, col: MED.faint },
+  const items = [
+    { name: 'Régime DASH', val: '−11 / −6 mmHg', w: 660, col: MED.green, t: m('dash') },
+    { name: 'Activité aérobie (30–60 min/j)', val: '−10 / −8 mmHg', w: 600, col: MED.green, t: m('bars') },
+    { name: 'Perte de poids (4–5 kg)', val: '−7 / −6 mmHg', w: 430, col: MED.blue, t: m('bars', 0.8) },
+    { name: 'Sodium (< 2000 mg/j)', val: '−6 / −3 mmHg', w: 360, col: MED.blue, t: m('bars', 1.6) },
+    { name: 'Réduction alcool', val: '−5 / −2 mmHg', w: 300, col: MED.blue, t: m('bars', 2.4) },
   ];
-  bars.forEach((b, i) => {
-    const y = 96 + i * 92;
-    T(diag, b.lbl, { x: 32, y, size: 22, weight: 600, fill: MED.chalk });
-    mk('rect', { x: 32, y: y + 14, width: b.w, height: 24, rx: 8, fill: b.col }, diag);
-    T(diag, b.val, { x: 48 + b.w, y: y + 34, size: 22, weight: 800, fill: b.col });
+
+  const bars = items.map((it, i) => {
+    const y = 170 + i * 82;
+    T(p, it.name, { x: 470, y: y + 26, size: 25, weight: 700, fill: MED.chalk, anchor: 'end' });
+    const rect = mk('rect', { x: 495, y, width: 4, height: 38, rx: 10, fill: it.col }, p);
+    const valT = T(p, it.val, { x: 515 + it.w, y: y + 27, size: 25, weight: 800, fill: it.col, anchor: 'start', o: 0 });
+    show(valT, it.t + 0.45, 0.3);
+    return { rect, it };
   });
-  show(diag, m('dash'), .5);
 
-  show(medExamBadge(p, 848, 154, "★ PIÈGES POTASSIUM & TABAC"), m('k_trap'), .4);
-  kpItem(p, 848, 214, 688, [
-    'PIÈGE POTASSIUM ALIMENTAIRE',
-    'Ne JAMAIS encourager le K+ alimentaire si :',
-    '• Patient sous IECA, ARA ou épargneur de K+',
-    '• Maladie rénale chronique ou K+ > 4,5 mmol/L'
-  ], { t0: m('k_trap'), exam: true });
-  kpItem(p, 848, 405, 688, [
-    'PIÈGE ABANDON DU TABAC',
-    'Ne baisse presque pas la TA directement, MAIS procure',
-    'le PLUS GRAND bénéfice cardiovasculaire global !'
-  ], { t0: m('tobacco'), exam: true });
+  clockRun((t) => {
+    for (const b of bars) {
+      const q = out(ramp(t, b.it.t, b.it.t + 0.8));
+      b.rect.setAttribute('width', String(Math.max(4, b.it.w * q)));
+    }
+  }, D);
+
+  show(medRuns(p, [
+    ['Arrêt du tabac : ', MED.chalk],
+    ['0 mmHg sur la TA', MED.dim],
+    [' — mais ', MED.chalk],
+    ['#1 bénéfice cardiovasculaire', MED.gold],
+  ], { x: 800, y: 618, size: 30 }), m('smoke'));
+
+  const kWarn = medLabel(p, '⚠ Pas d’ajout de potassium alimentaire sous IECA, ARA, épargneur K+ ou MRC', {
+    x: 800, y: 696, size: 23, fill: MED.accent, o: 0, stroke: MED.accent,
+  });
+  show(kWarn, m('k'));
 }],
 
-['q_habitudes', 'Vérification : habitudes de vie et potassium', (m, D) => {
+['q_habitudes', 'Questions BEPC · Habitudes de vie', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('10_Mai 2016.docx#67'),
+    pebcMcq('14_mai 2014.docx#202'),
+  ], done, 'Questions BEPC · Habitudes de vie'),
+}],
+
+/* ================= PARTIE 3 : LES 3 PILIERS PHARMACOLOGIQUES ================= */
+['piliers', 'Les trois piliers de première intention', (m, D) => {
   const p = panel(0);
-  splitHeader(p, 'Question piège · Habitudes de vie', 'Identifier le conseil dangereux');
-  const card = medPanel(p, 260, 210, 1080, 250, { title: 'Vignette clinique' });
-  T(card, 'Patient hypertendu et diabétique de type 2, traité par ramipril (IECA).', { x: 34, y: 112, size: 27, weight: 600, fill: MED.chalk });
-  T(card, 'Kaliémie actuelle : 4,8 mmol/L (normale haute).', { x: 34, y: 164, size: 27, weight: 700, fill: MED.amber });
+  medSectionTag(p, 'Partie 3 · Pharmacologie');
+  medBadge(p, '2025', m('combo'));
+
+  show(medRuns(p, [
+    ['Tension artérielle  =  ', MED.dim],
+    ['Débit cardiaque', MED.blue],
+    ['  ×  ', MED.dim],
+    ['Résistance vasculaire', MED.accent],
+  ], { x: 800, y: 150, size: 42 }), m('eq'));
+
+  // Three animated pillars rising from y=560
+  const pillars = [
+    { x: 340, title: 'Volume · Rein', drug: 'Thiazidiques', sub: 'HCTZ · indapamide', col: MED.blue, t: m('three') },
+    { x: 800, title: 'Système SRAA', drug: 'IECA ou ARA', sub: 'périndopril · irbésartan', col: MED.accent, t: m('three', 0.9) },
+    { x: 1260, title: 'Tonus artériel', drug: 'BCC DHP longue action', sub: 'amlodipine · nifédipine XL', col: MED.gold, t: m('three', 1.8) },
+  ];
+
+  const cols = pillars.map((pl) => {
+    const g = G(p, { x: pl.x, y: 520, o: 0 });
+    const bar = mk('rect', { x: -155, y: -230, width: 310, height: 230, rx: 18, fill: 'rgba(255,255,255,0.05)', stroke: pl.col, 'stroke-width': 3 }, g);
+    T(g, pl.title, { x: 0, y: -175, size: 24, weight: 700, fill: MED.dim, anchor: 'middle' });
+    T(g, pl.drug, { x: 0, y: -110, size: 30, weight: 800, fill: pl.col, anchor: 'middle' });
+    T(g, pl.sub, { x: 0, y: -55, size: 22, weight: 600, fill: MED.chalk, anchor: 'middle' });
+    show(g, pl.t, 0.5);
+    return { g, pl };
+  });
+
+  // 2025 single-pill combo callout linking pillar 1 + 2
+  const comboG = G(p, { o: 0 });
+  path(comboG, 'M340 540 V595 H800 V540', { stroke: MED.green, 'stroke-width': 5, fill: 'none' });
+  medLabel(comboG, 'Défaut 2025 : comprimé 2-en-1 faible dose (irbésartan / HCTZ)', {
+    x: 570, y: 635, size: 25, fill: MED.green, stroke: MED.green,
+  });
+  show(comboG, m('combo'));
+
+  // Beta-blockers parked off to the side
+  const bb = medLabel(p, '✗ Bêtabloquants : hors 1re intention à tout âge (sans indication)', {
+    x: 800, y: 716, size: 24, fill: MED.accent, o: 0, stroke: 'rgba(240,101,101,0.45)',
+  });
+  show(bb, m('bb'));
+
+  clockRun((t) => {
+    cols.forEach(({ g, pl }) => {
+      const q = out(ramp(t, pl.t, pl.t + 0.6));
+      put(g, { y: 550 - 30 * q });
+    });
+  }, D);
+}],
+
+['thiazidiques', 'Diurétiques thiazidiques', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 3 · Diurétiques thiazidiques');
+  medBadge(p, 'exam', m('labs'));
+
+  // Left: Morning sun vs Nighttime nycturia
+  const sunG = G(p, { x: 340, y: 310 });
+  const sun = mk('circle', { cx: 0, cy: 0, r: 44, fill: MED.gold }, sunG);
+  const rays = G(sunG);
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4;
+    path(rays, `M${Math.cos(a) * 56} ${Math.sin(a) * 56}L${Math.cos(a) * 74} ${Math.sin(a) * 74}`, { stroke: MED.gold, 'stroke-width': 5, 'stroke-linecap': 'round' });
+  }
+  medLabel(p, 'Prise le MATIN (évite la nycturie)', { x: 340, y: 425, size: 26, fill: MED.gold });
+  medLabel(p, 'Faible dose = dose thérapeutique', { x: 340, y: 490, size: 25, fill: MED.green });
+
+  // Right: Hyper GLUC + K/Na animated lab arrows
+  T(p, 'PROFIL MÉTABOLIQUE (HYPER GLUC)', { x: 1100, y: 180, size: 25, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  const labs = [
+    ['↓ Potassium (K+)', MED.accent],
+    ['↓ Sodium (Na+)', MED.blue],
+    ['↑ Acide urique (goutte)', MED.gold],
+    ['↑ Glycémie', MED.gold],
+    ['↑ LDL et Triglycérides', MED.purple],
+  ];
+  labs.forEach(([txt, col], i) => {
+    const lb = medLabel(p, txt, { x: 1100, y: 245 + i * 68, size: 25, fill: col, o: 0, stroke: 'rgba(255,255,255,0.12)' });
+    show(lb, m('labs', i * 0.4), 0.35);
+  });
+
+  show(medRuns(p, [
+    ['IRC sévère : ', MED.dim],
+    ['diurétique de l’anse', MED.blue],
+    ['   ·   Anaphylaxie sulfamides : ', MED.dim],
+    ['spironolactone', MED.green],
+  ], { x: 800, y: 676, size: 28 }), m('sulfa'));
+
+  clockRun((t) => {
+    put(rays, { r: t * 18 });
+  }, D);
+}],
+
+['q_thiazidiques', 'Questions BEPC · 1re intention et thiazidiques', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('12_MAI 2015.docx#424'),
+    pebcMcq('12_MAI 2015.docx#160'),
+    pebcMcq('12_MAI 2015.docx#263'),
+    pebcMcq('14_mai 2014.docx#135'),
+  ], done, 'Questions BEPC · 1re intention et thiazidiques'),
+}],
+
+['sraa', 'IECA, ARA et glomérule', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 3 · IECA et ARA');
+  medBadge(p, 'exam', m('cough'));
+
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.78 });
+  cam.to({ x: 760, y: 420, z: 1.05 }, 0.2, 1.8);
+  const glom = medGlomerulus(cam.world, { x: 760, y: 390, s: 1.0 });
+
+  // Animate IECA dilating efferent on mark 'zoom'
+  glom.to({ ieca: 1 }, m('zoom', 1.2), 1.4, io);
+  clockRun((t) => glom.tick(t), D);
+
+  show(medLabel(p, 'IECA / ARA dilate l’artériole EFFÉRENTE → protège le rein', {
+    x: 800, y: 128, size: 28, fill: MED.green, o: 0, stroke: MED.green,
+  }), m('zoom', 0.8));
+
+  show(medLabel(p, 'Hausse modeste de créatinine attendue → contrôler Créat + K+ à 1–2 sem', {
+    x: 800, y: 618, size: 24, fill: MED.gold, o: 0,
+  }), m('creat'));
+
+  show(medRuns(p, [
+    ['Toux sous IECA → ', MED.dim],
+    ['passer à un ARA sans délai', MED.blue],
+    ['   ·   ', MED.dim],
+    ['JAMAIS IECA + ARA', MED.accent],
+  ], { x: 800, y: 680, size: 28 }), m('cough'));
+
+  show(medLabel(p, 'Angio-œdème : contre-indique tout IECA · Surveiller lithium & TMP-SMX', {
+    x: 800, y: 736, size: 22, fill: MED.accent, o: 0,
+  }), m('warn'));
+}],
+
+['whammy', 'Simulateur · Triple Whammy', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Simulateur interactif · Triple Whammy');
+  medBadge(p, 'exam', m('ains'));
+
+  const glom = S.glom = medGlomerulus(p, { x: 800, y: 270, s: 0.84 });
+  glom.to({ ieca: 1 }, m('iec', 0.2), 1.0, io);
+  glom.to({ ains: 1 }, m('ains', 0.2), 1.0, io);
+  glom.to({ diur: 1 }, m('diur', 0.2), 1.0, io);
+  clockRun((t) => glom.tick(t), D);
+
+  show(medRuns(p, [
+    ['IECA/ARA ', MED.blue],
+    ['+ ', MED.dim],
+    ['AINS ', MED.accent],
+    ['+ ', MED.dim],
+    ['Diurétique ', MED.gold],
+    ['= ', MED.dim],
+    ['Insuffisance rénale aiguë', MED.accent],
+  ], { x: 800, y: 118, size: 34 }), m('diur'));
 }, {
-  ask: done => quiz(BAND, [{
-    prompt: 'Quel conseil sur les habitudes de vie devez-vous absolument PROSCRIRE ?',
-    build: choice(
-      [
-        'Adopter un régime de type DASH pauvre en sodium',
-        'Augmenter le potassium alimentaire ou utiliser un substitut de sel au K+',
-        'Faire 30 à 60 min d\'activité modérée la plupart des jours',
-        'Cesser de fumer pour réduire le risque cardiovasculaire'
-      ],
-      1,
-      'Sous IECA (ramipril) et avec un K+ > 4,5 mmol/L, augmenter le potassium risque une hyperkaliémie grave.',
-      [
-        '(ce conseil est bon) : la réduction du sodium améliore même l\'effet du ramipril.',
-        '',
-        '(ce conseil est bon) : l\'exercice abaisse la TA d\'environ 10/8 mmHg.',
-        '(ce conseil est bon) : l\'arrêt du tabac donne le plus grand gain cardiovasculaire.'
-      ]
-    )
-  }], done, "★ QUESTION PIÈGE D'EXAMEN")
+  ask: (done) => quiz(BAND_Q, [
+    {
+      id: 'c-whammy-sim',
+      prompt: ['Testez les 3 interrupteurs, puis : ', h('b', '', 'quelle artériole les AINS contractent-ils'), ' ?'],
+      build(body, api) {
+        const g = S.glom;
+        const bar = h('div', 'sim-controls');
+        const defs = [
+          ['ieca', 'IECA / ARA (efférente)', 'safe'],
+          ['ains', 'AINS (afférente)', ''],
+          ['diur', 'Diurétique (volume)', 'warn'],
+        ];
+        defs.forEach(([key, label, cls]) => {
+          const btn = h('button', 'sim-btn' + (g.v[key] > 0.5 ? ' on ' + cls : ''), label);
+          btn.type = 'button';
+          btn.onclick = () => {
+            const on = g.v[key] < 0.5 ? 1 : 0;
+            g.set({ [key]: on });
+            btn.className = 'sim-btn' + (on ? ' on ' + cls : '');
+          };
+          bar.appendChild(btn);
+        });
+        body.appendChild(bar);
+        const qBox = h('div', '');
+        body.appendChild(qBox);
+        return choice(
+          [
+            ['L’artériole afférente (entrée du glomérule)'],
+            ['L’artériole efférente (sortie du glomérule)'],
+            ['La veine rénale uniquement'],
+          ],
+          0,
+          'Les AINS bloquent les prostaglandines vasodilatatrices de l’artériole afférente, coupant l’entrée du sang.',
+          [
+            null,
+            'C’est l’IECA ou l’ARA qui dilate l’artériole efférente (la sortie). Les AINS pincent l’entrée.',
+            'Le mécanisme du Triple Whammy se joue directement sur les artérioles afférente et efférente du glomérule.',
+          ],
+          () => floatText('AINS → pince l’afférente !', 560, 190, MED.accent)
+        )(qBox, api);
+      },
+    },
+  ], done, 'Simulateur interactif'),
 }],
 
-['piliers', 'Les 3 classes de 1re intention et les piliers', (m, D) => {
-  const p = panel(0);
-  splitHeader(p, '06 · Pharmacothérapie 2025', 'Trois classes de 1re intention fixées sur les piliers de la TA');
-
-  // Left: 3 Pillars + Attached Drug Classes
-  const p1 = medPanel(p, 64, 154, 740, 200, { title: 'PILIER 1 · REINS & SRAA (Volume + Efférente)', accent: MED.red });
-  medKidney(p1, { x: 88, y: 122, s: .78 });
-  const d1 = medDrugPill(p1, 315, 122, 'IECA / ARA', 'Blocage SRAA · 1re ligne', { color: MED.red, w: 230, o: 0 });
-  const d2 = medDrugPill(p1, 580, 122, 'Thiazidiques', 'HCTZ · Chlorthalidone · Indap.', { color: MED.amber, w: 250, o: 0 });
-  show(d1, m('sraa'), .4); show(d2, m('sraa', .9), .4);
-
-  const p2 = medPanel(p, 64, 378, 740, 200, { title: 'PILIER 2 · VAISSEAUX (Résistance périphérique)', accent: MED.blue });
-  medVessel(p2, { x: 130, y: 125, w: 170, s: .82 });
-  const d3 = medDrugPill(p2, 470, 125, 'BCC dihydropyridines (XL)', 'Amlodipine · Nifédipine XL · 1re ligne', { color: MED.blue, w: 410, o: 0 });
-  show(d3, m('vasc'), .4);
-
-  const p3 = medPanel(p, 64, 602, 740, 210, { title: 'PILIER 3 · CŒUR & TONUS SYMPATHIQUE', accent: MED.faint });
-  medHeart(p3, { x: 88, y: 130, s: .75 });
-  const d4 = medDrugPill(p3, 450, 130, 'Bêtabloquants (Bisoprolol, Métoprolol)', 'PAS de 1re intention à tout âge (sauf indication)', { color: MED.dim, w: 450, o: 0 });
-  show(d4, m('combo', 1.5), .4);
-
-  // Right: 2025 Single-Pill Combination Alert
-  show(medAlert2025(p, 848, 154, 688,
-    'Association initiale à comprimé unique',
-    'Amorcer 2 classes de 1re intention en 1 comprimé (défaut : irbésartan/HCTZ).'), m('combo'), .5);
-  kpItem(p, 848, 264, 688, [
-    'Pourquoi 2 agents dès le départ ?',
-    'Deux classes à faible dose abaissent la tension ~5× plus',
-    'que le doublement de la dose d\'un seul médicament.'
-  ], { t0: m('combo', .4), exam: true });
-  kpItem(p, 848, 434, 688, [
-    'Thiazidiques : interchangeables',
-    'HCTZ, chlorthalidone et indapamide sont interchangeables',
-    'sur les issues (plus d\'hypokaliémie sous chlorthalidone).'
-  ], { t0: m('sraa', 1.1) });
+['q_sraa', 'Questions BEPC · IECA et ARA', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('10_Mai 2016.docx#315'),
+    pebcMcq('12_MAI 2015.docx#202'),
+  ], done, 'Questions BEPC · IECA et ARA'),
 }],
 
-['sraa', 'SRAA : règles d\'or et Triple Whammy', (m, D) => {
+['bcc', 'BCC et cascade de l’œdème', (m, D) => {
   const p = panel(0);
-  splitHeader(p, '07 · IECA et ARA', 'Quatre règles incontournables + Triade néphrotoxique');
+  medSectionTag(p, 'Partie 3 · Bloqueurs des canaux calciques');
+  medBadge(p, 'exam', m('fix'));
 
-  // Left: Glomerulus hemodynamics diagram (Triple Whammy!)
-  const diag = medPanel(p, 64, 154, 740, 680, { title: 'Hémodynamique glomérulaire — Triple Whammy' });
-  const k = medKidney(diag, { x: 290, y: 300, s: 2.3 });
-  T(diag, 'Artériole AFFÉRENTE (entrée)', { x: 450, y: 170, size: 22, weight: 700, fill: MED.amber });
-  T(diag, 'Prostaglandines dilatent · AINS ferment !', { x: 450, y: 202, size: 20, fill: MED.red });
-  T(diag, 'Artériole EFFÉRENTE (sortie)', { x: 450, y: 390, size: 22, weight: 700, fill: MED.blue });
-  T(diag, 'Angiotensine II contracte · IECA/ARA ouvrent !', { x: 450, y: 422, size: 20, fill: MED.blue });
-  const twBox = G(diag, { x: 36, y: 520, o: 0 });
-  mk('rect', { x: 0, y: 0, width: 668, height: 120, rx: 14, fill: '#2e1b1e', stroke: MED.red, 'stroke-width': 2.5 }, twBox);
-  T(twBox, '✕ TRIADE NÉPHROTOXIQUE : IECA/ARA + Diurétique + AINS', { x: 20, y: 42, size: 22, weight: 800, fill: MED.red });
-  T(twBox, 'Baisse de débit + entrée fermée + sortie ouverte = chute de filtration (IRA)', { x: 20, y: 84, size: 20, fill: MED.chalk });
-  show(twBox, m('whammy'), .5);
+  const bed = medCapillaryBed(p, { x: 800, y: 345, s: 1.06 });
+  clockRun((t) => {
+    const a = ramp(t, m('dilate'), m('dilate', 1.4));
+    const v = ramp(t, m('fix', 1.8), m('fix', 3.4));
+    bed.set(a, v);
+    bed.tick(t);
+  }, D);
 
-  // Right: 4 rules
-  kpItem(p, 848, 154, 688, ['1. JAMAIS IECA + ARA ensemble', 'Double blocage = IRA, hyperkaliémie, hypotension sans bénéfice.'], { t0: m('never'), exam: true });
-  kpItem(p, 848, 286, 688, ['2. Toux sèche sous IECA (bradykinine)', 'Passer directement à un ARA le lendemain : AUCUN délai', '(le délai de 36 h s\'applique au sacubitril/valsartan).'], { t0: m('cough'), exam: true });
-  kpItem(p, 848, 444, 688, ['3. Angio-œdème sous IECA', 'Contre-indique TOUTE la classe IECA (appel prescripteur).'], { t0: m('angio'), exam: true });
-  kpItem(p, 848, 576, 688, ['4. Bilan à 1–2 semaines (Créatinine + K+)', 'Une hausse modeste de créatinine est attendue : ne pas arrêter.'], { t0: m('angio', 1.2), exam: true });
+  show(medRuns(p, [
+    ['Amlodipine dilate l’', MED.dim],
+    ['artériole', MED.accent],
+    [' sans dilater la ', MED.dim],
+    ['veinule', MED.blue],
+  ], { x: 800, y: 132, size: 36 }), m('dilate'));
+
+  show(medLabel(p, '✗ Ajouter un diurétique = cascade de prescription inefficace', {
+    x: 470, y: 615, size: 23, fill: MED.accent, o: 0, stroke: MED.accent,
+  }), m('fix'));
+
+  show(medLabel(p, '✓ Réduire la dose ou ajouter IECA / ARA', {
+    x: 1170, y: 615, size: 23, fill: MED.green, o: 0, stroke: MED.green,
+  }), m('fix', 1.6));
+
+  show(medRuns(p, [
+    ['Nifédipine brève : ', MED.dim],
+    ['tachycardie réflexe', MED.gold],
+    ['   ·   Non-DHP : ', MED.dim],
+    ['bradycardie · constipation', MED.blue],
+  ], { x: 800, y: 696, size: 27 }), m('other'));
 }],
 
-['effets', 'Effets indésirables et HTA résistante', (m, D) => {
-  const p = panel(0);
-  splitHeader(p, '08 · Effets clés & 4e ligne', 'Mémoriser les pièges par classe');
-
-  show(medExamBadge(p, 64, 154, "★ EFFETS INDÉSIRABLES TESTÉS"), m('thiaz'), .4);
-  kpItem(p, 64, 212, 740, [
-    'Thiazidiques : LE MATIN + Hyper GLUC',
-    '• Prise le matin (sinon nycturie / énurésie nocturne).',
-    '• Hyper Glycémie, Lipides (LDL/TG), Uricémie (goutte), Ca++.',
-    '• Hypo Na / K / Mg · photosensibilité · impuissance · sulfamides.'
-  ], { t0: m('thiaz'), exam: true });
-
-  kpItem(p, 64, 412, 740, [
-    'BCC DHP (amlodipine) : Œdème des chevilles',
-    '• Dilatation artériolaire → NE RÉPOND PAS aux diurétiques !',
-    '• Solution : réduire la dose ou ajouter un IECA / ARA.',
-    '• Éviter nifédipine brève (tachycardie) · CYP3A4 · hyperplasie gingivale.'
-  ], { t0: m('edema'), exam: true });
-
-  kpItem(p, 848, 154, 688, [
-    'BCC non-DHP (diltiazem, vérapamil)',
-    '• Bradycardie, constipation.',
-    '• Éviter avec bêtabloquant (bloc AV) et dans l\'IC-FEr.'
-  ], { t0: m('nondhp') });
-
-  kpItem(p, 848, 326, 688, [
-    'Bêtabloquants : prudence',
-    '• Extrémités froides (aggravent Raynaud), impuissance.',
-    '• Masquent l\'hypoglycémie · ne jamais arrêter brusquement.'
-  ], { t0: m('nondhp', 1.1) });
-
-  kpItem(p, 848, 498, 688, [
-    'HTA résistante (sous 3 agents dont un diurétique)',
-    '• 4e agent : SPIRONOLACTONE (surveiller K+).',
-    '• Si gynécomastie → remplacer par éplérénone.'
-  ], { t0: m('spiro'), exam: true });
+['q_bcc', 'Questions BEPC · BCC et bêtabloquants', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('13_Novembre 2014.docx#248'),
+    pebcMcq('1_Novembre 2020.docx#182'),
+    pebcMcq('15_Novembre 2013.docx#216'),
+  ], done, 'Questions BEPC · BCC et bêtabloquants'),
 }],
 
-['q_effets', 'Vérification : œdème sous amlodipine', (m, D) => {
+/* ================= PARTIE 4 : COMORBIDITÉS & HTA RÉSISTANTE ================= */
+['comorbidites', 'La comorbidité choisit le médicament', (m, D) => {
   const p = panel(0);
-  splitHeader(p, 'Question piège · Cascade de prescription', 'Ne pas traiter un œdème d\'amlodipine par diurétique');
-  const card = medPanel(p, 260, 210, 1080, 250, { title: 'Vignette clinique' });
-  T(card, 'Patient de 62 ans sous amlodipine : œdème bilatéral des chevilles', { x: 34, y: 112, size: 27, weight: 600, fill: MED.chalk });
-  T(card, 'apparu après augmentation. Aucun signe d\'insuffisance cardiaque.', { x: 34, y: 160, size: 27, weight: 600, fill: MED.dim });
-}, {
-  ask: done => quiz(BAND, [{
-    prompt: 'Quelle est la meilleure prise en charge ?',
-    build: choice(
-      [
-        'Ajouter du furosémide pour drainer la surcharge liquidienne',
-        'Réduire l\'amlodipine ou ajouter un IECA / ARA',
-        'Passer à la nifédipine à libération immédiate',
-        'Ajouter de l\'ibuprofène contre l\'enflure des chevilles'
-      ],
-      1,
-      'L\'IECA ou l\'ARA dilate aussi le versant veineux capillaire, réduisant l\'œdème sans diurétique inutile.',
-      [
-        '(cascade classique !) : c\'est une dilatation artériolaire, pas une surcharge ; le furosémide est inefficace.',
-        '',
-        'la nifédipine brève est proscrite en chronique (tachycardie réflexe) et cause aussi de l\'œdème.',
-        'les AINS causent une rétention hydrosodée qui aggrave l\'œdème ET élève la tension.'
-      ]
-    )
-  }], done, "★ QUESTION PIÈGE D'EXAMEN")
-}],
+  medSectionTag(p, 'Partie 4 · Indications impératives');
+  medBadge(p, 'exam', 0.2);
 
-['comorbidites', 'Comorbidités impératives et suivi', (m, D) => {
-  const p = panel(0);
-  splitHeader(p, '09 · Laisser la comorbidité choisir', 'Indications impératives & calendrier de suivi');
-
-  const diag = medPanel(p, 64, 154, 830, 680, { title: 'Comorbidité → Choix initial' });
   const rows = [
-    ['Diabète / IRC non diabétique', 'IECA ou ARA (+ BCC DHP en 2e)', m('dm')],
-    ['Sténose bilatérale artères rénales', 'BCC DHP (IECA/ARA contre-indiqués !)', m('dm', 1.2)],
-    ['Post-IM récent / Insuffisance card.', 'Bêtabloquant + IECA (ou ARA)', m('cv')],
-    ['AVC ou AIT antérieur', 'IECA + Thiazidique (Périndopril + Indap.)', m('cv', .9)],
-    ['Phénomène de Raynaud', 'BCC DHP (ex. amlodipine)', m('cv', 1.8)],
+    ['Diabète ou MRC', 'IECA ou ARA (+ BCC DHP en 2e)', MED.green, m('dm')],
+    ['Post-IM ou Insuffisance cardiaque', 'Bêtabloquant + IECA / ARA', MED.accent, m('heart')],
+    ['Post-AVC ou AIT', 'IECA + Diurétique thiazidique', MED.blue, m('heart', 1.8)],
+    ['Hypertrophie VG (HVG)', 'Jamais hydralazine ni minoxidil', MED.gold, m('hvg')],
+    ['Patients noirs (sans comorbidité)', 'Thiazidique ou BCC DHP', MED.purple, m('special')],
+    ['Rein unique / sténose bilatérale', 'BCC DHP (préserve la perfusion)', MED.green, m('special', 2.0)],
   ];
-  rows.forEach(([cond, tx, t0], i) => {
-    const g = G(diag, { x: 28, y: 92 + i * 112, o: 0 });
-    mk('rect', { x: 0, y: 0, width: 774, height: 92, rx: 12, fill: MED.panel2, stroke: MED.edge }, g);
-    T(g, cond, { x: 20, y: 36, size: 22, weight: 700, fill: MED.chalk });
-    T(g, '→ ' + tx, { x: 20, y: 70, size: 21, weight: 700, fill: MED.accent });
-    show(g, t0, .45);
-  });
 
-  show(medExamBadge(p, 932, 154, "★ CALENDRIER DE SUIVI"), m('follow'), .4);
-  kpItem(p, 932, 214, 604, ['1 – 2 semaines : SÉCURITÉ', 'Vérifier créatinine + potassium après IECA/ARA.'], { t0: m('follow'), exam: true });
-  kpItem(p, 932, 344, 604, ['Toutes les 4 semaines : EFFICACITÉ', 'Si cible non atteinte → augmenter ou ajouter.', 'Ne pas laisser le patient au-dessus de la cible !'], { t0: m('follow', 1.1), exam: true });
-  show(medAlert2025(p, 932, 514, 604,
-    'Patients noirs sans comorbidité',
-    'Thiazidique ou BCC DHP historiquement ; si diabète/IRC/IC → IECA/ARA.'), m('dm', 1.5), .5);
+  const groups = rows.map(([cond, tx, col, t0], i) => {
+    const y = 175 + i * 86;
+    const g = G(p, { x: -24, y, o: 0 });
+    mk('rect', { x: 130, y: -26, width: 6, height: 42, rx: 3, fill: col }, g);
+    T(g, cond, { x: 156, y: 6, size: 28, weight: 800, fill: MED.chalk, anchor: 'start' });
+    path(g, 'M745 -4 H830 M816 -14 L830 -4 L816 6', { stroke: col, 'stroke-width': 4, fill: 'none' });
+    T(g, tx, { x: 860, y: 6, size: 28, weight: 700, fill: col, anchor: 'start' });
+    tw(g, { o: 1, x: 0 }, t0, 0.55, out);
+    return g;
+  });
 }],
 
-['grossesse', 'Hypertension pendant la grossesse', (m, D) => {
+['resistante', 'HTA résistante', (m, D) => {
   const p = panel(0);
-  splitHeader(p, '10 · Grossesse & Synthèse finale', 'Tératogènes à proscrire vs agents sûrs');
+  medSectionTag(p, 'Partie 4 · Escalade & HTA résistante');
+  medBadge(p, '2025', m('spiro'));
 
-  const safe = medPanel(p, 64, 154, 720, 310, { title: '✓ À PRIVILÉGIER EN GROSSESSE', accent: MED.green, fill: '#173026' });
-  T(safe, '• Labétalol   ·   Nifédipine XL   ·   Méthyldopa', { x: 28, y: 112, size: 26, weight: 700, fill: MED.green });
-  T(safe, '• AAS faible dose au coucher (avant 16 sem → 36 sem)', { x: 28, y: 174, size: 22, weight: 600, fill: MED.chalk });
-  T(safe, '  pour prévenir la prééclampsie + Calcium si apport faible.', { x: 28, y: 212, size: 21, fill: MED.dim });
-  show(safe, m('safe'), .5);
+  const steps = [
+    { x: 190, y: 515, h: 145, n: '1', lbl: 'Comprimé 2-en-1', sub: 'IECA/ARA + HCTZ', col: MED.blue, t: 0.2 },
+    { x: 520, y: 440, h: 220, n: '2', lbl: '+ 3e classe', sub: 'BCC DHP longue action', col: MED.green, t: m('steps', 1.2) },
+    { x: 860, y: 330, h: 330, n: '3', lbl: 'Spironolactone', sub: '4e agent · HTA résistante', col: MED.gold, t: m('spiro') },
+    { x: 1210, y: 240, h: 420, n: '4', lbl: 'Bêtabloquant', sub: 'Seulement après spiro', col: MED.dim, t: m('spiro', 2.2) },
+  ];
 
-  const bad = medPanel(p, 816, 154, 720, 310, { title: '✕ JAMAIS (Tératogènes / À éviter)', accent: MED.red, fill: '#2e1b1e' });
-  T(bad, '• JAMAIS : IECA, ARA, Aliskirène, Spironolactone', { x: 28, y: 112, size: 25, weight: 700, fill: MED.red });
-  T(bad, '  (Oligoamnios, RCIU, insuffisance rénale néonatale)', { x: 28, y: 154, size: 20, fill: MED.chalk });
-  T(bad, '• À ÉVITER : Aténolol (RCIU) et thiazidiques', { x: 28, y: 216, size: 23, weight: 700, fill: MED.amber });
-  show(bad, m('never'), .5);
-}, {
-  ask: done => quiz(BAND, [{
-    prompt: 'Patiente sous candésartan enceinte de 7 semaines (TA maîtrisée). Que faites-vous ?',
-    build: choice(
-      [
-        'Poursuivre le candésartan car la tension est bien contrôlée',
-        'Remplacer par de l\'aténolol et de l\'hydrochlorothiazide',
-        'Cesser le candésartan, amorcer labétalol et offrir AAS faible dose < 16 sem',
-        'Remplacer par spironolactone et nifédipine immédiate'
-      ],
-      2,
-      'On arrête immédiatement l\'ARA tératogène pour du labétalol (ou nifédipine XL / méthyldopa) + AAS faible dose.',
-      [
-        'les ARA sont formellement tératogènes et doivent être cessés dès la grossesse connue.',
-        'l\'aténolol cause un retard de croissance intra-utérin (RCIU) et les thiazidiques sont évités.',
-        '',
-        'la spironolactone est proscrite en grossesse et la nifédipine brève est réservée à l\'urgence sévère.'
-      ]
-    )
-  }], done, "★ QUESTION FINALE · GROSSESSE")
-}]
-];
+  steps.forEach((st) => {
+    const g = G(p, { o: 0, y: 25 });
+    mk('rect', { x: st.x, y: st.y, width: 270, height: st.h, rx: 16, fill: 'rgba(255,255,255,0.05)', stroke: st.col, 'stroke-width': 3 }, g);
+    T(g, st.n, { x: st.x + 28, y: st.y + 44, size: 32, weight: 800, fill: st.col });
+    T(g, st.lbl, { x: st.x + 135, y: st.y + 82, size: 25, weight: 800, fill: MED.chalk, anchor: 'middle' });
+    T(g, st.sub, { x: st.x + 135, y: st.y + 116, size: 19, weight: 600, fill: MED.dim, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, st.t, 0.55, out);
+  });
+
+  // Eplerenone branch above step 3
+  const ep = G(p, { o: 0 });
+  path(ep, 'M995 320 V225', { stroke: MED.accent, 'stroke-width': 4, 'stroke-dasharray': '6 6' });
+  medLabel(ep, 'Gynécomastie → Éplérénone · Surveiller K+', { x: 920, y: 192, size: 24, fill: MED.accent, stroke: MED.accent });
+  show(ep, m('eple'));
+}],
+
+['q_comorb', 'Questions BEPC · Comorbidités', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('10_Mai 2016.docx#194'),
+    pebcMcq('10_Mai 2016.docx#218'),
+    pebcMcq('13_Novembre 2014.docx#139'),
+  ], done, 'Questions BEPC · Comorbidités'),
+}],
+
+/* ================= PARTIE 5 : GROSSESSE, SUIVI & URGENCES ================= */
+['grossesse', 'Hypertension et grossesse', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 5 · Grossesse');
+  medBadge(p, 'exam', m('red'));
+
+  const cols = [
+    { x: 300, head: 'À PRIVILÉGIER', col: MED.green, items: ['Labétalol', 'Nifédipine XL', 'Méthyldopa'], t: m('green') },
+    { x: 800, head: 'À ÉVITER', col: MED.gold, items: ['Aténolol (RCIU)', 'Thiazidiques', 'Diurétiques de l’anse'], t: m('yellow') },
+    { x: 1300, head: 'JAMAIS (TÉRATOGÈNES)', col: MED.accent, items: ['IECA', 'ARA', 'Spironolactone'], t: m('red') },
+  ];
+
+  cols.forEach((c) => {
+    const g = G(p, { o: 0, y: 20 });
+    mk('circle', { cx: c.x, cy: 195, r: 24, fill: c.col }, g);
+    T(g, c.head, { x: c.x, y: 262, size: 25, weight: 800, fill: c.col, anchor: 'middle' });
+    c.items.forEach((it, j) => {
+      medLabel(g, it, { x: c.x, y: 335 + j * 76, size: 26, fill: MED.chalk, stroke: c.col });
+    });
+    tw(g, { o: 1, y: 0 }, c.t, 0.55, out);
+  });
+
+  show(medRuns(p, [
+    ['Prévention prééclampsie : ', MED.dim],
+    ['AAS 81 mg au coucher (< 16 sem)', MED.blue],
+    ['   ·   Cible : ', MED.dim],
+    ['120–140 / 80–90', MED.green],
+  ], { x: 800, y: 660, size: 28 }), m('asa'));
+}],
+
+['q_grossesse_grid', 'Triage rapide · Grossesse', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    {
+      id: 'c-preg-grid',
+      prompt: ['Classez chaque antihypertenseur pendant la grossesse :'],
+      build: grid(
+        [
+          { parts: ['Nifédipine XL'], ans: ['ok'], why: 'Agent de 1re intention sécuritaire (utile aussi en cas d’asthme).' },
+          { parts: ['Labétalol'], ans: ['ok'], why: 'Agent de 1re intention pendant la grossesse (sauf asthme).' },
+          { parts: ['Aténolol'], ans: ['avoid'], why: 'À éviter : associé à un retard de croissance intra-utérin.' },
+          { parts: ['Périndopril (IECA)'], ans: ['never'], why: 'Jamais : tératogène aux 2e et 3e trimestres (oligoamnios, IRA fœtale).' },
+          { parts: ['Spironolactone'], ans: ['never'], why: 'Jamais : effets anti-androgéniques sur le fœtus.' },
+        ],
+        [
+          ['ok', 'À privilégier', MED.green, '1'],
+          ['avoid', 'À éviter', MED.gold, '2'],
+          ['never', 'Jamais', MED.accent, '3'],
+        ],
+        { multi: false, text: true }
+      ),
+    },
+  ], done, 'Triage rapide · Grossesse'),
+}],
+
+['q_grossesse', 'Questions BEPC · Grossesse', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('12_MAI 2015.docx#209'),
+    pebcMcq('1_Novembre 2020.docx#75'),
+    pebcMcq('1_Novembre 2020.docx#76'),
+  ], done, 'Questions BEPC · Grossesse'),
+}],
+
+['suivi', 'Quoi surveiller, et quand', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 5 · Calendrier de suivi');
+  medBadge(p, 'exam', m('w4'));
+
+  // Horizontal timeline with moving progress dot
+  const Y = 390;
+  path(p, `M220 ${Y} H1380`, { stroke: 'rgba(255,255,255,0.22)', 'stroke-width': 6, 'stroke-linecap': 'round' });
+  const progLine = path(p, `M220 ${Y} H220`, { stroke: MED.accent, 'stroke-width': 6, 'stroke-linecap': 'round' });
+  const dot = mk('circle', { cx: 220, cy: Y, r: 16, fill: MED.chalk, stroke: MED.accent, 'stroke-width': 5 }, p);
+
+  const stops = [
+    { x: 340, time: '1 – 2 semaines', tag: 'SÉCURITÉ', sub: 'Créatinine + K+ (IECA / ARA)', col: MED.gold, t: m('w1') },
+    { x: 800, time: '4 semaines', tag: 'EFFICACITÉ', sub: 'Réévaluer TA · titrer ou ajouter', col: MED.accent, t: m('w4') },
+    { x: 1260, time: '3 – 6 mois', tag: 'HABITUDES SEULES', sub: 'TAS 130–139 sans risque élevé', col: MED.blue, t: m('w3m') },
+  ];
+
+  stops.forEach((st) => {
+    const g = G(p, { o: 0 });
+    mk('circle', { cx: st.x, cy: Y, r: 12, fill: st.col }, g);
+    T(g, st.time, { x: st.x, y: Y - 74, size: 34, weight: 800, fill: st.col, anchor: 'middle' });
+    medLabel(g, st.tag, { x: st.x, y: Y + 64, size: 22, fill: st.col, stroke: st.col });
+    T(g, st.sub, { x: st.x, y: Y + 126, size: 23, weight: 600, fill: MED.chalk, anchor: 'middle' });
+    show(g, st.t, 0.45);
+  });
+
+  clockRun((t) => {
+    const x = t < m('w4') ? 220 + 120 * ramp(t, m('w1'), m('w1', 1.2))
+            : t < m('w3m') ? 340 + 460 * ramp(t, m('w4'), m('w4', 1.4))
+            : 800 + 460 * ramp(t, m('w3m'), m('w3m', 1.4));
+    progLine.setAttribute('d', `M220 ${Y} H${x}`);
+    dot.setAttribute('cx', String(x));
+  }, D);
+}],
+
+['urgence', 'Poussée vs Urgence hypertensive', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 5 · Conduite en pharmacie');
+  medBadge(p, 'exam', m('emerg'));
+
+  // Split-screen two cameras
+  const camL = camera(p, D, { box: [80, 145, 690, 440], x: 800, y: 450, z: 1, bg: '#1b2622' });
+  medMonitor(camL.world, { x: 800, y: 430, s: 1.2, sys: 185, dia: 115 });
+  const camR = camera(p, D, { box: [830, 145, 690, 440], x: 800, y: 450, z: 1, bg: '#261a1b' });
+  const monR = medMonitor(camR.world, { x: 800, y: 430, s: 1.2, sys: 185, dia: 115 });
+  const siren = mk('circle', { cx: 800, cy: 290, r: 18, fill: MED.accent }, camR.world);
+
+  // Left labels
+  medLabel(p, 'POUSSÉE ASYMPTOMATIQUE', { x: 425, y: 194, size: 24, fill: MED.gold });
+  show(medLabel(p, 'Pas de symptômes d’organe cible', { x: 425, y: 545, size: 22, fill: MED.chalk, o: 0 }), m('split', 1.0));
+  show(medLabel(p, '✗ Pas d’antihypertenseur au comptoir', { x: 425, y: 635, size: 23, fill: MED.accent, o: 0, stroke: MED.accent }), m('push'));
+  show(medLabel(p, '✓ Suivi médical en quelques jours', { x: 425, y: 700, size: 23, fill: MED.green, o: 0 }), m('push', 1.2));
+
+  // Right labels
+  medLabel(p, 'URGENCE HYPERTENSIVE', { x: 1175, y: 194, size: 24, fill: MED.accent });
+  show(medLabel(p, 'Douleur thoracique · Dyspnée · AVC · Vision', { x: 1175, y: 545, size: 21, fill: MED.accent, o: 0 }), m('emerg'));
+  show(medLabel(p, '→ Hôpital / Urgences LE JOUR MÊME', { x: 1175, y: 660, size: 26, fill: MED.accent, o: 0, stroke: MED.accent }), m('emerg', 1.2));
+
+  clockRun((t) => {
+    monR.setBP(185, 115, MED.accent);
+    put(siren, { o: 0.35 + 0.65 * Math.abs(Math.sin(t * 5)) });
+  }, D);
+}],
+
+['q_suivi', 'Question BEPC · Suivi', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [pebcMcq('14_mai 2014.docx#201')], done, 'Question BEPC · Suivi'),
+}],
+
+['wrap', 'Récapitulatif du chapitre', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Chapitre 1 · Récapitulatif');
+
+  const points = [
+    ['Diagnostic ≥ 130/80 · Traitement ≥ 140/90 (≥ 130 si risque élevé) · Cible < 130.', 'w1', MED.gold],
+    ['Débuter en 2-en-1 (irbésartan/HCTZ) ; bêtabloquants hors 1re intention.', 'w2', MED.green],
+    ['Pièges : AINS, œdème amlodipine, SRAA tératogène, suivi 1–2 sem puis 4 sem.', 'w3', MED.accent],
+  ];
+
+  points.forEach(([txt, mark, col], i) => {
+    const g = G(p, { x: -20, y: 235 + i * 130, o: 0 });
+    mk('rect', { x: 115, y: -36, width: 48, height: 48, rx: 10, fill: col }, g);
+    T(g, String(i + 1), { x: 139, y: -1, size: 28, weight: 800, fill: MED.board, anchor: 'middle' });
+    T(g, txt, { x: 188, y: -2, size: 26, weight: 700, fill: MED.chalk, anchor: 'start' });
+    tw(g, { o: 1, x: 0 }, m(mark), 0.6, out);
+  });
+
+  const stats = pebcBankStats();
+  const stLab = medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
+    x: 800, y: 675, size: 26, fill: MED.blue, o: 0, stroke: MED.blue,
+  });
+  show(stLab, m('end'));
+}],
+['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
 
 boot();
 </script>
