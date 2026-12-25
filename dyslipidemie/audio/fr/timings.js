@@ -97,18 +97,6 @@ window.TIMINGS = {
    ]
   ]
  },
- "q_part1": {
-  "dur": 7.79,
-  "marks": {
-   "start": 0.12
-  },
-  "cues": [
-   [
-    0.12,
-    "Trois questions d'annales BEPC pour valider l'équation de Friedewald, le critère de substitution et les variables du score de Framingham."
-   ]
-  ]
- },
  "blanks_seuils": {
   "dur": 6.51,
   "marks": {
@@ -170,18 +158,6 @@ window.TIMINGS = {
    ]
   ]
  },
- "q_part2": {
-  "dur": 7.15,
-  "marks": {
-   "start": 0.12
-  },
-  "cues": [
-   [
-    0.12,
-    "Quatre questions d'annales BEPC sur les affections indiquant une statine, les cibles dans le diabète et l'optimisation en haute intensité."
-   ]
-  ]
- },
  "sim_dyslip": {
   "dur": 13.31,
   "marks": {
@@ -228,18 +204,6 @@ window.TIMINGS = {
    ]
   ]
  },
- "q_cyp": {
-  "dur": 6.27,
-  "marks": {
-   "start": 0.12
-  },
-  "cues": [
-   [
-    0.12,
-    "Quatre questions d'annales ciblant la clarithromycine, le jus de pamplemousse, l'amiodarone et la phénytoïne."
-   ]
-  ]
- },
  "sams_rhabdo": {
   "dur": 52.95,
   "marks": {
@@ -262,18 +226,6 @@ window.TIMINGS = {
    ]
   ]
  },
- "q_sams": {
-  "dur": 8.27,
-  "marks": {
-   "start": 0.12
-  },
-  "cues": [
-   [
-    0.12,
-    "Cinq questions d'annales sur la présentation de la myopathie, le dosage de la CK, le triage à quarante-huit heures, les urines foncées et la cascade médicamenteuse."
-   ]
-  ]
- },
  "non_statins": {
   "dur": 50.79,
   "marks": {
@@ -293,18 +245,6 @@ window.TIMINGS = {
    [
     33.92,
     "Enfin, l'icosapent éthyl, un EPA purifié, s'adresse aux patients déjà sous statine maximale avec une maladie cardiovasculaire ou un diabète à risque et des triglycérides à jeun dans la fenêtre stricte de un virgule cinq à cinq virgule six millimoles par litre — ce n'est pas l'agent pour des triglycérides au-dessus de dix."
-   ]
-  ]
- },
- "q_non_statins": {
-  "dur": 6.67,
-  "marks": {
-   "start": 0.12
-  },
-  "cues": [
-   [
-    0.12,
-    "Trois questions d'annales sur l'ézétimibe après intolérance musculaire, l'arthralgie et la conservation de l'évolocumab."
    ]
   ]
  },
@@ -349,18 +289,6 @@ window.TIMINGS = {
    [
     26.72,
     "Si une baisse des lipides est indispensable pendant la grossesse, les chélateurs des acides biliaires sont la seule option sécuritaire car ils ne sont pas absorbés dans la circulation générale."
-   ]
-  ]
- },
- "q_part4": {
-  "dur": 7.95,
-  "marks": {
-   "start": 0.12
-  },
-  "cues": [
-   [
-    0.12,
-    "Trois dernières questions d'annales sur le gemfibrozil, l'hypertriglycéridémie sévère et la contre-indication des statines pendant la grossesse."
    ]
   ]
  },
