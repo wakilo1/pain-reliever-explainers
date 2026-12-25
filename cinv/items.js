@@ -40,10 +40,10 @@ window.PEBC_ITEMS = {
       "L'objectif principal de la thérapie prophylactique en chimiothérapie est de prévenir (incidence zéro) l'apparition de nausées et de vomissements aigus, retardés et anticipatoires, afin de maintenir le confort du patient, d'assurer l'adhésion au traitement anticancéreux et de prévenir des complications graves (déshydratation, malnutrition, anomalies électrolytiques)."
     ],
     "short": [
-      "Un objectif visant seulement une \"diminution\" n'est pas acceptable en oncologie, car toute persistance de nausées ou de vomissements affecte sévèrement la qualité de vie et l'observance du patient.",
-      "Les nausées, même sans vomissements, sont extrêmement débilitantes et peuvent conduire à l'anorexie et à la déshydratation.",
-      "Les vomissements doivent être complètement prévenus pour éviter les complications physiques (déchirures œsophagiennes, alcalose métabolique).",
-      "L'objectif principal de la thérapie prophylactique en chimiothérapie est de prévenir (incidence zéro) l'apparition de nausées et de vomissements aigus, retardés et anticipatoires, afin de maintenir le confort du patient, d'assurer l'adhésion au traitement anticancéreux et de prévenir des complications graves (déshydratation, malnutrition, anomalies électrolytiques)."
+      "Ce n'est pas le bon choix, une simple diminution n'est pas un objectif acceptable en oncologie.",
+      "Mauvais choix, les nausées résiduelles restent débilitantes et doivent aussi être totalement évitées.",
+      "Incorrect, les vomissements doivent être complètement prévenus pour éviter de graves complications physiques.",
+      "Exactement, l'objectif est la prévention complète des nausées et des vomissements."
     ],
     "key_points": [
       "La prévention est toujours plus efficace que le traitement (traitement de secours) une fois que les symptômes ont commencé. C'est pourquoi les antiémétiques doivent être administrés avant le début de la chimiothérapie.",
@@ -90,10 +90,10 @@ window.PEBC_ITEMS = {
       "Le sexe masculin est associé à un moindre risque de CINV par rapport au sexe féminin. De plus, un âge plus avancé (> 50 ans) est également associé à un risque plus faible par rapport aux patients plus jeunes. Son profil démographique (homme âgé) joue donc plutôt en sa faveur."
     ],
     "short": [
-      "Le cisplatine est l'un des agents chimiothérapeutiques les plus émétogènes connus (Classification HEC : risque hautement émétogène > 90 %).",
-      "Un antécédent de mal des transports (ou de nausées matinales sévères pendant la grossesse chez les femmes) est un facteur de risque prédictif majeur lié au patient, augmentant significativement la susceptibilité aux CINV.",
-      "Étonnamment, le tabagisme et la consommation chronique excessive d'alcool sont considérés comme des facteurs protecteurs qui réduisent le risque de souffrir de nausées et vomissements chimio-induits.",
-      "Le sexe masculin est associé à un moindre risque de CINV par rapport au sexe féminin."
+      "Bonne réponse, le cisplatine est hautement émétogène et constitue le principal facteur de risque médicamenteux ici.",
+      "Ce n'est pas le bon choix, bien que le mal des transports soit un risque, le cisplatine reste le facteur clé retenu.",
+      "Incorrect, le tabagisme est plutôt considéré comme un facteur protecteur réduisant le risque de nausées.",
+      "Mauvais choix, être un homme de plus de 50 ans est associé à un risque plus faible de nausées."
     ],
     "key_points": [
       "La prévention des CINV dépend de l'émétogénicité du protocole de chimiothérapie. Pour un agent hautement émétogène comme le cisplatine, les directives de l'ASCO et du NCCN exigent systématiquement une triple ou quadruple prophylaxie agressive avant l'administration de la chimiothérapie : un antagoniste des récepteurs NK1 (Aprépitant/Fosaprépitant) + un antagoniste des récepteurs 5-HT3 (Ondansétron/Palonosétron) + un corticostéroïde (Dexaméthasone) +/- de l'Olanzapine. L'administration d'antiémétiques \"au besoin\" n'est pas suffisante pour le cisplatine ; la prévention anticipée est obligatoire."
@@ -139,10 +139,10 @@ window.PEBC_ITEMS = {
       "Bien que la présence de métastases cérébrales ou d'une tumeur gastro-intestinale puisse causer des nausées indépendantes, le site de la tumeur ne dicte pas le potentiel émétogène de la drogue chimiothérapeutique elle-même. Les lignes directrices antiémétiques (ASCO/MASCC) classent le risque selon la drogue et non selon le type de cancer."
     ],
     "short": [
-      "La dose est un facteur déterminant.",
-      "C'est le facteur le plus critique.",
-      "La voie d'administration modifie le risque.",
-      "Bien que la présence de métastases cérébrales ou d'une tumeur gastro-intestinale puisse causer des nausées indépendantes, le site de la tumeur ne dicte pas le potentiel émétogène de la drogue chimiothérapeutique elle-même."
+      "Mauvais choix, la dose détermine fortement le risque émétogène, comme pour le cyclophosphamide à haute dose.",
+      "Ce n'est pas le bon choix, le type d'agent chimiothérapeutique est le critère émétogène le plus déterminant.",
+      "Incorrect, la voie d'administration intraveineuse ou orale modifie directement le profil de risque émétogène.",
+      "Bonne réponse, le potentiel émétogène dépend du médicament administré et non du site anatomique tumoral."
     ],
     "key_points": [
       "Les facteurs de risque liés au patient qui augmentent la probabilité de développer des nausées et vomissements incluent : être de sexe féminin, avoir un jeune âge (moins de 50 ans), avoir des antécédents de mal des transports ou de nausées matinales pendant la grossesse, et avoir une faible consommation chronique d'alcool."
@@ -188,10 +188,10 @@ window.PEBC_ITEMS = {
       "Le cisplatine possède le potentiel émétogène le plus élevé parmi les chimiothérapies. Les lignes directrices (ASCO/MASCC) exigent une trithérapie prophylactique obligatoire (souvent administrée avant l'infusion) pour prévenir à la fois les nausées aiguës et retardées. Ce protocole standard combine : un antagoniste des récepteurs NK1 (Aprépitant), un antagoniste des récepteurs 5-HT3 (Ondansétron ou Palonosétron) et un corticostéroïde (Dexaméthasone)."
     ],
     "short": [
-      "L'aprépitant est correct, mais utilisé seul, il est insuffisant.",
-      "La dexaméthasone est correcte, mais utilisée seule, elle est insuffisante.",
-      "L'ondansétron est correct, mais utilisé seul, il est insuffisant pour un agent hautement émétogène.",
-      "Le cisplatine possède le potentiel émétogène le plus élevé parmi les chimiothérapies."
+      "Mauvais choix, l'aprépitant est essentiel mais insuffisant utilisé seul contre le cisplatine hautement émétogène.",
+      "Ce n'est pas le bon choix, la dexaméthasone seule ne suffit pas pour prévenir les nausées du cisplatine.",
+      "Incorrect, l'ondansétron seul est insuffisant devant un agent hautement émétogène comme le cisplatine.",
+      "Exactement, le cisplatine exige une trithérapie associant aprépitant, antagoniste 5-HT3 et dexaméthasone."
     ],
     "key_points": [
       "Les nausées aiguës surviennent dans les 24 premières heures (principalement médiées par la sérotonine). Les nausées retardées surviennent entre 24 et 120 heures post-chimiothérapie (principalement médiées par la substance P / neurokinine 1).",
@@ -239,10 +239,10 @@ window.PEBC_ITEMS = {
       "Remplacer un antagoniste 5-HT3 par un autre de la même classe (granisétron) n'offre généralement pas de bénéfice supplémentaire significatif pour un patient qui ne répond pas bien au protocole actuel. L'ajout d'une nouvelle classe est préférable."
     ],
     "short": [
-      "La posologie standard de l'aprépitant (125 mg au jour 1, puis 80 mg aux jours 2 et 3) est fixe et basée sur la saturation des récepteurs NK1.",
-      "La chlorpromazine est généralement utilisée comme agent de sauvetage (breakthrough) et non comme thérapie de première ligne modifiable pour un protocole de chimiothérapie hautement émétogène qui a échoué.",
-      "Pour la chimiothérapie hautement émétogène (comme le cisplatine), si un régime à trois médicaments (anti-5-HT3 + anti-NK1 + dexaméthasone) échoue, les lignes directrices recommandent de passer à un régime à quatre médicaments en ajoutant de l'olanzapine dès le jour 1.",
-      "Remplacer un antagoniste 5-HT3 par un autre de la même classe (granisétron) n'offre généralement pas de bénéfice supplémentaire significatif pour un patient qui ne répond pas bien au protocole actuel."
+      "Mauvais choix, la dose d'aprépitant sature déjà les récepteurs NK1 et ne doit pas être augmentée.",
+      "Ce n'est pas le bon choix, la chlorpromazine sert au sauvetage et non à prévenir l'échec du cycle.",
+      "Bien vu, ajouter l'olanzapine dès le premier jour renforce la quadrithérapie après échec de la trithérapie.",
+      "Incorrect, changer pour un autre antagoniste 5-HT3 n'apporte pas de bénéfice significatif; il faut une nouvelle classe."
     ],
     "key_points": [
       "Les recommandations actuelles de l'ASCO et du MASCC/ESMO stipulent qu'un régime antiémétique prophylactique à quatre médica",
@@ -289,10 +289,10 @@ window.PEBC_ITEMS = {
       "Les antagonistes des récepteurs 5-HT3 (comme l'ondansétron ou le palonosétron) sont la pierre angulaire absolue de la prévention et du traitement des nausées aiguës induites par la chimiothérapie. Son mécanisme d'action (sérotoninergique) complémente les anti-dopaminergiques et les stéroïdes que le patient prend déjà, sans chevauchement de toxicité dopaminergique majeure (bien qu'il faille surveiller le QT)."
     ],
     "short": [
-      "Le métoclopramide est un antagoniste dopaminergique (D2).",
-      "Le nabilone (un cannabinoïde synthétique) est généralement réservé aux nausées et vomissements réfractaires en raison de ses effets secondaires importants sur le SNC (hallucinations, sédation, vertiges).",
-      "L'aprépitant est un antagoniste des récepteurs de la neurokinine-1 (NK1).",
-      "Les antagonistes des récepteurs 5-HT3 (comme l'ondansétron ou le palonosétron) sont la pierre angulaire absolue de la prévention et du traitement des nausées aiguës induites par la chimiothérapie."
+      "Mauvais choix, ajouter un autre antagoniste D2 augmente fortement le risque de symptômes extrapyramidaux sévères.",
+      "Ce n'est pas le bon choix, le nabilone est réservé aux nausées réfractaires vu ses effets centraux.",
+      "Incorrect, bien qu'efficace en phase retardée, la clé retenue ici est l'ondansétron pour la phase aiguë.",
+      "Bonne réponse, l'ondansétron cible les récepteurs 5-HT3 et complète bien les anti-dopaminergiques et stéroïdes."
     ],
     "key_points": [
       "Le régime standard de première ligne pour une chimiothérapie hautement émétisante comprend typiquement 3 ou 4 classes : Un antagoniste 5-HT3 (ondansétron) + un corticostéroïde (dexaméthasone) + un antagoniste NK1 (aprépitant/fosaprépitant) +/- de l'olanzapine. L'effet indésirable le plus fréquent de l'ondansétron est la constipation et les maux de tête."
@@ -338,10 +338,10 @@ window.PEBC_ITEMS = {
       "L'aprépitant (un antagoniste des récepteurs NK1) est un inhibiteur modéré de l'enzyme CYP3A4. La dexaméthasone étant un substrat du CYP3A4, l'utilisation concomitante d'aprépitant augmente les concentrations sanguines de dexaméthasone. Les protocoles exigent donc de diminuer la dose de dexaméthasone (souvent de 50 %) lorsqu'elle est combinée à l'aprépitant ou au nétupitant."
     ],
     "short": [
-      "Le dimenhydrinate (Gravol) n'est pas contre-indiqué, mais il est simplement inefficace et inapproprié comme traitement principal pour les nausées induites par la chimiothérapie (qui sont médiées par la sérotonine, la dopamine et la substance P, et non par l'histamine).",
-      "Le granisétron, comme l'ondansétron, appartient à la classe des antagonistes des récepteurs 5-HT3 de la sérotonine.",
-      "La dexaméthasone est utilisée de manière proactive pour la prévention des nausées aiguës et retardées.",
-      "L'aprépitant (un antagoniste des récepteurs NK1) est un inhibiteur modéré de l'enzyme CYP3A4."
+      "Mauvais choix, le dimenhydrinate n'est pas contre-indiqué, mais il est simplement peu efficace contre ces nausées.",
+      "Bien vu, les antagonistes 5-HT3 comme le granisétron causent classiquement des céphalées et de la constipation.",
+      "Ce n'est pas le bon choix, la dexaméthasone se débute avant la chimiothérapie en pré-médication préventive.",
+      "Incorrect, l'aprépitant inhibe le CYP3A4 et oblige souvent à réduire la dose de dexaméthasone de moitié."
     ],
     "key_points": [
       "Les nausées et vomissements induits par la chimiothérapie (CINV) se divisent en deux phases principales nécessitant des traitements ciblés différents :",
@@ -389,10 +389,10 @@ window.PEBC_ITEMS = {
       "La dexaméthasone est un corticostéroïde d'appoint antiémétique qui n'exerce aucun effet inhibiteur direct sur la motricité intestinale motrice. Ses effets indésirables classiques sont l'insomnie, l'hyperglycémie, l'anxiété et l'irritation gastrique."
     ],
     "short": [
-      "Les antagonistes des récepteurs 5-HT3 de la sérotonine (ondansétron, granisétron) bloquent la motricité colique dépendante de la sérotonine dans le plexus myentérique.",
-      "L'aprépitant est un antagoniste des récepteurs de la neurokinine-1 (NK-1) de la substance P.",
-      "Le métoclopramide est un antagoniste dopaminergique D2 doté de propriétés procinétiques (agoniste 5-HT4).",
-      "La dexaméthasone est un corticostéroïde d'appoint antiémétique qui n'exerce aucun effet inhibiteur direct sur la motricité intestinale motrice."
+      "Bonne réponse, l'ondansétron ralentit le transit colique et cause très fréquemment de la constipation.",
+      "Mauvais choix, l'aprépitant provoque plutôt de la diarrhée, du hoquet, de la dyspepsie et de la fatigue.",
+      "Ce n'est pas le bon choix, le métoclopramide est procinétique et cause plutôt des selles molles ou diarrhées.",
+      "Incorrect, la dexaméthasone ne freine pas la motricité intestinale et cause surtout insomnie et hyperglycémie."
     ],
     "key_points": [
       "Effets indésirables caractéristiques des antiémétiques en oncologie :",
@@ -442,10 +442,10 @@ window.PEBC_ITEMS = {
       "Réduire la dose risque de rendre le traitement sous-optimal pour le contrôle des nausées, ce qui est l'indication principale. La gestion des effets secondaires par des adjuvants (laxatifs) est préférable pour maintenir l'efficacité antiémétique."
     ],
     "short": [
-      "Une référence n'est justifiée que si le patient présente des signes d'obstruction intestinale (douleurs sévères, vomissements fécaloïdes, absence totale de gaz).",
-      "L'ondansétron (un antagoniste des récepteurs 5-HT3) ralentit considérablement le temps de transit du gros intestin.",
-      "Le contrôle des nausées et vomissements induits par la chimiothérapie est critique pour la qualité de vie du patient et la poursuite du traitement.",
-      "Réduire la dose risque de rendre le traitement sous-optimal pour le contrôle des nausées, ce qui est l'indication principale."
+      "Ce n'est pas le bon choix, une constipation simple sans signe d'obstruction se gère avec un produit en vente libre.",
+      "Bien vu, ajouter un laxatif est l'approche de première ligne pour la constipation induite par l'ondansétron.",
+      "Incorrect, il ne faut pas arrêter un antiémétique essentiel pour une constipation facile à traiter.",
+      "Mauvais choix, réduire la dose risquerait de compromettre le contrôle des nausées."
     ],
     "key_points": [
       "L'ondansétron comporte un avertissement concernant la prolongation dose-dépendante de l'intervalle QTc. Ce risque est accru lors d'une administration intraveineuse rapide.",
@@ -493,10 +493,10 @@ window.PEBC_ITEMS = {
       "L'interaction se produit au niveau du métabolisme hépatique (cytochrome P450), et non lors de l'absorption dans l'estomac ou les intestins."
     ],
     "short": [
-      "L'aprépitant est un inhibiteur dose-dépendant modéré de l'isoenzyme CYP3A4.",
-      "L'aprépitant n'est pas un inducteur du CYP3A4 dans ce contexte spécifique (bien qu'il puisse induire le CYP2C9), il n'accélère donc pas l'élimination de la dexaméthasone.",
-      "C'est une interaction pharmacocinétique classique, documentée et cliniquement pertinente en oncologie.",
-      "L'interaction se produit au niveau du métabolisme hépatique (cytochrome P450), et non lors de l'absorption dans l'estomac ou les intestins."
+      "Exactement, l'aprépitant inhibe le CYP3A4 et double environ la concentration plasmatique de la dexaméthasone.",
+      "Incorrect, l'aprépitant inhibe le CYP3A4 et ralentit l'élimination de la dexaméthasone au lieu de l'accélérer.",
+      "Mauvais choix, il existe une interaction pharmacocinétique classique et cliniquement importante entre les deux.",
+      "Ce n'est pas le bon choix, l'interaction touche le métabolisme hépatique et non l'absorption digestive."
     ],
     "key_points": [
       "Gestion de l'interaction : En raison de cette inhibition du CYP3A4, la dose de dexaméthasone orale administrée dans le cadre d'un protocole antiémétique doit être réduite d'environ 50 % lorsqu'elle est co-administrée avec de l'aprépitant (ex: donner 12 mg au lieu de 20 mg le jour 1, et 8 mg au lieu de 16 mg les jours suivants).",
@@ -543,10 +543,10 @@ window.PEBC_ITEMS = {
       "La constipation n'est pas un effet secondaire courant des corticostéroïdes. Si un patient cancéreux sous dexaméthasone pour des nausées souffre de constipation, il faut plutôt chercher d'autres causes comme la déshydratation, l'utilisation d'antiémétiques de la classe des antagonistes 5-HT3 (ondansétron) ou l'utilisation d'analgésiques opioïdes."
     ],
     "short": [
-      "La dexaméthasone est un corticostéroïde systémique.",
-      "C'est l'inverse absolu. Les corticostéroïdes provoquent de l'hyperglycémie, nécessitant souvent un ajustement temporaire à la hausse de la médication antidiabétique ou…",
-      "Bien que les corticostéroïdes soient une cause majeure d'ostéoporose secondaire, cet effet est lié à une utilisation chronique (plusieurs semaines à mois).",
-      "La constipation n'est pas un effet secondaire courant des corticostéroïdes."
+      "Bonne réponse, la dexaméthasone augmente rapidement la glycémie, surtout chez un patient déjà diabétique.",
+      "Incorrect, les corticostéroïdes provoquent plutôt de l'hyperglycémie et non de l'hypoglycémie.",
+      "Mauvais choix, l'ostéoporose survient lors d'une corticothérapie chronique, pas après seulement une semaine.",
+      "Ce n'est pas le bon choix, la constipation n'est pas un effet courant des corticostéroïdes."
     ],
     "key_points": [
       "Les effets secondaires à court terme des corticostéroïdes incluent : insomnie, euphorie ou agitation, augmentation de l'appétit, rétention hydrosodée (pouvant exacerber l'hypertension), irritation gastrique et hyperglycémie.",
@@ -594,10 +594,10 @@ window.PEBC_ITEMS = {
       "La combinaison de ces médicaments chez un patient affaibli par un cancer crée un profil de toxicité très complexe que le pharmacien doit surveiller de près."
     ],
     "short": [
-      "La combinaison de deux antagonistes des récepteurs dopaminergiques (D2) augmente considérablement le risque de parkinsonisme, de dystonie aiguë (spasmes musculaires), d'akathisie (agitation motrice) et de dyskinésie tardive.",
-      "La dexaméthasone est un puissant glucocorticoïde.",
-      "L'olanzapine (antipsychotique atypique) est connue pour ses puissants effets antihistaminiques (H1) causant une sédation sévère, et ses effets métaboliques menant à une prise de poids et une dyslipidémie.",
-      "La combinaison de ces médicaments chez un patient affaibli par un cancer crée un profil de toxicité très complexe que le pharmacien doit surveiller de près."
+      "Ce n'est pas le bon choix, ce risque est réel mais les autres réponses sont aussi exactes.",
+      "Incorrect, la dexaméthasone cause bien hyperglycémie et immunosuppression, mais d'autres risques s'appliquent également.",
+      "Mauvais choix, l'olanzapine cause somnolence et prise de poids, mais ce n'est pas le seul risque.",
+      "Exactement, cette association expose à la fois aux symptômes extrapyramidaux, troubles métaboliques, immunosuppression et somnolence."
     ],
     "key_points": [
       "En cas de dystonie aiguë sévère (ex: crise oculogyre ou torticolis) induite par la prochlorpérazine ou le métoclopramide, le traitement d'urgence de choix est l'administration intraveineuse ou intramusculaire d'un agent anticholinergique, comme la benztropine ou la diphenhydramine."
@@ -643,10 +643,10 @@ window.PEBC_ITEMS = {
       "C'est le contraire. Les corticostéroïdes comme la dexaméthasone augmentent la résistance à l'insuline et stimulent la gluconéogenèse. Chez un patient diabétique, le risque est une hyperglycémie sévère, nécessitant une surveillance étroite de la glycémie et possiblement un ajustement de ses hypoglycémiants, mais pas l'hypoglycémie."
     ],
     "short": [
-      "Bien que l'aprépitant soit un inhibiteur modéré du CYP3A4, le bupropion est métabolisé par le CYP2B6.",
-      "Le bupropion est reconnu pour abaisser le seuil épileptogène de manière dose-dépendante.",
-      "Le bupropion est un inhibiteur de la recapture de la noradrénaline et de la dopamine (IRND), il n'a pas d'activité sérotoninergique significative.",
-      "C'est le contraire. Les corticostéroïdes comme la dexaméthasone augmentent la résistance à l'insuline et stimulent la gluconéogenèse. Chez un patient diabétique, le ri…"
+      "Mauvais choix, le bupropion passe par le CYP2B6 et n'a pas d'interaction majeure avec l'aprépitant.",
+      "Bien vu, associer prochlorpérazine et bupropion abaisse fortement le seuil épileptogène et augmente le risque convulsif.",
+      "Ce n'est pas le bon choix, le bupropion n'a pas d'activité sérotoninergique significative causant ce syndrome.",
+      "Incorrect, la dexaméthasone cause plutôt une hyperglycémie sévère chez le patient diabétique, pas une hypoglycémie."
     ],
     "key_points": [
       "L'aprépitant (un inhibiteur du CYP3A4) augmente l'exposition systémique à la dexaméthasone (un substrat du CYP3A4). Par conséquent, les protocoles cliniques exigent que la dose orale de dexaméthasone soit réduite d'environ 50 % lorsqu'elle est administrée en concomitance avec l'aprépitant.",
@@ -694,10 +694,10 @@ window.PEBC_ITEMS = {
       "Les antagonistes des récepteurs NK1 (aprépitant, fosaprépitant) constituent le pilier de la prévention des nausées et vomissements retardés; le dimenhydrinate est inefficace sur ce mécanisme."
     ],
     "short": [
-      "Le dimenhydrinate (Gravol) est un antihistaminique H1 possédant des propriétés anticholinergiques qui agit sur l'appareil vestibulaire (mal des transports) et le centre du vomissement.",
-      "Le schéma de référence pour une chimiothérapie hautement émétisante associe un antagoniste des récepteurs 5-HT3 (granisétron ou ondansétron), un corticostéroïde (dexaméthasone), un antagoniste des récepteurs NK1 (aprépitant ou netupitant) et souvent de l'olanzapine.",
-      "Le granisétron est un antagoniste sélectif des récepteurs 5-HT3 hautement efficace pour bloquer la phase aiguë des NVIC; son remplacement par le dimenhydrinate priverait le patient d'une protection fondamentale.",
-      "Les antagonistes des récepteurs NK1 (aprépitant, fosaprépitant) constituent le pilier de la prévention des nausées et vomissements retardés; le dimenhydrinate est inefficace sur ce mécanisme."
+      "Bonne réponse, le dimenhydrinate agit sur l'appareil vestibulaire et est inefficace contre les nausées induites par la chimiothérapie.",
+      "Mauvais choix, le dimenhydrinate ne fait pas partie du schéma préventif de référence en chimiothérapie hautement émétisante.",
+      "Incorrect, remplacer le granisétron par du dimenhydrinate priverait le patient d'un blocage 5-HT3 essentiel.",
+      "Ce n'est pas le bon choix, les antagonistes NK1 ciblent la phase retardée, contrairement au dimenhydrinate inefficace."
     ],
     "key_points": [
       "Classification temporelle des NVIC :",
@@ -749,10 +749,10 @@ window.PEBC_ITEMS = {
       "Les antagonistes 5-HT3 ont un \"effet plafond\". Une fois que les récepteurs sont saturés (aux doses standards), l'ajout d'une dose supplémentaire n'augmente pas l'efficacité antiémétique, mais augmente considérablement le risque d'effets indésirables, notamment la constipation sévère et l'allongement de l'intervalle QTc."
     ],
     "short": [
-      "L'ondansétron et le granisétron appartiennent à la même classe (antagonistes 5-HT3) et ont une efficacité clinique globale équivalente.",
-      "Le dimenhydrinate (Gravol) est un antihistaminique.",
-      "Lorsqu'un patient souffre de nausées de \"percée\" (breakthrough CINV) malgré une thérapie préventive adéquate avec un agent sérotoninergique (comme le granisétron), l'approche standard est d'ajouter un agent ayant un mécanisme d'action différent.",
-      "Les antagonistes 5-HT3 ont un \"effet plafond\"."
+      "Mauvais choix, l'ondansétron et le granisétron ont une efficacité équivalente au sein de la même classe.",
+      "Ce n'est pas le bon choix, le dimenhydrinate n'est pas assez puissant pour les nausées chimio-induites complexes.",
+      "Exactement, pour des nausées de percée, on ajoute au besoin une autre classe comme la prochlorpérazine.",
+      "Incorrect, les antagonistes 5-HT3 ont un effet plafond qui augmente surtout les effets indésirables sans gain d'efficacité."
     ],
     "key_points": [
       "Pour les nausées de percée (breakthrough) en oncologie, le principe est toujours de cibler un récepteur différent de celui utilisé en prophylaxie. Les options incluent les phénothiazines (prochlorpérazine), le métoclopramide, l'halopéridol, l'olanzapine ou la dexaméthasone. L'olanzapine (un antipsychotique atypique) est de plus en plus utilisée avec un grand succès dans les nausées réfractaires en raison de son action multi-récepteurs (dopamine, sérotonine, histamine)."
@@ -798,10 +798,10 @@ window.PEBC_ITEMS = {
       "Les antagonistes des récepteurs 5-HT3 (granisétron, ondansétron) présentent un effet plafond (ceiling effect). Augmenter la dose n'augmentera pas l'efficacité, mais augmentera le risque d'effets secondaires (céphalées, constipation, allongement de l'intervalle QT)."
     ],
     "short": [
-      "La dexaméthasone est le corticostéroïde de choix et le plus étudié pour la prévention des nausées induites par la chimiothérapie en raison de sa longue demi-vie et de son excellente pénétration dans le SNC.",
-      "La diphénhydramine (un antihistaminique H1) est utile pour le mal des transports ou pour prévenir les réactions extrapyramidales causées par d'autres antiémétiques, mais elle n'est pas un agent de première ligne pour traiter les nausées chimio-induites réfractaires.",
-      "Les lignes directrices (ASCO/MASCC) recommandent, en cas de nausées et vomissements percés (breakthrough), d'ajouter un agent antiémétique d'une classe pharmacologique différente de celles déjà utilisées.",
-      "Les antagonistes des récepteurs 5-HT3 (granisétron, ondansétron) présentent un effet plafond (ceiling effect)."
+      "Mauvais choix, la dexaméthasone reste le corticostéroïde de référence et la remplacer par la prednisone n'apporte rien.",
+      "Ce n'est pas le bon choix, la diphénhydramine n'est pas une première ligne contre les nausées chimio-induites réfractaires.",
+      "Bonne réponse, en nausées percées, ajouter la prochlorpérazine cible une nouvelle voie dopaminergique en secours.",
+      "Incorrect, dépasser la dose maximale de granisétron ne marche pas mieux à cause de l'effet plafond."
     ],
     "key_points": [
       "La prise en charge des nausées induites par la chimiothérapie (CINV) repose sur la prévention. Pour un régime hautement émétogène (ex. cisplatine), la prophylaxie standard comprend trois médicaments : un antagoniste 5-HT3 (ondansétron), de la dexaméthasone, et un antagoniste des récepteurs de la neurokinine 1 (NK1) comme l'aprépitant. L'olanzapine est également de plus en plus utilisée comme traitement de sauvetage ou en prophylaxie de base pour son profil d'action multi-récepteurs."
@@ -847,10 +847,10 @@ window.PEBC_ITEMS = {
       "L'aprépitant (inhibiteur de la neurokinine-1) est un traitement préventif dosé très spécifiquement (souvent sur 3 jours) pour saturer les récepteurs avant la chimiothérapie. Il n'est pas utilisé comme traitement de sauvetage (PRN) pour des NVIC actifs."
     ],
     "short": [
-      "Si le patient présente des NVIC en percée malgré l'utilisation d'un agent de secours de première intention comme la prochlorpérazine (antagoniste dopaminergique), répéter ce même médicament inefficace n'est pas recommandé et augmente inutilement le risque d'effets secondaires extrapyramidaux (SEP).",
-      "Les lignes directrices sur les NVIC stipulent que pour le traitement des nausées \"percées\" (breakthrough), le principe de base est d'ajouter un agent ayant un mécanisme d'action différent de ceux déjà utilisés.",
-      "Le métoclopramide et la prochlorpérazine sont tous deux des antagonistes des récepteurs dopaminergiques (D2).",
-      "L'aprépitant (inhibiteur de la neurokinine-1) est un traitement préventif dosé très spécifiquement (souvent sur 3 jours) pour saturer les récepteurs avant la chimiothérapie."
+      "Mauvais choix, répéter la prochlorpérazine inefficace augmente inutilement le risque d'effets extrapyramidaux.",
+      "Exactement, en nausées de percée, on ajoute un agent d'une classe pharmacologique différente comme le nabilone.",
+      "Incorrect, combiner métoclopramide et prochlorpérazine double le blocage D2 et les réactions dystoniques.",
+      "Ce n'est pas le bon choix, l'aprépitant est un traitement préventif fixe et non un agent de secours."
     ],
     "key_points": [
       "Les chimiothérapies hautement émétisantes (CHE) incluent des agents comme le cisplatine, les anthracyclines (doxorubicine) à haute dose, et le cyclophosphamide.",
@@ -898,10 +898,10 @@ window.PEBC_ITEMS = {
       "Bien qu'antagoniste central et périphérique des récepteurs D2 avec propriétés prokinétiques, il agit au niveau de la chemoreceptor trigger zone (CTZ) et de l'estomac, mais n'a aucun effet démontré sur l'anxiété conditionnée ou les nausées anticipatoires."
     ],
     "short": [
-      "Il s'agit d'une nausée anticipatoire, un réflexe conditionné déclenché par des stimuli environnementaux (odeurs, vue de l'hôpital, anxiété) chez des patients ayant déjà subi des nausées/vomissements mal contrôlés.",
-      "Cet antihistaminique H1 de première génération possède des propriétés anticholinergiques utiles pour la cinétose ou les nausées vestibulaires, mais il est inefficace pour briser le conditionnement psychologique des nausées anticipatoires.",
-      "Antagoniste dopaminergique périphérique qui ne traverse pratiquement pas la barrière hémato-encéphalique.",
-      "Bien qu'antagoniste central et périphérique des récepteurs D2 avec propriétés prokinétiques, il agit au niveau de la chemoreceptor trigger zone (CTZ) et de l'estomac, mais n'a aucun effet démontré sur l'anxiété conditionnée ou les nausées anticipatoires."
+      "Exactement, le lorazépam brise l'anxiété conditionnée des nausées anticipatoires grâce à ses effets sédatifs et amnésiques.",
+      "Mauvais choix, la diphénhydramine traite surtout les nausées vestibulaires sans agir sur le conditionnement psychologique.",
+      "Ce n'est pas le bon choix, la dompéridone reste périphérique et n'agit pas sur les circuits cortico-limbiques.",
+      "Incorrect, le métoclopramide agit sur la zone gâchette et l'estomac, sans effet sur l'anxiété conditionnée."
     ],
     "key_points": [
       "Classification des nausées/vomissements induits par la chimiothérapie (NVIC) :",
@@ -951,10 +951,10 @@ window.PEBC_ITEMS = {
       "Les nausées survenant avant même de recevoir la dose de chimiothérapie sont appelées \"nausées anticipatoires\" et relèvent d'une réponse conditionnée (anxiété). Les benzodiazépines comme le lorazépam et l'alprazolam sont les médicaments de choix pour prévenir et traiter ce type de nausée en induisant une anxiolyse et une légère amnésie."
     ],
     "short": [
-      "C'est une phénothiazine utilisée pour les nausées de sauvetage (percée), mais ce n'est pas le traitement de choix pour traiter les composantes psychologiques liées aux nausées anticipatoires.",
-      "Le métoclopramide (antagoniste dopaminergique) est utile pour le traitement des nausées induites, la gastroparésie ou en sauvetage, mais inefficace contre le mécanisme psychologique de l'anticipation.",
-      "La dexaméthasone est utilisée en prévention aiguë et retardée, mais augmenter sa dose n'aidera pas à soulager des nausées survenant avant l'administration de la chimiothérapie.",
-      "Les nausées survenant avant même de recevoir la dose de chimiothérapie sont appelées \"nausées anticipatoires\" et relèvent d'une réponse conditionnée (anxiété)."
+      "Mauvais choix, la chlorpromazine traite les nausées de percée mais pas la composante psychologique anticipatoire.",
+      "Incorrect, le métoclopramide est inefficace contre le réflexe conditionné des nausées survenant avant le traitement.",
+      "Ce n'est pas le bon choix, augmenter la dexaméthasone ne soulage pas les nausées avant la chimiothérapie.",
+      "Bonne réponse, le lorazépam traite les nausées anticipatoires conditionnées grâce à ses effets anxiolytique et amnésique."
     ],
     "key_points": [
       "La meilleure façon de gérer les nausées anticipatoires est de les prévenir dès le début, en assurant un contrôle complet (100 %) des nausées aiguës et retardées lors du tout premier cycle de chimiothérapie. Si elles surviennent, les techniques comportementales, de relaxation, et l'administration de lorazépam la veille et le matin du traitement sont les interventions pharmacologiques indiquées."
