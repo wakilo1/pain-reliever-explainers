@@ -1,0 +1,754 @@
+<!doctype html>
+<html lang="fr" data-system="cardio">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapitre 6 : Fibrillation auriculaire et TSV — Cardiovasculaire (BEPC)</title>
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="stylesheet" href="../lib/book.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/med.js"></script>
+<script src="items.js"></script>
+<script src="../lib/pebc_bank.js"></script>
+<script src="audio/fr/timings.js"></script>
+<script>
+'use strict';
+
+MED.accent = '#f06565';
+const CRIM  = '#f06565';
+const ROSE  = '#e86b7a';
+const GOLD  = '#f2b84b';
+const BLUE  = '#6ec2f7';
+const GREEN = '#6fd38a';
+const PURP  = '#b08af5';
+const TEAL  = '#4ec9b0';
+
+const CHAPTER = {
+  number: 6,
+  label: 6,
+  title: 'Fibrillation auriculaire et TSV (SCC 2020)',
+  unit: 'Cardiovasculaire · BEPC',
+  minutes: 18,
+  language: 'fr',
+};
+
+const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+function glowDot(p, r, fill, o = 1) {
+  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+// Reusable animated AFib / SVT ECG strip generator
+function buildAfibPath(t, x0, y0, width, amp, mode) {
+  const pts = [];
+  const N = 160;
+  for (let i = 0; i <= N; i++) {
+    const u = i / N;
+    const x = x0 + u * width;
+    const phase = (u * 5.5 + t * 0.9) % 1;
+    let dy = 0;
+    if (mode === 'afib') {
+      // Irregularly irregular narrow QRS + fibrillatory baseline
+      const fib = Math.sin(u * 95 + t * 14) * 3.5 + Math.cos(u * 140 - t * 11) * 2.5;
+      const beatPos = ((u * 4.2 + t * 0.85) + 0.14 * Math.sin(Math.floor(u * 4.2 + t * 0.85) * 2.7)) % 1;
+      let qrs = 0;
+      if (beatPos > 0.45 && beatPos < 0.48) qrs = 8;
+      else if (beatPos >= 0.48 && beatPos < 0.52) qrs = -amp;
+      else if (beatPos >= 0.52 && beatPos < 0.55) qrs = 12;
+      else if (beatPos >= 0.62 && beatPos < 0.74) qrs = -amp * 0.25 * Math.sin(((beatPos - 0.62) / 0.12) * Math.PI);
+      dy = fib + qrs;
+    } else if (mode === 'svt') {
+      // Rapid regular narrow-complex SVT
+      const sp = (u * 9.5 + t * 1.9) % 1;
+      if (sp > 0.44 && sp < 0.48) dy = 6;
+      else if (sp >= 0.48 && sp < 0.53) dy = -amp * 0.92;
+      else if (sp >= 0.53 && sp < 0.57) dy = 10;
+      else if (sp >= 0.64 && sp < 0.80) dy = -amp * 0.22 * Math.sin(((sp - 0.64) / 0.16) * Math.PI);
+    } else {
+      // Regular controlled sinus rhythm
+      if (phase > 0.18 && phase < 0.28) dy = -amp * 0.18 * Math.sin(((phase - 0.18) / 0.10) * Math.PI);
+      else if (phase > 0.36 && phase < 0.39) dy = 7;
+      else if (phase >= 0.39 && phase < 0.43) dy = -amp * 0.95;
+      else if (phase >= 0.43 && phase < 0.46) dy = 11;
+      else if (phase >= 0.55 && phase < 0.72) dy = -amp * 0.28 * Math.sin(((phase - 0.55) / 0.17) * Math.PI);
+    }
+    pts.push(`${i === 0 ? 'M' : 'L'}${x.toFixed(1)} ${(y0 + dy).toFixed(1)}`);
+  }
+  return pts.join(' ');
+}
+
+const BEATS = [
+
+// ============================================================================
+// PART 1: INTRO, TYPES OF SVT/AFIB & CHADS-65
+// ============================================================================
+['intro', 'Chapitre 6 : Fibrillation auriculaire et TSV', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.9 });
+  cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.0);
+  const w = cam.world;
+
+  // Living AFib ECG strip across background
+  mk('rect', { x: 180, y: 485, width: 1240, height: 145, rx: 22, fill: 'rgba(240,101,101,0.06)', stroke: 'rgba(240,101,101,0.35)', 'stroke-width': 2 }, w);
+  const ecgLine = path(w, 'M200 565 H1400', { stroke: CRIM, 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+  medFitBoxText(w, 'ECG : RYTHME IRRÉGULIÈREMENT IRRÉGULIER · ABSENCE D’ONDES P · QRS FIN (≤ 120 ms)', 180, 514, 1240, { size: 16, fill: GOLD, weight: 800 });
+
+  clockRun((t) => {
+    ecgLine.setAttribute('d', buildAfibPath(t, 200, 578, 1200, 44, 'afib'));
+  }, D);
+
+  const titleG = G(p, { o: 0, y: 20 });
+  T(titleG, 'CARDIOVASCULAIRE · CHAPITRE 6 · LIGNES DIRECTRICES SCC 2020', {
+    x: 800, y: 118, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  });
+  T(titleG, 'Fibrillation auriculaire & TSV', { x: 800, y: 214, size: 70, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(titleG, 'CHADS-65, AOD, fréquence vs rythme & cardioversion', { x: 800, y: 282, size: 38, weight: 800, fill: CRIM, anchor: 'middle' });
+  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+  show(medLabel(p, 'La FA compte surtout parce qu’elle cause l’AVC — la prévention de l’AVC prime toujours', {
+    x: 800, y: 392, size: 24, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('rule1'));
+
+  show(medLabel(p, 'Voie canadienne : CHADS-65 (≥ 65 ans = anticoaguler) · AOD > Warfarine (sauf FA valvulaire)', {
+    x: 800, y: 715, size: 22, fill: MED.chalk, o: 0, stroke: CRIM,
+  }), m('rule2'));
+}],
+
+['types_triage', 'TSV, Classification de la FA & Signaux d’alarme', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 1 · Reconnaissance, Classification & Urgences');
+  medBadge(p, 'exam', m('redflags'));
+
+  // Left: SVT vs AFib/Flutter (x=85..775, y=135..445)
+  const g1 = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 85, y: 135, width: 690, height: 310, rx: 22, fill: 'rgba(110,194,247,0.07)', stroke: BLUE, 'stroke-width': 2.5 }, g1);
+  medFitBoxText(g1, 'TACHYCARDIES SUPRAVENTRICULAIRES (QRS FIN ≤ 120 ms)', 85, 174, 690, { size: 19, fill: BLUE, weight: 800 });
+
+  const svtRows = [
+    ['FA & Flutter auriculaire', 'Risque thromboembolique (AVC) — évalué par CHADS-65', CRIM],
+    ['AVNRT (réentrée nodale)', 'Cœur normal · Bénigne · Manœuvres vagales / adénosine / ablation', GREEN],
+    ['AVRT (voie accessoire / WPW)', 'Onde delta au repos · Rare risque mort subite si FA préexcitée !', GOLD],
+    ['Tachycardie auriculaire focale', 'Cœur normal · Bénigne sauf si prolongée · Ablation 1re int. si récidiv.', TEAL],
+  ];
+  svtRows.forEach(([hd, sub, col], i) => {
+    const y = 198 + i * 58;
+    mk('rect', { x: 108, y, width: 644, height: 48, rx: 10, fill: 'rgba(18,28,24,0.86)', stroke: col, 'stroke-width': 2 }, g1);
+    medFitBoxText(g1, `${hd} : ${sub}`, 118, y + 28, 624, { size: 14, minSize: 11, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  });
+  tw(g1, { o: 1, y: 0 }, m('types'), 0.5, out);
+
+  // Right: Classification timeline (x=815..1515, y=135..445)
+  const g2 = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 815, y: 135, width: 700, height: 310, rx: 22, fill: 'rgba(242,184,75,0.07)', stroke: GOLD, 'stroke-width': 2.5 }, g2);
+  medFitBoxText(g2, 'CLASSIFICATION DE LA FA (DURÉE & INTENTION)', 815, 174, 700, { size: 19, fill: GOLD, weight: 800 });
+
+  const clsRows = [
+    ['Paroxystique', 'Résolution spontanée < 7 jours', TEAL],
+    ['Persistante', 'Continue > 7 jours et < 12 mois', BLUE],
+    ['Persistante longue durée', '> 12 mois · Rythme sinusal encore visé', PURP],
+    ['Permanente', 'Décision commune de ne plus tenter le rythme sinusal', CRIM],
+  ];
+  clsRows.forEach(([hd, sub, col], i) => {
+    const y = 198 + i * 50;
+    mk('rect', { x: 840, y, width: 650, height: 42, rx: 10, fill: 'rgba(18,28,24,0.86)', stroke: col, 'stroke-width': 2 }, g2);
+    medFitBoxText(g2, `${hd} — ${sub}`, 852, y + 26, 626, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  });
+  medFitBoxText(g2, '★ PIÈGE : Paroxystique = MÊME risque d’AVC que Permanente !', 815, 424, 700, { size: 17, fill: CRIM, weight: 800 });
+  tw(g2, { o: 1, y: 0 }, m('classif'), 0.5, out);
+
+  // Bottom: Reversible causes + Red Flags (x=85..1515, y=475..730)
+  const g3 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 85, y: 475, width: 690, height: 220, rx: 20, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 2.5 }, g3);
+  medFitBoxText(g3, 'CORRIGER D’ABORD LES FACTEURS RÉVERSIBLES', 85, 514, 690, { size: 19, fill: TEAL, weight: 800 });
+  medFitBoxText(g3, 'HTA · Obésité · Alcool · Apnée du sommeil · Hyperthyroïdie (TSH !)', 85, 566, 690, { size: 18, fill: MED.chalk, weight: 700 });
+  medFitBoxText(g3, 'Rx déclencheurs : Salbutamol · Théophylline · Décongestionnants · Excès lévothyroxine', 85, 626, 690, { size: 16, fill: GOLD, weight: 600 });
+
+  mk('rect', { x: 815, y: 475, width: 700, height: 220, rx: 20, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, g3);
+  const urgDot = mk('circle', { cx: 848, cy: 508, r: 9, fill: CRIM }, g3);
+  medFitBoxText(g3, 'SIGNAUX D’ALARME → URGENCE IMMÉDIATE', 815, 514, 700, { size: 19, fill: CRIM, weight: 800 });
+  medFitBoxText(g3, 'Instabilité (hypotension, IC, angine) → CARDIOVERSER · QRS large → exclure TV !', 815, 566, 700, { size: 17, fill: MED.chalk, weight: 700 });
+  medFitBoxText(g3, '⚠ FA PRÉEXCITÉE (WPW) : bloquer le nœud AV (BB, diltiazem, vérapamil, digoxine, adénosine) = DANGER !', 815, 632, 700, { size: 16, fill: GOLD, weight: 800 });
+  tw(g3, { o: 1, y: 0 }, m('redflags'), 0.55, out);
+
+  clockRun((t) => {
+    urgDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
+  }, D);
+}],
+
+['chads65', 'Algorithme canadien CHADS-65 & FA valvulaire', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 1 · Décision d’anticoagulation (SCC 2020)');
+  medBadge(p, 'exam', m('algo'));
+
+  // Left: Animated CHADS-65 Decision Cascade (x=85..820, y=135..670)
+  mk('rect', { x: 85, y: 135, width: 735, height: 535, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: CRIM, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'ALGORITHME CHADS-65 (FA / FLUTTER NON VALVULAIRE)', 85, 174, 735, { size: 19, fill: CRIM, weight: 800 });
+
+  const steps = [
+    { y: 205, lbl: '1. Âge ≥ 65 ans ?', res: 'OUI → ANTICOAGULANT ORAL (0 score requis !)', col: CRIM },
+    { y: 315, lbl: '2. < 65 ans + ≥ 1 facteur CHADS2 ?', res: 'OUI (IC, HTA, Diabète, AVC/AIT) → ANTICOAGULANT ORAL', col: GOLD },
+    { y: 425, lbl: '3. < 65 ans, CHADS2 = 0 + MCAS / MAP ?', res: 'OUI → ANTIPLAQUETTAIRE (AAS) seul', col: BLUE },
+    { y: 535, lbl: '4. Aucun de ces facteurs ?', res: 'AUCUN antithrombotique · Réévaluer à 65 ans', col: TEAL },
+  ];
+  const stepBoxes = steps.map((st, i) => {
+    const g = G(p, { o: 0, x: -16 });
+    mk('rect', { x: 112, y: st.y, width: 680, height: 88, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: st.col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, st.lbl, 126, st.y + 34, 652, { size: 18, fill: st.col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, st.res, 126, st.y + 68, 652, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+    tw(g, { o: 1, x: 0 }, m('algo', i * 0.45), 0.45, out);
+    return g;
+  });
+
+  // Right-top: Valvular vs Non-valvular box (x=850..1515, y=135..390)
+  const valG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 850, y: 135, width: 665, height: 255, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.5 }, valG);
+  medFitBoxText(valG, 'FA VALVULAIRE = WARFARINE OBLIGATOIRE', 850, 174, 665, { size: 19, fill: GOLD, weight: 800 });
+  medPill(valG, { x: 1182, y: 230, label: 'Valve mécanique · Sténose mitrale modérée à sévère', color: CRIM, size: 17 });
+  medFitBoxText(valG, '✗ JAMAIS d’AOD (exclus des essais · risque de thrombose !)', 850, 294, 665, { size: 17, fill: CRIM, weight: 700 });
+  medFitBoxText(valG, '✓ Valve bioprothétique ou réparation mitrale ≠ valvulaire → AOD permis !', 850, 346, 665, { size: 17, fill: GREEN, weight: 700 });
+  tw(valG, { o: 1, x: 0 }, m('valve'), 0.55, out);
+
+  // Right-bottom: DOAC vs Warfarin & Renal (x=850..1515, y=415..670)
+  const renG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 850, y: 415, width: 665, height: 255, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 2.5 }, renG);
+  medFitBoxText(renG, 'AOD > WARFARINE · SAUF REIN AVANCÉ', 850, 454, 665, { size: 19, fill: GREEN, weight: 800 });
+  medFitBoxText(renG, '✓ FA non valvulaire : Apixaban / Rivaroxaban / Dabigatran / Édoxaban', 850, 504, 665, { size: 17, fill: MED.chalk, weight: 700 });
+  medFitBoxText(renG, '✗ L’AAS ne remplace JAMAIS une anticoagulation (ni avant cardioversion)', 850, 554, 665, { size: 17, fill: CRIM, weight: 700 });
+  medFitBoxText(renG, '⚠ ClCr < 30 (Dabigatran) ou IRT / dialyse → Warfarine (clairance non rénale)', 850, 616, 665, { size: 17, fill: GOLD, weight: 800 });
+  tw(renG, { o: 1, x: 0 }, m('doac_vs_warf'), 0.55, out);
+
+  show(medLabel(p, 'Score CHADS2 : C(1) H(1) A>75(1) D(1) S2-AVC/AIT(2) · Mais au Canada : ≥ 65 ans suffit !', {
+    x: 800, y: 735, size: 21, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('algo', 1.8));
+}],
+
+['q_chads', 'Questions BEPC · CHADS2, Valve mécanique & Insuffisance rénale', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('10_Mai 2016.docx#71'),
+    pebcMcq('2_Août 2020.docx#194'),
+    pebcMcq('10_Mai 2016.docx#73'),
+    pebcMcq('1_Novembre 2020.docx#45'),
+  ], done, 'Questions BEPC · CHADS & Choix d’anticoagulant'),
+}],
+
+['blanks_fa', 'Rappel éclair · 4 chiffres incontournables de la FA', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Vérification active · Repères chiffrés SCC');
+  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
+  T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: CRIM, anchor: 'middle' });
+  medLabel(p, 'Âge CHADS-65 · Cardioversion 3 / 4 · Cible de fréquence au repos', { x: 800, y: 440, size: 22, fill: MED.dim });
+  clockRun((t) => put(ring, { r: t * 14 }), D);
+}, {
+  ask: (done) => quiz(BAND_Q, [
+    {
+      id: 'c-06-seuils',
+      prompt: ['Complétez les 4 chiffres clés de la FA (SCC 2020) :'],
+      build: blanks([
+        { parts: ['CHADS-65 : anticoaguler seul dès ', { box: '65', accept: ['65'] }, ' ans'],
+          why: 'Au Canada, l’âge ≥ 65 ans déclenche à lui seul l’anticoagulation orale, même avec un score CHADS2 de 0.',
+          hint: 'C’est dans le nom : CHADS-65.' },
+        { parts: ['Cardioversion (FA > 48 h) : ', { box: '3', accept: ['3'] }, ' sem. avant'],
+          why: 'Anticoagulation thérapeutique d’au moins 3 semaines avant la cardioversion (ou ETO pour exclure un thrombus).',
+          hint: 'Règle du 3 et du 4 : 3 semaines avant.' },
+        { parts: ['Après cardioversion : au moins ', { box: '4', accept: ['4'] }, ' sem. après'],
+          why: 'Au minimum 4 semaines d’anticoagulation après toute cardioversion, puis poursuite selon CHADS-65.',
+          hint: 'Règle du 3 et du 4 : 4 semaines après.' },
+        { parts: ['Cible fréquence au repos : ≤ ', { box: '100', accept: ['100'] }, ' bpm'],
+          why: 'En maîtrise de la fréquence, la SCC vise une fréquence cardiaque au repos ≤ 100 bpm (ECG ou Holter 24 h).',
+          hint: 'Nombre rond à trois chiffres : 100 bpm.' },
+      ]),
+    },
+  ], done, 'Rappel éclair · Repères FA'),
+}],
+
+// ============================================================================
+// PART 2: DOAC DOSING, COUNSELING & CARDIOVERSION 3/4
+// ============================================================================
+['doac_dosing', 'Posologies des AOD (FA ≠ TEV), Conseils & Cardioversion', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 2 · AOD : Posologies, Conseils & Règle 3 / 4');
+  medBadge(p, 'exam', m('doses'));
+
+  // Top: 4 DOAC Cards (y=130..420)
+  const doacs = [
+    { x: 80,   col: GREEN, name: 'APIXABAN (Xa)', dose: '5 mg BID', red: '2,5 mg BID si ≥ 2/3 : ≥80 ans · ≤60 kg · Cr ≥133', note: 'Arrêt 48 h avant chirurgie élective' },
+    { x: 450,  col: BLUE,  name: 'RIVAROXABAN (Xa)', dose: '20 mg DIE', red: '15 mg DIE si ClCr 15–49 mL/min', note: '★ 15 & 20 mg AVEC REPAS !' },
+    { x: 820,  col: GOLD,  name: 'DABIGATRAN (IIa)', dose: '150 mg BID', red: '110 mg BID si ≥80 ans ou 75–79 + risque', note: 'Avaler entière · Dyspepsie · Idarucizumab' },
+    { x: 1190, col: PURP,  name: 'ÉDOXABAN (Xa)', dose: '60 mg DIE', red: '30 mg DIE si ClCr 15–50, ≤60 kg, P-gp', note: 'Non recommandé si ClCr < 15' },
+  ];
+  doacs.forEach((d, i) => {
+    const g = G(p, { o: 0, y: 16 });
+    mk('rect', { x: d.x, y: 130, width: 345, height: 285, rx: 20, fill: 'rgba(255,255,255,0.035)', stroke: d.col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, d.name, d.x, 168, 345, { size: 19, fill: d.col, weight: 800 });
+    medPill(g, { x: d.x + 172, y: 218, label: d.dose, color: d.col, size: 19 });
+    medFitBoxText(g, d.red, d.x + 8, 282, 329, { size: 16, fill: MED.chalk, weight: 600 });
+    mk('rect', { x: d.x + 16, y: 342, width: 313, height: 54, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: d.col, 'stroke-width': 2 }, g);
+    medFitBoxText(g, d.note, d.x + 16, 374, 313, { size: 14, minSize: 11, fill: d.col, weight: 800, maxLines: 1 });
+    tw(g, { o: 1, y: 0 }, m('doses', i * 0.25), 0.45, out);
+  });
+
+  // Bottom-left: Dabigatran & FA vs TEV Trap (x=80..775, y=445..685)
+  const trapG = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 80, y: 445, width: 695, height: 240, rx: 20, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 2.5 }, trapG);
+  medFitBoxText(trapG, '⚠ PIÈGES BEPC : DOSES FA ≠ TEV & DABIGATRAN', 80, 484, 695, { size: 19, fill: CRIM, weight: 800 });
+  medFitBoxText(trapG, 'FA : Apixaban 5 mg BID / Riva 20 mg DIE  ≠  TEV : Apix 10 mg BID (7 j) / Riva 15 mg BID (21 j)', 80, 534, 695, { size: 16, fill: MED.chalk, weight: 700 });
+  medFitBoxText(trapG, 'Dabigatran : NE JAMAIS ouvrir/écraser (+75 % exposition, pas par SNG) · Calculer Cockcroft-Gault !', 80, 594, 695, { size: 16, fill: GOLD, weight: 700 });
+  medFitBoxText(trapG, 'Ne pas sous-doser un AOD sans critères réunis (risque d’AVC !)', 80, 650, 695, { size: 16, fill: ROSE, weight: 700 });
+  tw(trapG, { o: 1, y: 0 }, m('counsel'), 0.5, out);
+
+  // Bottom-right: Cardioversion 3 / 4 Animated Timeline (x=815..1535, y=445..685)
+  const cvG = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 815, y: 445, width: 720, height: 240, rx: 20, fill: 'rgba(78,201,176,0.09)', stroke: TEAL, 'stroke-width': 2.5 }, cvG);
+  medFitBoxText(cvG, 'CARDIOVERSION : LA RÈGLE DU 3 ET DU 4', 815, 484, 720, { size: 19, fill: TEAL, weight: 800 });
+
+  // Timeline bar
+  mk('rect', { x: 855, y: 525, width: 255, height: 42, rx: 12, fill: 'rgba(242,184,75,0.22)', stroke: GOLD, 'stroke-width': 2 }, cvG);
+  medFitBoxText(cvG, '≥ 3 SEM. AVANT (ou ETO)', 855, 552, 255, { size: 16, fill: GOLD, weight: 800, maxLines: 1 });
+
+  const bolt = medPill(cvG, { x: 1175, y: 546, label: '⚡ CV', color: CRIM, size: 18 });
+
+  mk('rect', { x: 1240, y: 525, width: 260, height: 42, rx: 12, fill: 'rgba(111,211,138,0.22)', stroke: GREEN, 'stroke-width': 2 }, cvG);
+  medFitBoxText(cvG, '≥ 4 SEM. APRÈS (TOUS !)', 1240, 552, 260, { size: 16, fill: GREEN, weight: 800, maxLines: 1 });
+
+  medFitBoxText(cvG, 'Requis avant si FA > 48 h, valvulaire, 12–48 h avec CHADS2 ≥ 2, ou AVC < 6 mois', 815, 610, 720, { size: 16, fill: MED.chalk, weight: 600 });
+  medFitBoxText(cvG, 'Après les 4 semaines : poursuite décidée selon CHADS-65 (jamais l’AAS seul !)', 815, 654, 720, { size: 16, fill: TEAL, weight: 700 });
+  tw(cvG, { o: 1, y: 0 }, m('cardiovert'), 0.5, out);
+
+  clockRun((t) => {
+    put(bolt, { s: 1 + 0.06 * Math.sin(t * 4) });
+  }, D);
+}],
+
+['q_doac', 'Questions BEPC · Dabigatran, Rivaroxaban, Apixaban & Cardioversion', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('12_MAI 2015.docx#177'),
+    pebcMcq('7_Novembre 2017.docx#70'),
+    pebcMcq('8_Mai 2017.docx#111'),
+    pebcMcq('4_Mai 2019.docx#88'),
+    pebcMcq('Qcms Hichem.docx#12'),
+    pebcMcq('14_mai 2014.docx#61'),
+  ], done, 'Questions BEPC · AOD & Cardioversion'),
+}],
+
+// ============================================================================
+// PART 3: WARFARIN MANAGEMENT, INR & INTERACTIONS
+// ============================================================================
+['warfarin_mgmt', 'Warfarine : RNI, Dose oubliée, Interactions & Relais', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 3 · Maîtrise clinique de la warfarine');
+  medBadge(p, 'exam', m('inr'));
+
+  // Top: Animated INR Target Bar (x=100..1500, y=135..300)
+  mk('rect', { x: 100, y: 135, width: 1400, height: 165, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: BLUE, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'ÉCHELLE DU RNI (INR) EN FIBRILLATION AURICULAIRE', 100, 172, 1400, { size: 19, fill: BLUE, weight: 800 });
+
+  mk('rect', { x: 150, y: 200, width: 280, height: 34, rx: 8, fill: 'rgba(242,184,75,0.22)', stroke: GOLD, 'stroke-width': 2 }, p);
+  mk('rect', { x: 438, y: 200, width: 320, height: 34, rx: 8, fill: 'rgba(111,211,138,0.28)', stroke: GREEN, 'stroke-width': 2.5 }, p);
+  mk('rect', { x: 766, y: 200, width: 340, height: 34, rx: 8, fill: 'rgba(232,107,122,0.25)', stroke: ROSE, 'stroke-width': 2 }, p);
+  mk('rect', { x: 1114, y: 200, width: 336, height: 34, rx: 8, fill: 'rgba(240,101,101,0.32)', stroke: CRIM, 'stroke-width': 2.5 }, p);
+
+  medFitBoxText(p, '< 2,0 · Sous-thérapeutique (Relais AOD ≤ 2)', 150, 266, 280, { size: 15, fill: GOLD, weight: 700 });
+  medFitBoxText(p, '2,0 – 3,0 · CIBLE FA ✓', 438, 266, 320, { size: 17, fill: GREEN, weight: 800 });
+  medFitBoxText(p, '3,1 – 5,0 sans saignement : omettre 1–2 doses', 766, 266, 340, { size: 15, fill: ROSE, weight: 700 });
+  medFitBoxText(p, '> 5–9 ou saignement : Vit K / Urgence', 1114, 266, 336, { size: 15, fill: CRIM, weight: 800 });
+
+  const inrDot = glowDot(p, 11, '#fff', 1);
+
+  // Bottom-left: Counseling & Missed dose (x=100..780, y=335..665)
+  const cG = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 100, y: 335, width: 680, height: 330, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 2.5 }, cG);
+  medFitBoxText(cG, 'CONSEILS CLÉS AU COMPTOIR (WARFARINE)', 100, 376, 680, { size: 20, fill: GREEN, weight: 800 });
+  medFitBoxText(cG, '✗ Dose oubliée : NE JAMAIS DOUBLER le lendemain !', 100, 430, 680, { size: 19, fill: CRIM, weight: 800 });
+  medFitBoxText(cG, '✓ Vitamine K (légumes verts) : apport CONSTANT, ne pas éliminer', 100, 488, 680, { size: 18, fill: MED.chalk, weight: 700 });
+  medFitBoxText(cG, '✓ Analgésique sûr : Acétaminophène (éviter AINS → saignement GI)', 100, 546, 680, { size: 18, fill: MED.chalk, weight: 700 });
+  medFitBoxText(cG, '✓ Suivi sécurité : FSC (Hb, Hte, plaquettes) + signes de saignement', 100, 604, 680, { size: 17, fill: TEAL, weight: 700 });
+  tw(cG, { o: 1, y: 0 }, m('missed'), 0.5, out);
+
+  // Bottom-right: Interactions & Switch (x=820..1500, y=335..665)
+  const iG = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 820, y: 335, width: 680, height: 330, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 2.5 }, iG);
+  medFitBoxText(iG, 'INTERACTIONS MAJEURES (↑↑ RNI) & RELAIS', 820, 376, 680, { size: 20, fill: CRIM, weight: 800 });
+  medPill(iG, { x: 1160, y: 432, label: 'Ciprofloxacine · Métronidazole · TMP-SMX · Azolés', color: CRIM, size: 17 });
+  medFitBoxText(iG, 'Amiodarone : inhibe CYP2C9 → réduire la warfarine de 30–50 % !', 820, 496, 680, { size: 18, fill: GOLD, weight: 800 });
+  medFitBoxText(iG, 'Alcool aigu (binge) → ↑ RNI · Alcool chronique → ↓ RNI', 820, 550, 680, { size: 17, fill: MED.chalk, weight: 700 });
+  mk('rect', { x: 850, y: 584, width: 620, height: 60, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: BLUE, 'stroke-width': 2 }, iG);
+  medFitBoxText(iG, '★ Relais Warfarine → Rivaroxaban : amorcer dès RNI ≤ 2,0', 850, 620, 620, { size: 17, fill: BLUE, weight: 800, maxLines: 1 });
+  tw(iG, { o: 1, y: 0 }, m('interact'), 0.5, out);
+
+  clockRun((t) => {
+    const q = ramp(t, m('inr'), m('inr', 2.2));
+    put(inrDot, { x: 590 + q * 310, y: 217 });
+  }, D);
+}],
+
+['q_warf', 'Questions BEPC · Warfarine, RNI, Interactions & Relais', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('6_Mai 2018.docx#144'),
+    pebcMcq('9_Novembre 2016.docx#244'),
+    pebcMcq('13_Novembre 2014.docx#54'),
+    pebcMcq('2_Août 2020.docx#59'),
+  ], done, 'Questions BEPC · Warfarine'),
+}],
+
+// ============================================================================
+// PART 4: RATE VS RHYTHM, SIMULATOR, GRID & SUMMARY
+// ============================================================================
+['rate_rhythm', 'Fréquence vs Rythme, ICFEr, Amiodarone & Ablation', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 4 · Maîtrise de la fréquence, du rythme & Ablation');
+  medBadge(p, 'exam', m('rhythm'));
+
+  // Top banner: AFFIRM + Anticoagulation rule
+  show(medLabel(p, 'AFFIRM : survie & AVC équivalents · Rétablir le rythme sinusal NE PERMET JAMAIS d’arrêter l’anticoagulant !', {
+    x: 800, y: 132, size: 20, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('affirm'));
+
+  // Left: Rate Control (x=85..775, y=185..545)
+  const rG = G(p, { o: 0, x: -18 });
+  mk('rect', { x: 85, y: 185, width: 690, height: 360, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, rG);
+  medFitBoxText(rG, 'MAÎTRISE DE LA FRÉQUENCE (CIBLE ≤ 100 bpm)', 85, 224, 690, { size: 19, fill: BLUE, weight: 800 });
+  medFitBoxText(rG, '✓ FEVG normale : Bêtabloquant OU Diltiazem / Vérapamil (1re int.)', 85, 276, 690, { size: 17, fill: GREEN, weight: 700 });
+  medFitBoxText(rG, '✗ FEVG réduite (ICFEr) : ÉVITER Diltiazem & Vérapamil (inotropes négatifs) !', 85, 330, 690, { size: 17, fill: CRIM, weight: 800 });
+  medFitBoxText(rG, '✓ ICFEr chronique : Bisoprolol / Carvédilol · IC aiguë décompensée : Digoxine', 85, 386, 690, { size: 17, fill: MED.chalk, weight: 700 });
+  mk('rect', { x: 112, y: 432, width: 636, height: 90, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, rG);
+  medFitBoxText(rG, '⚠ Vérapamil + Digoxine : inhibition P-gp → ↑↑ digoxine (réduire 25–50 %)', 112, 466, 636, { size: 16, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(rG, 'Diltiazem/Vérapamil = inhib. CYP3A4 · Pas d’amiodarone en fréquence chronique', 112, 502, 636, { size: 14, minSize: 11, fill: MED.dim, weight: 600, maxLines: 1 });
+  tw(rG, { o: 1, x: 0 }, m('rate'), 0.5, out);
+
+  // Right: Rhythm Control (x=815..1515, y=185..545)
+  const yG = G(p, { o: 0, x: 18 });
+  mk('rect', { x: 815, y: 185, width: 700, height: 360, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 2.5 }, yG);
+  medFitBoxText(yG, 'MAÎTRISE DU RYTHME (SELON STRUCTURE DU CŒUR)', 815, 224, 700, { size: 19, fill: PURP, weight: 800 });
+  medFitBoxText(yG, 'Classe IC (Flécaïnide / Propafénone) : CŒUR NORMAL SEULEMENT (+ bloqueur AV)', 815, 276, 700, { size: 17, fill: GOLD, weight: 800 });
+  medFitBoxText(yG, '✗ Dronédarone : CONTRE-INDIQUÉE en IC (FEVG ≤ 40 % / ANDROMEDA) & FA perm.', 815, 330, 700, { size: 17, fill: CRIM, weight: 800 });
+  medFitBoxText(yG, '✓ Amiodarone : choix en ICFEr & IR avancée (la plus efficace, la plus toxique)', 815, 386, 700, { size: 17, fill: GREEN, weight: 700 });
+  mk('rect', { x: 842, y: 432, width: 646, height: 90, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: PURP, 'stroke-width': 2 }, yG);
+  medFitBoxText(yG, 'Suivi Amiodarone : TSH + ALT q6 mois · Poumons · ECG · Écran solaire', 842, 466, 646, { size: 16, fill: MED.chalk, weight: 800, maxLines: 1 });
+  medFitBoxText(yG, 'Cesser si ALT > 2× LSN · Rein NON requis · Jamais « pilule dans la poche »', 842, 502, 646, { size: 14, minSize: 11, fill: TEAL, weight: 600, maxLines: 1 });
+  tw(yG, { o: 1, x: 0 }, m('rhythm'), 0.5, out);
+
+  // Bottom: Ablation & Atrio-esophageal fistula alert (y=575..710)
+  const abG = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 85, y: 575, width: 1430, height: 120, rx: 18, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 2.5 }, abG);
+  medFitBoxText(abG, 'ABLATION : 1re int. en Flutter typique (95 %) & TSV réentrée (90–98 %) · 2e int. en FA (+ IPP post-ablation)', 85, 616, 1430, { size: 18, fill: MED.chalk, weight: 700 });
+  medFitBoxText(abG, '🚨 FISTULE ATRIO-ŒSOPHAGIENNE (2–6 sem. post-ablation FA) : fièvre, dysphagie, douleur thoracique, AVC → URGENCE !', 85, 666, 1430, { size: 18, fill: CRIM, weight: 800 });
+  tw(abG, { o: 1, y: 0 }, m('ablation'), 0.5, out);
+}],
+
+['sim_fa', 'Simulateur · CHADS-65, Anticoagulation & Fréquence/Rythme', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Simulateur interactif · CHADS-65 & Rate/Rhythm Builder');
+
+  // Top-left: Live ECG & Patient Card (compact y=96..392)
+  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  const scenTitle = medFitBoxText(p, 'Scénario : 68 ans, FA paroxystique (CHADS2 = 0)', 80, 128, 700, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+
+  mk('rect', { x: 108, y: 152, width: 644, height: 120, rx: 14, fill: 'rgba(14,22,20,0.9)', stroke: 'rgba(240,101,101,0.45)', 'stroke-width': 2 }, p);
+  const simEcg = path(p, 'M124 212 H736', { stroke: CRIM, 'stroke-width': 3.5, fill: 'none' });
+  const hrBadge = medFitBoxText(p, 'FC : 124 bpm · FA rapide', 108, 298, 644, { size: 18, fill: GOLD, weight: 800, maxLines: 1 });
+  const statusLbl = medLabel(p, 'Appliquez CHADS-65 + stratégie adaptée', { x: 430, y: 364, size: 17, fill: GOLD, stroke: GOLD });
+
+  // Top-right: 4 Live Meters (compact y=96..392, 36px pills with maxLines: 1)
+  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'PROTECTION AVC, CONTRÔLE & INNOCUITÉ', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
+
+  const meters = [
+    { key: 'stroke', name: 'Protection AVC',     y: 175, col: GREEN },
+    { key: 'ctrl',   name: 'Contrôle FC/Rythme', y: 230, col: BLUE },
+    { key: 'safe',   name: 'Sécurité cardiaque', y: 285, col: TEAL },
+    { key: 'risk',   name: 'Risque / CI',        y: 340, col: CRIM },
+  ];
+  const mUI = meters.map((mt) => {
+    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
+    medFitBoxText(p, mt.name, 836, mt.y + 6, 235, { size: 16, fill: MED.chalk, weight: 700, maxLines: 1 });
+    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
+    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    return { ...mt, bar, st };
+  });
+
+  const alertRibbon = medLabel(p, 'Activez les agents ci-dessous pour bâtir un plan conforme SCC 2020', {
+    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
+  });
+
+  const SCENARIOS = {
+    elderly: { name: '68 ans · FA paroxystique · FEVG 60 % · ClCr 75 (CHADS2 = 0)', ecg: 'afib', hrBase: 124 },
+    valve:   { name: '62 ans · Valve mécanique mitrale + FA · FEVG 58 %', ecg: 'afib', hrBase: 116 },
+    hfref:   { name: '70 ans · FA symptomatique + ICFEr (FEVG 30 %) · ClCr 55', ecg: 'afib', hrBase: 128 },
+    svt:     { name: '34 ans · TSV par réentrée (AVNRT) aiguë stable · Cœur sain', ecg: 'svt', hrBase: 178 },
+  };
+
+  let curMode = 'afib';
+  const sim = S.faSim = {
+    scen: 'elderly',
+    drugs: { doac: 0, warf: 0, bb: 0, nondhp: 0, class1c: 0, amio: 0, adeno: 0 },
+    render() {
+      const sc = SCENARIOS[this.scen];
+      const d = this.drugs;
+      scenTitle.textContent = sc.name;
+
+      let strokePct = 10, ctrlPct = 15, safePct = 85, riskPct = 15;
+      let msg = 'Sélectionnez le bon anticoagulant et la stratégie fréquence/rythme.';
+      let msgCol = GOLD;
+      let controlled = false;
+
+      if (this.scen === 'elderly') {
+        if (d.doac && !d.warf) strokePct = 95;
+        else if (d.warf && !d.doac) strokePct = 78;
+        else if (d.doac && d.warf) { strokePct = 50; riskPct = 95; }
+
+        if (d.bb || d.nondhp || d.class1c) { ctrlPct = 90; controlled = true; }
+        if (d.doac && d.warf) {
+          msg = '⚠ DOUBLE ANTICOAGULATION : ne jamais associer AOD + Warfarine !';
+          msgCol = CRIM; safePct = 20;
+        } else if (d.amio && !d.bb && !d.nondhp) {
+          msg = '⚠ Éviter l’amiodarone en 1re intention (cœur sain) : toxicité inutile !';
+          msgCol = GOLD; riskPct = 65;
+        } else if (d.doac && (d.bb || d.nondhp)) {
+          msg = '✓ OPTIMAL CHADS-65 (≥ 65 ans) : AOD 1re int. + BB ou non-DHP (cible ≤ 100 bpm) !';
+          msgCol = GREEN; safePct = 95;
+        } else if (!d.doac && !d.warf) {
+          msg = '⚠ PIÈGE CHADS-65 : 68 ans = anticoagulant requis même si CHADS2 = 0 !';
+          msgCol = CRIM;
+        }
+      } else if (this.scen === 'valve') {
+        if (d.doac) {
+          strokePct = 20; safePct = 15; riskPct = 98;
+          msg = '🚨 CONTRE-INDICATION : Valve mécanique = FA valvulaire → JAMAIS d’AOD, WARFARINE obligatoire !';
+          msgCol = CRIM;
+        } else if (d.warf) {
+          strokePct = 96;
+          if (d.bb || d.nondhp) {
+            ctrlPct = 90; controlled = true; safePct = 95;
+            msg = '✓ OPTIMAL FA VALVULAIRE : Warfarine (RNI cible) + contrôle de fréquence !';
+            msgCol = GREEN;
+          } else {
+            msg = '✓ Warfarine choisie pour valve mécanique · Ajoutez un agent de fréquence (BB ou non-DHP).';
+            msgCol = GOLD;
+          }
+        } else {
+          msg = '⚠ Valve mécanique : anticoagulation par WARFARINE impérative !';
+          msgCol = CRIM;
+        }
+      } else if (this.scen === 'hfref') {
+        if (d.doac && !d.warf) strokePct = 95;
+        else if (d.warf) strokePct = 80;
+
+        if (d.nondhp) {
+          safePct = 15; riskPct = 96;
+          msg = '🚨 CONTRE-INDICATION ICFEr : Diltiazem / Vérapamil sont des inotropes négatifs → aggravent l’IC !';
+          msgCol = CRIM;
+        } else if (d.class1c) {
+          safePct = 12; riskPct = 98;
+          msg = '🚨 CONTRE-INDICATION ICFEr : Flécaïnide / Propafénone (classe IC) pro-arythmiques sur cœur structurel !';
+          msgCol = CRIM;
+        } else if ((d.doac || d.warf) && (d.bb || d.amio)) {
+          ctrlPct = 92; controlled = true; safePct = 94;
+          msg = '✓ OPTIMAL ICFEr : AOD + Bêtabloquant (bisoprolol/carvédilol) et Amiodarone si maîtrise du rythme !';
+          msgCol = GREEN;
+        } else {
+          msg = 'ICFEr (FEVG 30 %) : choisissez AOD + BB (et Amiodarone si rythme) — évitez non-DHP et Classe IC !';
+          msgCol = GOLD;
+        }
+      } else if (this.scen === 'svt') {
+        strokePct = 90; // No stroke risk in AVNRT
+        if (d.doac || d.warf) {
+          riskPct = 70; safePct = 45;
+          msg = '⚠ AVNRT sur cœur sain : AUCUN risque thromboembolique — pas d’anticoagulant requis !';
+          msgCol = GOLD;
+        } else if (d.adeno) {
+          ctrlPct = 98; controlled = true; safePct = 96; riskPct = 10;
+          msg = '✓ OPTIMAL TSV (AVNRT) : Manœuvres vagales puis Adénosine IV en aigu (ablation curative 90–98 %) !';
+          msgCol = GREEN;
+        } else {
+          msg = 'AVNRT aiguë à 178 bpm : utilisez manœuvres vagales / Adénosine IV pour rétablir le rythme sinusal !';
+          msgCol = GOLD;
+        }
+      }
+
+      curMode = controlled ? 'sinus' : sc.ecg;
+      const hr = controlled ? 74 : sc.hrBase;
+      hrBadge.textContent = controlled ? `FC : ${hr} bpm · Rythme contrôlé ✓` : `FC : ${hr} bpm · ${sc.ecg === 'svt' ? 'TSV régulière' : 'FA rapide'}`;
+      hrBadge.setAttribute('fill', controlled ? GREEN : CRIM);
+      simEcg.setAttribute('stroke', controlled ? GREEN : CRIM);
+      statusLbl.setText(controlled && riskPct < 50 ? 'Stratégie maîtrisée ✓' : 'Ajustez le traitement ci-dessous', controlled && riskPct < 50 ? GREEN : GOLD);
+      alertRibbon.setText(msg, msgCol);
+
+      const vals = {
+        stroke: [strokePct, strokePct >= 80 ? 'PROTÉGÉ ✓' : 'À RISQUE', strokePct >= 80 ? GREEN : CRIM],
+        ctrl:   [ctrlPct,   ctrlPct >= 80 ? 'CONTRÔLÉ ✓' : 'RAPIDE',    ctrlPct >= 80 ? BLUE : GOLD],
+        safe:   [safePct,   safePct >= 80 ? 'SÛR ✓' : 'DANGER !',       safePct >= 80 ? TEAL : CRIM],
+        risk:   [riskPct,   riskPct >= 60 ? 'ÉLEVÉ !' : 'FAIBLE',       riskPct >= 60 ? CRIM : GREEN],
+      };
+      mUI.forEach((mRow) => {
+        const [pct, txt, col] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
+        mRow.bar.setAttribute('fill', col);
+        mRow.st.textContent = txt;
+        mRow.st.setAttribute('fill', col);
+      });
+    },
+    setScen(sc) {
+      this.scen = sc;
+      this.drugs = { doac: 0, warf: 0, bb: 0, nondhp: 0, class1c: 0, amio: 0, adeno: 0 };
+      this.render();
+    },
+    toggle(k) { this.drugs[k] = this.drugs[k] ? 0 : 1; this.render(); },
+  };
+  sim.render();
+
+  clockRun((t) => {
+    simEcg.setAttribute('d', buildAfibPath(t, 124, 218, 612, 34, curMode));
+  }, D);
+}, {
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+    {
+      id: 'c-06-sim',
+      prompt: ['Testez le simulateur · ', h('b', '', 'Quel agent est CONTRE-INDIQUÉ en FA avec ICFEr (FEVG 30 %)'), ' ?'],
+      build(body, api) {
+        const sim = S.faSim;
+        const row1 = h('div', 'sim-controls');
+        const scenList = [
+          ['elderly', '68 ans (CHADS2=0)'],
+          ['valve', 'Valve mécanique'],
+          ['hfref', 'FA + ICFEr 30 %'],
+          ['svt', 'TSV (AVNRT) aiguë'],
+        ];
+        const sBtns = [];
+        scenList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => {
+            sim.setScen(k);
+            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            syncDrugs();
+          };
+          sBtns.push([k, b]);
+          row1.appendChild(b);
+        });
+
+        const row2 = h('div', 'sim-controls');
+        const drugList = [
+          ['doac', 'AOD (Apix/Riva)'],
+          ['warf', 'Warfarine'],
+          ['bb', 'Bêtabloquant'],
+          ['nondhp', 'Diltiazem/Vérapamil'],
+          ['class1c', 'Flécaïnide/Propaf.'],
+          ['amio', 'Amiodarone'],
+          ['adeno', 'Adénosine/Vagales'],
+        ];
+        const dBtns = [];
+        const syncDrugs = () => dBtns.forEach(([kk, bb]) => {
+          bb.className = 'sim-btn' + (sim.drugs[kk] ? ' on safe' : '');
+        });
+        drugList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.drugs[k] ? ' on safe' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => { sim.toggle(k); syncDrugs(); };
+          dBtns.push([k, b]);
+          row2.appendChild(b);
+        });
+
+        body.append(row1, row2);
+        const qBox = h('div', '');
+        body.appendChild(qBox);
+        return choice(
+          [
+            ['Diltiazem / Vérapamil et Flécaïnide / Propafénone (inotropes négatifs / cardiopathie structurelle)'],
+            ['Bisoprolol et Apixaban'],
+            ['Amiodarone pour le maintien du rythme sinusal'],
+          ],
+          0,
+          'Exact ! En ICFEr, les BCC non-DHP (diltiazem, vérapamil) aggravent l’insuffisance cardiaque, et les classes IC (flécaïnide, propafénone) ainsi que la dronédarone sont formellement contre-indiqués.',
+          [
+            null,
+            'Le bisoprolol (ou carvédilol) est justement l’agent de choix en ICFEr, et l’apixaban est l’AOD préféré en FA non valvulaire.',
+            'L’amiodarone est au contraire l’antiarythmique de choix pour maintenir le rythme sinusal en présence d’une ICFEr.',
+          ],
+          () => floatText('ICFEr : éviter non-DHP, Classe IC & Dronédarone ✓', 800, 400, GREEN)
+        )(qBox, api);
+      },
+    },
+  ], done, 'Simulateur · FA & TSV'),
+}],
+
+['grid_fa', 'Triage rapide · Décision immédiate en FA & TSV', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    {
+      id: 'c-06-grid',
+      prompt: ['Associez chaque tableau clinique à l’option prioritaire :'],
+      build: grid(
+        [
+          { parts: ['FA paroxystique chez un patient de 67 ans sans autre FR'], ans: ['doac'], why: 'CHADS-65 : l’âge ≥ 65 ans seul indique un AOD (même si CHADS2 = 0 et même si FA paroxystique).' },
+          { parts: ['FA avec valve mitrale mécanique (ou sténose mitrale sévère)'], ans: ['warf'], why: 'FA valvulaire = Warfarine obligatoire (tous les AOD sont contre-indiqués).' },
+          { parts: ['FA rapide avec IC aiguë décompensée (FEVG 25 %)'], ans: ['dig'], why: 'La digoxine ralentit le nœud AV sans déprimer la contractilité ; diltiazem/vérapamil sont contre-indiqués.' },
+          { parts: ['Maintien du rythme sinusal en ICFEr (FEVG 30 %)'], ans: ['amio'], why: 'Classe IC et dronédarone contre-indiquées en ICFEr : l’amiodarone est le choix sûr pour le rythme.' },
+          { parts: ['FA préexcitée (WPW) ou instabilité hémodynamique'], ans: ['urg'], why: 'Urgence : cardioversion immédiate ; bloquer le nœud AV dans une FA préexcitée est dangereux.' },
+        ],
+        [
+          ['doac', 'AOD (1re int.)', GREEN, '1'],
+          ['warf', 'Warfarine', GOLD, '2'],
+          ['dig',  'Digoxine / BB', BLUE, '3'],
+          ['amio', 'Amiodarone', PURP, '4'],
+          ['urg',  'Urgence / CV', CRIM, '5'],
+        ],
+        { multi: false, text: true }
+      ),
+    },
+  ], done, 'Triage rapide · FA & TSV'),
+}],
+
+['q_rate_rhythm', 'Questions BEPC · Fréquence, ICFEr, Classe IC, Dronédarone & Amiodarone', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('3_Novembre 2019.docx#194'),
+    pebcMcq('10_Mai 2016.docx#36'),
+    pebcMcq('13_Novembre 2014.docx#350'),
+    pebcMcq('14_mai 2014.docx#354'),
+    pebcMcq('13_Novembre 2014.docx#192'),
+    pebcMcq('8_Mai 2017.docx#42'),
+  ], done, 'Questions BEPC · Fréquence & Rythme'),
+}],
+
+['summary', 'Synthèse réflexe · Chapitre 6 (BEPC)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Chapitre 6 · Synthèse finale');
+
+  const pillars = [
+    ['1. CHADS-65 & FA valvulaire', '≥ 65 ans = anticoaguler (même CHADS2 = 0, même paroxystique) · AOD > Warfarine · Valve mécanique / sténose mitrale / IRT = Warfarine', CRIM],
+    ['2. AOD, Conseils & Cardioversion', 'Doses FA ≠ TEV · Apixaban 2/3 critères · Riva 15/20 avec repas · Dabigatran entier (dyspepsie, idarucizumab) · Cardioversion : 3 sem. avant / 4 après', GOLD],
+    ['3. Warfarine & Interactions', 'RNI 2,0–3,0 · Ne jamais doubler un oubli · Vit K constante · Cipro/Métro/Amio ↑↑ RNI · Relais vers Rivaroxaban dès RNI ≤ 2,0', BLUE],
+    ['4. Fréquence, Rythme & Ablation', 'Cible ≤ 100 bpm · ICFEr : BB/Digoxine (JAMAIS non-DHP, Classe IC ni Dronédarone) · Amio en ICFEr (TSH/ALT q6 m) · Fistule 2–6 sem. post-ablation', GREEN],
+  ];
+
+  pillars.forEach(([hd, body, col], i) => {
+    const y = 135 + i * 124;
+    const g = G(p, { o: 0, x: -20 });
+    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start' });
+    medFitBoxText(g, body, 110, y + 76, 1380, { size: 19, fill: MED.chalk, weight: 600, anchor: 'start' });
+    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+  });
+
+  const stats = pebcBankStats();
+  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
+    x: 800, y: 690, size: 24, fill: CRIM, o: 0, stroke: CRIM,
+  }), m('end'));
+}],
+
+['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

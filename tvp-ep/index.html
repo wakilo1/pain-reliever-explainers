@@ -1,0 +1,774 @@
+<!doctype html>
+<html lang="fr" data-system="cardio">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapitre 9 : TVP &amp; Embolie pulmonaire — Cardiovasculaire (BEPC)</title>
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="stylesheet" href="../lib/book.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/med.js"></script>
+<script src="items.js"></script>
+<script src="../lib/pebc_bank.js"></script>
+<script src="audio/fr/timings.js"></script>
+<script>
+'use strict';
+
+MED.accent = '#f06565';
+const CRIM  = '#f06565';
+const ROSE  = '#e86b7a';
+const GOLD  = '#f2b84b';
+const BLUE  = '#6ec2f7';
+const GREEN = '#6fd38a';
+const PURP  = '#b08af5';
+const TEAL  = '#4ec9b0';
+
+const CHAPTER = {
+  number: 9,
+  label: 9,
+  title: 'TVP & Embolie pulmonaire (Thrombosis Canada 2026)',
+  unit: 'Cardiovasculaire · BEPC',
+  minutes: 18,
+  language: 'fr',
+};
+
+const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+function glowDot(p, r, fill, o = 1) {
+  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+/* ---------- Reusable Coagulation Cascade Stage for Chapter 9 ---------- */
+function coagCascadeStage(w) {
+  const g = G(w);
+
+  // Left: Factor Xa Hub (x=110..560, y=175..595)
+  mk('rect', { x: 110, y: 175, width: 450, height: 420, rx: 28, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, g);
+  medFitBoxText(g, 'FACTEUR Xa (VOIE COMMUNE)', 110, 218, 450, { size: 20, fill: CRIM, weight: 800 });
+  medFitBoxText(g, 'Apixaban · Rivaroxaban (DIRECT)', 110, 258, 450, { size: 17, fill: GREEN, weight: 700 });
+  medFitBoxText(g, 'Édoxaban (5–10 j parentéral d’abord)', 110, 290, 450, { size: 16, fill: GOLD, weight: 700 });
+
+  const xaGear = G(g, { x: 335, y: 405 });
+  mk('circle', { cx: 0, cy: 0, r: 54, fill: 'rgba(20,30,27,0.9)', stroke: CRIM, 'stroke-width': 6, 'stroke-dasharray': '14 9' }, xaGear);
+  T(g, 'FXa', { x: 335, y: 414, size: 26, weight: 800, fill: CRIM, anchor: 'middle' });
+  medFitBoxText(g, 'Antidote : Andexanet alfa / CCP', 110, 520, 450, { size: 17, fill: PURP, weight: 700 });
+  medFitBoxText(g, 'Rivaroxaban : avec le plus gros repas !', 110, 558, 450, { size: 16, fill: GOLD, weight: 700 });
+
+  // Center: Factor IIa / Thrombin Hub (x=615..1045, y=175..595)
+  mk('rect', { x: 615, y: 175, width: 430, height: 420, rx: 28, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, g);
+  medFitBoxText(g, 'THROMBINE (FACTEUR IIa)', 615, 218, 430, { size: 20, fill: BLUE, weight: 800 });
+  medFitBoxText(g, 'Dabigatran (5–10 j parentéral)', 615, 258, 430, { size: 17, fill: GOLD, weight: 700 });
+  medFitBoxText(g, 'CI si ClCr < 30 mL/min !', 615, 290, 430, { size: 16, fill: CRIM, weight: 800 });
+
+  const iiaGear = G(g, { x: 830, y: 405 });
+  mk('circle', { cx: 0, cy: 0, r: 54, fill: 'rgba(20,30,27,0.9)', stroke: BLUE, 'stroke-width': 6, 'stroke-dasharray': '14 9' }, iiaGear);
+  T(g, 'FIIa', { x: 830, y: 414, size: 26, weight: 800, fill: BLUE, anchor: 'middle' });
+  medFitBoxText(g, 'Antidote : Idarucizumab (spécifique)', 615, 520, 430, { size: 17, fill: GREEN, weight: 700 });
+  medFitBoxText(g, 'Ne jamais ouvrir les capsules !', 615, 558, 430, { size: 16, fill: ROSE, weight: 700 });
+
+  // Right: Fibrin Clot & Heparin/Warfarin Hub (x=1100..1510, y=175..595)
+  mk('rect', { x: 1100, y: 175, width: 410, height: 420, rx: 28, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 3 }, g);
+  medFitBoxText(g, 'HÉPARINES & WARFARINE', 1100, 218, 410, { size: 20, fill: TEAL, weight: 800 });
+  medFitBoxText(g, 'HBPM : Grossesse · Cancer GI', 1100, 266, 410, { size: 17, fill: GREEN, weight: 700 });
+  medFitBoxText(g, 'HNF IV : ClCr < 30 · Renversement', 1100, 306, 410, { size: 17, fill: BLUE, weight: 700 });
+  medFitBoxText(g, 'Warfarine : RNI 2–3 · ≥ 5 j relais', 1100, 346, 410, { size: 17, fill: GOLD, weight: 700 });
+
+  mk('rect', { x: 1130, y: 395, width: 350, height: 165, rx: 18, fill: 'rgba(18,28,24,0.88)', stroke: PURP, 'stroke-width': 2.5 }, g);
+  medFitBoxText(g, 'ANTIDOTES CRITIQUES', 1130, 434, 350, { size: 18, fill: PURP, weight: 800 });
+  medFitBoxText(g, 'Héparines → Protamine', 1130, 476, 350, { size: 17, fill: MED.chalk, weight: 700 });
+  medFitBoxText(g, 'Warfarine → Vitamine K + CCP', 1130, 518, 350, { size: 17, fill: GOLD, weight: 700 });
+
+  // Flowing coagulation particles between FXa -> FIIa -> Fibrin
+  const flowDots = Array.from({ length: 10 }, (_, i) => ({
+    el: glowDot(g, 7, CRIM, 0.9),
+    phase: i / 10,
+  }));
+
+  g.tick = (t, { xaBlocked = 0, iiaBlocked = 0 } = {}) => {
+    put(xaGear, { r: t * (70 - 60 * xaBlocked) });
+    put(iiaGear, { r: -t * (70 - 60 * iiaBlocked) });
+    const speed = 0.35 - 0.22 * Math.max(xaBlocked, iiaBlocked);
+    for (const d of flowDots) {
+      const u = (d.phase + t * speed) % 1;
+      put(d.el, { x: 400 + u * 720, y: 405 + Math.sin(u * 10) * 14, o: 0.9 - 0.55 * Math.max(xaBlocked, iiaBlocked) });
+    }
+  };
+  return { g };
+}
+
+/* ---------- BEATS ---------- */
+const BEATS = [
+
+// ============================================================================
+// PART 1: MENTAL MODEL, VIRCHOW, WELLS, D-DIMER & OUTPATIENT CARE
+// ============================================================================
+['intro', 'Chapitre 9 : TVP & Embolie pulmonaire', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.9 });
+  cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.2);
+  const w = cam.world;
+
+  // Living deep vein with venous valve and drifting micro-embolus
+  const vessel = medVessel(w, { x: 240, y: 555, w: 1120, h: 108, rbcCount: 15, o: 0.85 });
+  const clot = G(w, { x: 560, y: 555 });
+  mk('ellipse', { cx: 0, cy: 0, rx: 42, ry: 22, fill: 'rgba(240,101,101,0.55)', stroke: CRIM, 'stroke-width': 3 }, clot);
+  T(clot, 'Thrombus', { x: 0, y: 6, size: 15, weight: 800, fill: MED.chalk, anchor: 'middle' });
+
+  clockRun((t) => {
+    vessel.tick(t, 0.22);
+    put(clot, { x: 560 + 28 * Math.sin(t * 1.4), s: 1 + 0.04 * Math.sin(t * 2.8) });
+  }, D);
+
+  const titleG = G(p, { o: 0, y: 20 });
+  T(titleG, 'CARDIOVASCULAIRE · CHAPITRE 9 · THROMBOSIS CANADA 2026', {
+    x: 800, y: 120, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  });
+  T(titleG, 'TVP & Embolie pulmonaire', { x: 800, y: 218, size: 72, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(titleG, 'Diagnostic, AOD, warfarine, durées & situations critiques', { x: 800, y: 288, size: 36, weight: 800, fill: CRIM, anchor: 'middle' });
+  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+  show(medLabel(p, 'La plupart des TVP et EP stables se traitent à domicile · Mobilisation précoce sécuritaire', {
+    x: 800, y: 405, size: 24, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('rule1'));
+
+  show(medLabel(p, 'Réflexe BEPC : Apixaban/Rivaroxaban = directs · Dabigatran/Édoxaban = 5–10 j parentéraux · Grossesse = HBPM', {
+    x: 800, y: 710, size: 21, fill: MED.chalk, o: 0, stroke: CRIM,
+  }), m('rule2'));
+}],
+
+['virchow_diag', 'Triade de Virchow, Score de Wells & D-dimères', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 1 · Physiopathologie, Diagnostic & Soins à domicile');
+  medBadge(p, 'exam', m('ddimer'));
+
+  // Left: Virchow Triad + Risk Factors (x=85..545, y=135..585)
+  const vG = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 85, y: 135, width: 460, height: 450, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 2.5 }, vG);
+  medFitBoxText(vG, 'TRIADE DE VIRCHOW', 85, 178, 460, { size: 21, fill: CRIM, weight: 800 });
+  medPill(vG, { x: 315, y: 240, label: '1. Stase (immobilité · chirurgie)', color: GOLD, size: 17 });
+  medPill(vG, { x: 315, y: 304, label: '2. Lésion endothéliale (trauma)', color: ROSE, size: 17 });
+  medPill(vG, { x: 315, y: 368, label: '3. Hypercoagulabilité (cancer · œstro)', color: PURP, size: 17 });
+  mk('rect', { x: 110, y: 425, width: 410, height: 134, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 2 }, vG);
+  medFitBoxText(vG, '★ Facteur V Leiden = thrombophilie', 110, 464, 410, { size: 17, fill: GOLD, weight: 800 });
+  medFitBoxText(vG, 'héréditaire la plus fréquente', 110, 496, 410, { size: 16, fill: MED.chalk, weight: 600 });
+  medFitBoxText(vG, 'Raloxifène / œstrogènes : ↑ TEV 2–3×', 110, 534, 410, { size: 16, fill: ROSE, weight: 700 });
+  tw(vG, { o: 1, y: 0 }, m('virchow'), 0.5, out);
+
+  // Center: Wells + D-dimer Algorithm (x=575..1065, y=135..585)
+  const wG = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 575, y: 135, width: 490, height: 450, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, wG);
+  medFitBoxText(wG, 'ALGORITHME WELLS → D-DIMÈRES', 575, 178, 490, { size: 20, fill: BLUE, weight: 800 });
+
+  mk('rect', { x: 600, y: 210, width: 440, height: 105, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: GREEN, 'stroke-width': 2 }, wG);
+  medFitBoxText(wG, 'Wells < 1 (TVP peu probable) → D-DIMÈRES', 600, 246, 440, { size: 17, fill: GREEN, weight: 800 });
+  medFitBoxText(wG, 'Négatifs (<500 ou âge × 10 dès 50 ans) = EXCLU ✓', 600, 286, 440, { size: 16, fill: MED.chalk, weight: 600 });
+
+  mk('rect', { x: 600, y: 335, width: 440, height: 105, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: CRIM, 'stroke-width': 2 }, wG);
+  medFitBoxText(wG, 'Wells élevé ou D-dimères (+) → IMAGERIE', 600, 372, 440, { size: 17, fill: CRIM, weight: 800 });
+  medFitBoxText(wG, 'TVP : Écho de compression · EP : Angioscanner', 600, 412, 440, { size: 16, fill: MED.chalk, weight: 600 });
+
+  mk('rect', { x: 600, y: 460, width: 440, height: 100, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: ROSE, 'stroke-width': 2 }, wG);
+  medFitBoxText(wG, '⚠ EP MASSIVE = URGENCE HOSPITALIÈRE', 600, 496, 440, { size: 17, fill: ROSE, weight: 800 });
+  medFitBoxText(wG, 'Hypotension · Syncope · Cœur droit → Altéplase', 600, 534, 440, { size: 16, fill: MED.chalk, weight: 600 });
+  tw(wG, { o: 1, y: 0 }, m('wells'), 0.5, out);
+
+  // Right: Outpatient & Supportive Care (x=1095..1515, y=135..585)
+  const hG = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 1095, y: 135, width: 420, height: 450, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 2.5 }, hG);
+  medFitBoxText(hG, 'PRISE EN CHARGE INITIALE', 1095, 178, 420, { size: 20, fill: GREEN, weight: 800 });
+  medFitBoxText(hG, '✓ Traitement ambulatoire (majorité)', 1095, 240, 420, { size: 18, fill: MED.chalk, weight: 700 });
+  medFitBoxText(hG, '✓ Surélever la jambe au repos', 1095, 298, 420, { size: 18, fill: GOLD, weight: 800 });
+  medFitBoxText(hG, '✓ Mobilisation précoce sécuritaire', 1095, 356, 420, { size: 18, fill: GREEN, weight: 700 });
+  mk('rect', { x: 1120, y: 415, width: 370, height: 144, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: TEAL, 'stroke-width': 2 }, hG);
+  medFitBoxText(hG, 'ANALGÉSIE SANS SAIGNEMENT', 1120, 454, 370, { size: 17, fill: TEAL, weight: 800 });
+  medFitBoxText(hG, '1er choix : Acétaminophène', 1120, 494, 370, { size: 18, fill: GREEN, weight: 700 });
+  medFitBoxText(hG, '✗ Éviter AINS (ibuprofène/naproxène)', 1120, 534, 370, { size: 16, fill: CRIM, weight: 700 });
+  tw(hG, { o: 1, y: 0 }, m('home'), 0.5, out);
+
+  const pulse = glowDot(p, 8, BLUE, 0.9);
+  clockRun((t) => {
+    put(pulse, { x: 590 + ((t * 140) % 450), y: 202 });
+  }, D);
+}],
+
+['q_part1', 'Questions BEPC · Diagnostic, Risques & Mesures initiales', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('9_Novembre 2016.docx#36'),
+    pebcMcq('6_Mai 2018.docx#40'),
+    pebcMcq('5_Novembre 2018.docx#251'),
+    pebcMcq('8_Mai 2017.docx#25'),
+  ], done, 'Questions BEPC · Diagnostic & Soins initiaux'),
+}],
+
+['blanks_tvp', 'Rappel éclair · 4 chiffres clés en TEV', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Vérification active · Repères chiffrés Thrombosis Canada');
+  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
+  T(p, '4 chiffres', { x: 800, y: 278, size: 30, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: CRIM, anchor: 'middle' });
+  medLabel(p, 'RNI cible · Phase parentérale · Durée provoquée · Seuil rénal dabigatran', { x: 800, y: 440, size: 22, fill: MED.dim });
+  clockRun((t) => put(ring, { r: t * 14 }), D);
+}, {
+  ask: (done) => quiz(BAND_Q, [
+    {
+      id: 'c-09-seuils',
+      prompt: ['Complétez les 4 repères chiffrés essentiels :'],
+      build: blanks([
+        { parts: ['Cible du RNI sous warfarine en TEV : ', { box: '2-3', accept: ['2-3', '2.0-3.0', '2,0-3,0', '2 à 3'] }],
+          why: 'La cible du RNI en TEV et en FA non valvulaire est de 2,0 à 3,0 (une valve mitrale mécanique exige plus).',
+          hint: 'Intervalle classique : 2-3 (ou 2,0-3,0).' },
+        { parts: ['Phase parentérale avant dabigatran : ', { box: '5-10', accept: ['5-10', '5 à 10', '5'] }, ' jours'],
+          why: 'Le dabigatran et l’édoxaban exigent 5 à 10 jours d’anticoagulation parentérale préalable (contrairement à l’apixaban et au rivaroxaban).',
+          hint: 'Entre 5 et 10 jours.' },
+        { parts: ['Durée minimale d’une TEV provoquée : ', { box: '3', accept: ['3'] }, ' mois'],
+          why: 'Une TEV provoquée par une chirurgie ou une immobilisation transitoire se traite 3 mois.',
+          hint: 'Un trimestre : 3 mois.' },
+        { parts: ['Dabigatran contre-indiqué si ClCr < ', { box: '30', accept: ['30'] }, ' mL/min'],
+          why: 'Le dabigatran est le plus éliminé par voie rénale et est contre-indiqué sous 30 mL/min.',
+          hint: 'Seuil rénal critique : 30 mL/min.' },
+      ]),
+    },
+  ], done, 'Rappel éclair · Chiffres clés TEV'),
+}],
+
+// ============================================================================
+// PART 2: DOACs, RENAL THRESHOLDS, HEPARINS, HIT & SIMULATOR
+// ============================================================================
+['coag_classes', 'AOD directs vs phase parentérale, Rein & Antidotes', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 420, z: 0.96 });
+  const stage = coagCascadeStage(cam.world);
+
+  medSectionTag(p, 'Partie 2 · Pharmacologie des anticoagulants & Antidotes');
+  medBadge(p, 'exam', m('leadin'));
+
+  cam.to({ x: 360, y: 390, z: 1.20 }, m('direct', 0.15), 1.2);
+  cam.to({ x: 830, y: 390, z: 1.20 }, m('leadin', 0.15), 1.2);
+  cam.to({ x: 1180, y: 400, z: 1.15 }, m('reversal', 0.15), 1.2);
+  cam.to({ x: 800, y: 415, z: 0.96 }, m('reversal', 2.4), 1.0);
+
+  const cap1 = medLabel(p, 'Apixaban (10 mg BID × 7 j) & Rivaroxaban (15 mg BID × 21 j + repas) : SANS phase parentérale', { x: 800, y: 740, size: 21, fill: GREEN, o: 0, stroke: GREEN });
+  const cap2 = medLabel(p, 'Dabigatran & Édoxaban : 5–10 j d’HBPM d’abord · Vérifier ClCr (<30 CI dabigatran/rivaroxaban)', { x: 800, y: 740, size: 21, fill: GOLD, o: 0, stroke: GOLD });
+  const cap3 = medLabel(p, 'Antidotes : Idarucizumab (Dabigatran) · Andexanet/CCP (FXa) · Vit K + CCP (Warfarine) · Protamine (Héparines)', { x: 800, y: 740, size: 20, fill: PURP, o: 0, stroke: PURP });
+
+  show(cap1, m('direct', 0.2));
+  hide(cap1, m('leadin', -0.1), 0.25);
+  show(cap2, m('leadin', 0.15));
+  hide(cap2, m('reversal', -0.1), 0.25);
+  show(cap3, m('reversal', 0.15));
+
+  clockRun((t) => {
+    stage.g.tick(t, {
+      xaBlocked: ramp(t, m('direct', 0.6), m('direct', 1.4)),
+      iiaBlocked: ramp(t, m('leadin', 0.6), m('leadin', 1.4)),
+    });
+  }, D);
+}],
+
+['heparins_hit', 'HBPM, HNF intraveineuse & Thrombopénie (TIH)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 2 · Héparines parentérales & Urgence TIH');
+  medBadge(p, 'exam', m('hit'));
+
+  // 3 columns (x=90, 577, 1065, width=445, y=145..615)
+  const c1 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 90, y: 145, width: 445, height: 470, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, c1);
+  medFitBoxText(c1, 'HBPM (INJECTION SC)', 90, 190, 445, { size: 22, fill: GREEN, weight: 800 });
+  medPill(c1, { x: 312, y: 248, label: 'Daltéparine · Énoxaparine · Tinzaparine', color: GREEN, size: 16 });
+  medFitBoxText(c1, '✓ Laisser la bulle d’air dans la seringue préremplie', 90, 322, 445, { size: 18, fill: GOLD, weight: 800 });
+  medFitBoxText(c1, '✓ Pincer un pli cutané · Alterner les sites', 90, 386, 445, { size: 18, fill: MED.chalk, weight: 600 });
+  mk('rect', { x: 115, y: 445, width: 395, height: 140, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: CRIM, 'stroke-width': 2 }, c1);
+  medFitBoxText(c1, '✗ NE JAMAIS FROTTER NI MASSER', 115, 488, 395, { size: 18, fill: CRIM, weight: 800 });
+  medFitBoxText(c1, 'Cause directe d’ecchymoses étendues ! Anti-Xa en grossesse/IR', 115, 540, 395, { size: 16, fill: MED.chalk, weight: 600 });
+  tw(c1, { o: 1, y: 0 }, m('lmwh'), 0.55, out);
+
+  const c2 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 577, y: 145, width: 445, height: 470, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, c2);
+  medFitBoxText(c2, 'HNF INTRAVEINEUSE', 577, 190, 445, { size: 22, fill: BLUE, weight: 800 });
+  medPill(c2, { x: 800, y: 248, label: 'Bolus 80 U/kg puis 18 U/kg/h', color: BLUE, size: 17 });
+  medFitBoxText(c2, 'Ajustée selon TCA : 1,5 à 2,5 × témoin (anti-Xa 0,3–0,7)', 577, 322, 445, { size: 18, fill: MED.chalk, weight: 700 });
+  medFitBoxText(c2, 'Choix en ClCr < 30 mL/min ou renversement rapide requis', 577, 386, 445, { size: 18, fill: GOLD, weight: 700 });
+  mk('rect', { x: 602, y: 445, width: 395, height: 140, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: BLUE, 'stroke-width': 2 }, c2);
+  medFitBoxText(c2, '★ SURVEILLER LES PLAQUETTES', 602, 488, 395, { size: 18, fill: BLUE, weight: 800 });
+  medFitBoxText(c2, 'Dès perfusion ≥ 4 jours · Protamine = renversement complet', 602, 540, 395, { size: 16, fill: MED.chalk, weight: 600 });
+  tw(c2, { o: 1, y: 0 }, m('ufh'), 0.55, out);
+
+  const c3 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 1065, y: 145, width: 445, height: 470, rx: 22, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, c3);
+  medFitBoxText(c3, 'TIH (THROMBOPÉNIE HÉPARINE)', 1065, 190, 445, { size: 21, fill: CRIM, weight: 800 });
+  medPill(c3, { x: 1287, y: 248, label: 'Thrombose paradoxale !', color: CRIM, size: 18 });
+  medFitBoxText(c3, '✗ EXCLURE TOUTES LES HÉPARINES (HNF & HBPM)', 1065, 322, 445, { size: 18, fill: CRIM, weight: 800 });
+  medFitBoxText(c3, '✗ Éviter warfarine en aigu (gangrène veineuse)', 1065, 386, 445, { size: 17, fill: ROSE, weight: 700 });
+  mk('rect', { x: 1090, y: 445, width: 395, height: 140, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: GREEN, 'stroke-width': 2.5 }, c3);
+  medFitBoxText(c3, '✓ AGENTS NON HÉPARINIQUES', 1090, 488, 395, { size: 18, fill: GREEN, weight: 800 });
+  medFitBoxText(c3, 'Fondaparinux · Argatroban · Rivaroxaban (≥3 mois si thrombose)', 1090, 540, 395, { size: 16, fill: MED.chalk, weight: 700 });
+  tw(c3, { o: 1, y: 0 }, m('hit'), 0.55, out);
+
+  const hitAlert = mk('circle', { cx: 1482, cy: 174, r: 9, fill: CRIM }, c3);
+  clockRun((t) => {
+    hitAlert.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 3.5))).toFixed(1));
+  }, D);
+}],
+
+['q_part2', 'Questions BEPC · AOD, Fonction rénale, HBPM & TIH', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('3_Novembre 2019.docx#181'),
+    pebcMcq('2_Août 2020.docx#61'),
+    pebcMcq('8_Mai 2017.docx#29'),
+    pebcMcq('10_Mai 2016.docx#174'),
+    pebcMcq('1_Novembre 2020.docx#229'),
+    pebcMcq('2_Août 2020.docx#435'),
+  ], done, 'Questions BEPC · AOD, Héparines & TIH'),
+}],
+
+['sim_tvp', 'Simulateur · Anticoagulation & Antidotes en TEV', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Simulateur interactif · VTE Anticoagulation & Reversal Builder');
+
+  // Top-left panel (y=96..392)
+  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  const scenTitle = medFitBoxText(p, 'Scénario : TVP aiguë ambulatoire (ClCr 75 mL/min)', 80, 128, 700, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+
+  T(p, 'Protection antithrombotique', { x: 112, y: 174, size: 17, weight: 800, fill: MED.chalk });
+  const protValT = T(p, '0 %', { x: 745, y: 174, size: 22, weight: 800, fill: GOLD, anchor: 'end' });
+  mk('rect', { x: 112, y: 188, width: 633, height: 28, rx: 14, fill: 'rgba(255,255,255,0.08)' }, p);
+  const protBar = mk('rect', { x: 112, y: 188, width: 40, height: 28, rx: 14, fill: GOLD }, p);
+
+  T(p, 'Sécurité clinique (rein / fœtus / saignement)', { x: 112, y: 264, size: 17, weight: 800, fill: MED.chalk });
+  const safeValT = T(p, '100 %', { x: 745, y: 264, size: 22, weight: 800, fill: GREEN, anchor: 'end' });
+  mk('rect', { x: 112, y: 278, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
+  const safeBar = mk('rect', { x: 112, y: 278, width: 580, height: 26, rx: 13, fill: GREEN }, p);
+
+  const statusLbl = medLabel(p, 'Sélectionnez la stratégie adaptée ci-dessous', { x: 430, y: 358, size: 17, fill: GOLD, stroke: GOLD });
+
+  // Top-right panel (y=96..392)
+  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'PARAMÈTRES DE CONFORMITÉ THROMBOSIS CANADA', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
+
+  const meters = [
+    { key: 'lead',  name: 'Phase parentérale',    y: 175, col: GOLD },
+    { key: 'renal', name: 'Compatibilité rénale', y: 228, col: BLUE },
+    { key: 'fetal', name: 'Sécurité grossesse',   y: 281, col: TEAL },
+    { key: 'rev',   name: 'Contrôle hémorragie',  y: 334, col: CRIM },
+  ];
+  const mUI = meters.map((mt) => {
+    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
+    medFitBoxText(p, mt.name, 836, mt.y + 6, 235, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
+    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
+    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    return { ...mt, bar, st };
+  });
+
+  // Alert ribbon at y=424
+  const alertRibbon = medLabel(p, 'Testez un scénario et choisissez l’agent ou l’antidote approprié', {
+    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
+  });
+
+  const SCENARIOS = {
+    tvp_std:   { name: 'Scénario : TVP aiguë ambulatoire (ClCr 75 · non enceinte)' },
+    grossesse: { name: 'Scénario : TVP aiguë à 24 semaines de grossesse' },
+    ir_sev:    { name: 'Scénario : TVP hospitalisée + Insuffisance rénale (ClCr 22)' },
+    cancer:    { name: 'Scénario : TVP + Cancer digestif actif (risque saignement GI)' },
+    saig_dabi: { name: 'Scénario : Hémorragie intracrânienne sous dabigatran' },
+  };
+
+  const sim = S.tvpSim = {
+    scen: 'tvp_std',
+    choice: 'apix_riva',
+    render() {
+      const sc = SCENARIOS[this.scen];
+      const ch = this.choice;
+      scenTitle.textContent = sc.name;
+
+      let prot = 85, safe = 85, leadP = 90, renP = 90, fetP = 90, revP = 50;
+      let leadT = 'OK ✓', renT = 'OK ✓', fetT = 'S.O.', revT = 'BASE';
+      let msg = '', msgCol = GOLD, stTxt = '', stCol = GOLD;
+
+      if (this.scen === 'tvp_std') {
+        if (ch === 'apix_riva') {
+          prot = 96; safe = 95; leadP = 100; leadT = 'DIRECT ✓'; renP = 95; fetT = 'S.O.';
+          stTxt = '✓ AOD direct sans injection : choix ambulatoire optimal !'; stCol = GREEN;
+          msg = '✓ Apixaban (10 mg BID × 7 j) ou Rivaroxaban (15 mg BID × 21 j + repas) : aucune phase parentérale !'; msgCol = GREEN;
+        } else if (ch === 'dabi_edox') {
+          prot = 60; safe = 65; leadP = 20; leadT = 'MANQUE 5–10 j'; renP = 85;
+          stTxt = '⚠ Dabigatran / Édoxaban exigent 5–10 j d’HBPM d’abord !'; stCol = GOLD;
+          msg = '⚠ Erreur fréquente BEPC : ne jamais amorcer dabigatran ou édoxaban seuls en aigu !'; msgCol = CRIM;
+        } else if (ch === 'hbpm') {
+          prot = 90; safe = 90; leadP = 95; leadT = 'INJECTABLE';
+          stTxt = 'Efficace, mais un AOD direct évite les injections quotidiennes'; stCol = BLUE;
+          msg = 'L’HBPM est efficace, mais Apixaban ou Rivaroxaban permettent un traitement oral direct à domicile.'; msgCol = BLUE;
+        } else if (ch === 'hnf') {
+          prot = 85; safe = 75; leadP = 85; leadT = 'HÔPITAL IV';
+          stTxt = 'HNF IV réservée à l’IR sévère ou instabilité hémodynamique'; stCol = GOLD;
+          msg = 'Inutile d’hospitaliser sous HNF IV pour une TVP stable avec ClCr 75 mL/min.'; msgCol = GOLD;
+        } else {
+          prot = 10; safe = 50; revP = 95; revT = 'INUTILE';
+          stTxt = 'Aucun saignement ici : il faut anticoaguler la TVP !'; stCol = CRIM;
+          msg = '⚠ L’idarucizumab ne sert qu’en cas d’hémorragie grave ou chirurgie urgente sous dabigatran.'; msgCol = CRIM;
+        }
+      } else if (this.scen === 'grossesse') {
+        if (ch === 'hbpm') {
+          prot = 96; safe = 98; fetP = 100; fetT = 'SÛR ✓'; leadP = 95; leadT = 'SC POIDS';
+          stTxt = '✓ HBPM = UNIQUE anticoagulant de choix en grossesse !'; stCol = GREEN;
+          msg = '✓ L’HBPM ne traverse pas le placenta · Traiter ≥ 3 mois dont ≥ 6 semaines post-partum !'; msgCol = GREEN;
+        } else if (ch === 'hnf') {
+          prot = 85; safe = 80; fetP = 85; fetT = '2e CHOIX';
+          stTxt = 'Option de repli (renversement rapide), mais plus de perte osseuse'; stCol = GOLD;
+          msg = 'HNF utilisable si HBPM indisponible ou près de l’accouchement, mais l’HBPM reste 1er choix.'; msgCol = GOLD;
+        } else if (ch === 'apix_riva' || ch === 'dabi_edox') {
+          prot = 70; safe = 10; fetP = 10; fetT = 'CONTRE-IND !';
+          stTxt = '✗ DANGER : AOD traversent le placenta et passent dans le lait !'; stCol = CRIM;
+          msg = '✗ Tous les AOD et la warfarine sont ÉVITÉS pendant la grossesse → choisir l’HBPM !'; msgCol = CRIM;
+        } else {
+          prot = 10; safe = 40; fetP = 50; fetT = 'NON INDIQUÉ';
+          stTxt = 'Antidote non indiqué : traiter la TVP par HBPM !'; stCol = CRIM;
+          msg = '⚠ En grossesse avec TVP aiguë, amorcer immédiatement une HBPM à dose thérapeutique.'; msgCol = CRIM;
+        }
+      } else if (this.scen === 'ir_sev') {
+        if (ch === 'hnf') {
+          prot = 95; safe = 96; renP = 100; renT = 'NON RÉNAL ✓'; leadP = 95; leadT = 'IV TCA';
+          stTxt = '✓ HNF IV (ou daltéparine avec prudence) : sûre si ClCr < 30 !'; stCol = GREEN;
+          msg = '✓ L’HNF ne s’accumule pas en insuffisance rénale sévère et se renverse par la protamine !'; msgCol = GREEN;
+        } else if (ch === 'dabi_edox') {
+          prot = 70; safe = 8; renP = 8; renT = 'ACCUMULE !';
+          stTxt = '✗ CONTRE-INDIQUÉ : Dabigatran s’accumule si ClCr < 30 mL/min !'; stCol = CRIM;
+          msg = '✗ Risque majeur d’hémorragie sous dabigatran avec ClCr 22 → passer à l’HNF IV !'; msgCol = CRIM;
+        } else if (ch === 'apix_riva') {
+          prot = 75; safe = 35; renP = 30; renT = 'PRUDENCE';
+          stTxt = '⚠ Rivaroxaban déconseillé < 30 · Apixaban prudence 15–29'; stCol = GOLD;
+          msg = '⚠ En milieu hospitalier avec ClCr 22, l’HNF IV reste le choix le plus sûr et réversible.'; msgCol = GOLD;
+        } else if (ch === 'hbpm') {
+          prot = 88; safe = 65; renP = 60; renT = 'DALTÉPARINE';
+          stTxt = 'Énoxaparine s’accumule < 30 · Seule daltéparine mieux tolérée'; stCol = GOLD;
+          msg = '⚠ Cesser l’énoxaparine si ClCr < 30 ; préférer HNF IV (ou daltéparine avec suivi anti-Xa).'; msgCol = GOLD;
+        } else {
+          prot = 10; safe = 50; revP = 90; revT = 'NON INDIQUÉ';
+          stTxt = 'Aucun saignement ici : utiliser HNF IV !'; stCol = CRIM;
+          msg = '⚠ Choisissez l’HNF IV pour traiter la TVP en insuffisance rénale sévère.'; msgCol = CRIM;
+        }
+      } else if (this.scen === 'cancer') {
+        if (ch === 'hbpm') {
+          prot = 96; safe = 95; leadP = 95; leadT = 'DALTÉPARINE ✓'; revP = 80; revT = 'SAIG. GI ↓';
+          stTxt = '✓ Daltéparine (HBPM) préférée dans les cancers digestifs / GU !'; stCol = GREEN;
+          msg = '✓ Les AOD augmentent les saignements GI dans les cancers digestifs → privilégier la daltéparine !'; msgCol = GREEN;
+        } else if (ch === 'apix_riva') {
+          prot = 92; safe = 58; leadP = 95; leadT = 'ORAL DIRECT'; revP = 45; revT = 'RISQUE GI !';
+          stTxt = '⚠ AOD standard en cancer non GI, mais ↑ saignement en cancer GI !'; stCol = GOLD;
+          msg = '⚠ Cancer digestif ou génito-urinaire : Thrombosis Canada préfère une HBPM (daltéparine) aux AOD.'; msgCol = GOLD;
+        } else {
+          prot = 65; safe = 50; leadP = 50; leadT = 'SUBOPTIMAL';
+          stTxt = 'Privilégier la daltéparine (HBPM) dans la thrombose sur cancer GI'; stCol = CRIM;
+          msg = '⚠ Dans la thrombose associée à un cancer digestif, la daltéparine (HBPM) est le choix privilégié.'; msgCol = CRIM;
+        }
+      } else if (this.scen === 'saig_dabi') {
+        if (ch === 'idaru') {
+          prot = 100; safe = 98; revP = 100; revT = 'RENVERSÉ ✓'; leadP = 95; leadT = 'ANTIDOTE';
+          stTxt = '✓ IDARUCIZUMAB : anticorps spécifique anti-dabigatran immédiat !'; stCol = GREEN;
+          msg = '✓ Idarucizumab neutralise directement le dabigatran en quelques minutes (CCP en repli si absent) !'; msgCol = GREEN;
+        } else {
+          prot = 5; safe = 5; revP = 8; revT = 'HÉMORRAGIE !';
+          stTxt = '✗ URGENCE : Ne jamais ajouter d’anticoagulant devant une HIC !'; stCol = CRIM;
+          msg = '✗ Hémorragie intracrânienne sous dabigatran : administrer immédiatement l’IDARUCIZUMAB !'; msgCol = CRIM;
+        }
+      }
+
+      protValT.textContent = `${prot} %`;
+      protBar.setAttribute('width', Math.max(24, (prot / 100) * 633).toFixed(1));
+      protBar.setAttribute('fill', prot >= 85 ? GREEN : prot >= 60 ? GOLD : CRIM);
+      protValT.setAttribute('fill', prot >= 85 ? GREEN : prot >= 60 ? GOLD : CRIM);
+
+      safeValT.textContent = `${safe} %`;
+      safeBar.setAttribute('width', Math.max(24, (safe / 100) * 633).toFixed(1));
+      safeBar.setAttribute('fill', safe >= 85 ? GREEN : safe >= 55 ? GOLD : CRIM);
+      safeValT.setAttribute('fill', safe >= 85 ? GREEN : safe >= 55 ? GOLD : CRIM);
+
+      statusLbl.setText(stTxt, stCol);
+      alertRibbon.setText(msg, msgCol);
+
+      const vals = {
+        lead:  [leadP, leadT, leadP >= 80 ? GREEN : leadP >= 50 ? GOLD : CRIM],
+        renal: [renP,  renT,  renP >= 80 ? GREEN : renP >= 50 ? GOLD : CRIM],
+        fetal: [fetP,  fetT,  fetP >= 80 ? GREEN : fetP >= 50 ? GOLD : CRIM],
+        rev:   [revP,  revT,  revP >= 80 ? GREEN : revP >= 45 ? GOLD : CRIM],
+      };
+      mUI.forEach((mRow) => {
+        const [pct, txt, col] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
+        mRow.bar.setAttribute('fill', col);
+        mRow.st.textContent = txt;
+        mRow.st.setAttribute('fill', col);
+      });
+    },
+    setScen(sc) { this.scen = sc; this.render(); },
+    setChoice(ch) { this.choice = ch; this.render(); },
+  };
+  sim.render();
+}, {
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+    {
+      id: 'c-09-sim',
+      prompt: ['Testez le simulateur · ', h('b', '', 'Quels deux AOD s’amorcent SANS phase parentérale préalable'), ' ?'],
+      build(body, api) {
+        const sim = S.tvpSim;
+        const row1 = h('div', 'sim-controls');
+        const scenList = [
+          ['tvp_std', 'TVP ambulatoire'],
+          ['grossesse', 'Grossesse 24 sem.'],
+          ['ir_sev', 'ClCr 22 mL/min'],
+          ['cancer', 'Cancer GI'],
+          ['saig_dabi', 'HIC sous dabigatran'],
+        ];
+        const sBtns = [];
+        scenList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => {
+            sim.setScen(k);
+            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+          };
+          sBtns.push([k, b]);
+          row1.appendChild(b);
+        });
+
+        const row2 = h('div', 'sim-controls');
+        const drugList = [
+          ['apix_riva', 'Apixaban / Rivaroxaban'],
+          ['dabi_edox', 'Dabigatran / Édoxaban'],
+          ['hbpm', 'HBPM (Daltéparine)'],
+          ['hnf', 'HNF IV'],
+          ['idaru', 'Idarucizumab'],
+        ];
+        const dBtns = [];
+        drugList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.choice === k ? ' on safe' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => {
+            sim.setChoice(k);
+            dBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.choice === kk ? ' on safe' : ''));
+          };
+          dBtns.push([k, b]);
+          row2.appendChild(b);
+        });
+
+        body.append(row1, row2);
+        const qBox = h('div', '');
+        body.appendChild(qBox);
+        return choice(
+          [
+            ['Apixaban et Rivaroxaban'],
+            ['Dabigatran et Édoxaban'],
+            ['Rivaroxaban et Dabigatran'],
+          ],
+          0,
+          'Exact ! L’apixaban (10 mg BID × 7 j) et le rivaroxaban (15 mg BID × 21 j avec repas) s’amorcent directement par voie orale. Le dabigatran et l’édoxaban exigent 5 à 10 jours d’anticoagulation parentérale préalable.',
+          [
+            null,
+            'C’est l’inverse : le dabigatran et l’édoxaban exigent tous deux 5 à 10 jours de traitement parentéral préalable.',
+            'Le rivaroxaban s’amorce seul, mais le dabigatran exige 5 à 10 jours d’HBPM ou d’HNF au préalable.',
+          ],
+          () => floatText('Apixaban + Rivaroxaban = directs ✓', 800, 400, GREEN)
+        )(qBox, api);
+      },
+    },
+  ], done, 'Simulateur · Anticoagulation TEV'),
+}],
+
+// ============================================================================
+// PART 3: WARFARIN MASTERY, INR MANAGEMENT, INTERACTIONS & PERIOPERATIVE
+// ============================================================================
+['warfarin_mastery', 'Warfarine : Chevauchement, RNI, Interactions & Dentaire', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 3 · Maîtriser la warfarine à l’examen BEPC');
+  medBadge(p, 'exam', m('inr'));
+
+  // Left: Animated INR Gauge (x=90..765, y=135..585)
+  mk('rect', { x: 90, y: 135, width: 675, height: 450, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: GOLD, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'GESTION DU RNI : SAIGNEMENT D’ABORD !', 90, 178, 675, { size: 20, fill: GOLD, weight: 800 });
+
+  // Segmented INR bar (1.0 -> 10.0)
+  mk('rect', { x: 130, y: 215, width: 120, height: 32, rx: 8, fill: 'rgba(110,194,247,0.28)', stroke: BLUE, 'stroke-width': 2 }, p);
+  mk('rect', { x: 256, y: 215, width: 130, height: 32, rx: 8, fill: 'rgba(111,211,138,0.32)', stroke: GREEN, 'stroke-width': 2.5 }, p);
+  mk('rect', { x: 392, y: 215, width: 170, height: 32, rx: 8, fill: 'rgba(242,184,75,0.30)', stroke: GOLD, 'stroke-width': 2 }, p);
+  mk('rect', { x: 568, y: 215, width: 155, height: 32, rx: 8, fill: 'rgba(240,101,101,0.35)', stroke: CRIM, 'stroke-width': 2.5 }, p);
+  T(p, '< 2,0', { x: 190, y: 268, size: 15, weight: 700, fill: BLUE, anchor: 'middle' });
+  T(p, '2,0–3,0 ✓', { x: 321, y: 268, size: 16, weight: 800, fill: GREEN, anchor: 'middle' });
+  T(p, '4,5–10 (sans saig.)', { x: 477, y: 268, size: 15, weight: 700, fill: GOLD, anchor: 'middle' });
+  T(p, 'Saignement', { x: 645, y: 268, size: 15, weight: 800, fill: CRIM, anchor: 'middle' });
+
+  const inrDot = glowDot(p, 11, '#fff', 1);
+  const inrRead = medLabel(p, 'Chevauchement ≥ 5 j + RNI ≥ 2 (24–48 h)', { x: 428, y: 332, size: 18, fill: GREEN, stroke: GREEN });
+
+  mk('rect', { x: 125, y: 382, width: 605, height: 175, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: ROSE, 'stroke-width': 2 }, p);
+  medFitBoxText(p, '★ POURQUOI LE RELAIS DE 5 JOURS ?', 125, 420, 605, { size: 18, fill: ROSE, weight: 800 });
+  medFitBoxText(p, 'Protéines C et S chutent plus vite → hypercoagulabilité transitoire', 125, 462, 605, { size: 16, fill: MED.chalk, weight: 600 });
+  medFitBoxText(p, '⚠ Nécrose cutanée (plaque noire sur cuisse/zones graisseuses)', 125, 502, 605, { size: 16, fill: CRIM, weight: 700 });
+  medFitBoxText(p, 'Vitamine K orale indisponible → ampoule IV par voie orale !', 125, 538, 605, { size: 15, fill: GOLD, weight: 700 });
+
+  // Right-top: Interactions CYP2C9 (x=805..1515, y=135..365)
+  const intG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 805, y: 135, width: 710, height: 230, rx: 20, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 2.5 }, intG);
+  medFitBoxText(intG, 'INTERACTIONS MAJEURES (CYP2C9 & VITAMINE K)', 805, 174, 710, { size: 19, fill: PURP, weight: 800 });
+  medFitBoxText(intG, '↑ RNI : Fluconazole · Cotrimoxazole · Métronidazole · Amiodarone · Fluvoxamine · Alcool aigu', 805, 224, 710, { size: 17, fill: CRIM, weight: 700 });
+  medFitBoxText(intG, '↓ RNI : Phénytoïne · Carbamazépine · Rifampine · Cholestyramine · ↑ brusque Vit K', 805, 282, 710, { size: 17, fill: BLUE, weight: 700 });
+  medFitBoxText(intG, '↑ Saignement (RNI stable) : AAS · AINS · Ginkgo · Vaccin grippe = AUCUN effet', 805, 336, 710, { size: 16, fill: GOLD, weight: 600 });
+  tw(intG, { o: 1, x: 0 }, m('inter'), 0.55, out);
+
+  // Right-bottom: Perioperative & Transitions (x=805..1515, y=385..585)
+  const perG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 805, y: 385, width: 710, height: 200, rx: 20, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 2.5 }, perG);
+  medFitBoxText(perG, 'CHIRURGIES & TRANSITIONS', 805, 422, 710, { size: 19, fill: TEAL, weight: 800 });
+  medFitBoxText(perG, '✓ Soins dentaires mineurs : POURSUIVRE la warfarine (+ hémostase locale)', 805, 468, 710, { size: 17, fill: GREEN, weight: 700 });
+  medFitBoxText(perG, 'Chirurgie majeure : cesser warfarine 5 j avant (relais seulement si risque très élevé)', 805, 514, 710, { size: 16, fill: MED.chalk, weight: 600 });
+  medFitBoxText(perG, 'AOD avant chirurgie : AUCUN relais · suspendre ~24 h si faible risque', 805, 558, 710, { size: 16, fill: GOLD, weight: 700 });
+  tw(perG, { o: 1, x: 0 }, m('peri'), 0.55, out);
+
+  const tInr = m('inr');
+  let lastSt = -1;
+  clockRun((t) => {
+    const q = ramp(t, tInr, tInr + 2.6);
+    const xPos = 310 + q * 340;
+    put(inrDot, { x: xPos, y: 231 });
+    const st = q > 0.72 ? 2 : q > 0.28 ? 1 : 0;
+    if (st !== lastSt) {
+      lastSt = st;
+      if (st === 0) inrRead.setText('Cible RNI 2,0–3,0 · Chevauchement ≥ 5 j + RNI ≥ 2 (24–48 h)', GREEN);
+      else if (st === 1) inrRead.setText('RNI 4,5–10 SANS saignement : omettre 1–2 doses (pas de Vit K)', GOLD);
+      else inrRead.setText('SAIGNEMENT GRAVE : Vitamine K + Concentré prothrombinique !', CRIM);
+    }
+  }, D);
+}],
+
+['q_part3', 'Questions BEPC · Warfarine, RNI, Interactions & Dentaire', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('11_Novembre 2015.docx#210'),
+    pebcMcq('4_Mai 2019.docx#156'),
+    pebcMcq('4_Mai 2019.docx#118'),
+    pebcMcq('10_Mai 2016.docx#24'),
+    pebcMcq('6_Mai 2018.docx#185'),
+    pebcMcq('5_Novembre 2018.docx#193'),
+    pebcMcq('4_Mai 2019.docx#116'),
+  ], done, 'Questions BEPC · Warfarine & Interactions'),
+}],
+
+// ============================================================================
+// PART 4: DURATION, CANCER, PREGNANCY, PROPHYLAXIS, GRID & SUMMARY
+// ============================================================================
+['duration_special', 'Durée, Cancer, Grossesse & Prophylaxie', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 4 · Durée, Cancer, Grossesse & Prophylaxie');
+  medBadge(p, 'exam', m('preg'));
+
+  const cards = [
+    { x: 90,  y: 135, col: GOLD,  t: m('dur'),    hd: '1. DURÉE SELON LE DÉCLENCHEUR',
+      l1: 'Provoquée (chirurgie/trauma) : 3 mois',
+      l2: 'Non provoquée : ≥ 3 mois → envisager durée indéfinie',
+      l3: 'Après 6 mois : demi-dose Apixaban 2,5 BID ou Rivaroxaban 10 DIE' },
+    { x: 825, y: 135, col: PURP,  t: m('cancer'), hd: '2. THROMBOSE & CANCER',
+      l1: 'Choix habituel : inhibiteur oral FXa (Apixaban / Rivaroxaban)',
+      l2: 'HBPM (Daltéparine) préférée si cancer GI ou génito-urinaire',
+      l3: 'Aussi préférée si saignement ou plaquettes 25–50 × 10⁹/L' },
+    { x: 90,  y: 410, col: GREEN, t: m('preg'),   hd: '3. GROSSESSE & ALLAITEMENT',
+      l1: 'HBPM = UNIQUE choix en grossesse (warfarine & AOD exclus !)',
+      l2: 'Durée : ≥ 3 mois dont ≥ 6 semaines post-partum (pic de risque !)',
+      l3: 'Allaitement : HBPM ou Warfarine sûres · AOD exclus si allaitement' },
+    { x: 825, y: 410, col: TEAL,  t: m('proph'),  hd: '4. PROPHYLAXIE & BAS DE COMPRESSION',
+      l1: 'Prothèse hanche (35 j) / genou (14–35 j) : Rivaroxaban 10 ou Apixaban 2,5',
+      l2: 'EPCAT II : Rivaroxaban 10 mg × 5 j puis AAS 81 mg',
+      l3: 'Bas gradués : soulagent les symptômes LE JOUR (retirer la nuit) · ne préviennent PAS le SPT !' },
+  ];
+
+  cards.forEach((c) => {
+    const g = G(p, { o: 0, y: 18 });
+    mk('rect', { x: c.x, y: c.y, width: 685, height: 245, rx: 20, fill: 'rgba(255,255,255,0.035)', stroke: c.col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, c.hd, c.x, c.y + 42, 685, { size: 20, fill: c.col, weight: 800 });
+    medFitBoxText(g, c.l1, c.x, c.y + 100, 685, { size: 18, fill: MED.chalk, weight: 700 });
+    medFitBoxText(g, c.l2, c.x, c.y + 152, 685, { size: 17, fill: GOLD, weight: 600 });
+    medFitBoxText(g, c.l3, c.x, c.y + 204, 685, { size: 16, fill: MED.dim, weight: 600 });
+    tw(g, { o: 1, y: 0 }, c.t, 0.5, out);
+  });
+
+  const badge = medLabel(p, 'Filtre VCI récupérable = uniquement si anticoagulation formellement contre-indiquée (ex. HIC récente)', {
+    x: 800, y: 705, size: 20, fill: CRIM, o: 0, stroke: CRIM,
+  });
+  show(badge, m('proph', 1.4));
+}],
+
+['grid_tvp', 'Triage rapide · Choix anticoagulant immédiat', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    {
+      id: 'c-09-grid',
+      prompt: ['Associez chaque tableau clinique à l’intervention prioritaire :'],
+      build: grid(
+        [
+          { parts: ['TVP aiguë ambulatoire, ClCr 80, peur des aiguilles'], ans: ['aod'], why: 'Apixaban ou Rivaroxaban s’amorcent directement par voie orale sans phase parentérale.' },
+          { parts: ['Femme enceinte à 22 semaines avec TVP confirmée'], ans: ['hbpm'], why: 'L’HBPM ne traverse pas le placenta et est l’unique choix en grossesse.' },
+          { parts: ['TVP hospitalisée avec ClCr à 18 mL/min'], ans: ['hnf'], why: 'En insuffisance rénale sévère (< 30 mL/min), l’HNF IV (ajustée au TCA) est privilégiée.' },
+          { parts: ['Embolie pulmonaire compliquée de TIH'], ans: ['nonhep'], why: 'Toutes les héparines sont contre-indiquées : utiliser Fondaparinux, Argatroban ou Rivaroxaban.' },
+          { parts: ['Hémorragie intracrânienne sous dabigatran'], ans: ['anti'], why: 'L’idarucizumab est l’antidote spécifique du dabigatran.' },
+        ],
+        [
+          ['aod',    'Apixaban / Rivaroxaban', GREEN, '1'],
+          ['hbpm',   'HBPM (Grossesse)',       GOLD,  '2'],
+          ['hnf',    'HNF IV (ClCr < 30)',     BLUE,  '3'],
+          ['nonhep', 'Fondaparinux (TIH)',     PURP,  '4'],
+          ['anti',   'Idarucizumab',           CRIM,  '5'],
+        ],
+        { multi: false, text: true }
+      ),
+    },
+  ], done, 'Triage rapide · TVP & EP'),
+}],
+
+['q_part4', 'Questions BEPC · Durée, Cancer, Grossesse & Prophylaxie', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('11_Novembre 2015.docx#8'),
+    pebcMcq('3_Novembre 2019.docx#23'),
+    pebcMcq('12_MAI 2015.docx#113'),
+    pebcMcq('2_Août 2020.docx#60'),
+    pebcMcq('13_Novembre 2014.docx#131'),
+  ], done, 'Questions BEPC · Durée, Grossesse & Prophylaxie'),
+}],
+
+['summary', 'Synthèse réflexe · Chapitre 9 (BEPC)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Chapitre 9 · Synthèse finale');
+
+  const pillars = [
+    ['1. Diagnostic & Soins initiaux', 'Wells → D-dimères (<500 ou âge × 10) si faible probabilité → Écho / Angioscanner · Ambulatoire · Surélever jambe · Acétaminophène', CRIM],
+    ['2. AOD, Rein & Héparines', 'Apixaban/Rivaroxaban (+ repas) = directs · Dabigatran/Édoxaban = 5–10 j parentéraux · ClCr < 30 : HNF IV · HBPM : bulle d’air, ne pas frotter · TIH → Fondaparinux', GOLD],
+    ['3. Warfarine & Antidotes', 'Relais ≥ 5 j + RNI ≥ 2 (24–48 h) · Cible 2–3 · Saignement d’abord · Dentaire : continuer · Idarucizumab (Dabi) · Andexanet/CCP (FXa) · Protamine (Héparine)', PURP],
+    ['4. Durée, Grossesse & Prophylaxie', 'Provoquée = 3 mois · Non provoquée = prolongée · Grossesse = HBPM seule (≥ 6 sem. post-partum) · Bas gradués = symptômes le jour, ne préviennent pas le SPT', GREEN],
+  ];
+
+  pillars.forEach(([hd, body, col], i) => {
+    const y = 135 + i * 124;
+    const g = G(p, { o: 0, x: -20 });
+    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start' });
+    medFitBoxText(g, body, 110, y + 76, 1380, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start' });
+    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+  });
+
+  const stats = pebcBankStats();
+  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
+    x: 800, y: 690, size: 24, fill: CRIM, o: 0, stroke: CRIM,
+  }), m('end'));
+}],
+
+['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

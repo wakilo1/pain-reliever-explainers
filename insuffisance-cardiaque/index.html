@@ -1,0 +1,667 @@
+<!doctype html>
+<html lang="fr" data-system="cardio">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapitre 5 : Insuffisance cardiaque chronique — Cardiovasculaire (BEPC)</title>
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="stylesheet" href="../lib/book.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/med.js"></script>
+<script src="items.js"></script>
+<script src="../lib/pebc_bank.js"></script>
+<script src="audio/fr/timings.js"></script>
+<script>
+'use strict';
+
+MED.accent = '#f06565';
+const CRIM  = '#f06565';
+const ROSE  = '#e86b7a';
+const GOLD  = '#f2b84b';
+const BLUE  = '#6ec2f7';
+const GREEN = '#6fd38a';
+const PURP  = '#b08af5';
+const TEAL  = '#4ec9b0';
+
+const CHAPTER = {
+  number: 5,
+  label: 5,
+  title: 'Insuffisance cardiaque chronique (SCC/CHFS 2025)',
+  unit: 'Cardiovasculaire · BEPC',
+  minutes: 17,
+  language: 'fr',
+};
+
+const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+/* ---------- Reusable vector primitives for Chapter 5 ---------- */
+
+function glowDot(p, r, fill, o = 1) {
+  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+// Reusable LVEF Pump + BNP 3-Zone Meter + NYHA Ladder Stage
+function hfPhenotypeStage(w) {
+  const g = G(w);
+
+  // 1. Left: Ventricular Pump & LVEF Classifier (x=85..655, y=155..605)
+  mk('rect', { x: 85, y: 155, width: 570, height: 450, rx: 26, fill: 'rgba(240,101,101,0.07)', stroke: CRIM, 'stroke-width': 3 }, g);
+  medFitBoxText(g, 'ÉCHOCARDIOGRAPHIE · FRACTION D’ÉJECTION', 85, 194, 570, { size: 19, fill: CRIM, weight: 800 });
+
+  // Animated Left Ventricle Pump
+  const lv = G(g, { x: 370, y: 310 });
+  mk('ellipse', { cx: 0, cy: 0, rx: 88, ry: 66, fill: 'rgba(240,101,101,0.22)', stroke: CRIM, 'stroke-width': 4 }, lv);
+  const efText = T(lv, 'FEVG ≤ 40 %', { x: 0, y: 8, size: 22, weight: 800, fill: MED.chalk, anchor: 'middle' });
+
+  mk('rect', { x: 115, y: 405, width: 510, height: 80, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: CRIM, 'stroke-width': 2 }, g);
+  medFitBoxText(g, 'ICFEr (FEVG ≤ 40 %) : 4 piliers (↓ mortalité)', 115, 438, 510, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(g, 'ARNI/IECA · BB · ARM · SGLT2i dès le diagnostic', 115, 470, 510, { size: 15, fill: MED.chalk, weight: 600, maxLines: 1 });
+
+  mk('rect', { x: 115, y: 502, width: 510, height: 80, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: TEAL, 'stroke-width': 2 }, g);
+  medFitBoxText(g, 'ICFEnr (FEVG > 40 %) : SGLT2i + ARM', 115, 534, 510, { size: 17, fill: TEAL, weight: 800, maxLines: 1 });
+  medFitBoxText(g, 'ICFEmr (41–49 %) & ICFEp (≥ 50 %) → ↓ hospitalisations', 115, 566, 510, { size: 15, fill: MED.chalk, weight: 600, maxLines: 1 });
+
+  // 2. Top-right: BNP 3-Band Gauge + NT-proBNP Trap (x=690..1515, y=155..365)
+  mk('rect', { x: 690, y: 155, width: 825, height: 210, rx: 24, fill: 'rgba(110,194,247,0.07)', stroke: BLUE, 'stroke-width': 3 }, g);
+  medFitBoxText(g, 'PEPTIDES NATRIURÉTIQUES (BNP) — 3 ZONES CLINIQUES', 690, 192, 825, { size: 19, fill: BLUE, weight: 800 });
+
+  mk('rect', { x: 725, y: 218, width: 225, height: 30, rx: 8, fill: 'rgba(111,211,138,0.30)', stroke: GREEN, 'stroke-width': 2 }, g);
+  mk('rect', { x: 958, y: 218, width: 265, height: 30, rx: 8, fill: 'rgba(242,184,75,0.28)', stroke: GOLD, 'stroke-width': 2 }, g);
+  mk('rect', { x: 1231, y: 218, width: 250, height: 30, rx: 8, fill: 'rgba(240,101,101,0.32)', stroke: CRIM, 'stroke-width': 2 }, g);
+  medFitBoxText(g, '< 100 : Improbable', 725, 272, 225, { size: 15, fill: GREEN, weight: 800, maxLines: 1 });
+  medFitBoxText(g, '100–500 : Zone grise', 958, 272, 265, { size: 15, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(g, '> 500 : IC probable', 1231, 272, 250, { size: 15, fill: CRIM, weight: 800, maxLines: 1 });
+  const bnpDot = glowDot(g, 10, '#fff', 1);
+
+  medFitBoxText(g, '★ Sous Sacubitril/Valsartan : mesurer le NT-proBNP (néprilysine ↑ BNP !)', 690, 336, 825, { size: 17, fill: GOLD, weight: 800 });
+
+  // 3. Bottom-right: NYHA I-IV Functional Ladder (x=690..1515, y=390..605)
+  mk('rect', { x: 690, y: 390, width: 825, height: 215, rx: 24, fill: 'rgba(255,255,255,0.035)', stroke: GOLD, 'stroke-width': 2.5 }, g);
+  medFitBoxText(g, 'CLASSIFICATION NYHA (SÉVÉRITÉ DES SYMPTÔMES)', 690, 426, 825, { size: 19, fill: GOLD, weight: 800 });
+  const nyha = [
+    ['I',   'Aucun symptôme activité ordinaire', GREEN],
+    ['II',  'Symptômes activité ordinaire (marche normale)', TEAL],
+    ['III', 'Symptômes activité moindre qu’ordinaire', GOLD],
+    ['IV',  'Symptômes AU REPOS ou activité minimale', CRIM],
+  ];
+  nyha.forEach(([cl, txt, col], i) => {
+    const colIdx = i % 2;
+    const rowIdx = Math.floor(i / 2);
+    const bx = 716 + colIdx * 392;
+    const by = 450 + rowIdx * 72;
+    mk('rect', { x: bx, y: by, width: 376, height: 58, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, g);
+    medFitBoxText(g, `NYHA ${cl} : ${txt}`, bx + 10, by + 33, 356, { size: 15, minSize: 12, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  });
+
+  g.tick = (t, { bnpPhase = 0 } = {}) => {
+    put(lv, { s: 1 + 0.06 * Math.sin(t * 3.4) });
+    put(bnpDot, { x: 750 + bnpPhase * 680, y: 233 });
+  };
+
+  return { g };
+}
+
+/* ---------- BEATS ---------- */
+const BEATS = [
+
+// ============================================================================
+// PART 1: MENTAL MODEL, PHENOTYPES/BNP, NYHA & DIURETICS/TRIGGERS
+// ============================================================================
+['intro', 'Chapitre 5 : Insuffisance cardiaque chronique (SCC/CHFS 2025)', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.88 });
+  cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.2);
+  const w = cam.world;
+
+  const vessel = medVessel(w, { x: 240, y: 555, w: 1120, h: 108, rbcCount: 14, o: 0.85 });
+  clockRun((t) => vessel.tick(t, 0.22), D);
+
+  const titleG = G(p, { o: 0, y: 20 });
+  T(titleG, 'CARDIOVASCULAIRE · CHAPITRE 5 · LIGNES DIRECTRICES SCC/CHFS 2025', {
+    x: 800, y: 122, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  });
+  T(titleG, 'Insuffisance cardiaque', { x: 800, y: 220, size: 72, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(titleG, '4 piliers ICFEr, ARNI 36 h, diurétiques & sécurité', { x: 800, y: 292, size: 38, weight: 800, fill: CRIM, anchor: 'middle' });
+  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+  show(medLabel(p, 'ICFEr (FEVG ≤ 40 %) : amorcer tôt les 4 piliers (ARNI/IECA · BB · ARM · SGLT2i) quelle que soit la NYHA', {
+    x: 800, y: 405, size: 22, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('rule1'));
+
+  show(medLabel(p, 'Diurétiques = congestion seulement (0 survie) · ICFEnr (> 40 %) = SGLT2i + ARM', {
+    x: 800, y: 710, size: 22, fill: MED.chalk, o: 0, stroke: CRIM,
+  }), m('rule2'));
+}],
+
+['phenotype_bnp', 'Échocardiographie, BNP / NT-proBNP & Classification NYHA', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 425, z: 0.94 });
+  const stage = hfPhenotypeStage(cam.world);
+
+  medSectionTag(p, 'Partie 1 · Diagnostic, Phénotypes FEVG, BNP & NYHA');
+  medBadge(p, 'exam', m('bnp'));
+
+  cam.to({ x: 370, y: 380, z: 1.22 }, m('echo', 0.2), 1.3);
+  cam.to({ x: 1100, y: 265, z: 1.20 }, m('bnp', 0.2), 1.3);
+  cam.to({ x: 800, y: 425, z: 0.94 }, m('nyha', 0.1), 1.2);
+
+  const cap1 = medLabel(p, 'Échocardiographie : mesure la FEVG et reste l’examen sûr pendant la grossesse', { x: 800, y: 740, size: 22, fill: CRIM, o: 0, stroke: CRIM });
+  const cap2 = medLabel(p, 'BNP : <100 improbable · 100–500 zone grise · >500 probable · Sous ARNI → NT-proBNP !', { x: 800, y: 740, size: 21, fill: BLUE, o: 0, stroke: BLUE });
+  const cap3 = medLabel(p, 'NYHA I à IV mesure la limitation fonctionnelle (≠ Killip infarctus · ≠ CCS angine)', { x: 800, y: 740, size: 22, fill: GOLD, o: 0, stroke: GOLD });
+
+  show(cap1, m('echo', 0.3));
+  hide(cap1, m('bnp', -0.1), 0.25);
+  show(cap2, m('bnp', 0.15));
+  hide(cap2, m('nyha', -0.1), 0.25);
+  show(cap3, m('nyha', 0.15));
+
+  clockRun((t) => {
+    stage.g.tick(t, { bnpPhase: ramp(t, m('bnp'), m('bnp', 2.4)) });
+  }, D);
+}],
+
+['diuretics_triggers', 'Diurétiques de l’anse, Poids quotidien & Déclencheurs', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 1 · Gestion de la congestion & Facteurs déclenchants');
+  medBadge(p, 'exam', m('triggers'));
+
+  // 3 Columns (x=90, 577, 1065, width=445, y=140..615)
+  const c1 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 90, y: 140, width: 445, height: 475, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, c1);
+  medFitBoxText(c1, '1. DIURÉTIQUES DE L’ANSE', 90, 184, 445, { size: 21, fill: BLUE, weight: 800 });
+  medPill(c1, { x: 312, y: 242, label: 'Congestion OUI · Survie NON', color: BLUE, size: 17 });
+  medFitBoxText(c1, 'Furosémide (durée 6–8 h → BID/TID) · Métolazone si résistance', 90, 310, 445, { size: 17, fill: MED.chalk, weight: 700 });
+  medFitBoxText(c1, 'Perte K⁺, Mg²⁺, Ca²⁺ · Maintenir K⁺ ≥ 4,0 mmol/L · ↑ Lithium', 90, 382, 445, { size: 17, fill: GOLD, weight: 700 });
+  mk('rect', { x: 112, y: 445, width: 400, height: 140, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2 }, c1);
+  medFitBoxText(c1, 'Allergie sulfamides → Acide éthacrynique', 112, 488, 400, { size: 17, fill: TEAL, weight: 800 });
+  medFitBoxText(c1, 'Ototoxicité furosémide → Bumétanide', 112, 540, 400, { size: 17, fill: GREEN, weight: 800 });
+  tw(c1, { o: 1, y: 0 }, m('loop'), 0.55, out);
+
+  const c2 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 577, y: 140, width: 445, height: 475, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, c2);
+  medFitBoxText(c2, '2. POIDS QUOTIDIEN (#1)', 577, 184, 445, { size: 21, fill: GREEN, weight: 800 });
+  medPill(c2, { x: 800, y: 242, label: 'Chaque matin · après miction · avant déjeuner', color: GREEN, size: 15 });
+  medFitBoxText(c2, 'Alerte : +2 kg en 2–3 jours (ou +0,5 kg/j) → rétention avant la dyspnée !', 577, 322, 445, { size: 18, fill: MED.chalk, weight: 700 });
+  medFitBoxText(c2, 'Sodium < 2–3 g/j · Liquides restreints SEULEMENT si hyponatrémie / réfractaire', 577, 412, 445, { size: 17, fill: TEAL, weight: 700 });
+  mk('rect', { x: 602, y: 486, width: 395, height: 98, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, c2);
+  medFitBoxText(c2, 'Décompensation aiguë par AINS :', 602, 520, 395, { size: 17, fill: GOLD, weight: 800 });
+  medFitBoxText(c2, 'Doubler furosémide 3–5 jours + stopper AINS', 602, 558, 395, { size: 17, fill: MED.chalk, weight: 700 });
+  tw(c2, { o: 1, y: 0 }, m('weight'), 0.55, out);
+
+  const c3 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 1065, y: 140, width: 445, height: 475, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, c3);
+  medFitBoxText(c3, '3. MÉDICAMENTS À ÉVITER', 1065, 184, 445, { size: 21, fill: CRIM, weight: 800 });
+  medPill(c3, { x: 1287, y: 242, label: '✗ AINS (Ibuprofène / Naproxène OTC)', color: CRIM, size: 16 });
+  medFitBoxText(c3, 'Suppriment prostaglandines rénales → rétention Na⁺/eau + résistance diurétique', 1065, 316, 445, { size: 17, fill: MED.chalk, weight: 700 });
+  medFitBoxText(c3, '✗ Diltiazem & Vérapamil (inotropes négatifs → décompensation ICFEr)', 1065, 398, 445, { size: 17, fill: GOLD, weight: 800 });
+  medFitBoxText(c3, '✗ Thiazolidinediones (PPAR-γ → ↑ volume plasmatique à tout stade)', 1065, 474, 445, { size: 17, fill: ROSE, weight: 700 });
+  medFitBoxText(c3, '✗ Corticoïdes (↓ K⁺) · Comprimés effervescents riches en Na⁺', 1065, 550, 445, { size: 16, fill: MED.dim, weight: 600 });
+  tw(c3, { o: 1, y: 0 }, m('triggers'), 0.55, out);
+}],
+
+['q_part1', 'Questions BEPC · NYHA, Poids quotidien & Diurétiques', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('13_Novembre 2014.docx#191'),
+    pebcMcq('6_Mai 2018.docx#137'),
+    pebcMcq('8_Mai 2017.docx#141'),
+    pebcMcq('9_Novembre 2016.docx#12'),
+    pebcMcq('12_MAI 2015.docx#62'),
+  ], done, 'Questions BEPC · Diagnostic, Poids & Diurétiques'),
+}],
+
+['blanks_ic', 'Rappel éclair · 4 seuils clés de l’IC chronique', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Vérification active · Seuils de sécurité IC');
+  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
+  T(p, '4 seuils', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: CRIM, anchor: 'middle' });
+  medLabel(p, 'FEVG ICFEr · Washout ARNI · Seuil K+ ARM · Hausse créatinine', { x: 800, y: 440, size: 22, fill: MED.dim });
+  clockRun((t) => put(ring, { r: t * 14 }), D);
+}, {
+  ask: (done) => quiz(BAND_Q, [
+    {
+      id: 'c-05-ic-seuils',
+      prompt: ['Complétez les 4 seuils critiques en insuffisance cardiaque :'],
+      build: blanks([
+        { parts: ['L’ICFEr est définie par une FEVG ≤ ', { box: '40', accept: ['40'] }, ' %'],
+          why: 'La quadrithérapie qui réduit la mortalité s’applique dès FEVG ≤ 40 %.',
+          hint: 'Quarante pour cent : 40 %.' },
+        { parts: ['Sevrage obligatoire IECA ↔ ARNI : ', { box: '36', accept: ['36'] }, ' heures'],
+          why: 'Un délai de 36 heures dans les deux sens évite l’accumulation de bradykinine et l’angiœdème.',
+          hint: 'Un jour et demi : 36 heures.' },
+        { parts: ['Ne pas amorcer un ARM si K⁺ > ', { box: '5.0', accept: ['5', '5.0', '5,0'] }, ' mmol/L'],
+          why: 'Spironolactone, éplérénone et finérénone ne sont pas amorcés au-delà de K+ 5,0 mmol/L.',
+          hint: 'Seuil de 5,0 mmol/L.' },
+        { parts: ['Hausse créatinine acceptable sous IECA : ≤ ', { box: '30', accept: ['30'] }, ' %'],
+          why: 'Une hausse jusqu’à 30 % au-dessus de la base est attendue et acceptable ; au-delà, réduire d’abord le diurétique.',
+          hint: 'Trente pour cent : 30 %.' },
+      ]),
+    },
+  ], done, 'Rappel éclair · Seuils IC'),
+}],
+
+// ============================================================================
+// PART 2: 4 PILLARS OF HFrEF & INTERACTIVE SIMULATOR
+// ============================================================================
+['four_pillars', 'Les 4 piliers de l’ICFEr (optimisation en 3–6 mois)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 2 · Quadrithérapie modifiant l’évolution (FEVG ≤ 40 %)');
+  medBadge(p, 'exam', m('arni'));
+
+  // 2x2 Pillar Grid (x=85..775 and x=815..1515, y=135..365 and y=395..625)
+  const p1 = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 85, y: 135, width: 690, height: 230, rx: 20, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, p1);
+  medFitBoxText(p1, '1. ARNI (Sacubitril/Valsartan) ou IECA / ARA', 85, 174, 690, { size: 20, fill: CRIM, weight: 800 });
+  medFitBoxText(p1, 'PARADIGM-HF : ARNI ↑ survie & QoL vs énalapril · ⚠ Washout 36 h avec IECA (angiœdème !)', 105, 224, 650, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(p1, '✗ JAMAIS IECA + ARA ensemble · Hausse créatinine ≤ 30 % acceptable · Suivi 7–14 j', 105, 294, 650, { size: 17, fill: GOLD, weight: 700, anchor: 'start' });
+  tw(p1, { o: 1, y: 0 }, m('arni'), 0.55, out);
+
+  const p2 = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 815, y: 135, width: 700, height: 230, rx: 20, fill: 'rgba(110,194,247,0.09)', stroke: BLUE, 'stroke-width': 3 }, p2);
+  medFitBoxText(p2, '2. BÊTABLOQUANT (3 SEULEMENT PROUVÉS !)', 815, 174, 700, { size: 20, fill: BLUE, weight: 800 });
+  medFitBoxText(p2, '✓ Bisoprolol (1,25→10 mg) · Carvédilol (3,125→25 BID) · Succinate métoprolol (non vendu CA)', 835, 226, 660, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(p2, '✗ Remplacer Aténolol/Propranolol · Pas d’initiation/hausse en décompensation aiguë !', 835, 294, 660, { size: 17, fill: GOLD, weight: 700, anchor: 'start' });
+  tw(p2, { o: 1, y: 0 }, m('bb'), 0.55, out);
+
+  const p3 = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 85, y: 395, width: 690, height: 230, rx: 20, fill: 'rgba(242,184,75,0.09)', stroke: GOLD, 'stroke-width': 3 }, p3);
+  medFitBoxText(p3, '3. ARM (Spironolactone · Éplérénone · Finérénone)', 85, 434, 690, { size: 20, fill: GOLD, weight: 800 });
+  medFitBoxText(p3, 'Ne pas amorcer si K⁺ > 5,0 ou DFGe < 30 (< 25 finérénone) · Contrôle K⁺/Cr à J3 & J7', 105, 486, 650, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(p3, '★ Éplérénone évite la gynécomastie, mais PAS l’hyperkaliémie !', 105, 554, 650, { size: 17, fill: ROSE, weight: 800, anchor: 'start' });
+  tw(p3, { o: 1, y: 0 }, m('mra'), 0.55, out);
+
+  const p4 = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 815, y: 395, width: 700, height: 230, rx: 20, fill: 'rgba(78,201,176,0.09)', stroke: TEAL, 'stroke-width': 3 }, p4);
+  medFitBoxText(p4, '4. INHIBITEUR DU SGLT2 (Dapagliflozine · Empagliflozine)', 815, 434, 700, { size: 20, fill: TEAL, weight: 800 });
+  medFitBoxText(p4, '✓ Réduit mortalité & hospitalisations AVEC ou SANS diabète · Aucun ajustement de dose !', 835, 486, 660, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(p4, 'Baisse précoce DFGe (<15 % en 4 sem.) attendue · Éviter DT1 · Réduire diurétique si euvolémique', 835, 554, 660, { size: 16, fill: GREEN, weight: 700, anchor: 'start' });
+  tw(p4, { o: 1, y: 0 }, m('sglt2'), 0.55, out);
+
+  show(medLabel(p, '★ Mieux vaut les 4 piliers à faible dose que 2 piliers à dose cible · En cas d’hypotension/Cr ↑ : réduire le diurétique d’abord !', {
+    x: 800, y: 695, size: 20, fill: GREEN, o: 0, stroke: GREEN,
+  }), m('sglt2', 1.2));
+}],
+
+['q_part2', 'Questions BEPC · ARNI 36 h, Angiœdème, Bisoprolol & Spironolactone', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('2_Août 2020.docx#479'),
+    pebcMcq('3_Novembre 2019.docx#146'),
+    pebcMcq('6_Mai 2018.docx#243'),
+    pebcMcq('2_Août 2020.docx#112'),
+    pebcMcq('5_Novembre 2018.docx#68'),
+  ], done, 'Questions BEPC · Les 4 piliers de l’ICFEr'),
+}],
+
+['sim_ic', 'Simulateur · Quadrithérapie ICFEr & Sécurité', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Simulateur interactif · HFrEF 4-Pillar GDMT & Safety Builder');
+
+  // Top-left: Survival Pillars & K+/eGFR Bars (compact y=96..392)
+  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  const scenTitle = medFitBoxText(p, 'Scénario : ICFEr stable (FEVG 30 % · K⁺ 4,3 · DFGe 58)', 80, 128, 700, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+
+  // GDMT Protection bar
+  T(p, 'Protection survie (piliers GDMT actifs)', { x: 112, y: 174, size: 17, weight: 800, fill: MED.chalk });
+  const gdmtValT = T(p, '0 / 4', { x: 745, y: 174, size: 22, weight: 800, fill: GOLD, anchor: 'end' });
+  mk('rect', { x: 112, y: 188, width: 633, height: 28, rx: 14, fill: 'rgba(255,255,255,0.08)' }, p);
+  const gdmtBar = mk('rect', { x: 112, y: 188, width: 40, height: 28, rx: 14, fill: GOLD }, p);
+
+  // Potassium bar (scale 3.0..6.5 mmol/L, danger > 5.0)
+  T(p, 'Potassium sérique estimé (mmol/L)', { x: 112, y: 274, size: 17, weight: 800, fill: MED.chalk });
+  const kValT = T(p, '4,3', { x: 745, y: 274, size: 22, weight: 800, fill: GREEN, anchor: 'end' });
+  mk('rect', { x: 112, y: 286, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
+  const kBar = mk('rect', { x: 112, y: 286, width: 240, height: 26, rx: 13, fill: GREEN }, p);
+  const xK50 = 112 + ((5.0 - 3.0) / 3.5) * 633;
+  path(p, `M${xK50.toFixed(1)} 280 V318`, { stroke: CRIM, 'stroke-width': 2.5, 'stroke-dasharray': '5 4' });
+  T(p, 'Seuil ARM 5,0', { x: xK50, y: 336, size: 14, weight: 700, fill: CRIM, anchor: 'middle' });
+
+  const statusLbl = medLabel(p, 'Amorcer les 4 piliers (ARNI · Bisoprolol · ARM · SGLT2i)', { x: 430, y: 372, size: 17, fill: GOLD, stroke: GOLD });
+
+  // Top-right: 4 Safety & Congestion Meters (compact y=96..392)
+  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'VOLÉMIE & ALERTES D’INNOCUITÉ ICFEr', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
+
+  const meters = [
+    { key: 'cong', name: 'Congestion / Œdème',   y: 175, col: BLUE },
+    { key: 'ang',  name: 'Risque angiœdème',     y: 230, col: CRIM },
+    { key: 'hk',   name: 'Risque hyperkaliémie', y: 285, col: GOLD },
+    { key: 'ino',  name: 'Déclencheur / Inotrope', y: 340, col: PURP },
+  ];
+  const mUI = meters.map((mt) => {
+    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
+    medFitBoxText(p, mt.name, 836, mt.y + 6, 235, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
+    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
+    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    return { ...mt, bar, st };
+  });
+
+  const alertRibbon = medLabel(p, 'Assemblez les piliers adaptés au patient sans déclencher d’alerte', {
+    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
+  });
+
+  const SCENARIOS = {
+    stable:  { name: 'Scénario : ICFEr stable (FEVG 30 % · K⁺ 4,3 · DFGe 58)',          baseK: 4.3, cong: 30, iecaToday: false, hyperK: false },
+    washout: { name: 'Scénario : IECA pris ce matin · Transition vers ARNI demandée',   baseK: 4.4, cong: 35, iecaToday: true,  hyperK: false },
+    hyperk:  { name: 'Scénario : K⁺ 5,8 mmol/L · PA 140/90 · Œdème modéré',             baseK: 5.8, cong: 75, iecaToday: false, hyperK: true  },
+    cong:    { name: 'Scénario : Surcharge + prise d’ibuprofène OTC (+3 kg en 3 j)',    baseK: 4.1, cong: 92, iecaToday: false, hyperK: false },
+  };
+
+  const sim = S.icSim = {
+    scen: 'stable',
+    drugs: { arni: 0, bb: 0, mra: 0, sglt2: 0, loop: 0, bad: 0 },
+    render() {
+      const sc = SCENARIOS[this.scen];
+      const d = this.drugs;
+      scenTitle.textContent = sc.name;
+
+      const pillars = (d.arni ? 1 : 0) + (d.bb ? 1 : 0) + (d.mra ? 1 : 0) + (d.sglt2 ? 1 : 0);
+      let k = sc.baseK + (d.arni ? 0.2 : 0) + (d.mra ? 0.5 : 0) - (d.loop ? 0.4 : 0);
+      k = Math.max(3.1, Math.min(6.4, k));
+
+      let cong = sc.cong - (d.loop ? 62 : 0) - (d.sglt2 ? 15 : 0) + (d.bad ? 35 : 0);
+      cong = Math.max(8, Math.min(100, cong));
+
+      gdmtValT.textContent = `${pillars} / 4`;
+      gdmtBar.setAttribute('width', Math.max(24, pillars * 158).toFixed(1));
+      gdmtBar.setAttribute('fill', pillars === 4 ? GREEN : pillars >= 2 ? TEAL : GOLD);
+      gdmtValT.setAttribute('fill', pillars === 4 ? GREEN : pillars >= 2 ? TEAL : GOLD);
+
+      kValT.textContent = k.toFixed(1).replace('.', ',');
+      const kW = Math.min(633, Math.max(24, ((k - 3.0) / 3.5) * 633));
+      kBar.setAttribute('width', kW.toFixed(1));
+      kBar.setAttribute('fill', k > 5.0 ? CRIM : k < 3.8 ? GOLD : GREEN);
+      kValT.setAttribute('fill', k > 5.0 ? CRIM : k < 3.8 ? GOLD : GREEN);
+
+      const angRisk = (sc.iecaToday && d.arni) ? 100 : 10;
+      const hkRisk = (sc.hyperK && (d.mra || d.arni)) ? 98 : k > 5.0 ? 85 : 15;
+      const inoRisk = d.bad ? 96 : 10;
+
+      const vals = {
+        cong: [cong, cong <= 35 ? 'EUVOLÉM. ✓' : 'SURCHARGE', cong <= 35 ? GREEN : BLUE],
+        ang:  [angRisk, angRisk >= 80 ? 'ANGIŒDÈME!' : 'SÛR ✓', angRisk >= 80 ? CRIM : GREEN],
+        hk:   [hkRisk,  hkRisk >= 75 ? 'HYPER K⁺ !' : 'SÛR ✓', hkRisk >= 75 ? CRIM : GREEN],
+        ino:  [inoRisk, d.bad ? 'DANGER !' : 'ÉVITÉ ✓', d.bad ? CRIM : GREEN],
+      };
+      mUI.forEach((mRow) => {
+        const [pct, txt, col] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
+        mRow.bar.setAttribute('fill', col);
+        mRow.st.textContent = txt;
+        mRow.st.setAttribute('fill', col);
+      });
+
+      if (sc.iecaToday && d.arni) {
+        statusLbl.setText('🚨 ANGIŒDÈME : Attendre 36 h après la dernière dose d’IECA !', CRIM);
+        alertRibbon.setText('🚨 CONTRE-INDICATION ABSOLUE : IECA pris ce matin → Attendre 36 h avant Sacubitril/Valsartan !', CRIM);
+      } else if (d.bad) {
+        statusLbl.setText('🚨 AINS / DILTIAZEM / VÉRAPAMIL = DÉCOMPENSATION !', CRIM);
+        alertRibbon.setText('🚨 À ÉVITER EN ICFEr : AINS (rétention Na⁺/eau) et BCC non-DHP (inotropes négatifs) décompensent l’IC !', CRIM);
+      } else if (sc.hyperK && (d.mra || d.arni)) {
+        statusLbl.setText('⚠ K⁺ 5,8 (> 5,0) : NE PAS amorcer ARM ni bloquer SRAA !', CRIM);
+        alertRibbon.setText('⚠ K⁺ 5,8 + PA 140/90 : contre-indique ARM → Choisir Hydralazine + Dinitrate d’isosorbide + Diurétique !', CRIM);
+      } else if (this.scen === 'cong' && d.loop && !d.bad) {
+        statusLbl.setText('✓ Furosémide (doublé 3–5 j) + arrêt AINS : congestion ↓ !', GREEN);
+        alertRibbon.setText('✓ PARFAIT EN DÉCOMPENSATION AINS : Stopper ibuprofène + Furosémide (ne pas monter BB en aigu) !', GREEN);
+      } else if (this.scen === 'stable' && pillars === 4 && !d.bad) {
+        statusLbl.setText('✓ QUADRITHÉRAPIE COMPLÈTE (4/4 piliers actifs) !', GREEN);
+        alertRibbon.setText('✓ OPTIMAL ICFEr : ARNI + Bisoprolol + ARM + SGLT2i (réduction maximale de mortalité) !', GREEN);
+      } else if (this.scen === 'washout' && !d.arni) {
+        statusLbl.setText('✓ ARNI différé de 36 h · Risque d’angiœdème évité', GREEN);
+        alertRibbon.setText('✓ SÉCURITÉ RESPECTÉE : Prendre l’ARNI demain soir (≥ 36 h après la dernière dose d’IECA) !', GREEN);
+      } else {
+        statusLbl.setText('Activez les piliers adaptés et vérifiez les alertes', GOLD);
+        alertRibbon.setText('Testez les 4 scénarios (Stable, Washout 36 h, K⁺ 5,8, Surcharge AINS)', GOLD);
+      }
+    },
+    setScen(sc) {
+      this.scen = sc;
+      this.drugs = { arni: 0, bb: 0, mra: 0, sglt2: 0, loop: 0, bad: 0 };
+      if (sc === 'cong') this.drugs.bad = 1;
+      this.render();
+    },
+    toggle(k) { this.drugs[k] = this.drugs[k] ? 0 : 1; this.render(); },
+  };
+  sim.render();
+}, {
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+    {
+      id: 'c-05-sim',
+      prompt: ['Testez le simulateur · ', h('b', '', 'Quel est le délai obligatoire entre un IECA et le sacubitril/valsartan'), ' ?'],
+      build(body, api) {
+        const sim = S.icSim;
+        const row1 = h('div', 'sim-controls');
+        const scenList = [
+          ['stable',  'ICFEr stable'],
+          ['washout', 'IECA ce matin'],
+          ['hyperk',  'K⁺ 5,8 mmol/L'],
+          ['cong',    'Surcharge + AINS'],
+        ];
+        const sBtns = [];
+        scenList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => {
+            sim.setScen(k);
+            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            syncDrugs();
+          };
+          sBtns.push([k, b]);
+          row1.appendChild(b);
+        });
+
+        const row2 = h('div', 'sim-controls');
+        const drugList = [
+          ['arni',  'ARNI (Entresto)'],
+          ['bb',    'Bisoprolol'],
+          ['mra',   'Spironolactone'],
+          ['sglt2', 'Dapagliflozine'],
+          ['loop',  'Furosémide'],
+          ['bad',   'AINS / Vérapamil'],
+        ];
+        const dBtns = [];
+        const syncDrugs = () => dBtns.forEach(([kk, bb]) => {
+          bb.className = 'sim-btn' + (sim.drugs[kk] ? (kk === 'bad' ? ' on warn' : ' on safe') : '');
+        });
+        drugList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.drugs[k] ? (k === 'bad' ? ' on warn' : ' on safe') : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => { sim.toggle(k); syncDrugs(); };
+          dBtns.push([k, b]);
+          row2.appendChild(b);
+        });
+
+        body.append(row1, row2);
+        const qBox = h('div', '');
+        body.appendChild(qBox);
+        return choice(
+          [
+            ['36 heures dans les deux sens (risque d’angiœdème)'],
+            ['Aucun délai requis (même jour)'],
+            ['7 jours complets'],
+          ],
+          0,
+          'Exact ! L’inhibition simultanée de l’ECA et de la néprilysine fait s’accumuler la bradykinine et expose à un angiœdème potentiellement mortel : 36 h de sevrage sont obligatoires.',
+          [
+            null,
+            'Seul le passage d’un ARA vers l’ARNI se fait sans délai ; après un IECA, 36 heures sont impératives.',
+            '7 jours est le délai d’arrêt du prasugrel avant un pontage, pas le sevrage IECA/ARNI.',
+          ],
+          () => floatText('Washout IECA ↔ ARNI = 36 heures ✓', 800, 400, GREEN)
+        )(qBox, api);
+      },
+    },
+  ], done, 'Simulateur · ICFEr'),
+}],
+
+['grid_triage', 'Triage rapide · Décision IC chronique', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    {
+      id: 'c-05-grid',
+      prompt: ['Associez chaque situation clinique d’IC au choix prioritaire :'],
+      build: grid(
+        [
+          { parts: ['ICFEr sous aténolol + IECA : optimiser le bêtabloquant'], ans: ['gdmt'], why: 'Passer au bisoprolol ou au carvédilol (seuls BB prouvés sur la mortalité au Canada).' },
+          { parts: ['K⁺ à 5,8 mmol/L + PA 140/90 + œdème modéré'], ans: ['hyd'], why: 'Hyperkaliémie contre-indique IECA/ARNI/ARM → Hydralazine + Dinitrate d’isosorbide.' },
+          { parts: ['Décompensation aiguë +3 kg après prise d’ibuprofène OTC'], ans: ['loop'], why: 'Stopper l’AINS et doubler temporairement le furosémide 3–5 jours.' },
+          { parts: ['Vision teintée jaune-vert (xanthopsie) + nausées'], ans: ['dig'], why: 'Signe classique d’intoxication à la digoxine (vérifier créatinine, K⁺, digoxinémie).' },
+          { parts: ['ICFEp (FEVG 55 %) symptomatique pour réduire hospitalisations'], ans: ['gdmt'], why: 'Inhibiteur du SGLT2 + ARM sont recommandés au-delà de 40 % (SCC/CHFS 2025).' },
+        ],
+        [
+          ['gdmt', 'Pilier GDMT (BB / SGLT2i / ARM)', GREEN, '1'],
+          ['hyd',  'Hydralazine + ISDN', GOLD, '2'],
+          ['loop', 'Furosémide + Stop AINS', BLUE, '3'],
+          ['dig',  'Toxicité Digoxine', CRIM, '4'],
+        ],
+        { multi: false, text: true }
+      ),
+    },
+  ], done, 'Triage rapide · IC chronique'),
+}],
+
+// ============================================================================
+// PART 3: BEYOND PILLARS (IVABRADINE, DIGOXIN, HYDRALAZINE/ISDN, IV IRON)
+// ============================================================================
+['q_pillars', 'Questions BEPC · Double blocage, HyperK⁺, Vérapamil & AINS', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('13_Novembre 2014.docx#138'),
+    pebcMcq('2_Août 2020.docx#113'),
+    pebcMcq('6_Mai 2018.docx#234'),
+    pebcMcq('14_mai 2014.docx#89'),
+    pebcMcq('14_mai 2014.docx#90'),
+  ], done, 'Questions BEPC · Contre-indications & Décompensation'),
+}],
+
+['beyond_pillars', 'Au-delà des 4 piliers : Ivabradine, Digoxine, Fer IV & Rythme', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 3 · Traitements d’appoint & Antiarythmiques sûrs');
+  medBadge(p, 'exam', m('dig'));
+
+  // 3 Columns (x=90, 577, 1065, width=445, y=140..615)
+  const c1 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 90, y: 140, width: 445, height: 475, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, c1);
+  medFitBoxText(c1, 'IVABRADINE & HYDRALAZINE/ISDN', 90, 184, 445, { size: 20, fill: PURP, weight: 800 });
+  medPill(c1, { x: 312, y: 242, label: 'Ivabradine : Rythme SINUSAL ≥ 70–77', color: PURP, size: 16 });
+  medFitBoxText(c1, 'Après BB maximisé · Inutile en FA · EI : bradycardie & phosphènes', 90, 312, 445, { size: 17, fill: MED.chalk, weight: 700 });
+  mk('rect', { x: 112, y: 382, width: 400, height: 196, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, c1);
+  medFitBoxText(c1, 'HYDRALAZINE + ISDN', 112, 420, 400, { size: 19, fill: GOLD, weight: 800 });
+  medFitBoxText(c1, '• Relais si K⁺ élevé / intolérance IECA-ARA-ARNI', 124, 466, 376, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(c1, '• Appoint chez patients noirs NYHA III–IV (↑ survie)', 124, 514, 376, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
+  medFitBoxText(c1, 'Vériciguat : ✗ jamais avec PDE-5i !', 124, 556, 376, { size: 15, fill: CRIM, weight: 700, anchor: 'start' });
+  tw(c1, { o: 1, y: 0 }, m('iva'), 0.55, out);
+
+  const c2 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 577, y: 140, width: 445, height: 475, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, c2);
+  medFitBoxText(c2, 'DIGOXINE (INDEX ÉTROIT)', 577, 184, 445, { size: 21, fill: GOLD, weight: 800 });
+  medPill(c2, { x: 800, y: 242, label: '0,0625–0,25 mg DIE (JAMAIS TID !)', color: CRIM, size: 16 });
+  medFitBoxText(c2, '↓ hospitalisations (0 survie) · Cible 0,6–1,2 nmol/L (≥ 8 h post-dose)', 577, 314, 445, { size: 17, fill: MED.chalk, weight: 700 });
+  medFitBoxText(c2, '70 % élimination RÉNALE · ↑ par hypoK⁺, IR, hypothyroïdie, amiodarone, vérapamil', 577, 392, 445, { size: 16, fill: GOLD, weight: 700 });
+  mk('rect', { x: 602, y: 465, width: 395, height: 114, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2.5 }, c2);
+  medFitBoxText(c2, '⚠ TOXICITÉ : HALOS JAUNE-VERT', 602, 502, 395, { size: 18, fill: CRIM, weight: 800 });
+  medFitBoxText(c2, 'Xanthopsie, nausées, confusion, arythmie → Ac anti-digoxine', 602, 546, 395, { size: 16, fill: MED.chalk, weight: 600 });
+  tw(c2, { o: 1, y: 0 }, m('dig'), 0.55, out);
+
+  const c3 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 1065, y: 140, width: 445, height: 475, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 3 }, c3);
+  medFitBoxText(c3, 'FER IV & ANTIARYTHMIQUES', 1065, 184, 445, { size: 21, fill: TEAL, weight: 800 });
+  medPill(c3, { x: 1287, y: 242, label: 'Carboxymaltose ferrique IV', color: TEAL, size: 18 });
+  medFitBoxText(c3, 'Fer ORAL mal absorbé en IC → Fer IV améliore effort & ↓ hospitalisations', 1065, 314, 445, { size: 17, fill: MED.chalk, weight: 700 });
+  mk('rect', { x: 1090, y: 382, width: 395, height: 196, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GREEN, 'stroke-width': 2 }, c3);
+  medFitBoxText(c3, 'FA + IC : RYTHME & DISPOSITIFS', 1090, 418, 395, { size: 18, fill: GREEN, weight: 800 });
+  medFitBoxText(c3, '✓ Amiodarone = sûre · Amlodipine si BCC requis', 1102, 464, 372, { size: 16, fill: GREEN, weight: 700, anchor: 'start' });
+  medFitBoxText(c3, '✗ Propafénone & Dronédarone = CI (↑ mortalité)', 1102, 510, 372, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(c3, 'DAI si FEVG ≤ 35 % · TRC si QRS ≥ 130–150 ms', 1102, 554, 372, { size: 15, fill: MED.dim, weight: 600, anchor: 'start' });
+  tw(c3, { o: 1, y: 0 }, m('iron'), 0.55, out);
+}],
+
+// ============================================================================
+// PART 4: ICFEnr (>40%), PREGNANCY & SUMMARY
+// ============================================================================
+['icfenr_preg', 'ICFEnr (FEVG > 40 %) & Grossesse / Péripartum', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 4 · Nouveautés SCC/CHFS 2025 (> 40 %) & Grossesse');
+  medBadge(p, 'exam', m('nr'));
+
+  // Left: ICFEnr > 40% (x=90..775, y=140..595)
+  const nrG = G(p, { o: 0, x: -20 });
+  mk('rect', { x: 90, y: 140, width: 685, height: 455, rx: 22, fill: 'rgba(78,201,176,0.09)', stroke: TEAL, 'stroke-width': 3 }, nrG);
+  medFitBoxText(nrG, 'ICFEnr : FRACTION D’ÉJECTION > 40 % (SCC 2025)', 90, 184, 685, { size: 20, fill: TEAL, weight: 800 });
+  medFitBoxText(nrG, 'Regroupe ICFEmr (41–49 %) et ICFEp (≥ 50 %)', 90, 228, 685, { size: 17, fill: MED.dim, weight: 700 });
+
+  medPill(nrG, { x: 432, y: 292, label: '1. Inhibiteur du SGLT2 (Dapa / Empa) — FORT', color: GREEN, size: 19 });
+  medPill(nrG, { x: 432, y: 364, label: '2. ARM (Spiro / Éplérénone / Finérénone ≥25)', color: GOLD, size: 19 });
+
+  medFitBoxText(nrG, '• Diurétique de l’anse pour la congestion (toute FEVG)', 115, 434, 635, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(nrG, '• GLP-1 RA si FEVG ≥ 45 % + IMC ≥ 30 · ARNI/Candésartan (option)', 115, 486, 635, { size: 17, fill: BLUE, weight: 700, anchor: 'start' });
+  medFitBoxText(nrG, '• Contrôler HTA, diabète, obésité et fréquence en FA', 115, 538, 635, { size: 17, fill: MED.dim, weight: 600, anchor: 'start' });
+  tw(nrG, { o: 1, x: 0 }, m('nr'), 0.55, out);
+
+  // Right: Pregnancy & Peripartum (x=815..1510, y=140..595)
+  const prG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 815, y: 140, width: 695, height: 455, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, prG);
+  medFitBoxText(prG, 'GROSSESSE & CARDIOMYOPATHIE DU PÉRIPARTUM', 815, 184, 695, { size: 20, fill: CRIM, weight: 800 });
+
+  mk('rect', { x: 845, y: 218, width: 635, height: 112, rx: 14, fill: 'rgba(240,101,101,0.14)', stroke: CRIM, 'stroke-width': 2.5 }, prG);
+  medFitBoxText(prG, '✗ JAMAIS EN GROSSESSE (FŒTOTOXIQUES) :', 845, 254, 635, { size: 18, fill: CRIM, weight: 800 });
+  medFitBoxText(prG, 'IECA · ARA · ARNI (oligoamnios, IR néonatale) · Spironolactone · Aténolol', 845, 298, 635, { size: 16, fill: MED.chalk, weight: 700 });
+
+  mk('rect', { x: 845, y: 350, width: 635, height: 215, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GREEN, 'stroke-width': 2.5 }, prG);
+  medFitBoxText(prG, '✓ OPTIONS SÉCURITAIRES EN GROSSESSE', 845, 388, 635, { size: 18, fill: GREEN, weight: 800 });
+  medFitBoxText(prG, '• Examen : Échocardiographie (sans rayonnement)', 865, 434, 595, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(prG, '• BB de choix : Métoprolol (β₁-sélectif) → suivi nouveau-né 48 h', 865, 480, 595, { size: 17, fill: BLUE, weight: 700, anchor: 'start' });
+  medFitBoxText(prG, '• Diurétiques utilisables (éviter déshydratation) · Digoxine (↑ Vd)', 865, 526, 595, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
+  tw(prG, { o: 1, x: 0 }, m('preg'), 0.55, out);
+}],
+
+['q_part4', 'Questions BEPC · Sulfamides, Ototoxicité, Digoxine & Fer IV', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('8_Mai 2017.docx#140'),
+    pebcMcq('4_Mai 2019.docx#224'),
+    pebcMcq('13_Novembre 2014.docx#77'),
+    pebcMcq('4_Mai 2019.docx#258'),
+    pebcMcq('6_Mai 2018.docx#258'),
+  ], done, 'Questions BEPC · Diurétiques, Digoxine & Fer IV'),
+}],
+
+['summary', 'Synthèse réflexe · Chapitre 5 (BEPC)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Chapitre 5 · Synthèse finale');
+
+  const pillars = [
+    ['1. Diagnostic, BNP & NYHA', 'Écho (FEVG ≤ 40 % ICFEr · > 40 % ICFEnr) · BNP <100 / 100–500 / >500 (NT-proBNP sous ARNI !) · NYHA I–IV · Poids chaque matin (+2 kg/2–3 j)', CRIM],
+    ['2. Les 4 piliers ICFEr (3–6 mois)', 'ARNI (36 h sevrage après IECA = angiœdème ; Cr +30 % OK) · BB (Bisoprolol/Carvédilol) · ARM (K⁺ ≤5,0 · DFGe ≥30/25) · SGLT2i (avec/sans diabète)', BLUE],
+    ['3. Diurétiques & Déclencheurs', 'Furosémide = congestion (0 survie · K⁺ ≥4,0 · hypoMg²⁺) · Allergie sulfa = Acide éthacrynique · Ototoxicité = Bumétanide · 0 AINS / Diltiazem / Vérapamil', GOLD],
+    ['4. Appoint, ICFEnr & Grossesse', 'Digoxine DIE (halos jaune-vert · 0,6–1,2) · Hydralazine+ISDN si K⁺ élevé · Fer IV · ICFEnr (>40 %) = SGLT2i + ARM · Grossesse : Métoprolol (0 IECA/ARNI/Spiro)', GREEN],
+  ];
+
+  pillars.forEach(([hd, body, col], i) => {
+    const y = 135 + i * 124;
+    const g = G(p, { o: 0, x: -20 });
+    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start' });
+    medFitBoxText(g, body, 110, y + 76, 1380, { size: 19, fill: MED.chalk, weight: 600, anchor: 'start' });
+    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+  });
+
+  const stats = pebcBankStats();
+  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
+    x: 800, y: 690, size: 24, fill: CRIM, o: 0, stroke: CRIM,
+  }), m('end'));
+}],
+
+['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

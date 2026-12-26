@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="fr" data-system="cardio">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapitre 8 : Syncope et évanouissements — Cardiovasculaire (BEPC)</title>
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="stylesheet" href="../lib/book.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/med.js"></script>
+<script src="items.js"></script>
+<script src="../lib/pebc_bank.js"></script>
+<script src="audio/fr/timings.js"></script>
+<script>
+'use strict';
+
+MED.accent = '#f06565';
+const CRIM  = '#f06565';
+const ROSE  = '#e86b7a';
+const GOLD  = '#f2b84b';
+const BLUE  = '#6ec2f7';
+const GREEN = '#6fd38a';
+const PURP  = '#b08af5';
+const TEAL  = '#4ec9b0';
+
+const CHAPTER = {
+  number: 8,
+  label: 8,
+  title: 'Syncope et évanouissements (SCC 2023)',
+  unit: 'Cardiovasculaire · BEPC',
+  minutes: 15,
+  language: 'fr',
+};
+
+const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+function glowDot(p, r, fill, o = 1) {
+  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+// Animated Cerebral Perfusion / BP drop wave across standing transition
+function buildPerfCurve(t, x0, y0, width, amp, dropDepth) {
+  const pts = [];
+  const N = 120;
+  for (let i = 0; i <= N; i++) {
+    const u = i / N;
+    const x = x0 + u * width;
+    // Dip centered around u = 0.52 when standing up
+    const dip = dropDepth * Math.exp(-Math.pow((u - 0.52) / 0.16, 2));
+    const pulse = Math.sin(u * 42 - t * 6) * 5;
+    const y = y0 - amp * 0.2 + dip + pulse;
+    pts.push(`${i === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`);
+  }
+  return pts.join(' ');
+}
+
+const BEATS = [
+
+// ============================================================================
+// PART 1: INTRO, 3 GROUPS, RED FLAGS & ORTHOSTATIC DRUGS
+// ============================================================================
+['intro', 'Chapitre 8 : Syncope et évanouissements', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.9 });
+  cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.0);
+  const w = cam.world;
+
+  // Living cerebral perfusion curve in background
+  mk('rect', { x: 180, y: 485, width: 1240, height: 145, rx: 22, fill: 'rgba(110,194,247,0.06)', stroke: 'rgba(110,194,247,0.35)', 'stroke-width': 2 }, w);
+  path(w, 'M200 595 H1400', { stroke: CRIM, 'stroke-width': 2, 'stroke-dasharray': '8 6' });
+  medFitBoxText(w, 'VOIE FINALE COMMUNE : HYPOPERFUSION CÉRÉBRALE TRANSITOIRE → RÉCUPÉRATION RAPIDE & SPONTANÉE', 180, 514, 1240, { size: 16, fill: BLUE, weight: 800 });
+  const perfLine = path(w, 'M200 555 H1400', { stroke: TEAL, 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round' });
+
+  clockRun((t) => {
+    const dip = 44 + 14 * Math.sin(t * 1.4);
+    perfLine.setAttribute('d', buildPerfCurve(t, 200, 550, 1200, 30, dip));
+  }, D);
+
+  const titleG = G(p, { o: 0, y: 20 });
+  T(titleG, 'CARDIOVASCULAIRE · CHAPITRE 8 · LIGNES DIRECTRICES SCC 2023', {
+    x: 800, y: 118, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  });
+  T(titleG, 'Syncope et évanouissements', { x: 800, y: 214, size: 70, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(titleG, 'Triage cardiaque, orthostatisme, médicaments & conduite', { x: 800, y: 282, size: 36, weight: 800, fill: CRIM, anchor: 'middle' });
+  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+  show(medLabel(p, '> 50 % des gens s’évanouissent au moins une fois — priorité absolue : exclure une cause cardiaque', {
+    x: 800, y: 392, size: 22, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('rule1'));
+
+  show(medLabel(p, 'Orthostatisme : chute ≥ 20/10 mmHg en ≤ 3 min · Bêtabloquants NON indiqués en vasovagal', {
+    x: 800, y: 715, size: 22, fill: MED.chalk, o: 0, stroke: CRIM,
+  }), m('rule2'));
+}],
+
+['three_causes', 'Les 3 mécanismes & Signaux d’alarme cardiaques', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 1 · Diagnostic différentiel & Drapeaux rouges');
+  medBadge(p, 'exam', m('redflags'));
+
+  // Top definition banner (y=120..192)
+  const defG = G(p, { o: 0, y: 12 });
+  mk('rect', { x: 85, y: 120, width: 1430, height: 72, rx: 16, fill: 'rgba(255,255,255,0.04)', stroke: TEAL, 'stroke-width': 2 }, defG);
+  medFitBoxText(defG, 'Syncope = perte de conscience transitoire + perte du tonus postural + récupération rapide/spontanée (≠ épilepsie : pas d’aura ni état postcritique)', 85, 162, 1430, { size: 17, fill: MED.chalk, weight: 700 });
+  tw(defG, { o: 1, y: 0 }, m('pathway'), 0.45, out);
+
+  // Middle: 3 Mechanism Columns (y=214..468)
+  const cols = [
+    { x: 85,   w: 455, col: GREEN, title: '1. RÉFLEXE (VASOVAGALE)', lines: ['La plus fréquente · Bénigne', 'Prodrome : chaleur, nausées, sueurs, vision en tunnel', 'Situationnelle : toux, miction, défécation, post-effort', 'Hypersensibilité du sinus carotidien'] },
+    { x: 572,  w: 455, col: GOLD,  title: '2. ORTHOSTATIQUE', lines: ['Médicamenteuse : #1 la plus corrigible !', 'Déplétion volémique (chaleur, diurétique, maladie)', 'Défaillance autonome : Parkinson, diabète, amylose', 'Chute ≥ 20/10 mmHg en ≤ 3 min debout'] },
+    { x: 1060, w: 455, col: CRIM,  title: '3. CARDIAQUE (MORT SUBITE)', lines: ['Obstruction : sténose aortique, EP, CMH', 'Tachyarythmies : TV, Torsades, FA/TSV', 'Bradyarythmies : bloc AV complet, maladie sinusale', 'Chez le sujet âgé : exclure arythmie en premier !'] },
+  ];
+  cols.forEach((c, i) => {
+    const g = G(p, { o: 0, y: 16 });
+    mk('rect', { x: c.x, y: 214, width: c.w, height: 254, rx: 20, fill: 'rgba(255,255,255,0.035)', stroke: c.col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, c.title, c.x, 252, c.w, { size: 19, fill: c.col, weight: 800 });
+    c.lines.forEach((ln, j) => {
+      medFitBoxText(g, `• ${ln}`, c.x + 14, 294 + j * 42, c.w - 28, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start' });
+    });
+    tw(g, { o: 1, y: 0 }, m('groups', i * 0.3), 0.45, out);
+  });
+
+  // Bottom: Cardiac Red Flags + Choosing Wisely (y=495..710)
+  const rfG = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 85, y: 495, width: 920, height: 205, rx: 20, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, rfG);
+  const urgDot = mk('circle', { cx: 118, cy: 528, r: 9, fill: CRIM }, rfG);
+  medFitBoxText(rfG, '🚨 DRAPEAUX ROUGES → URGENCE / CARDIOLOGIE IMMÉDIATE', 85, 534, 920, { size: 19, fill: CRIM, weight: 800 });
+  medFitBoxText(rfG, '• À l’effort ou en position couchée (décubitus)   • Palpitations juste avant', 105, 580, 880, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(rfG, '• Aucun prodrome (chute brutale / blessure)   • Cardiopathie structurale (IM / IC)', 105, 622, 880, { size: 17, fill: GOLD, weight: 700, anchor: 'start' });
+  medFitBoxText(rfG, '• ATCD familiaux de mort subite cardiaque   • Score canadien de syncope à l’urgence', 105, 664, 880, { size: 17, fill: ROSE, weight: 700, anchor: 'start' });
+
+  mk('rect', { x: 1035, y: 495, width: 480, height: 205, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, rfG);
+  medFitBoxText(rfG, 'TESTS NON INDIQUÉS EN ROUTINE', 1035, 534, 480, { size: 18, fill: BLUE, weight: 800 });
+  medFitBoxText(rfG, '✗ TDM / IRM cérébrale', 1035, 582, 480, { size: 17, fill: MED.chalk, weight: 700 });
+  medFitBoxText(rfG, '✗ EEG · Échographie carotidienne', 1035, 622, 480, { size: 17, fill: MED.chalk, weight: 700 });
+  medFitBoxText(rfG, '(Sauf signe neurologique ou vasculaire focal)', 1035, 664, 480, { size: 15, fill: MED.dim, weight: 600 });
+  tw(rfG, { o: 1, y: 0 }, m('redflags'), 0.5, out);
+
+  clockRun((t) => {
+    urgDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
+  }, D);
+}],
+
+['ortho_drugs', 'Hypotension orthostatique & Médicaments en cause', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 2 · L’apport majeur du pharmacien');
+  medBadge(p, 'exam', m('culprits'));
+
+  // Left: Animated Supine -> Standing BP Drop Visualizer (x=85..655, y=135..665)
+  mk('rect', { x: 85, y: 135, width: 570, height: 530, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: GOLD, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'DÉFINITION : CHUTE EN ≤ 3 MINUTES', 85, 174, 570, { size: 20, fill: GOLD, weight: 800 });
+
+  // Supine vs Standing bars
+  T(p, 'Couché (base)', { x: 135, y: 235, size: 17, weight: 700, fill: MED.chalk });
+  mk('rect', { x: 135, y: 248, width: 450, height: 28, rx: 14, fill: 'rgba(111,211,138,0.3)', stroke: GREEN, 'stroke-width': 2 }, p);
+  T(p, '138 / 82 mmHg', { x: 575, y: 235, size: 18, weight: 800, fill: GREEN, anchor: 'end' });
+
+  T(p, 'Debout (≤ 3 min)', { x: 135, y: 316, size: 17, weight: 700, fill: MED.chalk });
+  mk('rect', { x: 135, y: 328, width: 450, height: 28, rx: 14, fill: 'rgba(255,255,255,0.08)' }, p);
+  const standBar = mk('rect', { x: 135, y: 328, width: 450, height: 28, rx: 14, fill: CRIM }, p);
+  const standTxt = T(p, '138 / 82 mmHg', { x: 575, y: 316, size: 18, weight: 800, fill: CRIM, anchor: 'end' });
+
+  medPill(p, { x: 370, y: 416, label: 'Δ TAS ≥ 20 mmHg  OU  Δ TAD ≥ 10 mmHg', color: CRIM, size: 18 });
+  medFitBoxText(p, '• Pouls n’augmente pas au lever → évoque une défaillance autonome', 105, 488, 530, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start' });
+  medFitBoxText(p, '• HTA en décubitus fréquente → complique le traitement vasopresseur !', 105, 548, 530, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
+  medFitBoxText(p, '• Table basculante ≥ 60° : même critère 20/10 en 3 min', 105, 608, 530, { size: 16, fill: MED.dim, weight: 600, anchor: 'start' });
+
+  // Right: Drug Culprits Grid (x=685..1515, y=135..510)
+  const dG = G(p, { o: 0, x: 16 });
+  mk('rect', { x: 685, y: 135, width: 830, height: 375, rx: 22, fill: 'rgba(240,101,101,0.07)', stroke: CRIM, 'stroke-width': 2.5 }, dG);
+  medFitBoxText(dG, 'MÉDICAMENTS QUI CAUSENT DES SYNCOPES', 685, 174, 830, { size: 20, fill: CRIM, weight: 800 });
+
+  const culprits = [
+    ['Antihypertenseurs', 'Surtout alphabloquants (prazosine/tamsulosine), β-bloquants, vasodilatateurs', CRIM],
+    ['Diurétiques & iSGLT2', 'Déplétion volémique — pire par temps chaud, maladie aiguë ou début de traitement', GOLD],
+    ['Nitrés + Inhibiteurs PDE5', 'Vénodilatation · Association nitré + sildénafil/tadalafil CONTRE-INDIQUÉE !', ROSE],
+    ['Neuro & Psychotropes', 'Antiparkinsoniens (lévodopa) · Antipsychotiques 2e gén. (blocage α) · ATC · Alcool', PURP],
+  ];
+  culprits.forEach(([hd, sub, col], i) => {
+    const y = 200 + i * 74;
+    mk('rect', { x: 710, y, width: 780, height: 62, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2 }, dG);
+    medFitBoxText(dG, `${hd} : ${sub}`, 722, y + 34, 756, { size: 15, minSize: 11, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  });
+  tw(dG, { o: 1, x: 0 }, m('culprits'), 0.5, out);
+
+  // Right-bottom: Pharmacist action rule (x=685..1515, y=532..665)
+  const adjG = G(p, { o: 0, y: 14 });
+  mk('rect', { x: 685, y: 532, width: 830, height: 133, rx: 18, fill: 'rgba(111,211,138,0.09)', stroke: GREEN, 'stroke-width': 2.5 }, adjG);
+  medFitBoxText(adjG, '★ RÉFLEXE PHARMACIEN : AJUSTER, PAS INTERDIRE À L’AVEUGLE', 685, 570, 830, { size: 19, fill: GREEN, weight: 800 });
+  medFitBoxText(adjG, 'Changer l’heure de prise · Titrer plus lentement · Retirer l’agent redondant · Repérer 2 Rx amorcés ensemble', 685, 622, 830, { size: 17, fill: MED.chalk, weight: 700 });
+  tw(adjG, { o: 1, y: 0 }, m('adjust'), 0.5, out);
+
+  clockRun((t) => {
+    const q = ramp(t, m('def_oh'), m('def_oh', 2.0));
+    const sbp = Math.round(138 - q * 30);
+    const dbp = Math.round(82 - q * 14);
+    standBar.setAttribute('width', (450 - q * 145).toFixed(1));
+    standTxt.textContent = `${sbp} / ${dbp} mmHg (Δ −${138 - sbp}/−${82 - dbp})`;
+  }, D);
+}],
+
+['blanks_syncope', 'Rappel éclair · Définition orthostatique & Midodrine', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Vérification active · Repères chiffrés');
+  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
+  T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: CRIM, anchor: 'middle' });
+  medLabel(p, 'Chute TAS · Chute TAD · Fenêtre temporelle · Heure limite Midodrine', { x: 800, y: 440, size: 22, fill: MED.dim });
+  clockRun((t) => put(ring, { r: t * 14 }), D);
+}, {
+  ask: (done) => quiz(BAND_Q, [
+    {
+      id: 'c-08-seuils1',
+      prompt: ['Complétez les 4 chiffres clés de l’hypotension orthostatique :'],
+      build: blanks([
+        { parts: ['Chute soutenue TAS ≥ ', { box: '20', accept: ['20'] }, ' mmHg au lever'],
+          why: 'La définition officielle est une baisse soutenue d’au moins 20 mmHg de la TAS (ou ≥ 10 mmHg de la TAD).',
+          hint: 'Vingt millimètres de mercure : 20.' },
+        { parts: ['Ou chute soutenue TAD ≥ ', { box: '10', accept: ['10'] }, ' mmHg'],
+          why: 'Une chute diastolique ≥ 10 mmHg dans les 3 minutes du lever suffit également au diagnostic.',
+          hint: 'Dix millimètres de mercure : 10.' },
+        { parts: ['Mesurée dans les ', { box: '3', accept: ['3'] }, ' minutes du lever'],
+          why: 'La fenêtre diagnostique est de 3 minutes après passage en position debout (ou table basculante ≥ 60°).',
+          hint: 'Trois minutes : 3.' },
+        { parts: ['Midodrine : aucune dose après ', { box: '17', accept: ['17', '17h', '17 h', '5'] }, ' h'],
+          why: 'Aucune dose après 17 h (ou ≥ 4 h avant le coucher) afin d’éviter une hypertension en décubitus nocturne.',
+          hint: 'Cinq heures de l’après-midi : 17 h.' },
+      ]),
+    },
+  ], done, 'Rappel éclair · Orthostatisme'),
+}],
+
+// ============================================================================
+// PART 2: NON-PHARM, PHARMACOTHERAPY & DRIVING RULES
+// ============================================================================
+['nonpharm_pharm', 'Mesures non médicamenteuses & Pharmacothérapie', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 3 · Traiter selon le mécanisme');
+  medBadge(p, 'exam', m('midodrine'));
+
+  // Left: Non-pharmacological foundation (x=85..735, y=135..670)
+  const npG = G(p, { o: 0, x: -16 });
+  mk('rect', { x: 85, y: 135, width: 650, height: 535, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 2.5 }, npG);
+  medFitBoxText(npG, '1re INTENTION : MESURES NON MÉDICAMENTEUSES', 85, 174, 650, { size: 19, fill: GREEN, weight: 800 });
+
+  const npItems = [
+    ['1. Déprescrire / ajuster', 'Retirer ou ajuster les Rx hypotenseurs (effet le plus grand !)', GREEN],
+    ['2. Sel & Liquides', '3–5 g Na+ élémentaire + ≤ 2,5 L/j (ÉVITER si IC ou HTA !)', TEAL],
+    ['3. Tête du lit surélevée', '15–30 cm sur blocs → ↓ diurèse nocturne', BLUE],
+    ['4. Contre-pression physique', 'Croiser jambes, serrer poings, contracter bras (à TOUS !)', GOLD],
+    ['5. S’allonger immédiatement', 'S’asseoir ne suffit pas · Bas taille / bande abdominale', PURP],
+  ];
+  npItems.forEach(([hd, sub, col], i) => {
+    const y = 204 + i * 88;
+    mk('rect', { x: 110, y, width: 600, height: 74, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, npG);
+    medFitBoxText(npG, hd, 124, y + 30, 572, { size: 17, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(npG, sub, 124, y + 58, 572, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+  });
+  tw(npG, { o: 1, x: 0 }, m('nonpharm'), 0.5, out);
+
+  // Right: 3 Pharmacotherapy cards stacked (x=765..1515, y=135..670)
+  const flG = G(p, { o: 0, x: 16 });
+  mk('rect', { x: 765, y: 135, width: 750, height: 165, rx: 20, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.5 }, flG);
+  medFitBoxText(flG, 'FLUDROCORTISONE (0,2 mg DIE · Expansion volémique)', 765, 170, 750, { size: 18, fill: GOLD, weight: 800 });
+  medFitBoxText(flG, 'Attendre ≥ 2 sem. pour évaluer (−50 % syncope) · ÉVITER en IC ou HTA !', 765, 214, 750, { size: 17, fill: MED.chalk, weight: 700 });
+  medFitBoxText(flG, '✓ Suivi à 1 semaine : Potassium (hypoK+ !) + TA en décubitus', 765, 260, 750, { size: 17, fill: GREEN, weight: 800 });
+  tw(flG, { o: 1, x: 0 }, m('fludro'), 0.5, out);
+
+  const mdG = G(p, { o: 0, x: 16 });
+  mk('rect', { x: 765, y: 320, width: 750, height: 175, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, mdG);
+  medFitBoxText(mdG, 'MIDODRINE (Agoniste α1 · 2,5–5 mg TID, max 15 mg TID)', 765, 355, 750, { size: 18, fill: BLUE, weight: 800 });
+  medFitBoxText(mdG, 'q4 h · AUCUNE DOSE APRÈS 17 h (HTA en décubitus nocturne !) · NNT 5,3', 765, 400, 750, { size: 17, fill: CRIM, weight: 800 });
+  medFitBoxText(mdG, 'Suivi TA couchée 2 h post-hausse · Attention rétention urinaire chez le sujet âgé', 765, 448, 750, { size: 16, fill: MED.chalk, weight: 600 });
+  tw(mdG, { o: 1, x: 0 }, m('midodrine'), 0.5, out);
+
+  const ssG = G(p, { o: 0, x: 16 });
+  mk('rect', { x: 765, y: 515, width: 750, height: 155, rx: 20, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 2.5 }, ssG);
+  medFitBoxText(ssG, 'ISRS vs BÊTABLOQUANTS & RÉÉVALUATION ANNUELLE', 765, 550, 750, { size: 18, fill: CRIM, weight: 800 });
+  medFitBoxText(ssG, 'ISRS (Fluoxétine 10–20 mg / Paroxétine 20 mg) : option si réflexe réfractaire (RR 0,34)', 765, 594, 750, { size: 16, fill: MED.chalk, weight: 700 });
+  medFitBoxText(ssG, '✗ BÊTABLOQUANTS NON INDIQUÉS en vasovagal ! · Réévaluer 1×/an pour cesser', 765, 638, 750, { size: 17, fill: GOLD, weight: 800 });
+  tw(ssG, { o: 1, x: 0 }, m('ssri_bb'), 0.5, out);
+}],
+
+['driving_rules', 'Aptitude à la conduite automobile (SCC 2023)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 3 · Conduite automobile (SCC 2023)');
+  medBadge(p, 'exam', m('intervals'));
+
+  show(medLabel(p, 'La réglementation PROVINCIALE a toujours préséance sur les repères nationaux SCC 2023', {
+    x: 800, y: 138, size: 21, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('ccs_drive'));
+
+  const rows = [
+    ['Syncope vasovagale typique', 'Aucune restriction', 'Aucune restriction', GREEN],
+    ['Situationnelle évitable / cause réversible traitée', '1 semaine', '1 mois', TEAL],
+    ['Syncope inexpliquée isolée', '1 semaine', '12 mois', GOLD],
+    ['Syncope inexpliquée récidivante (< 12 mois)', '3 mois', '12 mois', CRIM],
+  ];
+
+  // Header
+  mk('rect', { x: 100, y: 195, width: 1400, height: 56, rx: 14, fill: 'rgba(255,255,255,0.07)', stroke: MED.dim, 'stroke-width': 2 }, p);
+  medFitBoxText(p, 'TYPE DE SYNCOPE', 120, 230, 700, { size: 18, fill: MED.chalk, weight: 800, anchor: 'start' });
+  medFitBoxText(p, 'CONDUITE PRIVÉE', 850, 230, 290, { size: 18, fill: BLUE, weight: 800 });
+  medFitBoxText(p, 'CONDUITE COMMERCIALE', 1170, 230, 310, { size: 18, fill: CRIM, weight: 800 });
+
+  rows.forEach(([typ, priv, comm, col], i) => {
+    const y = 272 + i * 94;
+    const g = G(p, { o: 0, y: 14 });
+    mk('rect', { x: 100, y, width: 1400, height: 78, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, typ, 124, y + 46, 690, { size: 18, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+    medPill(g, { x: 995, y: y + 39, label: priv, color: col, size: 18 });
+    medPill(g, { x: 1325, y: y + 39, label: comm, color: col, size: 18 });
+    tw(g, { o: 1, y: 0 }, m('intervals', i * 0.35), 0.45, out);
+  });
+
+  show(medLabel(p, '★ Conseil comptoir : toujours questionner sur la conduite (privée vs commerciale) dès qu’un patient rapporte un malaise !', {
+    x: 800, y: 695, size: 20, fill: BLUE, o: 0, stroke: BLUE,
+  }), m('intervals', 1.6));
+}],
+
+['blanks_drive', 'Rappel éclair · Posologies & Conduite SCC 2023', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Vérification active · Doses & Intervalles');
+  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
+  T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(p, 'doses & conduite', { x: 800, y: 312, size: 19, weight: 700, fill: BLUE, anchor: 'middle' });
+  medLabel(p, 'Fludrocortisone · Midodrine max · Privée isolée · Privée récidivante', { x: 800, y: 440, size: 22, fill: MED.dim });
+  clockRun((t) => put(ring, { r: t * 14 }), D);
+}, {
+  ask: (done) => quiz(BAND_Q, [
+    {
+      id: 'c-08-seuils2',
+      prompt: ['Complétez les 4 repères posologiques et de conduite (SCC 2023) :'],
+      build: blanks([
+        { parts: ['Fludrocortisone : ', { box: '0.2', accept: ['0.2', '0,2'] }, ' mg par jour'],
+          why: 'La dose cible étudiée est 0,2 mg/jour (attendre ≥ 2 semaines ; vérifier K+ et TA couchée à 1 semaine).',
+          hint: 'Zéro virgule deux milligramme : 0,2.' },
+        { parts: ['Midodrine : dose maximale ', { box: '15', accept: ['15'] }, ' mg TID'],
+          why: 'On amorce à 2,5–5 mg TID et on augmente de 2,5 mg q1–2 sem. jusqu’à un maximum de 15 mg TID.',
+          hint: 'Quinze milligrammes trois fois par jour : 15.' },
+        { parts: ['Inexpliquée isolée (privée) : ', { box: '1', accept: ['1'] }, ' semaine'],
+          why: 'SCC 2023 : syncope inexpliquée isolée = 1 semaine en conduite privée (et 12 mois en commerciale).',
+          hint: 'Une seule semaine : 1.' },
+        { parts: ['Inexpliquée récidivante (privée) : ', { box: '3', accept: ['3'] }, ' mois'],
+          why: 'SCC 2023 : syncope inexpliquée récidivante (< 12 mois) = 3 mois en conduite privée (12 mois commerciale).',
+          hint: 'Trois mois : 3.' },
+      ]),
+    },
+  ], done, 'Rappel éclair · Doses & Conduite'),
+}],
+
+// ============================================================================
+// PART 3: INTERACTIVE SIMULATOR, GRID, REAL BANK MCQS & SUMMARY
+// ============================================================================
+['sim_syncope', 'Simulateur · Triage de la syncope & Hypotension orthostatique', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Simulateur interactif · Syncope Triage & OH Builder');
+
+  // Top-left: Live Supine vs Standing BP & Perfusion panel (compact y=96..392)
+  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  const scenTitle = medFitBoxText(p, 'Scénario : 24 ans, malaise debout avec prodrome', 80, 128, 700, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+
+  // Supine BP bar
+  T(p, 'TA Couché (mmHg)', { x: 112, y: 174, size: 17, weight: 800, fill: MED.chalk });
+  const supVal = T(p, '116 / 72', { x: 745, y: 174, size: 21, weight: 800, fill: BLUE, anchor: 'end' });
+  mk('rect', { x: 112, y: 188, width: 633, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, p);
+  const supBar = mk('rect', { x: 112, y: 188, width: 340, height: 24, rx: 12, fill: BLUE }, p);
+
+  // Standing BP bar
+  T(p, 'TA Debout ≤ 3 min (mmHg)', { x: 112, y: 256, size: 17, weight: 800, fill: MED.chalk });
+  const stVal = T(p, '106 / 68', { x: 745, y: 256, size: 21, weight: 800, fill: GREEN, anchor: 'end' });
+  mk('rect', { x: 112, y: 270, width: 633, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, p);
+  const stBar = mk('rect', { x: 112, y: 270, width: 310, height: 24, rx: 12, fill: GREEN }, p);
+
+  const deltaTxt = medFitBoxText(p, 'Δ TAS : −10 mmHg · Pas d’orthostatisme · Prodrome typique', 112, 326, 633, { size: 16, fill: GOLD, weight: 700, maxLines: 1 });
+  const statusLbl = medLabel(p, 'Activez la conduite adaptée ci-dessous', { x: 430, y: 368, size: 17, fill: GOLD, stroke: GOLD });
+
+  // Top-right: 4 Live Meters (compact y=96..392, 36px pills with maxLines: 1)
+  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'PERFUSION CÉRÉBRALE, TRIAGE & SÉCURITÉ', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
+
+  const meters = [
+    { key: 'perf', name: 'Perfusion cérébrale', y: 175, col: GREEN },
+    { key: 'tria', name: 'Sécurité cardiaque',  y: 230, col: BLUE },
+    { key: 'sup',  name: 'TA couchée sûre',     y: 285, col: TEAL },
+    { key: 'err',  name: 'Risque / Erreur',     y: 340, col: CRIM },
+  ];
+  const mUI = meters.map((mt) => {
+    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
+    medFitBoxText(p, mt.name, 836, mt.y + 6, 235, { size: 16, fill: MED.chalk, weight: 700, maxLines: 1 });
+    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
+    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    return { ...mt, bar, st };
+  });
+
+  const alertRibbon = medLabel(p, 'Choisissez un profil patient puis activez les bonnes interventions', {
+    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
+  });
+
+  const SCENARIOS = {
+    vasovagal: { name: '24 ans · Malaise en file d’attente · Prodrome (chaleur/sueurs)', sup: [116, 72], st: [106, 68], note: 'Δ TAS −10 mmHg · Vasovagal typique · 0 restriction conduite' },
+    ortho:     { name: '76 ans · Chute TAS −28 mmHg à 2 min · Térazosine + Furosémide', sup: [134, 78], st: [106, 64], note: 'Δ TAS −28 / Δ TAD −14 mmHg · Orthostatisme médicamenteux !' },
+    cardiac:   { name: '68 ans · Syncope À L’EFFORT sans prodrome · ATCD infarctus', sup: [128, 76], st: [122, 74], note: '🚨 DRAPEAU ROUGE : effort + cardiopathie structurale + 0 prodrome !' },
+    supine:    { name: '79 ans · Orthostatisme + HTA en décubitus (174/96 couché)', sup: [174, 96], st: [136, 78], note: 'Δ TAS −38 mmHg + HTA couchée sévère → danger vasopresseurs !' },
+  };
+
+  const sim = S.syncSim = {
+    scen: 'vasovagal',
+    acts: { depresc: 0, man: 0, mido: 0, fludro: 0, bb: 0, urg: 0 },
+    render() {
+      const sc = SCENARIOS[this.scen];
+      const a = this.acts;
+      scenTitle.textContent = sc.name;
+
+      let supS = sc.sup[0], supD = sc.sup[1];
+      let stS = sc.st[0], stD = sc.st[1];
+      if (a.depresc && (this.scen === 'ortho' || this.scen === 'supine')) { stS += 18; stD += 8; }
+      if (a.man)    { stS += 8; stD += 4; }
+      if (a.mido)   { stS += 14; supS += 14; }
+      if (a.fludro) { stS += 12; supS += 18; }
+
+      supVal.textContent = `${supS} / ${supD}`;
+      stVal.textContent  = `${stS} / ${stD}`;
+      supBar.setAttribute('width', Math.min(633, Math.max(40, (supS / 200) * 633)).toFixed(1));
+      stBar.setAttribute('width',  Math.min(633, Math.max(40, (stS / 200) * 633)).toFixed(1));
+      supBar.setAttribute('fill', supS >= 160 ? CRIM : BLUE);
+      stBar.setAttribute('fill', (supS - stS >= 20) ? CRIM : GREEN);
+      deltaTxt.textContent = sc.note;
+
+      let perf = 45, tria = 80, sup = 85, err = 15;
+      let msg = 'Activez les interventions adaptées au mécanisme.';
+      let msgCol = GOLD;
+      let ok = false;
+
+      if (this.scen === 'vasovagal') {
+        if (a.bb) {
+          err = 90; perf = 40;
+          msg = '⚠ PIÈGE BEPC : Les bêtabloquants ne sont PAS indiqués dans la syncope vasovagale !';
+          msgCol = CRIM;
+        } else if (a.man && !a.mido && !a.fludro && !a.urg) {
+          perf = 96; tria = 95; sup = 95; err = 8; ok = true;
+          msg = '✓ OPTIMAL VASOVAGAL : Manœuvres de contre-pression + sel/liquides + s’allonger dès le prodrome !';
+          msgCol = GREEN;
+        } else {
+          msg = 'Vasovagal typique : privilégiez manœuvres de contre-pression + hydratation/sel (pas de β-bloquant !).';
+          msgCol = GOLD;
+        }
+      } else if (this.scen === 'ortho') {
+        if (a.depresc && (a.man || a.mido || a.fludro)) {
+          perf = 95; tria = 92; sup = 88; err = 12; ok = true;
+          msg = '✓ OPTIMAL ORTHOSTATISME : Déprescription en 1re étape + mesures non Rx ± Midodrine (≤ 17 h) / Fludro !';
+          msgCol = GREEN;
+        } else if (a.depresc) {
+          perf = 82; tria = 90; sup = 92; err = 18;
+          msg = '✓ Excellent 1er réflexe (révision Rx) ! Ajoutez sel/liquides/manœuvres ou soutien si persistant.';
+          msgCol = GOLD;
+        } else {
+          msg = 'Orthostatisme sous térazosine + furosémide : révisez/déprescrivez d’abord les Rx en cause !';
+          msgCol = CRIM;
+        }
+      } else if (this.scen === 'cardiac') {
+        tria = a.urg ? 98 : 10;
+        if (!a.urg) {
+          err = 98; perf = 25;
+          msg = '🚨 DRAPEAU ROUGE CARDIAQUE (effort + infarctus + 0 prodrome) : URGENCE / CARDIOLOGIE IMMÉDIATE !';
+          msgCol = CRIM;
+        } else {
+          perf = 92; tria = 98; sup = 90; err = 8; ok = true;
+          msg = '✓ OPTIMAL : Orientation immédiate à l’urgence / cardiologie — ne jamais traiter comme vasovagal !';
+          msgCol = GREEN;
+        }
+      } else if (this.scen === 'supine') {
+        sup = (supS >= 165) ? 18 : 85;
+        if (a.fludro) {
+          sup = 10; err = 96;
+          msg = '🚨 CONTRE-INDICATION : Fludrocortisone à éviter en HTA en décubitus / IC (aggrave l’HTA couchée !)';
+          msgCol = CRIM;
+        } else if (a.depresc && a.man && !a.fludro) {
+          perf = 92; tria = 92; sup = 86; err = 14; ok = true;
+          msg = '✓ OPTIMAL HTA COUCHÉE : Déprescrire + tête du lit surélevée 15–30 cm (et aucune midodrine après 17 h) !';
+          msgCol = GREEN;
+        } else {
+          msg = 'HTA couchée 174/96 + orthostatisme : évitez fludrocortisone ; déprescrivez + surélevez tête du lit !';
+          msgCol = GOLD;
+        }
+      }
+
+      statusLbl.setText(ok ? 'Prise en charge conforme SCC 2023 ✓' : 'Ajustez les interventions ci-dessous', ok ? GREEN : GOLD);
+      alertRibbon.setText(msg, msgCol);
+
+      const vals = {
+        perf: [perf, perf >= 80 ? 'STABLE ✓' : 'BASSE',    perf >= 80 ? GREEN : GOLD],
+        tria: [tria, tria >= 80 ? 'SÛR ✓' : 'DANGER !',    tria >= 80 ? BLUE : CRIM],
+        sup:  [sup,  sup >= 75 ? 'SÛRE ✓' : 'HTA !',       sup >= 75 ? TEAL : CRIM],
+        err:  [err,  err >= 60 ? 'ÉLEVÉ !' : 'FAIBLE',     err >= 60 ? CRIM : GREEN],
+      };
+      mUI.forEach((mRow) => {
+        const [pct, txt, col] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
+        mRow.bar.setAttribute('fill', col);
+        mRow.st.textContent = txt;
+        mRow.st.setAttribute('fill', col);
+      });
+    },
+    setScen(sc) {
+      this.scen = sc;
+      this.acts = { depresc: 0, man: 0, mido: 0, fludro: 0, bb: 0, urg: 0 };
+      this.render();
+    },
+    toggle(k) { this.acts[k] = this.acts[k] ? 0 : 1; this.render(); },
+  };
+  sim.render();
+}, {
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+    {
+      id: 'c-08-sim',
+      prompt: ['Testez le simulateur · ', h('b', '', 'Quelle affirmation est EXACTE concernant la prise en charge pharmacologique de la syncope'), ' ?'],
+      build(body, api) {
+        const sim = S.syncSim;
+        const row1 = h('div', 'sim-controls');
+        const scenList = [
+          ['vasovagal', 'Vasovagal (24 ans)'],
+          ['ortho', 'Orthostatisme Rx'],
+          ['cardiac', 'Effort + Infarctus'],
+          ['supine', 'OH + HTA couchée'],
+        ];
+        const sBtns = [];
+        scenList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => {
+            sim.setScen(k);
+            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            syncActs();
+          };
+          sBtns.push([k, b]);
+          row1.appendChild(b);
+        });
+
+        const row2 = h('div', 'sim-controls');
+        const actList = [
+          ['depresc', 'Réviser / Déprescrire'],
+          ['man', 'Manœuvres + Eau/Sel'],
+          ['mido', 'Midodrine ≤ 17 h'],
+          ['fludro', 'Fludrocortisone'],
+          ['bb', 'Bêtabloquant'],
+          ['urg', 'Urgence / Cardio'],
+        ];
+        const aBtns = [];
+        const syncActs = () => aBtns.forEach(([kk, bb]) => {
+          bb.className = 'sim-btn' + (sim.acts[kk] ? ' on safe' : '');
+        });
+        actList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.acts[k] ? ' on safe' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => { sim.toggle(k); syncActs(); };
+          aBtns.push([k, b]);
+          row2.appendChild(b);
+        });
+
+        body.append(row1, row2);
+        const qBox = h('div', '');
+        body.appendChild(qBox);
+        return choice(
+          [
+            ['La midodrine ne doit pas être prise après 17 h, et les bêtabloquants ne sont pas indiqués en syncope vasovagale'],
+            ['Les bêtabloquants sont le traitement de 1re intention de la syncope vasovagale'],
+            ['La fludrocortisone est le choix privilégié chez un patient souffrant d’insuffisance cardiaque et d’hypertension'],
+          ],
+          0,
+          'Exact ! La midodrine s’arrête avant 17 h pour prévenir l’hypertension en décubitus nocturne, et les bêtabloquants ne sont pas indiqués dans la syncope vasovagale.',
+          [
+            null,
+            'Faux : les lignes directrices énoncent directement que les bêtabloquants ne sont pas indiqués en routine dans la syncope vasovagale.',
+            'Faux : la fludrocortisone provoque une rétention hydrosodée et est contre-indiquée en insuffisance cardiaque et en hypertension.',
+          ],
+          () => floatText('Midodrine ≤ 17 h · Pas de β-bloquant en vasovagal ✓', 800, 400, GREEN)
+        )(qBox, api);
+      },
+    },
+  ], done, 'Simulateur · Syncope'),
+}],
+
+['grid_syncope', 'Triage rapide · 6 situations cliniques de syncope', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    {
+      id: 'c-08-grid',
+      prompt: ['Associez chaque tableau clinique à la conduite prioritaire :'],
+      build: grid(
+        [
+          { parts: ['Syncope à l’effort sans prodrome chez un patient avec ATCD d’infarctus'], ans: ['urg'], why: 'Drapeau rouge cardiaque (effort + cardiopathie structurale + 0 prodrome) : orientation urgente en cardiologie / urgences.' },
+          { parts: ['Étourdissements au lever (Δ −26 mmHg) 1 semaine après ajout de térazosine'], ans: ['dep'], why: 'L’hypotension orthostatique médicamenteuse est la plus fréquente : réviser/ajuster l’alphabloquant est souvent curatif.' },
+          { parts: ['Malaise vasovagal typique avec prodrome de chaleur et sueurs (26 ans)'], ans: ['man'], why: 'Bénin : enseigner manœuvres de contre-pression, s’allonger dès le prodrome, hydratation/sel ; aucune restriction de conduite.' },
+          { parts: ['Orthostatisme persistant malgré mesures non Rx (sans IC ni HTA couchée)'], ans: ['med'], why: 'Fludrocortisone 0,2 mg/j (suivre K+ & TA couchée à 1 sem.) ou Midodrine 2,5–5 mg TID (aucune dose après 17 h).' },
+          { parts: ['Syncope inexpliquée récidivante (< 12 mois) chez un conducteur privé'], ans: ['drv'], why: 'SCC 2023 : restriction de 3 mois en conduite privée (12 mois en commerciale), sous réserve de la loi provinciale.' },
+          { parts: ['Syncope réflexe récidivante réfractaire à toutes les mesures de base'], ans: ['ssri'], why: 'Fluoxétine (10–20 mg/j) ou paroxétine (20 mg/j) sont une option (RR 0,34) ; les β-bloquants ne sont pas indiqués.' },
+        ],
+        [
+          ['urg',  'Urgence / Cardio', CRIM, '1'],
+          ['dep',  'Déprescrire Rx', GOLD, '2'],
+          ['man',  'Manœuvres + Eau/Sel', GREEN, '3'],
+          ['med',  'Midodrine / Fludro', BLUE, '4'],
+          ['drv',  'Conduite 3 mois', PURP, '5'],
+          ['ssri', 'ISRS (réfractaire)', TEAL, '6'],
+        ],
+        { multi: false, text: true }
+      ),
+    },
+  ], done, 'Triage rapide · Syncope'),
+}],
+
+['q_syncope', 'Questions BEPC · Syncope, Orthostatisme & Drapeau rouge cardiaque', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('10_Mai 2016.docx#168'),
+    pebcMcq('8_Mai 2017.docx#300'),
+  ], done, 'Questions BEPC · Syncope'),
+}],
+
+['summary', 'Synthèse réflexe · Chapitre 8 (BEPC)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Chapitre 8 · Synthèse finale');
+
+  const pillars = [
+    ['1. Exclure la cause cardiaque', 'Effort, décubitus, palpitations, 0 prodrome, cardiopathie structurale ou mort subite familiale → URGENCE · Pas de TDM/EEG en routine', CRIM],
+    ['2. Orthostatisme & Médicaments', 'Chute ≥ 20/10 mmHg en ≤ 3 min debout · Coupables : α-bloquants, β-bloquants, diurétiques, nitrés+PDE5i, iSGLT2, ATC · Ajuster/déprescrire d’abord', GOLD],
+    ['3. Mesures & Pharmacothérapie', 'Sel 3–5 g + 2,5 L + lit 15–30 cm + contre-pression · Fludro 0,2 mg (pas IC/HTA, K+ 1 sem.) · Midodrine ≤ 17 h (max 15 mg TID) · 0 β-bloquant en vasovagal', BLUE],
+    ['4. Conduite automobile (SCC 2023)', 'Vasovagale typique = 0 restriction · Réversible = 1 sem. / 1 mois · Inexpliquée isolée = 1 sem. / 12 mois · Récidivante = 3 mois / 12 mois (loi provinciale prime)', GREEN],
+  ];
+
+  pillars.forEach(([hd, body, col], i) => {
+    const y = 135 + i * 124;
+    const g = G(p, { o: 0, x: -20 });
+    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start' });
+    medFitBoxText(g, body, 110, y + 76, 1380, { size: 19, fill: MED.chalk, weight: 600, anchor: 'start' });
+    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+  });
+
+  const stats = pebcBankStats();
+  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
+    x: 800, y: 690, size: 24, fill: CRIM, o: 0, stroke: CRIM,
+  }), m('end'));
+}],
+
+['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>
