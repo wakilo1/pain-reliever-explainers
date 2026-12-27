@@ -1,0 +1,715 @@
+<!doctype html>
+<html lang="fr" data-system="uro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapitre 117 : Approbation des médicaments et mise en marché — Gestion & Droit (BEPC)</title>
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="stylesheet" href="../lib/book.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/med.js"></script>
+<script src="items.js"></script>
+<script src="../lib/pebc_bank.js"></script>
+<script src="audio/fr/timings.js"></script>
+<script>
+'use strict';
+
+MED.accent = '#4ec9b0';
+const TEAL  = '#4ec9b0';
+const BLUE  = '#6ec2f7';
+const GOLD  = '#f2b84b';
+const GREEN = '#6fd38a';
+const CRIM  = '#f06565';
+const PURP  = '#b08af5';
+const ROSE  = '#e86b7a';
+
+const CHAPTER = {
+  number: 117,
+  label: 117,
+  title: 'Approbation des médicaments et mise en marché',
+  unit: 'Gestion & Droit · BEPC',
+  minutes: 15,
+  language: 'fr',
+};
+
+const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+/* ---------- Reusable vector primitives for Chapter 117 ---------- */
+
+function glowDot(p, r, fill, o = 1) {
+  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+function approvalPipelineStage(w) {
+  const g = G(w);
+
+  // Horizontal rail connecting 5 regulatory milestones
+  path(g, 'M150 325 H1450', { stroke: 'rgba(78,201,176,0.28)', 'stroke-width': 10, 'stroke-linecap': 'round' });
+  const flowDots = Array.from({ length: 10 }, (_, i) => ({
+    el: glowDot(g, 7, TEAL, 0.92),
+    phase: i / 10,
+  }));
+
+  const nodes = [
+    { x: 110,  w: 235, col: BLUE,  hd: '1. PRÉCLINIQUE',   l1: 'In vitro & animal',          l2: 'Toxicité · PK · tératogénicité' },
+    { x: 380,  w: 235, col: GOLD,  hd: '2. DEC (30 j)',    l1: 'Avant tout essai humain',    l2: 'Lettre non-objection (LNO)' },
+    { x: 650,  w: 280, col: PURP,  hd: '3. PHASES I–III',  l1: 'I: 20–80 sains · II: dose',  l2: 'III: 1 000–3 000+ ECR' },
+    { x: 965,  w: 255, col: TEAL,  hd: '4. PDN → AC',      l1: 'Innocuité · Qualité · Étiq.', l2: 'AC + DIN + Monographie' },
+    { x: 1255, w: 235, col: GREEN, hd: '5. PHASE IV',      l1: 'Mise en marché & suivi',     l2: 'MedEffet · Effets rares' },
+  ];
+
+  const cards = nodes.map((nd) => {
+    const cg = G(g);
+    mk('rect', { x: nd.x, y: 195, width: nd.w, height: 245, rx: 20, fill: 'rgba(18,28,26,0.92)', stroke: nd.col, 'stroke-width': 3 }, cg);
+    medFitBoxText(cg, nd.hd, nd.x, 236, nd.w, { size: 19, fill: nd.col, weight: 800, minSize: 11, maxLines: 2 });
+    medFitBoxText(cg, nd.l1, nd.x, 304, nd.w, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+    medFitBoxText(cg, nd.l2, nd.x, 376, nd.w, { size: 15, fill: MED.dim, weight: 600, minSize: 11, maxLines: 2 });
+    return cg;
+  });
+
+  // Separate Patent Clock Bar below pipeline (y=485..615)
+  mk('rect', { x: 110, y: 485, width: 1380, height: 130, rx: 20, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.5 }, g);
+  medFitBoxText(g, 'HORLOGE DISTINCTE DU BREVET (OPIC · Loi sur les brevets)', 110, 522, 1380, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
+  mk('rect', { x: 150, y: 544, width: 1300, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, g);
+  const patBar = mk('rect', { x: 150, y: 544, width: 60, height: 24, rx: 12, fill: GOLD }, g);
+  medFitBoxText(g, '20 ans dès le DÉPÔT du brevet (≠ DEC, ≠ AC) · +2 ans CPS · Protection données : 8 ans (+6 mois pédiatrie)', 150, 595, 1300, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+
+  g.tick = (t, { patProg = 0 } = {}) => {
+    for (const d of flowDots) {
+      const u = (d.phase + t * 0.22) % 1;
+      put(d.el, { x: 150 + u * 1300, y: 325 });
+    }
+    patBar.setAttribute('width', (60 + patProg * 1240).toFixed(1));
+  };
+
+  return { g, cards };
+}
+
+/* ---------- BEATS ---------- */
+const BEATS = [
+
+// ============================================================================
+// PART 1: REGULATORY PIPELINE, NOTICES & ACCESS
+// ============================================================================
+['intro', 'Chapitre 117 : Approbation des médicaments et mise en marché', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.90 });
+  cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.0);
+  const w = cam.world;
+
+  // Animated regulatory corridor in background
+  mk('rect', { x: 170, y: 500, width: 1260, height: 96, rx: 48, fill: 'rgba(78,201,176,0.08)', stroke: 'rgba(78,201,176,0.38)', 'stroke-width': 2.5 }, w);
+  const stages = ['Préclinique', 'DEC', 'Phases I–III', 'PDN / PADN', 'AC + DIN', 'Phase IV'];
+  stages.forEach((st, i) => {
+    const cx = 275 + i * 210;
+    mk('circle', { cx, cy: 548, r: 22, fill: '#152522', stroke: TEAL, 'stroke-width': 3 }, w);
+    T(w, `${i + 1}`, { x: cx, y: 555, size: 18, weight: 800, fill: TEAL, anchor: 'middle' });
+    medFitBoxText(w, st, cx - 90, 588, 180, { size: 15, fill: MED.dim, weight: 700, minSize: 11, maxLines: 2 });
+  });
+  const dots = Array.from({ length: 10 }, (_, i) => ({ el: glowDot(w, 6, GOLD, 0.9), phase: i / 10 }));
+
+  clockRun((t) => {
+    for (const d of dots) {
+      const u = (d.phase + t * 0.20) % 1;
+      put(d.el, { x: 220 + u * 1160, y: 548 + Math.sin(u * 14 + t * 2) * 14 });
+    }
+  }, D);
+
+  const titleG = G(p, { o: 0, y: 20 });
+  T(titleG, 'GESTION & DROIT · CHAPITRE 117 · SANTÉ CANADA', {
+    x: 800, y: 116, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  });
+  T(titleG, 'Approbation & Mise en marché', { x: 800, y: 210, size: 70, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(titleG, 'PDN, AC/DIN, Bioéquivalence 80–125 % & Biosimilaires', { x: 800, y: 282, size: 38, weight: 800, fill: TEAL, anchor: 'middle' });
+  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+  show(medLabel(p, 'Santé Canada autorise la VENTE (AC + DIN) · Les PROVINCES décident de l’interchangeabilité', {
+    x: 800, y: 405, size: 24, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('rule1'));
+
+  show(medLabel(p, 'Repères BEPC : Brevet 20 ans · ASC & Cmax 80–125 % · Teneur ±5 % · Dose critique 90–112 %', {
+    x: 800, y: 705, size: 22, fill: MED.chalk, o: 0, stroke: TEAL,
+  }), m('rule2'));
+}],
+
+['pipeline_pdn', 'De la molécule à la Phase IV : DEC, PDN, AC & Brevet', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 410, z: 0.95 });
+  const stage = approvalPipelineStage(cam.world);
+
+  medSectionTag(p, 'Partie 1 · Voie de la drogue nouvelle & horloge du brevet');
+  medBadge(p, 'exam', m('patent'));
+
+  cam.to({ x: 370, y: 325, z: 1.24 }, m('preclin', 0.2), 1.2);
+  cam.to({ x: 790, y: 325, z: 1.22 }, m('phases', 0.2), 1.2);
+  cam.to({ x: 1210, y: 325, z: 1.22 }, m('pdn', 0.2), 1.2);
+  cam.to({ x: 800, y: 420, z: 0.96 }, m('patent', 0.1), 1.2);
+
+  const cap1 = medLabel(p, 'DEC (30 jours) → Lettre de non-objection (LNO) requise avant tout essai chez l’humain', { x: 800, y: 736, size: 22, fill: GOLD, o: 0, stroke: GOLD });
+  const cap2 = medLabel(p, 'Phase I (tolérance) → Phase II (dose) → Phase III (ECR) → PDN → AC + DIN + Monographie', { x: 800, y: 736, size: 21, fill: TEAL, o: 0, stroke: TEAL });
+  const cap3 = medLabel(p, 'Le brevet de 20 ans court dès le DÉPÔT de la demande de brevet (jamais depuis la DEC ni l’AC)', { x: 800, y: 736, size: 21, fill: GOLD, o: 0, stroke: GOLD });
+
+  show(cap1, m('preclin', 0.3));
+  hide(cap1, m('phases', -0.1), 0.25);
+  show(cap2, m('phases', 0.15));
+  hide(cap2, m('patent', -0.1), 0.25);
+  show(cap3, m('patent', 0.15));
+
+  clockRun((t) => {
+    stage.g.tick(t, { patProg: ramp(t, m('patent'), m('patent', 2.2)) });
+  }, D);
+}],
+
+['avis_refus', 'Avis, refus, AC-C, PAS, rappels & publicité DTCA', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 1 · Décisions Santé Canada, accès spécial & post-marché');
+  medBadge(p, 'exam', m('acc'));
+
+  // Left: Examen préliminaire vs Évaluation scientifique (x=85..775, y=135..605)
+  const leftG = G(p, { o: 0, x: -18 });
+  mk('rect', { x: 85, y: 135, width: 690, height: 470, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: TEAL, 'stroke-width': 2.5 }, leftG);
+  medFitBoxText(leftG, 'EXAMEN PRÉLIMINAIRE vs ÉVALUATION SCIENTIFIQUE', 85, 174, 690, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
+
+  mk('rect', { x: 115, y: 204, width: 630, height: 155, rx: 16, fill: 'rgba(242,184,75,0.09)', stroke: GOLD, 'stroke-width': 2 }, leftG);
+  medFitBoxText(leftG, '1. EXAMEN PRÉLIMINAIRE (exhaustivité)', 115, 238, 630, { size: 18, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(leftG, 'Dossier incomplet → AIE (réponse due en 45 jours civils)', 115, 282, 630, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(leftG, 'Acceptable → Lettre d’acceptation · Insuffisant/tardif → LRE (rejet)', 115, 326, 630, { size: 16, fill: MED.dim, weight: 600, minSize: 11, maxLines: 2 });
+
+  mk('rect', { x: 115, y: 382, width: 630, height: 196, rx: 16, fill: 'rgba(176,138,245,0.09)', stroke: PURP, 'stroke-width': 2 }, leftG);
+  medFitBoxText(leftG, '2. ÉVALUATION SCIENTIFIQUE (3 volets)', 115, 416, 630, { size: 18, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(leftG, 'Problème → AI (insuffisance) ou ANC (non-conformité)', 115, 462, 630, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(leftG, 'Non résolu → retrait AI-R ou ANC-R · Révision possible : LRE, AI-R, ANC-R', 115, 512, 630, { size: 16, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
+  tw(leftG, { o: 1, x: 0 }, m('screen'), 0.5, out);
+
+  // Right-top: AC-C, Revue prioritaire, PAS/SAP & Off-label (x=815..1515, y=135..365)
+  const rtG = G(p, { o: 0, x: 18 });
+  mk('rect', { x: 815, y: 135, width: 700, height: 225, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 2.5 }, rtG);
+  medFitBoxText(rtG, 'VOIES ACCÉLÉRÉES & ACCÈS SPÉCIAL', 815, 174, 700, { size: 19, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(rtG, 'AC-C : maladie grave, vendable immédiatement (études de confirmation)', 815, 224, 700, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(rtG, 'PAS (SAP) : médicament NON approuvé au Canada (maladie grave · demande MD)', 815, 276, 700, { size: 17, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(rtG, 'Hors étiquette (off-label) : légal si basé sur preuves/consensus (≠ illégal)', 815, 326, 700, { size: 16, fill: MED.dim, weight: 600, minSize: 11, maxLines: 2 });
+  tw(rtG, { o: 1, x: 0 }, m('acc'), 0.5, out);
+
+  // Right-bottom: Rappels Type I/II/III & DTCA (x=815..1515, y=385..605)
+  const rbG = G(p, { o: 0, x: 18 });
+  mk('rect', { x: 815, y: 385, width: 700, height: 220, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 2.5 }, rbG);
+  medFitBoxText(rbG, 'POST-MARCHÉ : RAPPELS & PUBLICITÉ (DTCA)', 815, 424, 700, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(rbG, 'Rappels : Type I (grave/mortel) · Type II (temporaire) · Type III (sans danger)', 815, 474, 700, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(rbG, 'Pub Rx au public (DTCA) : nom + prix + quantité SEULEMENT, ou maladie sans nom', 815, 526, 700, { size: 16, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(rbG, 'Après AC : CEPMB (prix brevetés) → ACMTS / INESSS → APP (pCPA) → Formulaires', 815, 574, 700, { size: 16, fill: BLUE, weight: 700, minSize: 11, maxLines: 2 });
+  tw(rbG, { o: 1, x: 0 }, m('post'), 0.5, out);
+
+  show(medLabel(p, 'Monographie approuvée par Santé Canada = référence officielle d’entreposage et d’usage d’un nouveau Rx', {
+    x: 800, y: 690, size: 20, fill: MED.chalk, o: 0, stroke: TEAL,
+  }), m('eval'));
+}],
+
+['q_part1', 'Questions BEPC · AC/NOC, Phase IV, Off-label & PAS', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('11_Novembre 2015.docx#19'),
+    pebcMcq('8_Mai 2017.docx#280'),
+    pebcMcq('7_Novembre 2017.docx#237'),
+    pebcMcq('15_Novembre 2013.docx#150'),
+    pebcMcq('1_Novembre 2020.docx#181'),
+  ], done, 'Questions BEPC · Voie PDN, AC & PAS'),
+}],
+
+['blanks_chiffres', 'Rappel éclair · 4 chiffres clés du chapitre 117', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Vérification active · Repères chiffrés Santé Canada');
+  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
+  T(p, '4 chiffres', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: TEAL, anchor: 'middle' });
+  medLabel(p, 'Brevet · Délai AIE · Bioéquivalence ASC/Cmax · Teneur générique', { x: 800, y: 440, size: 22, fill: MED.dim });
+  clockRun((t) => put(ring, { r: t * 14 }), D);
+}, {
+  ask: (done) => quiz(BAND_Q, [
+    {
+      id: 'c-117-chiffres',
+      prompt: ['Complétez les 4 chiffres réglementaires clés :'],
+      build: blanks([
+        { parts: ['Terme du brevet : ', { box: '20', accept: ['20'] }, ' ans dès le dépôt'],
+          why: 'En vertu de la Loi sur les brevets, le terme de 20 ans court à partir de la date de dépôt de la demande de brevet.',
+          hint: 'Vingt ans dès le dépôt du brevet.' },
+        { parts: ['Réponse à un AIE (préliminaire) : ', { box: '45', accept: ['45'] }, ' jours'],
+          why: 'Un avis d’insuffisance à l’étape de l’examen préliminaire (AIE) laisse 45 jours civils pour répondre avant une LRE.',
+          hint: 'Quarante-cinq jours civils.' },
+        { parts: ['Fenêtre ASC et Cmax : ', { box: '80', accept: ['80', '80.0', '80,0'] }, ' à 125 %'],
+          why: 'Pour un générique standard, l’IC à 90 % de l’ASC et la moyenne relative de la Cmax doivent se situer entre 80,0 et 125,0 %.',
+          hint: 'Borne inférieure : 80 %.' },
+        { parts: ['Écart maximal de teneur : ± ', { box: '5', accept: ['5', '5%'] }, ' %'],
+          why: 'La teneur mesurée du lot d’essai et du lot de référence ne doit pas différer de plus de 5 %.',
+          hint: 'Cinq pour cent (±5 %).' },
+      ]),
+    },
+  ], done, 'Rappel éclair · Chiffres clés'),
+}],
+
+// ============================================================================
+// PART 2: NUMBER SERIES (DIN, NPN, DIN-HM, PSEUDO-DIN)
+// ============================================================================
+['serie_numeros', 'La série des numéros : DIN, NPN, DIN-HM & Pseudo-DIN', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 2 · Identification réglementaire & facturation');
+  medBadge(p, 'exam', m('pseudo'));
+
+  const cards = [
+    { x: 85,   col: TEAL,  tag: 'DIN',        by: 'Santé Canada (avec AC)',     b1: '8 chiffres : fabricant, teneur, forme, voie', b2: 'PAS le format (→ CUP) · Registre : BDPP / DPD', t: m('din') },
+    { x: 455,  col: GREEN, tag: 'NPN',        by: 'Santé Canada (PSN)',         b1: 'Vitamines, plantes, probiotiques, minéraux',  b2: 'Requis même si importé · Registre : BDPSNH',     t: m('npn') },
+    { x: 825,  col: BLUE,  tag: 'DIN-HM',     by: 'Santé Canada (Homéopathie)', b1: 'Règlement sur les PSN (≠ drogues)',           b2: 'Suffixe HM distinct du DIN conventionnel',       t: m('npn', 0.8) },
+    { x: 1195, col: CRIM,  tag: 'Pseudo-DIN', by: 'ASSUREUR (jamais SC !)',    b1: 'Facturation SEULEMENT · Aucune évaluation !', b2: 'Bandelettes, aérochambres, magistrales',         t: m('pseudo') },
+  ];
+
+  cards.forEach((c) => {
+    const g = G(p, { o: 0, y: 18 });
+    mk('rect', { x: c.x, y: 140, width: 345, height: 350, rx: 20, fill: 'rgba(255,255,255,0.035)', stroke: c.col, 'stroke-width': 3 }, g);
+    medPill(g, { x: c.x + 172, y: 196, label: c.tag, color: c.col, size: 22 });
+    medFitBoxText(g, c.by, c.x, 258, 345, { size: 17, fill: c.col, weight: 800, minSize: 11, maxLines: 2 });
+    medFitBoxText(g, c.b1, c.x, 332, 345, { size: 17, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+    mk('rect', { x: c.x + 18, y: 394, width: 309, height: 74, rx: 12, fill: 'rgba(18,28,26,0.9)', stroke: c.col, 'stroke-width': 1.8 }, g);
+    medFitBoxText(g, c.b2, c.x + 18, 434, 309, { size: 15, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
+    tw(g, { o: 1, y: 0 }, c.t, 0.5, out);
+  });
+
+  // Bottom contrast box: NPN vs Unregulated online product (y=525..665)
+  const botG = G(p, { o: 0, y: 14 });
+  mk('rect', { x: 85, y: 525, width: 695, height: 130, rx: 18, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 2.5 }, botG);
+  medFitBoxText(botG, '✓ PRODUIT NATUREL HOMOLOGUÉ (NPN)', 85, 564, 695, { size: 18, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(botG, 'Norme PSN (≠ phase III) · Donner info équilibrée bénéfices/risques + vérifier interactions', 85, 614, 695, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+
+  mk('rect', { x: 820, y: 525, width: 695, height: 130, rx: 18, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 2.5 }, botG);
+  medFitBoxText(botG, '✗ REMÈDE EN LIGNE SANS DIN NI NPN', 820, 564, 695, { size: 18, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(botG, 'Identité/dose/pureté NON vérifiées · Ne remplace JAMAIS un traitement prescrit !', 820, 614, 695, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  tw(botG, { o: 1, y: 0 }, m('bases'), 0.5, out);
+}],
+
+['q_numeros', 'Questions BEPC · BDPP, DIN-HM & NPN', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('12_MAI 2015.docx#369'),
+    pebcMcq('8_Mai 2017.docx#312'),
+    pebcMcq('7_Novembre 2017.docx#240'),
+  ], done, 'Questions BEPC · Série des numéros'),
+}],
+
+// ============================================================================
+// PART 3: GENERICS, BIOEQUIVALENCE & SIMULATOR
+// ============================================================================
+['generiques_bioeq', 'Génériques (PADN), Bioéquivalence 80–125 % & Dose critique', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 3 · Critères des génériques & pharmacocinétique');
+  medBadge(p, 'exam', m('nti'));
+
+  // Left: Animated PK Curve (Brand vs Generic + 80-125% corridor -> 90-112% NTI) (x=85..785, y=135..605)
+  mk('rect', { x: 85, y: 135, width: 700, height: 470, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: TEAL, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'COURBE CONCENTRATION–TEMPS : ASC & Cmax', 85, 174, 700, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
+
+  // Axes
+  path(p, 'M155 475 H735 M155 475 V225', { stroke: MED.dim, 'stroke-width': 2.5 });
+  T(p, 'Conc. plasmatique', { x: 165, y: 238, size: 15, weight: 700, fill: MED.dim });
+  T(p, 'Temps', { x: 725, y: 500, size: 15, weight: 700, fill: MED.dim, anchor: 'end' });
+
+  // Shaded corridor for 80-125% (tightens when NTI activates)
+  const bandRect = mk('rect', { x: 165, y: 260, width: 550, height: 115, rx: 10, fill: 'rgba(78,201,176,0.14)', stroke: TEAL, 'stroke-width': 1.8, 'stroke-dasharray': '6 5' }, p);
+  // Reference brand curve (gold) & Generic curve (teal)
+  path(p, 'M155 475 C215 470, 265 275, 340 275 C430 275, 535 420, 725 466', { stroke: GOLD, 'stroke-width': 4, fill: 'none' });
+  const genCurve = path(p, 'M155 475 C220 470, 275 292, 355 292 C445 292, 545 426, 725 468', { stroke: TEAL, 'stroke-width': 4, fill: 'none', 'stroke-dasharray': '10 6' });
+
+  medPill(p, { x: 560, y: 242, label: '— Marque (Réf.)   --- Générique', color: GOLD, size: 14 });
+  const pkLbl = medLabel(p, 'Standard : ASC (IC 90 %) & Cmax = 80,0–125,0 % · Teneur ±5 %', { x: 435, y: 552, size: 18, fill: TEAL, stroke: TEAL });
+
+  // Right: 4 Mandatory Criteria + Biowaiver + NTI rule (x=820..1515, y=135..605)
+  const rG = G(p, { o: 0, x: 18 });
+  mk('rect', { x: 820, y: 135, width: 695, height: 470, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: GOLD, 'stroke-width': 2.5 }, rG);
+  medFitBoxText(rG, 'LES 4 CRITÈRES OBLIGATOIRES D’UNE PADN', 820, 174, 695, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
+
+  const crit = [
+    ['1. Bioéquivalent', 'Devis croisé ouvert · 30–70 volontaires sains (vs Marque)', TEAL],
+    ['2. Équivalent pharm.', 'Même PA, même dose · Excipients PEUVENT différer !', BLUE],
+    ['3. Mêmes indications', 'Mêmes usages approuvés · Jamais le « coût comparable » !', GOLD],
+    ['4. Même voie', 'Solutions aqueuses = biowaiver (déjà dissoutes)', GREEN],
+  ];
+  crit.forEach(([k, v, col], i) => {
+    const y = 202 + i * 74;
+    mk('rect', { x: 845, y, width: 645, height: 62, rx: 12, fill: 'rgba(18,28,26,0.9)', stroke: col, 'stroke-width': 2 }, rG);
+    medFitBoxText(rG, `${k} : ${v}`, 855, y + 36, 625, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  });
+
+  mk('rect', { x: 845, y: 504, width: 645, height: 80, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2 }, rG);
+  medFitBoxText(rG, '⚠ PIÈGE : Génériques JAMAIS comparés entre eux (seulement à la marque !)', 845, 536, 645, { size: 16, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(rG, 'Dose critique (NTI) : ASC 90–112 % · À jeun ET nourri · Maintenir même fabricant', 845, 568, 645, { size: 15, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
+  tw(rG, { o: 1, x: 0 }, m('criteres'), 0.5, out);
+
+  const tNti = m('nti');
+  let ntiState = false;
+  clockRun((t) => {
+    const q = ramp(t, tNti, tNti + 1.2);
+    bandRect.setAttribute('y', (260 + q * 24).toFixed(1));
+    bandRect.setAttribute('height', (115 - q * 55).toFixed(1));
+    bandRect.setAttribute('stroke', q > 0.5 ? CRIM : TEAL);
+    bandRect.setAttribute('fill', q > 0.5 ? 'rgba(240,101,101,0.16)' : 'rgba(78,201,176,0.14)');
+    put(genCurve, { y: Math.sin(t * 2.5) * (3 - 2 * q) });
+    if (q > 0.5 && !ntiState) {
+      ntiState = true;
+      pkLbl.setText('Dose critique (NTI) : ASC 90,0–112,0 % (à jeun + nourri !)', CRIM);
+    } else if (q <= 0.5 && ntiState) {
+      ntiState = false;
+      pkLbl.setText('Standard : ASC (IC 90 %) & Cmax = 80,0–125,0 % · Teneur ±5 %', TEAL);
+    }
+  }, D);
+}],
+
+['q_generiques', 'Questions BEPC · Génériques, Bioéquivalence & NTI', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('14_mai 2014.docx#79'),
+    pebcMcq('13_Novembre 2014.docx#268'),
+    pebcMcq('3_Novembre 2019.docx#139'),
+    pebcMcq('1_Novembre 2020.docx#163'),
+    pebcMcq('9_Novembre 2016.docx#161'),
+  ], done, 'Questions BEPC · Génériques & Bioéquivalence'),
+}],
+
+['sim_approb', 'Simulateur · Voies d’approbation et d’accès (Santé Canada)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Simulateur interactif · Drug Approval & Access Pathway Builder');
+
+  // Top-left panel (y=96..392)
+  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  const scenTitle = medFitBoxText(p, 'Scénario : Nouvelle molécule (maladie grave)', 80, 128, 700, { size: 18, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
+
+  T(p, 'Conformité du dossier réglementaire (%)', { x: 112, y: 174, size: 16, weight: 800, fill: MED.chalk });
+  const dossierValT = T(p, '100 %', { x: 745, y: 174, size: 20, weight: 800, fill: GREEN, anchor: 'end' });
+  mk('rect', { x: 112, y: 188, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
+  const dossierBar = mk('rect', { x: 112, y: 188, width: 520, height: 26, rx: 13, fill: GREEN }, p);
+
+  T(p, 'Vitesse d’accès patient / Délai réglementaire', { x: 112, y: 266, size: 16, weight: 800, fill: MED.chalk });
+  const speedValT = T(p, 'AC-C / Prioritaire', { x: 745, y: 266, size: 18, weight: 800, fill: GOLD, anchor: 'end' });
+  mk('rect', { x: 112, y: 280, width: 633, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, p);
+  const speedBar = mk('rect', { x: 112, y: 280, width: 420, height: 24, rx: 12, fill: GOLD }, p);
+
+  const statusLbl = medLabel(p, 'PDN complète → AC / AC-C + DIN → Vente autorisée', { x: 430, y: 364, size: 17, fill: GREEN, stroke: GREEN });
+
+  // Top-right panel (y=96..392)
+  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'EXIGENCES RÉGLEMENTAIRES & SURVEILLANCE', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, minSize: 11, maxLines: 2 });
+
+  const meters = [
+    { key: 'voie',   name: 'Voie réglementaire',     y: 174, col: TEAL },
+    { key: 'bio',    name: 'Bioéquiv. / Similarité', y: 228, col: GOLD },
+    { key: 'inter',  name: 'Interchangeabilité',     y: 282, col: PURP },
+    { key: 'surv',   name: 'Surveillance & Pub',     y: 336, col: BLUE },
+  ];
+  const mUI = meters.map((mt) => {
+    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
+    medFitBoxText(p, mt.name, 836, mt.y + 6, 235, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
+    mk('rect', { x: 1090, y: mt.y - 10, width: 250, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
+    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 14, weight: 800, fill: MED.dim, anchor: 'middle' });
+    return { ...mt, bar, st };
+  });
+
+  // Alert ribbon at y=424
+  const alertRibbon = medLabel(p, 'Sélectionnez un scénario et activez les voies réglementaires ci-dessous', {
+    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
+  });
+
+  const SCENARIOS = {
+    nouvelle:  { name: 'Scénario : Nouvelle molécule (maladie grave · Phases I–III)' },
+    generique: { name: 'Scénario : Générique petite molécule (Bioéquiv. 80–125 % / NTI)' },
+    biosim:    { name: 'Scénario : Anticorps monoclonal biosimilaire (cellules vivantes)' },
+    acces:     { name: 'Scénario : Rx non approuvé (PAS) · Rappel Type I & Pub DTCA' },
+  };
+
+  const sim = S.approbSim = {
+    scen: 'nouvelle',
+    opts: { pdn: 1, padn: 0, pas: 0, rappel: 0, dtca: 0 },
+    render() {
+      const sc = SCENARIOS[this.scen];
+      const o = this.opts;
+      scenTitle.textContent = sc.name;
+
+      let conform = 35, speed = 40;
+      let statusTxt = 'Ajustez les procédures pour valider la voie', statusCol = GOLD;
+      let ribbonTxt = 'Testez les combinaisons réglementaires ci-dessous', ribbonCol = GOLD;
+      let voieVal = [40, 'EN ATTENTE', MED.dim];
+      let bioVal  = [25, 'NON REQUIS', MED.dim];
+      let intVal  = [20, 'PROVINCE', BLUE];
+      let survVal = [30, 'PHASE IV', BLUE];
+
+      if (this.scen === 'nouvelle') {
+        if (o.padn) {
+          conform = 20; speed = 20;
+          statusTxt = '✗ PADN réservée aux génériques (pas aux nouvelles molécules !)'; statusCol = CRIM;
+          ribbonTxt = '⚠ ERREUR : Une nouvelle molécule exige DEC → Phases I–III → PDN complète (AC ou AC-C) !'; ribbonCol = CRIM;
+          voieVal = [20, 'PADN INV.', CRIM];
+        } else if (o.pdn) {
+          conform = 98; speed = o.rappel ? 90 : 82;
+          statusTxt = '✓ PDN complète → AC / AC-C (Revue prioritaire si grave) + DIN'; statusCol = GREEN;
+          ribbonTxt = '✓ CONFORME : AC ou AC-C autorise la vente · Phase IV (MedEffet) suit les effets rares !'; ribbonCol = GREEN;
+          voieVal = [100, 'PDN + AC-C', GREEN];
+          bioVal  = [85, 'PHASES I–III', TEAL];
+          intVal  = [45, 'MARQUE RÉF.', GOLD];
+          survVal = [o.rappel || o.dtca ? 100 : 75, o.dtca ? 'DTCA OK' : 'PHASE IV ✓', GREEN];
+        }
+      } else if (this.scen === 'generique') {
+        if (o.padn && !o.pdn) {
+          conform = 96; speed = 88;
+          statusTxt = '✓ PADN + Bioéquivalence (80–125 % · NTI 90–112 % à jeun/nourri)'; statusCol = GREEN;
+          ribbonTxt = '✓ CONFORME : 4 critères remplis · Équivalence fédérale, interchangeabilité PROVINCIALE !'; ribbonCol = GREEN;
+          voieVal = [100, 'PADN ✓', GREEN];
+          bioVal  = [100, '80–125 % ✓', TEAL];
+          intVal  = [95, 'PROVINCE ✓', PURP];
+          survVal = [80, 'LOT ±5 %', BLUE];
+        } else {
+          conform = 30; speed = 35;
+          statusTxt = 'Activez la PADN (voie abrégée générique, comparée à la marque)'; statusCol = GOLD;
+          ribbonTxt = '⚠ Les génériques déposent une PADN (comparée à la marque, jamais à un autre générique)'; ribbonCol = GOLD;
+          voieVal = [35, 'PADN REQ.', GOLD];
+        }
+      } else if (this.scen === 'biosim') {
+        if (o.padn) {
+          conform = 15; speed = 25;
+          statusTxt = '✗ PIÈGE BEPC : Un biosimilaire ne peut JAMAIS déposer une PADN !'; statusCol = CRIM;
+          ribbonTxt = '⚠ ERREUR : Biosimilaire = PDN COMPLÈTE + PK/PD/immunogénicité · PAS interchangeable au fédéral !'; ribbonCol = CRIM;
+          voieVal = [15, 'PADN FAUX', CRIM];
+          intVal  = [15, 'NON INTER.', CRIM];
+        } else if (o.pdn) {
+          conform = 98; speed = 78;
+          statusTxt = '✓ PDN complète (analytique + PK/PD) · Traçabilité : marque + DIN + LOT'; statusCol = GREEN;
+          ribbonTxt = '✓ CONFORME : Similarité (non identité) · Transition décidée par les régimes provinciaux !'; ribbonCol = GREEN;
+          voieVal = [100, 'PDN COMPL.', GREEN];
+          bioVal  = [95, 'PK/PD + IMM.', TEAL];
+          intVal  = [50, 'NON FÉDÉRAL', GOLD];
+          survVal = [100, 'N° DE LOT ✓', BLUE];
+        }
+      } else if (this.scen === 'acces') {
+        if (o.pas || o.rappel || o.dtca) {
+          conform = 95; speed = 92;
+          statusTxt = o.pas ? '✓ PAS (SAP) : accès exceptionnel Rx non approuvé (maladie grave)' : '✓ Post-marché : Rappel Type I (grave) · DTCA nom+prix OU maladie'; statusCol = GREEN;
+          ribbonTxt = o.dtca ? '✓ DTCA : nom + prix + quantité SEULEMENT, ou message maladie sans nommer le médicament !' : (o.rappel ? '✓ RAPPEL TYPE I : risque grave/mortel · Type II : temporaire · Type III : sans danger !' : '✓ PAS (SAP) : demande du prescripteur à Santé Canada · Aide financière = fabricant !');
+          ribbonCol = GREEN;
+          voieVal = [95, o.pas ? 'PAS / SAP ✓' : 'POST-MARCHÉ', GREEN];
+          bioVal  = [70, 'HORS DIN', GOLD];
+          intVal  = [60, 'CAS PAR CAS', PURP];
+          survVal = [100, o.rappel ? 'TYPE I–III' : 'DTCA OK', BLUE];
+        } else {
+          conform = 30; speed = 30;
+          statusTxt = 'Activez PAS (SAP), Rappel Type I ou Règle DTCA'; statusCol = GOLD;
+          ribbonTxt = 'Testez le Programme d’accès spécial (PAS), les rappels Type I–III ou la pub DTCA'; ribbonCol = GOLD;
+        }
+      }
+
+      dossierValT.textContent = `${conform} %`;
+      dossierBar.setAttribute('width', (6.33 * conform).toFixed(1));
+      dossierBar.setAttribute('fill', conform >= 80 ? GREEN : conform >= 40 ? GOLD : CRIM);
+      dossierValT.setAttribute('fill', conform >= 80 ? GREEN : conform >= 40 ? GOLD : CRIM);
+
+      speedValT.textContent = speed >= 80 ? 'Optimisé ✓' : 'À ajuster';
+      speedBar.setAttribute('width', (6.33 * speed).toFixed(1));
+      speedBar.setAttribute('fill', speed >= 80 ? TEAL : GOLD);
+      statusLbl.setText(statusTxt, statusCol);
+      alertRibbon.setText(ribbonTxt, ribbonCol);
+
+      const vals = { voie: voieVal, bio: bioVal, inter: intVal, surv: survVal };
+      mUI.forEach((mRow) => {
+        const [pct, txt, col] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (2.5 * pct).toFixed(1));
+        mRow.bar.setAttribute('fill', col);
+        mRow.st.textContent = txt;
+        mRow.st.setAttribute('fill', col);
+      });
+    },
+    setScen(sc) {
+      this.scen = sc;
+      if (sc === 'nouvelle') this.opts = { pdn: 1, padn: 0, pas: 0, rappel: 0, dtca: 0 };
+      else if (sc === 'generique') this.opts = { pdn: 0, padn: 1, pas: 0, rappel: 0, dtca: 0 };
+      else if (sc === 'biosim') this.opts = { pdn: 1, padn: 0, pas: 0, rappel: 0, dtca: 0 };
+      else this.opts = { pdn: 0, padn: 0, pas: 1, rappel: 0, dtca: 0 };
+      this.render();
+    },
+    toggle(k) { this.opts[k] = this.opts[k] ? 0 : 1; this.render(); },
+  };
+  sim.render();
+}, {
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+    {
+      id: 'c-117-sim',
+      prompt: ['Testez le simulateur · ', h('b', '', 'Quelle présentation un biosimilaire dépose-t-il au Canada'), ' ?'],
+      build(body, api) {
+        const sim = S.approbSim;
+        const row1 = h('div', 'sim-controls');
+        const scenList = [
+          ['nouvelle', 'Nouvelle molécule'],
+          ['generique', 'Générique (80–125 %)'],
+          ['biosim', 'Biosimilaire'],
+          ['acces', 'PAS · Rappel · DTCA'],
+        ];
+        const sBtns = [];
+        scenList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => {
+            sim.setScen(k);
+            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            syncOpts();
+          };
+          sBtns.push([k, b]);
+          row1.appendChild(b);
+        });
+
+        const row2 = h('div', 'sim-controls');
+        const optList = [
+          ['pdn', 'PDN complète (AC/AC-C)'],
+          ['padn', 'PADN (Bioéquiv.)'],
+          ['pas', 'PAS / SAP'],
+          ['rappel', 'Rappel Type I–III'],
+          ['dtca', 'Règle pub DTCA'],
+        ];
+        const oBtns = [];
+        const syncOpts = () => oBtns.forEach(([kk, bb]) => {
+          bb.className = 'sim-btn' + (sim.opts[kk] ? ' on safe' : '');
+        });
+        optList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.opts[k] ? ' on safe' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => { sim.toggle(k); syncOpts(); };
+          oBtns.push([k, b]);
+          row2.appendChild(b);
+        });
+
+        body.append(row1, row2);
+        const qBox = h('div', '');
+        body.appendChild(qBox);
+        return choice(
+          [
+            ['Une Présentation de drogue nouvelle complète (PDN), jamais une PADN'],
+            ['Une Présentation abrégée de drogue nouvelle (PADN) avec étude 80–125 %'],
+            ['Une demande de Numéro de produit naturel (NPN)'],
+          ],
+          0,
+          'Exact ! Un produit biologique issu de cellules vivantes est semblable mais jamais identique : il exige une PDN complète (données analytiques, PK/PD et immunogénicité) et n’est pas déclaré interchangeable au fédéral.',
+          [
+            null,
+            'La PADN est réservée exclusivement aux médicaments génériques à petite molécule chimiquement identique.',
+            'Le NPN concerne uniquement les produits de santé naturels (vitamines, plantes, probiotiques).',
+          ],
+          () => floatText('Biosimilaire = PDN complète ✓', 800, 400, GREEN)
+        )(qBox, api);
+      },
+    },
+  ], done, 'Simulateur · Voies d’approbation'),
+}],
+
+// ============================================================================
+// PART 4: BIOSIMILARS, TRIAGE & SUMMARY
+// ============================================================================
+['biosimilaires', 'Générique vs Biosimilaire & Traçabilité par numéro de lot', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 4 · Médicaments biologiques biosimilaires');
+  medBadge(p, 'exam', m('interch'));
+
+  // Left: Generic (x=85..770, y=140..515)
+  const gBox = G(p, { o: 0, x: -18 });
+  mk('rect', { x: 85, y: 140, width: 685, height: 375, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, gBox);
+  medFitBoxText(gBox, 'GÉNÉRIQUE (PETITE MOLÉCULE)', 85, 184, 685, { size: 22, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
+  medPill(gBox, { x: 427, y: 242, label: 'Synthèse chimique IDENTIQUE · PADN', color: BLUE, size: 18 });
+  medFitBoxText(gBox, '• Bioéquivalence chez 30–70 volontaires sains (80–125 %)', 110, 310, 635, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(gBox, '• AC déclare l’équivalence au produit de référence canadien', 110, 372, 635, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(gBox, '• Interchangeabilité & substitution : loi provinciale', 110, 434, 635, { size: 17, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  tw(gBox, { o: 1, x: 0 }, m('diff'), 0.5, out);
+
+  // Right: Biosimilar (x=820..1515, y=140..515)
+  const bBox = G(p, { o: 0, x: 18 });
+  mk('rect', { x: 820, y: 140, width: 695, height: 375, rx: 22, fill: 'rgba(176,138,245,0.09)', stroke: PURP, 'stroke-width': 3 }, bBox);
+  medFitBoxText(bBox, 'BIOSIMILAIRE (MACROMOLÉCULE BIOLOGIQUE)', 820, 184, 695, { size: 22, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
+  medPill(bBox, { x: 1167, y: 242, label: 'Cellules vivantes · SEMBLABLE · PDN complète', color: PURP, size: 18 });
+  medFitBoxText(bBox, '• Études analytiques + PK/PD + innocuité & immunogénicité', 845, 310, 645, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(bBox, '• Extrapolation des indications possible sans répéter chaque phase III', 845, 372, 645, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(bBox, '• PAS interchangeable au fédéral → politiques provinciales de transition', 845, 434, 645, { size: 17, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  tw(bBox, { o: 1, x: 0 }, m('pdn'), 0.5, out);
+
+  // Bottom traceability box (y=548..695)
+  const trG = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 85, y: 548, width: 1430, height: 138, rx: 20, fill: 'rgba(78,201,176,0.10)', stroke: TEAL, 'stroke-width': 3 }, trG);
+  medFitBoxText(trG, '★ TRAÇABILITÉ OBLIGATOIRE DES BIOLOGIQUES / BIOSIMILAIRES (IMMUNOGÉNICITÉ)', 85, 588, 1430, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(trG, 'Consigner : Nom COMMERCIAL + Nom générique + DIN + NUMÉRO DE LOT (prescrire, servir, déclarer un EI)', 85, 642, 1430, { size: 19, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  tw(trG, { o: 1, y: 0 }, m('trace'), 0.5, out);
+}],
+
+['grid_voies', 'Triage rapide · Choisir la bonne voie réglementaire', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    {
+      id: 'c-117-grid',
+      prompt: ['Associez chaque scénario à la voie ou à l’identifiant approprié :'],
+      build: grid(
+        [
+          { parts: ['Biosimilaire de l’infliximab soumis à Santé Canada'], ans: ['pdn'], why: 'Tout biosimilaire dépose une Présentation de drogue nouvelle complète (PDN), jamais une PADN.' },
+          { parts: ['Comprimé générique comparé au produit de référence canadien'], ans: ['padn'], why: 'Une copie de petite molécule dépose une PADN et prouve la bioéquivalence (80–125 %).' },
+          { parts: ['Médicament anticancéreux non approuvé au Canada (maladie grave)'], ans: ['pas'], why: 'Le Programme d’accès spécial (PAS / SAP) permet au prescripteur de demander un médicament non autorisé.' },
+          { parts: ['Bandelettes de glycémie ou préparation magistrale facturées'], ans: ['num'], why: 'Les assureurs attribuent un pseudo-DIN uniquement aux fins de facturation (non évalué par Santé Canada).' },
+          { parts: ['Supplément à base de plantes importé de l’étranger'], ans: ['num'], why: 'Un produit de santé naturel doit porter un NPN délivré par Santé Canada pour être vendu légalement.' },
+        ],
+        [
+          ['pdn',  'PDN complète',      TEAL, '1'],
+          ['padn', 'PADN (Générique)',  BLUE, '2'],
+          ['pas',  'PAS / SAP',         CRIM, '3'],
+          ['num',  'NPN / Pseudo-DIN',  GOLD, '4'],
+        ],
+        { multi: false, text: true }
+      ),
+    },
+  ], done, 'Triage rapide · Approbation'),
+}],
+
+['q_biosim', 'Questions BEPC · Biosimilaires & Critères d’évaluation', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('8_Mai 2017.docx#143'),
+    pebcMcq('6_Mai 2018.docx#143'),
+    pebcMcq('2_Août 2020.docx#217'),
+    pebcMcq('7_Novembre 2017.docx#271'),
+    pebcMcq('4_Mai 2019.docx#166'),
+    pebcMcq('2_Août 2020.docx#216'),
+  ], done, 'Questions BEPC · Biosimilaires'),
+}],
+
+['summary', 'Synthèse réflexe · Chapitre 117 (BEPC)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Chapitre 117 · Synthèse finale');
+
+  const pillars = [
+    ['1. Chaîne PDN & Brevet', 'Préclinique → DEC (30 j, LNO) → Phases I–III → PDN (AIE 45 j → LRE ; AI/ANC) → AC / AC-C + DIN → Phase IV · Brevet 20 ans dès dépôt', TEAL],
+    ['2. Série des numéros', 'DIN (8 chiffres, BDPP, ≠ format CUP) · NPN (PSN, BDPSNH) · DIN-HM (homéopathie) · Pseudo-DIN (assureur, facturation SEULEMENT)', GOLD],
+    ['3. Génériques (PADN)', '4 critères (bioéquiv., équiv. pharm., indications, voie ; ≠ coût) · ASC/Cmax 80–125 % · ±5 % · NTI 90–112 % · Solutions = biowaiver', BLUE],
+    ['4. Biosimilaires & Accès', 'PDN complète (PK/PD + immunogénicité) · Non interchangeable au fédéral · Nom marque + DIN + N° lot · PAS (non approuvé) · Rappels I–III', PURP],
+  ];
+
+  pillars.forEach(([hd, body, col], i) => {
+    const y = 135 + i * 124;
+    const g = G(p, { o: 0, x: -20 });
+    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, hd, 110, y + 36, 1380, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+    medFitBoxText(g, body, 110, y + 76, 1380, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+  });
+
+  const stats = pebcBankStats();
+  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
+    x: 800, y: 690, size: 24, fill: TEAL, o: 0, stroke: TEAL,
+  }), m('end'));
+}],
+
+['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>
