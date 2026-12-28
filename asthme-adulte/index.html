@@ -1,0 +1,823 @@
+<!doctype html>
+<html lang="fr" data-system="resp">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#141e1b">
+<title>Chapitre 16 : L'asthme chez l'adulte et l'adolescent — Respiratoire (BEPC)</title>
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="stylesheet" href="../lib/book.css">
+<link rel="stylesheet" href="../lib/phone_rails.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/med.js"></script>
+<script src="items.js"></script>
+<script src="../lib/pebc_bank.js"></script>
+<script src="../lib/phone_rails.js"></script>
+<script src="audio/fr/timings.js"></script>
+<script>
+'use strict';
+
+MED.accent = '#5fb4f5';
+const SKY   = '#5fb4f5';
+const TEAL  = '#4ec9b0';
+const GREEN = '#6fd38a';
+const GOLD  = '#f2b84b';
+const CRIM  = '#f06565';
+const PURP  = '#b08af5';
+const ROSE  = '#e86b7a';
+
+const CHAPTER = {
+  number: 16,
+  label: 16,
+  title: "L'asthme chez l'adulte et l'adolescent (SCT / GINA)",
+  unit: 'Respiratoire · BEPC',
+  minutes: 18,
+  language: 'fr',
+};
+
+const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+/* ---------- Reusable vector primitives for Chapter 16 ---------- */
+
+function airDot(p, r, fill, o = 0.9) {
+  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+// Living Bronchiole + Spirometry Reversibility Stage
+function asthmaAirwayStage(w) {
+  const g = G(w);
+
+  // Left: Living Bronchiole Cross-Section (x=90..760, y=155..595)
+  mk('rect', { x: 90, y: 155, width: 670, height: 440, rx: 28, fill: 'rgba(95,180,245,0.06)', stroke: SKY, 'stroke-width': 3 }, g);
+  medFitBoxText(g, 'BRONCHIOLE : INFLAMMATION & BRONCHOSPASME', 90, 196, 670, { size: 19, fill: SKY, weight: 800 });
+
+  const cx = 425, cy = 372;
+  // Smooth muscle ring
+  const muscle = mk('circle', { cx, cy, r: 126, fill: 'rgba(240,101,101,0.16)', stroke: CRIM, 'stroke-width': 12, 'stroke-dasharray': '16 8' }, g);
+  // Edematous mucosa wall
+  const mucosa = mk('circle', { cx, cy, r: 96, fill: 'rgba(242,184,75,0.22)', stroke: GOLD, 'stroke-width': 4 }, g);
+  // Open lumen
+  const lumen = mk('circle', { cx, cy, r: 44, fill: '#101815', stroke: TEAL, 'stroke-width': 3 }, g);
+
+  const flowDots = Array.from({ length: 10 }, (_, i) => ({
+    el: airDot(g, 5.5, SKY, 0.92),
+    ang: (i / 10) * Math.PI * 2,
+    rad: 10 + (i % 3) * 11,
+  }));
+
+  const lumenLbl = medLabel(g, 'Obstruction variable · Œdème + Spasme', { x: 425, y: 545, size: 19, fill: CRIM, stroke: CRIM });
+
+  // Right: Spirometry Reversibility Curve & Secondary Tests (x=800..1510, y=155..595)
+  mk('rect', { x: 800, y: 155, width: 710, height: 440, rx: 28, fill: 'rgba(78,201,176,0.06)', stroke: TEAL, 'stroke-width': 3 }, g);
+  medFitBoxText(g, 'SPIROMÉTRIE : ÉPREUVE DIAGNOSTIQUE #1', 800, 196, 710, { size: 20, fill: TEAL, weight: 800 });
+
+  // Axes for Flow-Volume / FEV1 bar comparison
+  path(g, 'M855 415 H1465 M855 240 V415', { stroke: MED.dim, 'stroke-width': 2.5, fill: 'none' });
+  T(g, 'Débit expiratoire', { x: 865, y: 256, size: 15, weight: 700, fill: MED.dim });
+  T(g, 'Volume (VEMS / CVF)', { x: 1460, y: 438, size: 15, weight: 700, fill: MED.dim, anchor: 'end' });
+
+  // Pre-BD concave scooped curve (asthma obstruction)
+  path(g, 'M855 415 Q915 295 995 342 Q1150 398 1390 415', { stroke: CRIM, 'stroke-width': 4, fill: 'rgba(240,101,101,0.12)' });
+  T(g, 'Pré-BD (VEMS/CVF ↓)', { x: 1185, y: 368, size: 16, weight: 800, fill: CRIM });
+
+  // Post-BD reversible curve (animates in)
+  const postG = G(g, { o: 0 });
+  path(postG, 'M855 415 Q925 245 1035 288 Q1210 348 1440 415', { stroke: GREEN, 'stroke-width': 4.5, fill: 'rgba(111,211,138,0.14)' });
+  T(postG, 'Post-BD : VEMS ≥ +12 % ET ≥ +200 mL ✓', { x: 1175, y: 278, size: 17, weight: 800, fill: GREEN, anchor: 'middle' });
+
+  // Secondary tests pills at bottom of right box
+  const secG = G(g, { o: 0 });
+  mk('rect', { x: 830, y: 462, width: 205, height: 105, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, secG);
+  medFitBoxText(secG, 'Débit de pointe', 830, 496, 205, { size: 16, fill: GOLD, weight: 800 });
+  medFitBoxText(secG, 'Suivi (pas diag.)', 830, 534, 205, { size: 15, fill: MED.chalk, weight: 600 });
+
+  mk('rect', { x: 1052, y: 462, width: 205, height: 105, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: SKY, 'stroke-width': 2 }, secG);
+  medFitBoxText(secG, 'Méthacholine', 1052, 496, 205, { size: 16, fill: SKY, weight: 800 });
+  medFitBoxText(secG, 'Si doute post-spiro', 1052, 534, 205, { size: 15, fill: MED.chalk, weight: 600 });
+
+  mk('rect', { x: 1274, y: 462, width: 206, height: 105, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: PURP, 'stroke-width': 2 }, secG);
+  medFitBoxText(secG, 'Éos / FeNO / IgE', 1274, 496, 206, { size: 16, fill: PURP, weight: 800 });
+  medFitBoxText(secG, 'Choix biologique', 1274, 534, 206, { size: 15, fill: MED.chalk, weight: 600 });
+
+  let lastSt = -1;
+  g.tick = (t, { dilate = 0 } = {}) => {
+    const breath = Math.sin(t * 2.4) * 3.5;
+    const rLum = 40 + 46 * dilate + breath;
+    const rMuc = 96 - 10 * dilate + breath * 0.5;
+    lumen.setAttribute('r', rLum.toFixed(1));
+    mucosa.setAttribute('r', rMuc.toFixed(1));
+    lumen.setAttribute('stroke', dilate > 0.5 ? GREEN : CRIM);
+    muscle.setAttribute('stroke', dilate > 0.5 ? TEAL : CRIM);
+    put(muscle, { r: t * (dilate > 0.5 ? 5 : 18) });
+
+    for (const d of flowDots) {
+      const a = d.ang + t * (0.9 + 1.4 * dilate);
+      const rr = Math.min(rLum - 7, d.rad * (0.65 + 0.85 * dilate));
+      put(d.el, { x: cx + Math.cos(a) * rr, y: cy + Math.sin(a) * rr });
+    }
+    const st = dilate > 0.5 ? 1 : 0;
+    if (st !== lastSt) {
+      lastSt = st;
+      if (st === 1) lumenLbl.setText('Post-BD : Réversibilité ≥ 12 % & ≥ 200 mL ✓', GREEN);
+      else lumenLbl.setText('Obstruction variable · Œdème + Spasme', CRIM);
+    }
+  };
+
+  return { g, postG, secG };
+}
+
+/* ---------- BEATS ---------- */
+const BEATS = [
+
+// ============================================================================
+// PART 1: MENTAL MODEL, AIRWAY DIAGNOSTICS & CONTROL VITAL SIGN
+// ============================================================================
+['intro', "Chapitre 16 : L'asthme chez l'adulte et l'adolescent", (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.88 });
+  cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.2);
+  const w = cam.world;
+
+  // Living horizontal bronchiole tube with animated airflow particles
+  mk('rect', { x: 240, y: 495, width: 1120, height: 116, rx: 58, fill: 'rgba(95,180,245,0.08)', stroke: SKY, 'stroke-width': 3.5 }, w);
+  path(w, 'M280 518 H1320 M280 588 H1320', { stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '18 12', opacity: 0.55 });
+  const particles = Array.from({ length: 16 }, (_, i) => ({
+    el: airDot(w, 6 + (i % 3) * 2, i % 2 ? SKY : TEAL, 0.88),
+    phase: i / 16,
+    lane: ((i % 5) - 2) * 14,
+  }));
+  clockRun((t) => {
+    for (const pt of particles) {
+      const u = (pt.phase + t * 0.28) % 1;
+      put(pt.el, { x: 280 + u * 1040, y: 553 + pt.lane + Math.sin(t * 3 + pt.phase * 12) * 4 });
+    }
+  }, D);
+
+  const titleG = G(p, { o: 0, y: 20 });
+  T(titleG, 'RESPIRATOIRE · CHAPITRE 16 · LIGNES DIRECTRICES SCT / GINA', {
+    x: 800, y: 122, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  });
+  T(titleG, "L'asthme chez l'adulte", { x: 800, y: 220, size: 74, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(titleG, 'CSI socle · Stratégie SMART · Technique & Crise aiguë', { x: 800, y: 292, size: 38, weight: 800, fill: SKY, anchor: 'middle' });
+  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+  show(medLabel(p, 'Le CSI est le socle · Le BACA seul ne traite pas l’inflammation', {
+    x: 800, y: 405, size: 25, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('rule1'));
+
+  show(medLabel(p, '3 réflexes BEPC : Secours = signe vital · Technique avant escalade · JAMAIS BALA seul', {
+    x: 800, y: 710, size: 22, fill: MED.chalk, o: 0, stroke: SKY,
+  }), m('rule2'));
+}],
+
+['airway_dx', 'Bronchiole vivante, Spirométrie & Examens secondaires', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 420, z: 0.94 });
+  const stage = asthmaAirwayStage(cam.world);
+
+  medSectionTag(p, 'Partie 1 · Physiopathologie & Diagnostic objectif');
+  medBadge(p, 'exam', m('spiro'));
+
+  cam.to({ x: 425, y: 375, z: 1.24 }, m('inflamm', 0.2), 1.3);
+  cam.to({ x: 1155, y: 345, z: 1.18 }, m('spiro', 0.15), 1.3);
+  cam.to({ x: 800, y: 420, z: 0.94 }, m('tests', 0.1), 1.2);
+
+  tw(stage.postG, { o: 1 }, m('spiro', 0.5), 0.7, out);
+  tw(stage.secG, { o: 1 }, m('tests', 0.2), 0.6, out);
+
+  const cap1 = medLabel(p, 'Inflammation chronique + bronchospasme → limitation variable du débit aérien', { x: 800, y: 740, size: 22, fill: CRIM, o: 0, stroke: CRIM });
+  const cap2 = medLabel(p, 'Spirométrie (#1) : VEMS/CVF réduit + réversibilité ≥ 12 % ET ≥ 200 mL post-BD', { x: 800, y: 740, size: 22, fill: GREEN, o: 0, stroke: GREEN });
+  const cap3 = medLabel(p, 'DEP = surveillance · Méthacholine = doute · Éosinophiles/FeNO/IgE = choix biologique', { x: 800, y: 740, size: 21, fill: SKY, o: 0, stroke: SKY });
+
+  show(cap1, m('inflamm', 0.25));
+  hide(cap1, m('spiro', -0.1), 0.25);
+  show(cap2, m('spiro', 0.15));
+  hide(cap2, m('tests', -0.1), 0.25);
+  show(cap3, m('tests', 0.15));
+
+  clockRun((t) => {
+    stage.g.tick(t, { dilate: ramp(t, m('spiro', 0.3), m('spiro', 1.6)) });
+  }, D);
+}],
+
+['control_vital', 'Critères de maîtrise SCT, Cartouches BACA & Ancien vocabulaire', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 1 · Évaluer la maîtrise sur 4 semaines');
+  medBadge(p, 'exam', m('canister'));
+
+  // Left: 4 CTS Control Criteria (x=85..775, y=135..590)
+  mk('rect', { x: 85, y: 135, width: 690, height: 455, rx: 22, fill: 'rgba(95,180,245,0.06)', stroke: SKY, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'CRITÈRES SCT · ASTHME BIEN MAÎTRISÉ (4 SEMAINES)', 85, 174, 690, { size: 19, fill: SKY, weight: 800 });
+
+  const rows = [
+    ['Symptômes diurnes', '≤ 2 jours / semaine', GREEN],
+    ['Réveils nocturnes', '< 1 nuit / semaine (et légers)', TEAL],
+    ['Secours (BACA)', '≤ 2 doses / sem (avant effort inclus !)', GOLD],
+    ['Activités / Absence', 'Normales · 0 absence travail / école', SKY],
+  ];
+  rows.forEach(([k, v, col], i) => {
+    const y = 208 + i * 86;
+    mk('rect', { x: 112, y, width: 636, height: 68, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2.5 }, p);
+    medFitBoxText(p, `${k} : ${v}`, 126, y + 40, 608, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  });
+  medFitBoxText(p, '★ Objectif #1 : prévenir décès & exacerbations avant tout !', 85, 572, 690, { size: 17, fill: GOLD, weight: 800 });
+
+  // Right-top: SABA Canister Danger Gauge (x=815..1515, y=135..355)
+  const canG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 815, y: 135, width: 700, height: 220, rx: 20, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, canG);
+  const pulse = mk('circle', { cx: 850, cy: 172, r: 9, fill: CRIM }, canG);
+  medFitBoxText(canG, 'SIGNE VITAL : CARTOUCHES DE BACA / ANNÉE', 815, 178, 700, { size: 19, fill: CRIM, weight: 800 });
+  medFitBoxText(canG, '> 2 cartouches BACA / an = DANGER (exacerbation sévère & décès)', 815, 228, 700, { size: 17, fill: GOLD, weight: 800 });
+  medFitBoxText(canG, '• Renouvellement anticipé (salbutamol/terbutaline) → référer / réviser', 835, 276, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(canG, '• BACA 4×/j sous timbre nicotine = absence de CSI (pas interaction !)', 835, 322, 660, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
+  tw(canG, { o: 1, x: 0 }, m('canister'), 0.55, out);
+
+  // Right-bottom: Legacy Severity Vocabulary Trap (x=815..1515, y=380..590)
+  const legG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 815, y: 380, width: 700, height: 210, rx: 20, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.5 }, legG);
+  medFitBoxText(legG, 'PIÈGE ANNALES : ANCIEN VOCABULAIRE DE GRAVITÉ', 815, 418, 700, { size: 19, fill: GOLD, weight: 800 });
+  medFitBoxText(legG, '« Persistant modéré » = symptômes quotidiens + BACA quotidien + ≥ 1 réveil/sem', 815, 474, 700, { size: 17, fill: MED.chalk, weight: 700 });
+  medFitBoxText(legG, '★ SCT/GINA utilisent la MAÎTRISE (et non la gravité) pour ajuster !', 815, 536, 700, { size: 17, fill: SKY, weight: 800 });
+  tw(legG, { o: 1, x: 0 }, m('legacy'), 0.55, out);
+
+  clockRun((t) => {
+    pulse.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4.2))).toFixed(1));
+  }, D);
+}],
+
+['q_part1', 'Questions BEPC · Diagnostic, Maîtrise & Signe vital BACA', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('5_Novembre 2018.docx#3'),
+    pebcMcq('Qcms Hichem.docx#37'),
+    pebcMcq('2_Août 2020.docx#17'),
+    pebcMcq('10_Mai 2016.docx#249'),
+    pebcMcq('15_Novembre 2013.docx#179'),
+  ], done, 'Questions BEPC · Diagnostic & Maîtrise'),
+}],
+
+['blanks_reperes', 'Rappel éclair · 4 seuils chiffrés de l’asthme adulte', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Vérification active · Repères numériques BEPC');
+  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(95,180,245,0.08)', stroke: SKY, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
+  T(p, '4 seuils', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: SKY, anchor: 'middle' });
+  medLabel(p, 'Secours/sem · Cartouches/an · VEMS crise sévère · Prednisone PO', { x: 800, y: 440, size: 22, fill: MED.dim });
+  clockRun((t) => put(ring, { r: t * 14 }), D);
+}, {
+  ask: (done) => quiz(BAND_Q, [
+    {
+      id: 'c-16-reperes',
+      prompt: ['Complétez les 4 seuils clés de l’asthme chez l’adulte :'],
+      build: blanks([
+        { parts: ['Secours BACA bien maîtrisé : ≤ ', { box: '2', accept: ['2'] }, ' fois / semaine'],
+          why: 'Un recours au BACA > 2 fois/semaine (y compris avant l’effort) signale une maîtrise insuffisante.',
+          hint: 'Au plus deux doses par semaine.' },
+        { parts: ['Seuil de danger BACA : > ', { box: '2', accept: ['2'] }, ' cartouches / an'],
+          why: 'Plus de 2 cartouches de BACA par année élève significativement le risque d’exacerbation sévère et de décès.',
+          hint: 'Deux inhalateurs par année.' },
+        { parts: ['Exacerbation sévère si VEMS < ', { box: '40', accept: ['40'] }, ' % prédit'],
+          why: 'Un VEMS ou un DEP inférieur à 40 % de la valeur prédite classe l’exacerbation comme sévère.',
+          hint: 'Quarante pour cent.' },
+        { parts: ['Prednisone crise adulte : 30–50 mg × ≥ ', { box: '5', accept: ['5'] }, ' jours'],
+          why: 'Cure courte de prednisone 30–50 mg/j pendant au moins 5 jours, sans diminution progressive nécessaire.',
+          hint: 'Au moins cinq jours.' },
+      ]),
+    },
+  ], done, 'Rappel éclair · Seuils Asthme Adulte'),
+}],
+
+// ============================================================================
+// PART 2: STEP-UP ALGORITHM, SMART/MART, NEVER LABA ALONE & ADJUNCTS
+// ============================================================================
+['paradigm_stepup', 'Changement de paradigme, SMART & Escalade par paliers', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 2 · Stratégie SMART, Vérification & Paliers SCT');
+  medBadge(p, 'exam', m('smart'));
+
+  // Left: Paradigm Shift & SMART Card (x=85..775, y=135..605)
+  mk('rect', { x: 85, y: 135, width: 690, height: 470, rx: 22, fill: 'rgba(95,180,245,0.07)', stroke: SKY, 'stroke-width': 3 }, p);
+  medFitBoxText(p, 'LE CHANGEMENT DE PARADIGME (SCT / GINA)', 85, 174, 690, { size: 20, fill: SKY, weight: 800 });
+
+  mk('rect', { x: 112, y: 202, width: 636, height: 108, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, p);
+  medFitBoxText(p, 'BACA seul = UNIQUEMENT asthme très léger à faible risque', 112, 236, 636, { size: 17, fill: GOLD, weight: 800 });
+  medFitBoxText(p, 'Non-fumeur · ≤ 2 cartouches/an · 0 crise sévère · sinon CSI obligatoire !', 112, 278, 636, { size: 16, fill: MED.chalk, weight: 600 });
+
+  const smG = G(p, { o: 0, y: 14 });
+  mk('rect', { x: 112, y: 328, width: 636, height: 146, rx: 14, fill: 'rgba(78,201,176,0.12)', stroke: TEAL, 'stroke-width': 2.5 }, smG);
+  medFitBoxText(smG, '★ STRATÉGIE SMART (≥ 12 ans) : Budésonide / Formotérol', 112, 364, 636, { size: 18, fill: TEAL, weight: 800 });
+  medFitBoxText(smG, 'Formotérol = début RAPIDE → 1 seul inhalateur (entretien + secours, max 8/j)', 112, 404, 636, { size: 16, fill: MED.chalk, weight: 700 });
+  medFitBoxText(smG, '✓ Cesser le salbutamol sous SMART · ✗ Salmétérol = LENT (jamais secours !)', 112, 446, 636, { size: 16, fill: GOLD, weight: 800 });
+  tw(smG, { o: 1, y: 0 }, m('smart'), 0.55, out);
+
+  const noLaba = G(p, { o: 0, y: 14 });
+  mk('rect', { x: 112, y: 492, width: 636, height: 88, rx: 14, fill: 'rgba(240,101,101,0.14)', stroke: CRIM, 'stroke-width': 2.5 }, noLaba);
+  medFitBoxText(noLaba, '🚨 JAMAIS DE BALA EN MONOTHÉRAPIE DANS L’ASTHME !', 112, 526, 636, { size: 18, fill: CRIM, weight: 800 });
+  medFitBoxText(noLaba, 'Augmente la mortalité asthmatique → toujours combiné à un CSI', 112, 560, 636, { size: 16, fill: MED.chalk, weight: 700 });
+  tw(noLaba, { o: 1, y: 0 }, m('ladder'), 0.55, out);
+
+  // Right: Gatekeeper Check + Visual Step Ladder (x=815..1515, y=135..605)
+  const chkG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 815, y: 135, width: 700, height: 132, rx: 18, fill: 'rgba(242,184,75,0.10)', stroke: GOLD, 'stroke-width': 2.5 }, chkG);
+  medFitBoxText(chkG, '⚠ AVANT TOUTE ESCALADE : VÉRIFIER 3 POINTS', 815, 174, 700, { size: 19, fill: GOLD, weight: 800 });
+  medFitBoxText(chkG, '1) Technique d’inhalation   2) Observance   3) Déclencheurs & Comorbidités', 815, 224, 700, { size: 17, fill: MED.chalk, weight: 800 });
+  tw(chkG, { o: 1, x: 0 }, m('check'), 0.55, out);
+
+  const ladG = G(p, { o: 0, x: 20 });
+  const steps = [
+    ['Palier 1–2', 'CSI faible dose/j + BACA PRN  OU  Budésonide/Formotérol PRN', GREEN],
+    ['Palier 3',   'CSI-BALA faible dose (mieux que doubler CSI) · ou SMART régulier', SKY],
+    ['Palier 4',   'CSI-BALA dose moyenne + ajouter Tiotropium (AMLA) ou Montélukast', PURP],
+    ['Alléger',    'Après 3–6 mois maîtrisés → dose min. efficace (JAMAIS arrêter CSI)', TEAL],
+  ];
+  steps.forEach(([st, desc, col], i) => {
+    const y = 286 + i * 80;
+    mk('rect', { x: 815, y, width: 700, height: 66, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2.5 }, ladG);
+    medFitBoxText(ladG, `${st} : ${desc}`, 832, y + 39, 666, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  });
+  tw(ladG, { o: 1, x: 0 }, m('ladder'), 0.55, out);
+}],
+
+['adjuncts_pheno', 'Montélukast, Tiotropium, ACO, Azithromycine & Biologiques', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 2 · Agents d’appoint & Phénotypes sévères');
+  medBadge(p, 'exam', m('ltra'));
+
+  // 3 columns (x=90, 577, 1065, width=445, y=140..615)
+  const c1 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 90, y: 140, width: 445, height: 475, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, c1);
+  medFitBoxText(c1, '1. MONTÉLUKAST (ARLT)', 90, 184, 445, { size: 21, fill: GOLD, weight: 800 });
+  medPill(c1, { x: 312, y: 240, label: '10 mg PO die le soir (fond uniquement)', color: GOLD, size: 16 });
+  medFitBoxText(c1, '✓ Utile : rhinite allergique, effort (BIE), MREA (aspirine), épargne CSI (ostéoporose)', 106, 312, 413, { size: 16, fill: MED.chalk, weight: 700 });
+  medFitBoxText(c1, '✗ AUCUN rôle en crise aiguë !', 90, 384, 445, { size: 18, fill: CRIM, weight: 800 });
+  mk('rect', { x: 112, y: 422, width: 401, height: 165, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2.5 }, c1);
+  medFitBoxText(c1, '⚠ ENCADRÉ NEUROPSYCHIATRIQUE', 112, 462, 401, { size: 17, fill: CRIM, weight: 800 });
+  medFitBoxText(c1, 'Agitation, dépression, troubles du sommeil, idées suicidaires → aviser patient / proche !', 112, 526, 401, { size: 16, fill: MED.chalk, weight: 600 });
+  tw(c1, { o: 1, y: 0 }, m('ltra'), 0.55, out);
+
+  const c2 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 577, y: 140, width: 445, height: 475, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 3 }, c2);
+  medFitBoxText(c2, '2. TIOTROPIUM & ACO', 577, 184, 445, { size: 21, fill: TEAL, weight: 800 });
+  medPill(c2, { x: 800, y: 240, label: 'AMLA ajouté au CSI-BALA', color: TEAL, size: 17 });
+  medFitBoxText(c2, '↓ Exacerbations & ↑ VEMS · EI : bouche sèche (prudence glaucome / prostate)', 592, 312, 415, { size: 16, fill: MED.chalk, weight: 700 });
+  mk('rect', { x: 600, y: 382, width: 400, height: 205, rx: 14, fill: 'rgba(95,180,245,0.11)', stroke: SKY, 'stroke-width': 2.5 }, c2);
+  medFitBoxText(c2, '★ PIÈGE BEPC : ACO (Asthme + MPOC)', 600, 422, 400, { size: 18, fill: SKY, weight: 800 });
+  medFitBoxText(c2, '✓ Schéma obligatoire : CSI + BALA (+ AMLA si besoin)', 600, 480, 400, { size: 17, fill: GREEN, weight: 800 });
+  medFitBoxText(c2, '✗ JAMAIS AMLA seul ni BALA seul !', 600, 544, 400, { size: 17, fill: CRIM, weight: 800 });
+  tw(c2, { o: 1, y: 0 }, m('lama'), 0.55, out);
+
+  const c3 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 1065, y: 140, width: 445, height: 475, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, c3);
+  medFitBoxText(c3, '3. AZITHROMYCINE & BIO', 1065, 184, 445, { size: 21, fill: PURP, weight: 800 });
+  mk('rect', { x: 1088, y: 216, width: 399, height: 136, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, c3);
+  medFitBoxText(c3, 'Azithromycine 3×/sem (spécialiste)', 1088, 250, 399, { size: 17, fill: GOLD, weight: 800 });
+  medFitBoxText(c3, 'Effet immunomodulateur (non éosinophilique) · surveiller QT, audition, résistance', 1088, 304, 399, { size: 15, fill: MED.chalk, weight: 600 });
+
+  mk('rect', { x: 1088, y: 372, width: 399, height: 215, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: PURP, 'stroke-width': 2.5 }, c3);
+  medFitBoxText(c3, 'Biologiques SC (asthme sévère)', 1088, 408, 399, { size: 18, fill: PURP, weight: 800 });
+  medFitBoxText(c3, '• Omalizumab (anti-IgE · allergique, frigo)', 1102, 452, 372, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(c3, '• Mépo / Resli / Benra / Dépémo (anti-IL-5)', 1102, 492, 372, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(c3, '• Dupilumab (IL-4Rα) · Tézépélumab (TSLP)', 1102, 532, 372, { size: 15, fill: TEAL, weight: 700, anchor: 'start' });
+  tw(c3, { o: 1, y: 0 }, m('bio'), 0.55, out);
+}],
+
+['q_part2', 'Questions BEPC · Step-up, SMART, Montélukast & ACO', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('15_Novembre 2013.docx#122'),
+    pebcMcq('10_Mai 2016.docx#123'),
+    pebcMcq('Qcms Minou.docx#17'),
+    pebcMcq('13_Novembre 2014.docx#160'),
+    pebcMcq('Qcms Minou.docx#19'),
+  ], done, 'Questions BEPC · Paliers, SMART & Appoints'),
+}],
+
+['grid_triage', 'Triage rapide · Conduite clinique adulte', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    {
+      id: 'c-16-grid',
+      prompt: ['Associez chaque situation clinique à la conduite prioritaire :'],
+      build: grid(
+        [
+          { parts: ['Non maîtrisé sous CSI faible dose'], ans: ['step'], why: 'Ajouter un BALA (inhalateur combiné CSI-BALA) réduit davantage les exacerbations que doubler le CSI.' },
+          { parts: ['Sous Symbicort en stratégie SMART'], ans: ['smart'], why: 'Cesser le salbutamol : le formotérol agit vite et Symbicort assure à la fois entretien et secours.' },
+          { parts: ['Crise induite par ibuprofène (MREA)'], ans: ['rem'], why: 'Éviter définitivement l’AAS et tous les AINS ; ne pas escalader le traitement de fond si bien maîtrisé ailleurs.' },
+          { parts: ['Asthme + rhinite + intolérance AAS'], ans: ['ltra'], why: 'Le montélukast est particulièrement utile dans la MREA et la rhinite allergique (jamais en crise aiguë).' },
+        ],
+        [
+          ['step',  'CSI + BALA combiné', SKY, '1'],
+          ['smart', 'Cesser salbutamol', TEAL, '2'],
+          ['rem',   'Retirer déclencheur', GOLD, '3'],
+          ['ltra',  'Montélukast (fond)', PURP, '4'],
+        ],
+        { multi: false, text: true }
+      ),
+    },
+  ], done, 'Triage rapide · Asthme Adulte'),
+}],
+
+// ============================================================================
+// PART 3: TRIGGERS, DRUG TRAPS & INHALER DEVICE MASTERY
+// ============================================================================
+['triggers_traps', 'Déclencheurs médicamenteux, Pièges BEPC & Environnement', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 3 · Médicaments à éviter & Environnement');
+  medBadge(p, 'exam', m('antichol'));
+
+  // Top-left: BB + NSAIDs (x=90..775, y=135..445)
+  const d1 = G(p, { o: 0, x: -20 });
+  mk('rect', { x: 90, y: 135, width: 685, height: 310, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, d1);
+  medFitBoxText(d1, 'MÉDICAMENTS DÉCLENCHEURS MAJEURS', 90, 174, 685, { size: 20, fill: CRIM, weight: 800 });
+  medFitBoxText(d1, '• Bêtabloquants (incl. TIMOLOL collyre !) → bloquent β₂ bronchiques', 112, 224, 645, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(d1, '  ✓ Asthme + angine qui siffle sous BB → remplacer par AMLODIPINE', 112, 266, 645, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
+  medFitBoxText(d1, '• AAS & AINS (ibuprofène, naproxène) → déviation vers leucotriènes', 112, 316, 645, { size: 17, fill: GOLD, weight: 700, anchor: 'start' });
+  medFitBoxText(d1, '  ✓ Triade Samter (asthme + polypes + AAS) → bannir tous les AINS', 112, 358, 645, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(d1, '  ★ Post-crise due à un AINS : RETIRER l’AINS (ne pas escalader le fond !)', 112, 404, 645, { size: 16, fill: SKY, weight: 800, anchor: 'start' });
+  tw(d1, { o: 1, x: 0 }, m('bb_nsaid'), 0.55, out);
+
+  // Top-right: 3 Classic Exam Traps (x=815..1510, y=135..445)
+  const d2 = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 815, y: 135, width: 695, height: 310, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, d2);
+  medFitBoxText(d2, '3 PIÈGES CLASSIQUES DES ANNALES BEPC', 815, 174, 695, { size: 20, fill: GOLD, weight: 800 });
+  medFitBoxText(d2, '1) Dimenhydrinate (Gravol) : fort effet ANTICHOLINERGIQUE → épaissit mucus (bouchons fatals !)', 835, 232, 655, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(d2, '2) Sirop antitussif (DM / codéine) : CI si sifflements → empêche clairance sécrétions !', 835, 304, 655, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(d2, '3) Bronchospasme par cholinergiques (néostigmine, béthanéchol) · EXCEPTION = ÉPINÉPHRINE (β₂)', 835, 382, 655, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
+  tw(d2, { o: 1, x: 0 }, m('antichol'), 0.55, out);
+
+  // Bottom: Environment & Vaccines Banner (x=90..1510, y=475..645)
+  const envG = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 90, y: 475, width: 1420, height: 170, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 2.5 }, envG);
+  medFitBoxText(envG, 'ENVIRONNEMENT, COMORBIDITÉS & VACCINATION', 90, 514, 1420, { size: 20, fill: TEAL, weight: 800 });
+  medFitBoxText(envG, '• Sous-sol humide (moisissures & acariens) + Tabac (1er facteur modifiable) + Métier → corriger AVANT d’escalader', 90, 562, 1420, { size: 17, fill: MED.chalk, weight: 700 });
+  medFitBoxText(envG, '• Vaccins grippe / COVID / VRS / pneumocoque à jour · ✗ Vaccin antigrippal VIVANT ATTÉNUÉ CI en asthme sévère !', 90, 610, 1420, { size: 17, fill: GOLD, weight: 800 });
+  tw(envG, { o: 1, y: 0 }, m('env'), 0.55, out);
+}],
+
+['devices_mastery', 'Technique d’inhalation : MDI + AeroChamber vs Poudre sèche (DPI)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 3 · Dispositifs, Entretien & Démonstration Placebo');
+  medBadge(p, 'exam', m('dpi'));
+
+  // Left: MDI + AeroChamber (SLOW flow animation) (x=90..775, y=135..605)
+  mk('rect', { x: 90, y: 135, width: 685, height: 470, rx: 22, fill: 'rgba(95,180,245,0.07)', stroke: SKY, 'stroke-width': 3 }, p);
+  medFitBoxText(p, 'AÉROSOL-DOSEUR (MDI) + AEROCHAMBER', 90, 176, 685, { size: 20, fill: SKY, weight: 800 });
+
+  // Animated slow laminar airflow bar
+  mk('rect', { x: 120, y: 204, width: 625, height: 52, rx: 26, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2 }, p);
+  T(p, 'Débit LENT & PROFOND (3–5 s) · Apnée 10 s', { x: 432, y: 236, size: 16, weight: 800, fill: TEAL, anchor: 'middle' });
+  const slowDots = Array.from({ length: 6 }, (_, i) => ({ el: airDot(p, 5, SKY, 0.9), ph: i / 6 }));
+
+  medFitBoxText(p, '• AGITER avant chaque bouffée : Ventolin (salbutamol), Flovent (suspensions)', 115, 294, 635, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(p, '• Ciclésonide (Alvesco) = solution promédicament → moins de candidose', 115, 338, 635, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+
+  const spG = G(p, { o: 0, y: 12 });
+  mk('rect', { x: 115, y: 372, width: 635, height: 208, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GREEN, 'stroke-width': 2.5 }, spG);
+  medFitBoxText(spG, 'RÈGLES D’OR AEROCHAMBER (MDI UNIQUEMENT !)', 115, 408, 635, { size: 17, fill: GREEN, weight: 800 });
+  medFitBoxText(spG, '• 1 seule bouffée à la fois · Sifflement = inspiration TROP RAPIDE !', 132, 452, 600, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(spG, '• Laver 1×/semaine à l’eau tiède savonneuse & SÉCHER À L’AIR LIBRE', 132, 496, 600, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(spG, '• ✗ Ne JAMAIS frotter avec un linge (charge électrostatique retient la dose !)', 132, 540, 600, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
+  tw(spG, { o: 1, y: 0 }, m('spacer'), 0.55, out);
+
+  // Right: DPI (Turbuhaler / Diskus / Diskhaler) (FAST flow animation) (x=815..1510, y=135..605)
+  const dpG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 815, y: 135, width: 695, height: 470, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, dpG);
+  medFitBoxText(dpG, 'POUDRE SÈCHE (DPI : Turbuhaler · Diskus · Diskhaler)', 815, 176, 695, { size: 19, fill: PURP, weight: 800 });
+
+  mk('rect', { x: 845, y: 204, width: 635, height: 52, rx: 26, fill: 'rgba(18,28,24,0.9)', stroke: PURP, 'stroke-width': 2 }, dpG);
+  T(dpG, 'Débit RAPIDE, FORT & PROFOND (désagrège la poudre !)', { x: 1162, y: 236, size: 16, weight: 800, fill: PURP, anchor: 'middle' });
+  const fastDots = Array.from({ length: 8 }, (_, i) => ({ el: airDot(dpG, 5, GOLD, 0.92), ph: i / 8 }));
+
+  medFitBoxText(dpG, '• ✗ NE PAS AGITER le Turbuhaler ni le Diskus', 840, 294, 645, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(dpG, '• ✗ JAMAIS de chambre d’espacement avec un DPI !', 840, 340, 645, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(dpG, '• ✗ NE JAMAIS laver à l’eau (Diskus/Diskhaler/Turbuhaler) → linge SEC !', 840, 386, 645, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+
+  mk('rect', { x: 845, y: 424, width: 635, height: 156, rx: 14, fill: 'rgba(111,211,138,0.10)', stroke: GREEN, 'stroke-width': 2.5 }, dpG);
+  medFitBoxText(dpG, '★ À CHAQUE VISITE EN PHARMACIE', 845, 460, 635, { size: 18, fill: GREEN, weight: 800 });
+  medFitBoxText(dpG, '• RINCER la bouche et CRACHER après chaque CSI (évite candidose & dysphonie)', 862, 504, 600, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(dpG, '• DÉMONTRER avec un inhalateur PLACEBO + observer le patient = Gold Standard !', 862, 548, 600, { size: 16, fill: TEAL, weight: 800, anchor: 'start' });
+  tw(dpG, { o: 1, x: 0 }, m('dpi'), 0.55, out);
+
+  clockRun((t) => {
+    for (const d of slowDots) put(d.el, { x: 140 + ((d.ph + t * 0.16) % 1) * 585, y: 215 });
+    for (const d of fastDots) put(d.el, { x: 865 + ((d.ph + t * 0.55) % 1) * 595, y: 215 });
+  }, D);
+}],
+
+['q_part3', 'Questions BEPC · BB, AINS, Gravol, Antitussifs & Cholinergiques', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('4_Mai 2019.docx#32'),
+    pebcMcq('12_MAI 2015.docx#60'),
+    pebcMcq('12_MAI 2015.docx#432'),
+    pebcMcq('2_Août 2020.docx#18'),
+    pebcMcq('10_Mai 2016.docx#293'),
+  ], done, 'Questions BEPC · Déclencheurs & Contre-indications'),
+}],
+
+// ============================================================================
+// PART 4: ACUTE EXACERBATION, CLINICAL SIMULATOR & SUMMARY
+// ============================================================================
+['exacerbation_acute', 'Exacerbation aiguë : Urgence, BACA d’abord & Prednisone PO', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 4 · Prise en charge de la crise aiguë & Congé');
+  medBadge(p, 'exam', m('steroid'));
+
+  // Top: Red Flags Banner (x=90..1510, y=132..255)
+  mk('rect', { x: 90, y: 132, width: 1420, height: 122, rx: 20, fill: 'rgba(240,101,101,0.11)', stroke: CRIM, 'stroke-width': 3 }, p);
+  const redDot = mk('circle', { cx: 126, cy: 170, r: 9, fill: CRIM }, p);
+  medFitBoxText(p, '🚨 EXACERBATION SÉVÈRE (VEMS ou DEP < 40 % prédit) & URGENCE VITALE', 90, 174, 1420, { size: 20, fill: CRIM, weight: 800 });
+  medFitBoxText(p, 'Silence auscultatoire (aucun sifflement = danger extrême !) · Phrases impossibles · Somnolence/épuisement · Secours < 4 h', 90, 224, 1420, { size: 17, fill: MED.chalk, weight: 700 });
+
+  // Bottom: 3 Sequenced Acute Protocol Cards (x=90, 577, 1065, y=282..620)
+  const s1 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 90, y: 282, width: 445, height: 338, rx: 22, fill: 'rgba(95,180,245,0.08)', stroke: SKY, 'stroke-width': 3 }, s1);
+  medFitBoxText(s1, '1. BRONCHODILATATEUR #1', 90, 326, 445, { size: 20, fill: SKY, weight: 800 });
+  medFitBoxText(s1, '• Salbutamol répété EN PREMIER (MDI + chambre = nébuliseur)', 110, 384, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(s1, '• Crise sévère : ajouter IPRATROPIUM inhalé (✗ jamais spray nasal !)', 110, 456, 405, { size: 17, fill: GOLD, weight: 700, anchor: 'start' });
+  medFitBoxText(s1, '• Oxygène : cibler SpO₂ 92–95 % (inutile de pousser à 100 %)', 110, 534, 405, { size: 17, fill: TEAL, weight: 800, anchor: 'start' });
+  tw(s1, { o: 1, y: 0 }, m('first'), 0.55, out);
+
+  const s2 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 577, y: 282, width: 445, height: 338, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, s2);
+  medFitBoxText(s2, '2. CORTICOÏDE SYSTÉMIQUE', 577, 326, 445, { size: 20, fill: GOLD, weight: 800 });
+  medFitBoxText(s2, '• Prednisone 30–50 mg PO × ≥ 5 j dans l’heure (SANS sevrage !)', 597, 384, 405, { size: 17, fill: MED.chalk, weight: 800, anchor: 'start' });
+  medFitBoxText(s2, '• Méthylprednisolone IV si vomissements ou USI', 597, 456, 405, { size: 17, fill: SKY, weight: 700, anchor: 'start' });
+  medFitBoxText(s2, '★ Rôle : ↓ inflammation & œdème (ne bronchodilate PAS !)', 597, 534, 405, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
+  tw(s2, { o: 1, y: 0 }, m('steroid'), 0.55, out);
+
+  const s3 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 1065, y: 282, width: 445, height: 338, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, s3);
+  medFitBoxText(s3, '3. CONGÉ & À ÉVITER', 1065, 326, 445, { size: 20, fill: GREEN, weight: 800 });
+  medFitBoxText(s3, '✓ Poursuivre ou amorcer CSI + plan d’action écrit au congé', 1085, 384, 405, { size: 17, fill: GREEN, weight: 800, anchor: 'start' });
+  medFitBoxText(s3, '• MgSO₄ IV 2 g/20 min seulement si VEMS < 25–35 % / hypoxémie', 1085, 456, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(s3, '✗ PAS d’antibiotiques de routine (viral) · ✗ PAS d’aminophylline IV', 1085, 534, 405, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
+  tw(s3, { o: 1, y: 0 }, m('steroid', 0.4), 0.55, out);
+
+  clockRun((t) => {
+    redDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4.5))).toFixed(1));
+  }, D);
+}],
+
+['sim_asthme_adulte', 'Simulateur · Décision & Sécurité Asthme Adulte', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Simulateur interactif · Asthma Control, SMART & Safety Builder');
+
+  // Top-left: Live FEV1 & Airway Inflammation Gauges (compact y=96..392)
+  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  const scenTitle = medFitBoxText(p, 'Scénario : BACA 4×/j sous timbre nicotine (sans CSI)', 80, 128, 700, { size: 18, fill: SKY, weight: 800, maxLines: 1 });
+
+  // FEV1 % bar
+  T(p, 'VEMS (% valeur prédite)', { x: 112, y: 174, size: 17, weight: 800, fill: MED.chalk });
+  const fevValT = T(p, '68 %', { x: 745, y: 174, size: 22, weight: 800, fill: GOLD, anchor: 'end' });
+  mk('rect', { x: 112, y: 188, width: 633, height: 28, rx: 14, fill: 'rgba(255,255,255,0.08)' }, p);
+  const fevBar = mk('rect', { x: 112, y: 188, width: 430, height: 28, rx: 14, fill: GOLD }, p);
+  const xFev40 = 112 + 0.40 * 633;
+  path(p, `M${xFev40.toFixed(1)} 182 V222`, { stroke: CRIM, 'stroke-width': 2.5, 'stroke-dasharray': '4 3' });
+  T(p, 'Sévère < 40 %', { x: xFev40, y: 240, size: 14, weight: 700, fill: CRIM, anchor: 'middle' });
+
+  // Airway inflammation bar
+  T(p, 'Inflammation bronchique (risque d’exacerbation)', { x: 112, y: 274, size: 17, weight: 800, fill: MED.chalk });
+  const infValT = T(p, 'Élevée (78 %)', { x: 745, y: 274, size: 20, weight: 800, fill: CRIM, anchor: 'end' });
+  mk('rect', { x: 112, y: 286, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
+  const infBar = mk('rect', { x: 112, y: 286, width: 494, height: 26, rx: 13, fill: CRIM }, p);
+
+  const statusLbl = medLabel(p, 'BACA seul > 2/sem → Inflammation non traitée !', { x: 430, y: 368, size: 17, fill: GOLD, stroke: GOLD });
+
+  // Top-right: 4 Clinical Safety & Efficacy Meters (compact y=96..392)
+  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'MAÎTRISE CLINIQUE & SÉCURITÉ PHARMACOLOGIQUE', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
+
+  const meters = [
+    { key: 'ctrl', name: 'Maîtrise globale',    y: 175, col: GREEN },
+    { key: 'laba', name: 'Alerte BALA seul',    y: 230, col: CRIM },
+    { key: 'trig', name: 'Déclencheur actif',   y: 285, col: GOLD },
+    { key: 'crise', name: 'Prise en charge crise', y: 340, col: SKY },
+  ];
+  const mUI = meters.map((mt) => {
+    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
+    medFitBoxText(p, mt.name, 836, mt.y + 6, 235, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
+    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
+    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    return { ...mt, bar, st };
+  });
+
+  const alertRibbon = medLabel(p, 'Sélectionnez un scénario et ajustez le traitement sans déclencher d’alerte', {
+    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
+  });
+
+  const SCENARIOS = {
+    saba:  { name: 'Scénario : BACA 4×/j sous timbre nicotine (aucun CSI)', baseFev: 68, baseInf: 78, trig: false, crisis: false },
+    smart: { name: 'Scénario : Sous Symbicort PRN, essoufflement croissant', baseFev: 64, baseInf: 72, trig: false, crisis: false },
+    trig:  { name: 'Scénario : Asthme + angine qui siffle sous propranolol', baseFev: 62, baseInf: 65, trig: true,  crisis: false },
+    crise: { name: 'Scénario : Urgence · Crise aiguë, VEMS 35 % prédit !',   baseFev: 35, baseInf: 92, trig: false, crisis: true  },
+  };
+
+  const sim = S.asthmeAdulteSim = {
+    scen: 'saba',
+    opts: { ics: 0, smart: 0, labaOnly: 0, pred: 0, removeTrig: 0 },
+    render() {
+      const sc = SCENARIOS[this.scen];
+      const o = this.opts;
+      scenTitle.textContent = sc.name;
+
+      let fev = sc.baseFev;
+      let inf = sc.baseInf;
+      if (o.ics) { fev += 16; inf -= 44; }
+      if (o.smart) { fev += 22; inf -= 50; }
+      if (o.labaOnly) { fev += 10; inf += 12; }
+      if (o.pred) { fev += (sc.crisis ? 32 : 8); inf -= (sc.crisis ? 52 : 12); }
+      if (o.removeTrig && sc.trig) { fev += 24; inf -= 38; }
+
+      fev = Math.max(25, Math.min(98, fev));
+      inf = Math.max(12, Math.min(98, inf));
+
+      fevValT.textContent = `${fev} %`;
+      fevBar.setAttribute('width', (fev * 6.33).toFixed(1));
+      const fevCol = fev < 40 ? CRIM : fev >= 80 ? GREEN : GOLD;
+      fevBar.setAttribute('fill', fevCol);
+      fevValT.setAttribute('fill', fevCol);
+
+      infValT.textContent = `${inf <= 35 ? 'Maîtrisée' : inf <= 60 ? 'Modérée' : 'Élevée'} (${inf} %)`;
+      infBar.setAttribute('width', (inf * 6.33).toFixed(1));
+      const infCol = inf <= 35 ? GREEN : inf <= 60 ? GOLD : CRIM;
+      infBar.setAttribute('fill', infCol);
+      infValT.setAttribute('fill', infCol);
+
+      const labaBad = o.labaOnly && !o.ics && !o.smart;
+      const trigActive = sc.trig && !o.removeTrig;
+      const crisisOk = !sc.crisis || (o.pred && (o.ics || o.smart));
+      const ctrlPct = Math.max(10, Math.min(100, Math.round(100 - inf + (fev - 50) * 0.4 - (labaBad ? 45 : 0) - (trigActive ? 35 : 0))));
+
+      const vals = {
+        ctrl:  [ctrlPct, ctrlPct >= 75 ? 'OPTIMAL ✓' : ctrlPct >= 50 ? 'PARTIEL' : 'FAIBLE', ctrlPct >= 75 ? GREEN : GOLD],
+        laba:  [labaBad ? 98 : 10, labaBad ? 'DANGER !' : 'SÛR ✓', labaBad ? CRIM : GREEN],
+        trig:  [trigActive ? 92 : 12, trigActive ? 'ACTIF !' : 'ÉCARTÉ ✓', trigActive ? CRIM : GREEN],
+        crise: [sc.crisis ? (crisisOk ? 95 : 28) : 85, sc.crisis ? (crisisOk ? 'PROTÉGÉ ✓' : 'INCOMPLET') : 'HORS CRISE', sc.crisis ? (crisisOk ? GREEN : CRIM) : MED.dim],
+      };
+      mUI.forEach((row) => {
+        const [pct, txt, col] = vals[row.key];
+        row.bar.setAttribute('width', (2.7 * pct).toFixed(1));
+        row.bar.setAttribute('fill', col);
+        row.st.textContent = txt;
+        row.st.setAttribute('fill', col);
+      });
+
+      if (labaBad) {
+        statusLbl.setText('🚨 DANGER : BALA SEUL AUGMENTE LA MORTALITÉ !', CRIM);
+        alertRibbon.setText('🚨 CONTRE-INDICATION : Ne JAMAIS prescrire un BALA seul dans l’asthme — toujours combiné à un CSI !', CRIM);
+      } else if (sc.crisis && !o.pred) {
+        statusLbl.setText('⚠ VEMS 35 % = CRISE SÉVÈRE → Prednisone PO requise !', CRIM);
+        alertRibbon.setText('⚠ CRISE SÉVÈRE : Salbutamol répété + O₂ 92–95 % + Prednisone 30–50 mg PO × ≥ 5 j + CSI au congé !', CRIM);
+      } else if (sc.crisis && o.pred && (o.ics || o.smart)) {
+        statusLbl.setText('✓ Crise sévère traitée + CSI poursuivi au congé !', GREEN);
+        alertRibbon.setText('✓ PARFAIT : BACA d’abord + Prednisone 5 j (sans sevrage) + poursuite du CSI au congé !', GREEN);
+      } else if (sc.trig && !o.removeTrig) {
+        statusLbl.setText('⚠ Déclencheur BB toujours présent !', GOLD);
+        alertRibbon.setText('⚠ PIÈGE BEPC : Retirer le bêtabloquant (remplacer par amlodipine) avant toute escalade !', CRIM);
+      } else if (sc.trig && o.removeTrig) {
+        statusLbl.setText('✓ Bêtabloquant remplacé par amlodipine · Bronches libres', GREEN);
+        alertRibbon.setText('✓ RÉFLEXE VITAL : Écarter le déclencheur médicamenteux résout le bronchospasme !', GREEN);
+      } else if (this.scen === 'smart' && o.smart) {
+        statusLbl.setText('✓ Passage en SMART régulier + secours (cesser BACA)', GREEN);
+        alertRibbon.setText('✓ PARFAIT : Budésonide/Formotérol régulier + PRN (SMART) réduit les exacerbations !', GREEN);
+      } else if (this.scen === 'saba' && (o.ics || o.smart)) {
+        statusLbl.setText('✓ Traitement de fond par CSI instauré !', GREEN);
+        alertRibbon.setText('✓ EXCELLENT : Le BACA 4×/j révélait l’absence de CSI (pas une interaction avec la nicotine) !', GREEN);
+      } else {
+        statusLbl.setText('Ajustez les interventions pour maîtriser l’asthme', GOLD);
+        alertRibbon.setText('Activez les options ci-dessous pour comparer CSI, SMART, BALA seul et Prednisone', GOLD);
+      }
+    },
+    setScen(sc) {
+      this.scen = sc;
+      this.opts = { ics: 0, smart: 0, labaOnly: 0, pred: 0, removeTrig: 0 };
+      this.render();
+    },
+    toggle(k) {
+      this.opts[k] = this.opts[k] ? 0 : 1;
+      this.render();
+    },
+  };
+  sim.render();
+}, {
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+    {
+      id: 'c-16-sim',
+      prompt: ['Testez le simulateur · ', h('b', '', 'Quelle erreur est formellement proscrite chez un patient asthmatique non maîtrisé'), ' ?'],
+      build(body, api) {
+        const sim = S.asthmeAdulteSim;
+        const row1 = h('div', 'sim-controls');
+        const scenList = [
+          ['saba',  'BACA 4×/j (sans CSI)'],
+          ['smart', 'Symbicort PRN insuff.'],
+          ['trig',  'Sifflement sous BB'],
+          ['crise', 'Crise VEMS 35 %'],
+        ];
+        const sBtns = [];
+        scenList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => {
+            sim.setScen(k);
+            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            syncOpts();
+          };
+          sBtns.push([k, b]);
+          row1.appendChild(b);
+        });
+
+        const row2 = h('div', 'sim-controls');
+        const optList = [
+          ['ics',        'CSI faible dose'],
+          ['smart',      'Symbicort SMART'],
+          ['labaOnly',   'Salmétérol seul'],
+          ['pred',       'Prednisone 5 j'],
+          ['removeTrig', 'Retirer BB → Amlo'],
+        ];
+        const oBtns = [];
+        const syncOpts = () => oBtns.forEach(([kk, bb]) => {
+          bb.className = 'sim-btn' + (sim.opts[kk] ? ' on safe' : '');
+        });
+        optList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.opts[k] ? ' on safe' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => { sim.toggle(k); syncOpts(); };
+          oBtns.push([k, b]);
+          row2.appendChild(b);
+        });
+
+        body.append(row1, row2);
+        const qBox = h('div', '');
+        body.appendChild(qBox);
+        return choice(
+          [
+            ['Prescrire un BALA seul (salmétérol) sans corticostéroïde inhalé'],
+            ['Passer au budésonide/formotérol en entretien et secours (SMART)'],
+            ['Vérifier la technique d’inhalation avec un placebo avant d’intensifier'],
+          ],
+          0,
+          'Exact ! La monothérapie par BALA augmente le risque de décès lié à l’asthme et ne doit jamais être prescrite sans CSI.',
+          [
+            null,
+            'La stratégie SMART (budésonide/formotérol dès 12 ans) est au contraire recommandée pour réduire les exacerbations.',
+            'Vérifier la technique avec un placebo et l’observance avant d’escalader est le réflexe #1 en pharmacie.',
+          ],
+          () => floatText('JAMAIS de BALA sans CSI ✓', 800, 400, GREEN)
+        )(qBox, api);
+      },
+    },
+  ], done, 'Simulateur · Asthme Adulte'),
+}],
+
+['q_part4', 'Questions BEPC · Crise aiguë, Prednisone & Dispositifs', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('6_Mai 2018.docx#125'),
+    pebcMcq('14_mai 2014.docx#93'),
+    pebcMcq('11_Novembre 2015.docx#153'),
+    pebcMcq('10_Mai 2016.docx#38'),
+    pebcMcq('10_Mai 2016.docx#222'),
+  ], done, 'Questions BEPC · Crises & Technique d’inhalation'),
+}],
+
+['summary', 'Synthèse réflexe · Chapitre 16 (BEPC)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Chapitre 16 · Synthèse finale');
+
+  const pillars = [
+    ['1. Diagnostic & Maîtrise', 'Spirométrie (#1 : réversibilité ≥ 12 % & ≥ 200 mL) · Bien maîtrisé : diurne ≤ 2/sem, nocturne < 1/sem, BACA ≤ 2/sem · > 2 cartouches/an = danger', SKY],
+    ['2. Socle CSI, SMART & Appoints', 'CSI quotidien ou Budésonide/Formotérol SMART (≥ 12 ans, cesser BACA) · JAMAIS BALA seul · ACO = CSI+BALA · Montélukast (encadré neuropsy, 0 rôle crise)', TEAL],
+    ['3. Déclencheurs & Dispositifs', 'Éviter BB (incl. timolol), AINS/MREA, Gravol, antitussifs · MDI = agiter + lent + AeroChamber (air sec) · DPI = fort/rapide, jamais agiter/laver/spacer · Rincer CSI', GOLD],
+    ['4. Crise aiguë & Urgences', 'VEMS < 40 % = sévère · Silence auscultatoire = urgence · BACA répété d’abord (+ ipratropium inhalé) + O₂ 92–95 % + Prednisone 30–50 mg × ≥ 5 j + poursuivre CSI', CRIM],
+  ];
+
+  pillars.forEach(([hd, body, col], i) => {
+    const y = 135 + i * 124;
+    const g = G(p, { o: 0, x: -20 });
+    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start' });
+    medFitBoxText(g, body, 110, y + 76, 1380, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start' });
+    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+  });
+
+  const stats = pebcBankStats();
+  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
+    x: 800, y: 690, size: 24, fill: SKY, o: 0, stroke: SKY,
+  }), m('end'));
+}],
+
+['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

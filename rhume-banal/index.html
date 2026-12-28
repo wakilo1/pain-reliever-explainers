@@ -1,0 +1,804 @@
+<!doctype html>
+<html lang="fr" data-system="resp">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#141e1b">
+<title>Chapitre 12 : Le rhume banal — Respiratoire (BEPC)</title>
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="stylesheet" href="../lib/book.css">
+<link rel="stylesheet" href="../lib/phone_rails.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/med.js"></script>
+<script src="items.js"></script>
+<script src="../lib/pebc_bank.js"></script>
+<script src="../lib/phone_rails.js"></script>
+<script src="audio/fr/timings.js"></script>
+<script>
+'use strict';
+
+MED.accent = '#5fb4f5';
+const SKY   = '#5fb4f5';
+const TEAL  = '#4ec9b0';
+const GREEN = '#6fd38a';
+const GOLD  = '#f2b84b';
+const CRIM  = '#f06565';
+const PURP  = '#b08af5';
+
+const CHAPTER = {
+  number: 12,
+  label: 12,
+  title: 'Le rhume banal (Rhinite virale)',
+  unit: 'Respiratoire · BEPC',
+  minutes: 14,
+  language: 'fr',
+};
+
+const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+function glowDot(p, r, fill, o = 1) {
+  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+/* ---------- Reusable Nasal Mucosa / Decongestant Stage ---------- */
+function nasalAirwayStage(w) {
+  const g = G(w);
+
+  // Left: Nasal Lumen Cross-Section (x=90..850, y=150..595)
+  mk('rect', { x: 90, y: 150, width: 760, height: 445, rx: 28, fill: 'rgba(95,180,245,0.06)', stroke: SKY, 'stroke-width': 3 }, g);
+  medFitBoxText(g, 'MUQUEUSE NASALE · VASOCONSTRICTION α₁ vs REBOND', 90, 192, 760, { size: 19, fill: SKY, weight: 800 });
+
+  // Outer nasal wall
+  mk('rect', { x: 145, y: 235, width: 650, height: 220, rx: 46, fill: 'rgba(18,28,24,0.88)', stroke: MED.dim, 'stroke-width': 3 }, g);
+
+  // Upper & lower swollen turbinate mucosa (animated thickness!)
+  const topMucosa = mk('rect', { x: 158, y: 244, width: 624, height: 68, rx: 30, fill: 'rgba(240,101,101,0.34)', stroke: CRIM, 'stroke-width': 2.5 }, g);
+  const botMucosa = mk('rect', { x: 158, y: 378, width: 624, height: 68, rx: 30, fill: 'rgba(240,101,101,0.34)', stroke: CRIM, 'stroke-width': 2.5 }, g);
+
+  const airDots = Array.from({ length: 12 }, (_, i) => ({
+    el: glowDot(g, 7, SKY, 0.9),
+    phase: i / 12,
+    lane: (i % 3) - 1,
+  }));
+
+  const stateLbl = medLabel(g, 'J1–J3 · Oxymétazoline : vasoconstriction α₁ rapide (10–12 h) ✓', {
+    x: 470, y: 525, size: 19, fill: GREEN, stroke: GREEN,
+  });
+
+  // Right: Duration & Rebound Comparison (x=890..1510, y=150..595)
+  mk('rect', { x: 890, y: 150, width: 620, height: 445, rx: 28, fill: 'rgba(242,184,75,0.07)', stroke: GOLD, 'stroke-width': 3 }, g);
+  medFitBoxText(g, 'DURÉE D’ACTION & RÈGLE DES 3 JOURS', 890, 192, 620, { size: 20, fill: GOLD, weight: 800 });
+
+  const bars = [
+    ['Oxymétazoline (topique)', '10–12 h', 460, GREEN],
+    ['Xylométazoline (topique)', '8–10 h', 370, TEAL],
+    ['Phényléphrine (topique)', '4 h', 180, GOLD],
+    ['Pseudoéphédrine (PO)', '4–6 h · 0 rebond', 290, SKY],
+  ];
+  bars.forEach(([name, dur, bw, col], i) => {
+    const y = 230 + i * 74;
+    T(g, `${name} · ${dur}`, { x: 925, y, size: 16, weight: 700, fill: MED.chalk });
+    mk('rect', { x: 925, y: y + 10, width: 550, height: 22, rx: 11, fill: 'rgba(255,255,255,0.08)' }, g);
+    mk('rect', { x: 925, y: y + 10, width: bw, height: 22, rx: 11, fill: col, opacity: 0.85 }, g);
+  });
+
+  mk('rect', { x: 920, y: 518, width: 560, height: 56, rx: 14, fill: 'rgba(240,101,101,0.14)', stroke: CRIM, 'stroke-width': 2 }, g);
+  medFitBoxText(g, '✗ Phényléphrine ORALE : efficacité clinique mal établie !', 920, 551, 560, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
+
+  let lastMode = -1;
+  g.tick = (t, { open = 0, rebound = 0 } = {}) => {
+    // Mucosa thickness: 68 base -> 28 open -> 88 rebound
+    const h = 68 - 40 * open + 56 * rebound;
+    const clampedH = Math.max(24, Math.min(90, h));
+    topMucosa.setAttribute('height', clampedH.toFixed(1));
+    botMucosa.setAttribute('y', (446 - clampedH).toFixed(1));
+    botMucosa.setAttribute('height', clampedH.toFixed(1));
+    const col = rebound > 0.5 ? CRIM : open > 0.5 ? GREEN : GOLD;
+    topMucosa.setAttribute('stroke', col);
+    botMucosa.setAttribute('stroke', col);
+
+    const speed = 0.25 + 0.25 * open - 0.16 * rebound;
+    const spread = Math.max(6, (210 - 2 * clampedH) * 0.3);
+    for (const d of airDots) {
+      const u = (d.phase + t * speed) % 1;
+      put(d.el, { x: 170 + u * 600, y: 345 + d.lane * spread });
+      d.el.setAttribute('fill', col);
+    }
+
+    const mode = rebound > 0.5 ? 2 : open > 0.5 ? 1 : 0;
+    if (mode !== lastMode) {
+      lastMode = mode;
+      if (mode === 0) stateLbl.setText('Congestion virale : vasodilatation & œdème muqueux', GOLD);
+      else if (mode === 1) stateLbl.setText('J1–J3 · Oxymétazoline : vasoconstriction α₁ rapide (10–12 h) ✓', GREEN);
+      else stateLbl.setText('⚠ > 3–5 JOURS : Tachyphylaxie → RHINITE MÉDICAMENTEUSE !', CRIM);
+    }
+  };
+
+  return { g };
+}
+
+/* ---------- BEATS ---------- */
+const BEATS = [
+
+// ============================================================================
+// PART 1: MENTAL MODEL, NATURAL HISTORY, DIFFERENTIAL & STEWARDSHIP
+// ============================================================================
+['intro', 'Chapitre 12 : Le rhume banal (Rhinite virale)', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.88 });
+  cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.2);
+  const w = cam.world;
+
+  // Living airway stream with floating rhinovirus particles
+  mk('rect', { x: 240, y: 505, width: 1120, height: 112, rx: 56, fill: 'rgba(95,180,245,0.08)', stroke: SKY, 'stroke-width': 3 }, w);
+  const particles = Array.from({ length: 14 }, (_, i) => ({
+    el: glowDot(w, i % 3 === 0 ? 10 : 6, i % 3 === 0 ? GOLD : SKY, 0.85),
+    phase: i / 14,
+    lane: (i % 3) - 1,
+  }));
+  clockRun((t) => {
+    for (const pt of particles) {
+      const u = (pt.phase + t * 0.18) % 1;
+      put(pt.el, { x: 280 + u * 1040, y: 561 + pt.lane * 24 + Math.sin(t * 3 + pt.phase * 10) * 6 });
+    }
+  }, D);
+
+  const titleG = G(p, { o: 0, y: 20 });
+  T(titleG, 'RESPIRATOIRE · CHAPITRE 12 · SOINS PRIMAIRES & VENTE LIBRE', {
+    x: 800, y: 122, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  });
+  T(titleG, 'Le rhume banal', { x: 800, y: 218, size: 74, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(titleG, 'Histoire naturelle, pédiatrie, décongestionnants & pièges IMAO', { x: 800, y: 290, size: 36, weight: 800, fill: SKY, anchor: 'middle' });
+  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+  show(medLabel(p, 'Résolution spontanée 10–14 j · Zéro antibiotique · Traitement 100 % symptomatique', {
+    x: 800, y: 404, size: 24, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('rule1'));
+
+  show(medLabel(p, 'Repères BEPC : < 6 ans rien OTC · Topique ≤ 3 j · Miel interdit < 12 mois · IMAO = zéro DM / pseudoéphédrine', {
+    x: 800, y: 706, size: 20, fill: MED.chalk, o: 0, stroke: SKY,
+  }), m('rule2'));
+}],
+
+['natural_history', 'Virologie & Histoire naturelle sur 14 jours', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 1 · Virologie & Évolution attendue');
+  medBadge(p, 'exam', m('purulent'));
+
+  // Left-top: Virology + Transmission (x=90..540, y=135..445)
+  const vG = G(p, { o: 0, x: -20 });
+  mk('rect', { x: 90, y: 135, width: 450, height: 310, rx: 22, fill: 'rgba(95,180,245,0.08)', stroke: SKY, 'stroke-width': 2.5 }, vG);
+  medFitBoxText(vG, '> 200 VIRUS · TRANSMISSION', 90, 174, 450, { size: 20, fill: SKY, weight: 800 });
+  medFitBoxText(vG, '• Rhinovirus : 30–50 % des cas', 112, 224, 410, { size: 18, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(vG, '• Coronavirus 10–20 % · VRS · Adénovirus', 112, 268, 410, { size: 17, fill: MED.dim, weight: 600, anchor: 'start' });
+  medFitBoxText(vG, '• Adultes : 2–3/an · Enfants : 5–7/an', 112, 312, 410, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medPill(vG, { x: 315, y: 386, label: 'Voie n° 1 : contact main-à-main !', color: GREEN, size: 17 });
+  tw(vG, { o: 1, x: 0 }, m('virus'), 0.55, out);
+
+  // Right: Animated 14-day Symptom Curve (x=580..1510, y=135..495)
+  const cG = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 580, y: 135, width: 930, height: 360, rx: 22, fill: 'rgba(18,28,24,0.85)', stroke: TEAL, 'stroke-width': 2.5 }, cG);
+  medFitBoxText(cG, 'COURBE D’ÉVOLUTION TYPIQUE (10–14 JOURS)', 580, 174, 930, { size: 20, fill: TEAL, weight: 800 });
+
+  // Axes
+  path(cG, 'M635 425 H1465', { stroke: MED.dim, 'stroke-width': 2.5 });
+  path(cG, 'M635 215 V425', { stroke: MED.dim, 'stroke-width': 2.5 });
+  // Bell curve: J1 -> Peak J2-4 -> Improve J7 -> Resolve J10-14
+  path(cG, 'M635 415 C700 340, 745 235, 815 235 C900 235, 980 310, 1085 355 C1210 398, 1340 412, 1455 418', {
+    stroke: SKY, 'stroke-width': 5, fill: 'none', 'stroke-linecap': 'round',
+  });
+  const dayMarks = [
+    [660, 'J1', 'Mal de gorge', GOLD],
+    [815, 'J2–4', 'PIC : Congestion', CRIM],
+    [1085, 'J7', 'Amélioration', TEAL],
+    [1365, 'J10–14', 'Résolution', GREEN],
+  ];
+  dayMarks.forEach(([x, d, lbl, col]) => {
+    mk('line', { x1: x, y1: 425, x2: x, y2: 435, stroke: col, 'stroke-width': 3 }, cG);
+    T(cG, d, { x, y: 458, size: 17, weight: 800, fill: col, anchor: 'middle' });
+    T(cG, lbl, { x, y: 480, size: 14, weight: 700, fill: MED.chalk, anchor: 'middle' });
+  });
+  const tracer = glowDot(cG, 10, GOLD, 1);
+  tw(cG, { o: 1, y: 0 }, m('curve'), 0.55, out);
+
+  // Bottom exam trap banner (x=90..1510, y=525..680)
+  const pG = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 90, y: 525, width: 1420, height: 155, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, pG);
+  medFitBoxText(pG, '⚠ PIÈGE BEPC : ÉCOULEMENT PURULENT ≠ SINUSITE BACTÉRIENNE !', 90, 566, 1420, { size: 22, fill: CRIM, weight: 800 });
+  medFitBoxText(pG, '• Des sécrétions jaunes ou vertes font partie de l’évolution normale du rhume viral (pic réplication à 48 h ; toux parfois > 3 sem).', 115, 614, 1370, { size: 18, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(pG, '• Aucun traitement symptomatique ne prévient l’otite moyenne, la sinusite bactérienne ni l’exacerbation d’asthme.', 115, 654, 1370, { size: 18, fill: GOLD, weight: 800, anchor: 'start' });
+  tw(pG, { o: 1, y: 0 }, m('purulent'), 0.55, out);
+
+  clockRun((t) => {
+    const u = (t * 0.16) % 1;
+    const x = 635 + u * 820;
+    const y = 418 - 183 * Math.exp(-Math.pow((u - 0.22) / 0.24, 2));
+    put(tracer, { x, y });
+  }, D);
+}],
+
+['differential_stewardship', 'Diagnostic différentiel & Gérance des antimicrobiens', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 1 · Écarter Grippe, COVID-19, Sinusite & Allergie');
+  medBadge(p, 'exam', m('steward'));
+
+  // Left: 4 Differentials Grid (x=90..920, y=135..565)
+  const diffs = [
+    ['Grippe (Influenza)', 'Début BRUTAL · Fièvre > 39 °C · Myalgies intenses · Antiviraux (oseltamivir) utiles uniquement < 48 h !', CRIM],
+    ['COVID-19', 'Tableau grippal + anosmie / dysgueusie + essoufflement / frissons · Directives santé publique', PURP],
+    ['Sinusite bactérienne', 'Douleur / pression faciale + durée > 10 j OU aggravation biphasique après J7 (purulence seule ne suffit pas)', GOLD],
+    ['Rhinite allergique', 'Prurit (yeux/nez/palais) + éternuements en salves · ZÉRO fièvre · Persiste selon l’exposition', TEAL],
+  ];
+  diffs.forEach(([title, desc, col], i) => {
+    const y = 135 + i * 108;
+    const row = G(p, { o: 0, x: -18 });
+    mk('rect', { x: 90, y, width: 830, height: 92, rx: 16, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, row);
+    medFitBoxText(row, title, 110, y + 32, 790, { size: 19, fill: col, weight: 800, anchor: 'start' });
+    medFitBoxText(row, desc, 110, y + 66, 790, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start' });
+    tw(row, { o: 1, x: 0 }, m('diff', i * 0.35), 0.45, out);
+  });
+
+  // Right: Stewardship & Pharmacist Role (x=955..1510, y=135..565)
+  const stG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 955, y: 135, width: 555, height: 430, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, stG);
+  medFitBoxText(stG, 'GÉRANCE DES ANTIMICROBIENS', 955, 178, 555, { size: 21, fill: CRIM, weight: 800 });
+  medPill(stG, { x: 1232, y: 236, label: '✗ ZÉRO ANTIBIOTIQUE DANS LE RHUME', color: CRIM, size: 17 });
+  medFitBoxText(stG, '• Aucune efficacité contre les virus', 980, 294, 505, { size: 18, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(stG, '• ↑↑ Diarrhée / EI digestifs + résistance', 980, 338, 505, { size: 18, fill: GOLD, weight: 700, anchor: 'start' });
+  medFitBoxText(stG, '• Grippe au jour 5 : oseltamivir / zanamivir trop tard (> 48 h)', 980, 392, 505, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  mk('rect', { x: 980, y: 452, width: 505, height: 92, rx: 14, fill: 'rgba(111,211,138,0.12)', stroke: GREEN, 'stroke-width': 2 }, stG);
+  medFitBoxText(stG, '✓ Rôle du pharmacien : éduquer sur la durée (10–14 j) + soulagement OTC ciblé', 995, 494, 475, { size: 17, fill: GREEN, weight: 800 });
+  tw(stG, { o: 1, x: 0 }, m('steward'), 0.55, out);
+
+  show(medLabel(p, 'Rhume banal = fièvre légère (≤ 38 °C) + mal de gorge initial + congestion + rhinorrhée', {
+    x: 800, y: 655, size: 22, fill: SKY, o: 0, stroke: SKY,
+  }), m('role'));
+}],
+
+['q_part1', 'Questions BEPC · Diagnostic, Antibiotiques & Antiviraux', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('3_Novembre 2019.docx#79'),
+    pebcMcq('7_Novembre 2017.docx#226'),
+    pebcMcq('5_Novembre 2018.docx#128'),
+  ], done, 'Questions BEPC · Diagnostic & Gérance'),
+}],
+
+['blanks_reperes', 'Rappel éclair · 4 repères chiffrés du rhume banal', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Vérification active · Repères numériques BEPC');
+  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(95,180,245,0.08)', stroke: SKY, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
+  T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: SKY, anchor: 'middle' });
+  medLabel(p, 'Résolution · Seuil pédiatrique · Topique · Miel', { x: 800, y: 440, size: 22, fill: MED.dim });
+  clockRun((t) => put(ring, { r: t * 14 }), D);
+}, {
+  ask: (done) => quiz(BAND_Q, [
+    {
+      id: 'c-12-reperes',
+      prompt: ['Complétez les 4 repères chiffrés clés du rhume banal :'],
+      build: blanks([
+        { parts: ['Résolution spontanée du rhume : ', { box: '10', accept: ['10'] }, ' à 14 jours'],
+          why: 'Un rhume banal culmine au jour 2–4, s’améliore au jour 7 et se résorbe en 10 à 14 jours sans traitement.',
+          hint: 'Entre 10 et 14 jours.' },
+        { parts: ['Aucun produit toux/rhume OTC avant ', { box: '6', accept: ['6'] }, ' ans'],
+          why: 'Santé Canada interdit tout produit OTC contre la toux et le rhume chez les enfants de moins de 6 ans.',
+          hint: 'Âge scolaire : 6 ans.' },
+        { parts: ['Limite d’un décongestionnant topique : ', { box: '3', accept: ['3'] }, ' jours'],
+          why: 'Limiter à 3 jours maximum pour éviter la congestion rebond (rhinite médicamenteuse après 3–5 jours).',
+          hint: 'Règle des 3 jours.' },
+        { parts: ['Miel interdit avant ', { box: '12', accept: ['12'] }, ' mois (botulisme)'],
+          why: 'Le miel est contre-indiqué avant 12 mois en raison du risque de botulisme infantile.',
+          hint: 'Un an = 12 mois.' },
+      ]),
+    },
+  ], done, 'Rappel éclair · Repères Rhume'),
+}],
+
+// ============================================================================
+// PART 2: AGE-BASED ALGORITHM & HEALTH CANADA PEDIATRIC RULES
+// ============================================================================
+['age_rules_peds', 'Traitement selon l’âge & Règles Santé Canada', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 2 · Ce qui est permis à chaque âge');
+  medBadge(p, 'exam', m('under6'));
+
+  // 4 vertical age columns (x=85, 445, 805, 1165; w=340; y=135..580)
+  const cols = [
+    ['< 12 MOIS', CRIM, [
+      '✓ Gouttes salines + aspiration',
+      '✓ Acétaminophène (ibuprofène ≥ 6 mois)',
+      '✗ AUCUN MIEL (botulisme infantile !)',
+      '✗ Zéro produit toux/rhume OTC',
+      '🚨 Fièvre < 6 mois ou > 72 h = MD !',
+    ]],
+    ['1 À 5 ANS (< 6 ANS)', GOLD, [
+      '✓ Irrigation / vaporisateur salin',
+      '✓ Miel (≥ 1 an) · Acétam. / Ibuprof.',
+      '✗ Zéro décongestionnant (PO ou nasal)',
+      '✗ Zéro antihistaminique / DM / guaif.',
+      '✗ Loratadine inutile (rhume viral !)',
+    ]],
+    ['6 À 11 ANS', TEAL, [
+      '✓ Irrigation saline (1re intention)',
+      '✓ Miel 2,5–10 mL au coucher',
+      '✓ Ipratropium dès 5 ans (poso ≥ 12 a)',
+      '✗ Topique / décong. PO : < 12 ans',
+      '✗ AAS (< 18 a Reye) · Codéine (< 18 a)',
+    ]],
+    ['12 ANS ET +', GREEN, [
+      '✓ Topique ≤ 3 j (oxymétazoline)',
+      '✓ Ipratropium 0,06 % (rhinorrhée)',
+      '✓ Si échec : pseudoéphédrine PO',
+      '✓ Acétam. / AINS (AAS adulte seul.)',
+      '✓ Pastilles de zinc (↓ ~3 j possible)',
+    ]],
+  ];
+
+  cols.forEach(([hd, col, rows], idx) => {
+    const x = 85 + idx * 360;
+    const g = G(p, { o: 0, y: 18 });
+    mk('rect', { x, y: 135, width: 340, height: 445, rx: 20, fill: 'rgba(255,255,255,0.035)', stroke: col, 'stroke-width': 2.8 }, g);
+    medFitBoxText(g, hd, x, 174, 340, { size: 20, fill: col, weight: 800 });
+    rows.forEach((txt, r) => {
+      const ry = 212 + r * 70;
+      const c = txt.startsWith('✗') || txt.startsWith('🚨') ? CRIM : txt.startsWith('✓') ? MED.chalk : GOLD;
+      mk('rect', { x: x + 14, y: ry, width: 312, height: 58, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: 'rgba(255,255,255,0.08)', 'stroke-width': 1.5 }, g);
+      medFitBoxText(g, txt, x + 24, ry + 32, 292, { size: 15, fill: c, weight: 700, anchor: 'start' });
+    });
+    tw(g, { o: 1, y: 0 }, idx < 2 ? m('under6', idx * 0.4) : m('teens', (idx - 2) * 0.4), 0.5, out);
+  });
+
+  show(medLabel(p, 'Santé Canada : Zéro OTC toux/rhume < 6 ans · Zéro opioïde (codéine) et zéro AAS < 18 ans !', {
+    x: 800, y: 660, size: 22, fill: CRIM, o: 0, stroke: CRIM,
+  }), m('teens', 0.8));
+}],
+
+['q_part2', 'Questions BEPC · Pédiatrie, Santé Canada & Fièvre du nourrisson', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('11_Novembre 2015.docx#124'),
+    pebcMcq('7_Novembre 2017.docx#257'),
+    pebcMcq('2_Août 2020.docx#303'),
+    pebcMcq('7_Novembre 2017.docx#51'),
+  ], done, 'Questions BEPC · Pédiatrie & Santé Canada'),
+}],
+
+// ============================================================================
+// PART 3: DECONGESTANTS, REBOUND, COMORBIDITIES, MAOI & NATURAL PRODUCTS
+// ============================================================================
+['decongestants_rebound', 'Décongestionnants : Topiques vs Oraux & Rhinite médicamenteuse', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 425, z: 0.94 });
+  const stage = nasalAirwayStage(cam.world);
+
+  medSectionTag(p, 'Partie 3 · Décongestionnants & Règle des 3 jours');
+  medBadge(p, 'exam', m('rebound'));
+
+  cam.to({ x: 470, y: 365, z: 1.15 }, m('topical', 0.2), 1.2);
+  cam.to({ x: 800, y: 425, z: 0.94 }, m('rebound', 0.1), 1.1);
+
+  const cap1 = medLabel(p, 'Topique (Oxymétazoline 10–12 h) : plus rapide et plus efficace que la voie orale', { x: 800, y: 736, size: 22, fill: GREEN, o: 0, stroke: GREEN });
+  const cap2 = medLabel(p, '> 3–5 jours → Rhinite médicamenteuse ! Traitement : arrêt immédiat + CSIN temporaire', { x: 800, y: 736, size: 22, fill: CRIM, o: 0, stroke: CRIM });
+  const cap3 = medLabel(p, 'Pseudoéphédrine PO : efficace sans rebond nasal, mais effets CV · Phényléphrine PO : inefficace', { x: 800, y: 736, size: 21, fill: GOLD, o: 0, stroke: GOLD });
+
+  show(cap1, m('topical', 0.2));
+  hide(cap1, m('rebound', -0.1), 0.25);
+  show(cap2, m('rebound', 0.15));
+  hide(cap2, m('oral', -0.1), 0.25);
+  show(cap3, m('oral', 0.15));
+
+  clockRun((t) => {
+    stage.g.tick(t, {
+      open: ramp(t, m('topical'), m('topical', 1.2)) * (1 - ramp(t, m('rebound'), m('rebound', 0.8))),
+      rebound: ramp(t, m('rebound', 0.2), m('rebound', 1.4)),
+    });
+  }, D);
+}],
+
+['contraindications_imao', 'Comorbidités, Drapeau rouge IMAO, Ipratropium & Produits naturels', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 3 · Contre-indications & Pièges pharmacologiques');
+  medBadge(p, 'exam', m('imao'));
+
+  // Left: Pseudoephedrine Comorbidities (x=85..545, y=135..590)
+  const c1 = G(p, { o: 0, x: -18 });
+  mk('rect', { x: 85, y: 135, width: 460, height: 455, rx: 22, fill: 'rgba(242,184,75,0.07)', stroke: GOLD, 'stroke-width': 2.8 }, c1);
+  medFitBoxText(c1, 'PSEUDOÉPHÉDRINE · PRUDENCE / CI', 85, 174, 460, { size: 19, fill: GOLD, weight: 800 });
+  const comorbs = [
+    ['✗ HTA sévère / MC', 'Vasoconstriction α₁ (CI)', CRIM],
+    ['⚠ Diabète', 'Stimulation β → glycogénolyse ↑', GOLD],
+    ['⚠ Hyperthyroïdie', 'Tachycardie / tremblements', GOLD],
+    ['⚠ HBP & Glaucome AF', 'Rétention urinaire / mydriase', GOLD],
+    ['✓ Hypothyroïdie', 'PAS une contre-indication !', GREEN],
+  ];
+  comorbs.forEach(([k, v, col], i) => {
+    const y = 208 + i * 72;
+    mk('rect', { x: 105, y, width: 420, height: 60, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, c1);
+    medFitBoxText(c1, `${k} : ${v}`, 118, y + 34, 394, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  });
+  tw(c1, { o: 1, x: 0 }, m('comorb'), 0.5, out);
+
+  // Center: MAOI Fatal Trap (x=570..1030, y=135..590)
+  const c2 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 570, y: 135, width: 460, height: 455, rx: 22, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, c2);
+  medFitBoxText(c2, '🚨 INTERACTIONS IMAO (± 14 J)', 570, 174, 460, { size: 20, fill: CRIM, weight: 800 });
+  medFitBoxText(c2, 'Moclobémide · Phénelzine · Tranylcypromine', 570, 212, 460, { size: 16, fill: MED.dim, weight: 700 });
+
+  mk('rect', { x: 592, y: 242, width: 416, height: 96, rx: 14, fill: 'rgba(18,28,24,0.92)', stroke: CRIM, 'stroke-width': 2 }, c2);
+  medFitBoxText(c2, '✗ Pseudoéphédrine / Phényléphrine', 592, 276, 416, { size: 17, fill: CRIM, weight: 800 });
+  medFitBoxText(c2, '→ CRISE HYPERTENSIVE MORTELLE', 592, 314, 416, { size: 17, fill: GOLD, weight: 800 });
+
+  mk('rect', { x: 592, y: 356, width: 416, height: 96, rx: 14, fill: 'rgba(18,28,24,0.92)', stroke: CRIM, 'stroke-width': 2 }, c2);
+  medFitBoxText(c2, '✗ Dextrométhorphane (DM)', 592, 390, 416, { size: 17, fill: CRIM, weight: 800 });
+  medFitBoxText(c2, '→ SYNDROME SÉROTONINERGIQUE', 592, 428, 416, { size: 17, fill: GOLD, weight: 800 });
+
+  mk('rect', { x: 592, y: 470, width: 416, height: 96, rx: 14, fill: 'rgba(111,211,138,0.14)', stroke: GREEN, 'stroke-width': 2.5 }, c2);
+  medFitBoxText(c2, '✓ OPTIONS SÛRES SOUS IMAO', 592, 504, 416, { size: 18, fill: GREEN, weight: 800 });
+  medFitBoxText(c2, 'Guaifénésine · Soluté salin · Miel / pastilles', 592, 542, 416, { size: 17, fill: MED.chalk, weight: 700 });
+  tw(c2, { o: 1, y: 0 }, m('imao'), 0.5, out);
+
+  // Right: Ipratropium & Natural Products (x=1055..1515, y=135..590)
+  const c3 = G(p, { o: 0, x: 18 });
+  mk('rect', { x: 1055, y: 135, width: 460, height: 455, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 2.8 }, c3);
+  medFitBoxText(c3, 'IPRATROPIUM & PRODUITS NATURELS', 1055, 174, 460, { size: 19, fill: TEAL, weight: 800 });
+  const others = [
+    ['Ipratropium 0,06 %', 'Rhinorrhée & éternuements SEUL. (0 congestion)', TEAL],
+    ['Zinc (pastilles)', '↓ ~3 j possible · Zinc intranasal = ANOSMIE !', GOLD],
+    ['Ginseng N.-A.', 'Prévention seul. (pas traitement) · Éviter gross.', SKY],
+    ['Non prouvés', 'Échinacée · Vit C / D · CSIN · Vapeur (brûlures)', MED.dim],
+    ['Camphre / Menthol', '✗ < 2 ans · Jamais sous/dans les narines !', CRIM],
+  ];
+  others.forEach(([k, v, col], i) => {
+    const y = 208 + i * 72;
+    mk('rect', { x: 1075, y, width: 420, height: 60, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, c3);
+    medFitBoxText(c3, `${k} : ${v}`, 1088, y + 34, 394, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+  });
+  tw(c3, { o: 1, x: 0 }, m('others'), 0.5, out);
+
+  show(medLabel(p, 'Patient HTA + HBP + RGO avec congestion → Solution saline intranasale (zéro effet CV/prostatique)', {
+    x: 800, y: 668, size: 21, fill: GREEN, o: 0, stroke: GREEN,
+  }), m('comorb', 1.5));
+}],
+
+['q_part3', 'Questions BEPC · Oxymétazoline, Rebond & Comorbidités', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('12_MAI 2015.docx#233'),
+    pebcMcq('4_Mai 2019.docx#243'),
+    pebcMcq('5_Novembre 2018.docx#172'),
+    pebcMcq('13_Novembre 2014.docx#185'),
+  ], done, 'Questions BEPC · Décongestionnants & Rebond'),
+}],
+
+// ============================================================================
+// PART 4: RED FLAGS, PREGNANCY/LACTATION, SIMULATOR & SUMMARY
+// ============================================================================
+['redflags_pregnancy', 'Signaux d’alarme, Grossesse & Allaitement', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 4 · Quand réévaluer · Grossesse & Allaitement');
+  medBadge(p, 'exam', m('preg'));
+
+  // Left: Red Flags (x=90..775, y=135..605)
+  const alG = G(p, { o: 0, x: -18 });
+  mk('rect', { x: 90, y: 135, width: 685, height: 470, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, alG);
+  const alDot = mk('circle', { cx: 128, cy: 174, r: 9, fill: CRIM }, alG);
+  medFitBoxText(alG, '🚨 SIGNAUX D’ALARME → RÉFÉRER (PAS D’AUTRE OTC)', 105, 180, 655, { size: 19, fill: CRIM, weight: 800 });
+
+  const flags = [
+    '• Aggravation après J7, 2e fièvre, ou rhume persistant à J14',
+    '• Fièvre > 72 h chez l’enfant (ou < 6 mois) · ~1 sem chez l’adulte',
+    '• Céphalée sinusale, douleur faciale, dyspnée ou douleur thoracique',
+    '• Toux aboyante ou stridor chez l’enfant → suspecter un croup !',
+    '• Patient ASTHMATIQUE : risque d’exacerbation → orienter !',
+    '• Hausse de TA sous décongestionnant oral → cesser → topique/salin',
+  ];
+  flags.forEach((f, i) => {
+    medFitBoxText(alG, f, 114, 238 + i * 58, 638, { size: 17, fill: i === 4 ? GOLD : MED.chalk, weight: 700, anchor: 'start' });
+  });
+  tw(alG, { o: 1, x: 0 }, m('alarm'), 0.55, out);
+
+  // Right: Pregnancy & Lactation (x=815..1510, y=135..605)
+  const prG = G(p, { o: 0, x: 18 });
+  mk('rect', { x: 815, y: 135, width: 695, height: 470, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, prG);
+  medFitBoxText(prG, 'GROSSESSE & ALLAITEMENT · CHOIX SÛRS', 815, 178, 695, { size: 20, fill: GREEN, weight: 800 });
+
+  const pregRows = [
+    ['Fièvre / Douleur', 'Acétaminophène 1er choix (traiter la fièvre en grossesse !). AINS CI > 20 sem (canal artériel), mais OK allaitement.', GREEN],
+    ['Congestion (1re int.)', 'Solution saline + décongestionnant topique ≤ 3 j (oxymétazoline / xylométazoline) dans les deux cas.', TEAL],
+    ['Décong. oraux', 'ÉVITER au 1er trimestre (malformations) et en allaitement (pseudoéphédrine ↓ production de lait !).', CRIM],
+    ['Anti-H1 1re gén.', 'Sûrs en grossesse ; en allaitement : somnolence nourrisson possible et ↓ prolactine si associés.', GOLD],
+    ['Miel & Naturels', 'Miel SÛR pour la mère qui allaite. Éviter ginseng (tératogène animal) et Vit C forte dose.', SKY],
+  ];
+  pregRows.forEach(([k, v, col], i) => {
+    const y = 212 + i * 74;
+    mk('rect', { x: 840, y, width: 645, height: 64, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, prG);
+    medFitBoxText(prG, `${k} : ${v}`, 854, y + 32, 617, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+  });
+  tw(prG, { o: 1, x: 0 }, m('preg'), 0.55, out);
+
+  clockRun((t) => {
+    alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
+  }, D);
+}],
+
+['sim_rhume', 'Simulateur clinique · Triage officinal du rhume banal', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 4 · Simulateur interactif — Triage au comptoir');
+
+  // Top-left: Patient & Nasal Status Card (x=80..785, y=96..392)
+  mk('rect', { x: 80, y: 96, width: 705, height: 296, rx: 22, fill: 'rgba(18,28,24,0.9)', stroke: SKY, 'stroke-width': 2.5 }, p);
+  const scenTitle = T(p, 'Scénario : Patient sous Moclobémide (IMAO) · Rhume + Toux', { x: 432, y: 132, size: 19, weight: 800, fill: GOLD, anchor: 'middle' });
+
+  T(p, 'SOULAGEMENT SYMPTOMATIQUE', { x: 112, y: 176, size: 15, weight: 800, fill: SKY });
+  mk('rect', { x: 112, y: 188, width: 635, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
+  const relBar = mk('rect', { x: 112, y: 188, width: 120, height: 26, rx: 13, fill: SKY }, p);
+  const relVal = T(p, '20 %', { x: 745, y: 176, size: 16, weight: 800, fill: SKY, anchor: 'end' });
+
+  T(p, 'INDEX DE SÉCURITÉ CLINIQUE', { x: 112, y: 248, size: 15, weight: 800, fill: GREEN });
+  mk('rect', { x: 112, y: 260, width: 635, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
+  const safeBar = mk('rect', { x: 112, y: 260, width: 580, height: 26, rx: 13, fill: GREEN }, p);
+  const safeVal = T(p, '100 %', { x: 745, y: 248, size: 16, weight: 800, fill: GREEN, anchor: 'end' });
+
+  const statusLbl = medLabel(p, 'Choisissez l’intervention sûre pour ce patient', { x: 432, y: 344, size: 18, fill: GOLD, stroke: GOLD });
+
+  // Top-right: 4 Live Clinical Meters (x=815..1520, y=96..392)
+  mk('rect', { x: 815, y: 96, width: 705, height: 296, rx: 22, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'INDICATEURS DE SÉCURITÉ BEPC', 815, 132, 705, { size: 19, fill: TEAL, weight: 800 });
+
+  const meterDefs = [
+    ['peds', 'Sécurité pédiatrique (< 6 ans)'],
+    ['cv',   'Sécurité CV / HTA / HBP'],
+    ['imao', 'Risque IMAO (Crise / Séroton.)'],
+    ['reb',  'Risque Rhinite médicamenteuse'],
+  ];
+  const mUI = meterDefs.map(([key, label], i) => {
+    const y = 166 + i * 54;
+    T(p, label, { x: 845, y: y + 16, size: 15, weight: 700, fill: MED.chalk });
+    mk('rect', { x: 1110, y: y + 2, width: 240, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1110, y: y + 2, width: 20, height: 20, rx: 10, fill: GREEN }, p);
+    const st = T(p, 'SÛR ✓', { x: 1495, y: y + 17, size: 15, weight: 800, fill: GREEN, anchor: 'end' });
+    return { key, bar, st };
+  });
+
+  // Alert Ribbon at y=424
+  const alertRibbon = medLabel(p, 'Sélectionnez un patient et testez les choix OTC ci-dessous', {
+    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
+  });
+
+  const SCENARIOS = {
+    imao:    { name: 'Scénario : Patient sous Moclobémide (IMAO) · Rhume + Toux' },
+    peds3:   { name: 'Scénario : Enfant de 3 ans · Congestion nasale + Fièvre 38 °C' },
+    htahbp:  { name: 'Scénario : Adulte HTA + HBP + RGO · Nez très congestionné' },
+    rebound: { name: 'Scénario : Adulte sain · Oxymétazoline utilisée depuis 7 jours !' },
+  };
+
+  const sim = S.rhumeSim = {
+    scen: 'imao',
+    drugs: { saline: 0, oxy: 0, pseudo: 0, dm: 0, guaif: 0 },
+    render() {
+      const sc = SCENARIOS[this.scen];
+      const d = this.drugs;
+      scenTitle.textContent = sc.name;
+
+      const pedsDanger = this.scen === 'peds3' && (d.oxy || d.pseudo || d.dm || d.guaif);
+      const cvDanger = this.scen === 'htahbp' && d.pseudo;
+      const imaoHTN = this.scen === 'imao' && d.pseudo;
+      const imaoSero = this.scen === 'imao' && d.dm;
+      const rebDanger = this.scen === 'rebound' && d.oxy;
+
+      let safety = 100;
+      if (pedsDanger) safety = 10;
+      if (cvDanger) safety = 15;
+      if (imaoHTN || imaoSero) safety = 5;
+      if (rebDanger) safety = 20;
+
+      let relief = 15;
+      if (d.saline) relief += 55;
+      if (d.guaif && this.scen === 'imao') relief += 35;
+      if (d.oxy && this.scen !== 'peds3' && this.scen !== 'rebound') relief += 65;
+      if (d.pseudo && this.scen === 'rebound') relief += 25;
+      relief = Math.min(100, relief);
+
+      relBar.setAttribute('width', (6.35 * relief).toFixed(1));
+      relVal.textContent = `${relief} %`;
+      const sCol = safety >= 80 ? GREEN : safety >= 40 ? GOLD : CRIM;
+      safeBar.setAttribute('width', (6.35 * safety).toFixed(1));
+      safeBar.setAttribute('fill', sCol);
+      safeVal.textContent = `${safety} %`;
+      safeVal.setAttribute('fill', sCol);
+
+      const vals = {
+        peds: [pedsDanger ? 100 : 12, pedsDanger ? 'INTERDIT <6A' : 'SÛR ✓', pedsDanger ? CRIM : GREEN],
+        cv:   [cvDanger ? 100 : 12, cvDanger ? 'CI HTA/HBP !' : 'SÛR ✓', cvDanger ? CRIM : GREEN],
+        imao: [(imaoHTN || imaoSero) ? 100 : 12, imaoSero ? 'SÉROTONINE !' : imaoHTN ? 'CRISE HTA !' : 'SÛR ✓', (imaoHTN || imaoSero) ? CRIM : GREEN],
+        reb:  [rebDanger ? 100 : 12, rebDanger ? 'REBOND >3J !' : 'SÛR ✓', rebDanger ? CRIM : GREEN],
+      };
+      mUI.forEach((row) => {
+        const [pct, txt, col] = vals[row.key];
+        row.bar.setAttribute('width', (2.4 * pct).toFixed(1));
+        row.bar.setAttribute('fill', col);
+        row.st.textContent = txt;
+        row.st.setAttribute('fill', col);
+      });
+
+      if (imaoSero) {
+        statusLbl.setText('🚨 SYNDROME SÉROTONINERGIQUE : DM + IMAO !', CRIM);
+        alertRibbon.setText('🚨 CONTRE-INDICATION ABSOLUE : Dextrométhorphane + Moclobémide → Syndrome sérotoninergique !', CRIM);
+      } else if (imaoHTN) {
+        statusLbl.setText('🚨 CRISE HYPERTENSIVE : Pseudoéphédrine + IMAO !', CRIM);
+        alertRibbon.setText('🚨 CONTRE-INDICATION ABSOLUE : Pseudoéphédrine + IMAO → Crise hypertensive mortelle !', CRIM);
+      } else if (pedsDanger) {
+        statusLbl.setText('🚨 INTERDIT < 6 ANS (Santé Canada) !', CRIM);
+        alertRibbon.setText('🚨 ENFANT 3 ANS : Zéro OTC toux/rhume < 6 ans → Utiliser Solution saline intranasale uniquement !', CRIM);
+      } else if (cvDanger) {
+        statusLbl.setText('🚨 CONTRE-INDIQUÉ EN HTA + HBP !', CRIM);
+        alertRibbon.setText('🚨 HTA + HBP : Pseudoéphédrine ↑ TA et bloque le sphincter vésical → Choisir Solution saline !', CRIM);
+      } else if (rebDanger) {
+        statusLbl.setText('⚠ RHINITE MÉDICAMENTEUSE (> 3–5 JOURS) !', CRIM);
+        alertRibbon.setText('⚠ J7 D’OXYMÉTAZOLINE : Cesser immédiatement le vaporisateur + passer à Solution saline / CSIN !', CRIM);
+      } else if (this.scen === 'imao' && (d.guaif || d.saline)) {
+        statusLbl.setText('✓ Option sécuritaire sous IMAO !', GREEN);
+        alertRibbon.setText('✓ PARFAIT : Guaifénésine + Solution saline n’interagissent pas avec le moclobémide !', GREEN);
+      } else if ((this.scen === 'peds3' || this.scen === 'htahbp' || this.scen === 'rebound') && d.saline) {
+        statusLbl.setText('✓ Solution saline = 1re intention sécuritaire !', GREEN);
+        alertRibbon.setText('✓ PARFAIT : Soulagement mécanique sûr, zéro toxicité pédiatrique, CV, prostatique ou rebond !', GREEN);
+      } else {
+        statusLbl.setText('Activez un traitement ci-dessous pour évaluer la sécurité', GOLD);
+        alertRibbon.setText('Testez les scénarios et comparez les alertes BEPC en temps réel', GOLD);
+      }
+    },
+    setScen(sc) {
+      this.scen = sc;
+      this.drugs = { saline: 0, oxy: sc === 'rebound' ? 1 : 0, pseudo: 0, dm: 0, guaif: 0 };
+      this.render();
+    },
+    toggle(k) {
+      this.drugs[k] = this.drugs[k] ? 0 : 1;
+      this.render();
+    },
+  };
+  sim.render();
+}, {
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+    {
+      id: 'c-12-sim',
+      prompt: ['Testez le simulateur · ', h('b', '', 'Quel ingrédient OTC est le plus sécuritaire chez un patient sous moclobémide (IMAO)'), ' ?'],
+      build(body, api) {
+        const sim = S.rhumeSim;
+        const row1 = h('div', 'sim-controls');
+        const scenList = [
+          ['imao', 'Sous Moclobémide (IMAO)'],
+          ['peds3', 'Enfant 3 ans'],
+          ['htahbp', 'HTA + HBP'],
+          ['rebound', 'J7 Oxymétazoline'],
+        ];
+        const sBtns = [];
+        scenList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => {
+            sim.setScen(k);
+            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            syncDrugs();
+          };
+          sBtns.push([k, b]);
+          row1.appendChild(b);
+        });
+
+        const row2 = h('div', 'sim-controls');
+        const drugList = [
+          ['saline', 'Solution saline'],
+          ['guaif', 'Guaifénésine'],
+          ['oxy', 'Oxymétazoline'],
+          ['pseudo', 'Pseudoéphédrine PO'],
+          ['dm', 'Dextrométhorphane'],
+        ];
+        const dBtns = [];
+        const syncDrugs = () => dBtns.forEach(([kk, bb]) => {
+          bb.className = 'sim-btn' + (sim.drugs[kk] ? ' on safe' : '');
+        });
+        drugList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.drugs[k] ? ' on safe' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => { sim.toggle(k); syncDrugs(); };
+          dBtns.push([k, b]);
+          row2.appendChild(b);
+        });
+
+        body.append(row1, row2);
+        const qBox = h('div', '');
+        body.appendChild(qBox);
+        return choice(
+          [
+            ['La guaifénésine (avec solution saline / pastilles)'],
+            ['Le dextrométhorphane'],
+            ['La pseudoéphédrine orale'],
+          ],
+          0,
+          'Exact ! La guaifénésine n’a aucune action sérotoninergique ni adrénergique ; DM et pseudoéphédrine sont contre-indiqués sous IMAO.',
+          [
+            null,
+            'Le dextrométhorphane inhibe le recaptage de la sérotonine → syndrome sérotoninergique potentiellement mortel avec un IMAO.',
+            'La pseudoéphédrine libère des catécholamines non dégradées par la MAO → crise hypertensive mortelle.',
+          ],
+          () => floatText('Guaifénésine + Soluté salin = Sûr sous IMAO ✓', 800, 400, GREEN)
+        )(qBox, api);
+      },
+    },
+  ], done, 'Simulateur · Rhume banal'),
+}],
+
+['grid_triage', 'Triage rapide · Choix officinal immédiat', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    {
+      id: 'c-12-grid',
+      prompt: ['Associez chaque patient enrhumé à l’intervention prioritaire :'],
+      build: grid(
+        [
+          { parts: ['Enfant de 3 ans avec congestion nasale et fièvre 38 °C (J1)'], ans: ['saline'], why: 'Avant 6 ans, aucun produit OTC toux/rhume : solution saline intranasale en 1re intention.' },
+          { parts: ['Adulte sain (30 ans) avec nez très bouché depuis 24 h'], ans: ['oxy'], why: 'Décongestionnant topique (oxymétazoline 10–12 h) pendant un maximum strict de 3 jours.' },
+          { parts: ['Adulte sain gêné surtout par une rhinorrhée claire abondante'], ans: ['ipra'], why: 'L’ipratropium nasal à 0,06 % cible spécifiquement la rhinorrhée et les éternuements (non la congestion).' },
+          { parts: ['Homme 68 ans (HTA + HBP) avec congestion nasale depuis 2 j'], ans: ['saline'], why: 'Pseudoéphédrine contre-indiquée (HTA + rétention urinaire) : la solution saline est le choix le plus sûr.' },
+          { parts: ['Nourrisson fébrile à 38 °C depuis 3 jours ou enfant avec stridor'], ans: ['ref'], why: 'Fièvre > 72 h chez un enfant ou stridor (croup) = signaux d’alarme imposant une référence médicale immédiate.' },
+        ],
+        [
+          ['saline', 'Solution saline', GREEN, '1'],
+          ['oxy',    'Oxymétazoline ≤ 3 j', SKY, '2'],
+          ['ipra',   'Ipratropium 0,06 %', TEAL, '3'],
+          ['ref',    'Référer au médecin', CRIM, '4'],
+        ],
+        { multi: false, text: true }
+      ),
+    },
+  ], done, 'Triage rapide · Rhume banal'),
+}],
+
+['q_part4', 'Questions BEPC · Comorbidités Pseudoéphédrine & IMAO', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('7_Novembre 2017.docx#141'),
+    pebcMcq('10_Mai 2016.docx#317'),
+  ], done, 'Questions BEPC · Interactions & Contre-indications'),
+}],
+
+['summary', 'Synthèse réflexe · Chapitre 12 (BEPC)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Chapitre 12 · Synthèse finale');
+
+  const pillars = [
+    ['1. Histoire naturelle & Gérance', 'Rhinovirus 30–50 % (contact mains) · Pic J2–4, résolution 10–14 j · Écoulement purulent ≠ bactérie · Zéro antibiotique · Grippe > 48 h = zéro antiviral', SKY],
+    ['2. Seuils d’âge Santé Canada', '< 6 ans : ZÉRO OTC toux/rhume (solution saline 1re int.) · < 12 mois : ZÉRO miel (botulisme) · < 18 ans : ZÉRO AAS (Reye) et ZÉRO codéine', GOLD],
+    ['3. Décongestionnants & IMAO', 'Oxymétazoline ≤ 3 j (10–12 h, rebond > 3–5 j) · Phényléphrine PO inefficace · HTA/HBP/diabète/hyperthyroïdie = prudence (hypothyroïdie OK) · IMAO = zéro DM / pseudoéphédrine (guaifénésine sûre)', CRIM],
+    ['4. Alarmes & Grossesse', 'Référer : aggravation > J7, > 14 j, fièvre > 72 h enfant, stridor, asthme · Grossesse : acétaminophène + saline/topique ≤ 3 j (éviter AINS > 20 sem et pseudoéphédrine 1er trim / allaitement)', GREEN],
+  ];
+
+  pillars.forEach(([hd, body, col], i) => {
+    const y = 135 + i * 124;
+    const g = G(p, { o: 0, x: -20 });
+    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, hd, 110, y + 36, 1380, { size: 22, fill: col, weight: 800, anchor: 'start' });
+    medFitBoxText(g, body, 110, y + 72, 1380, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start' });
+    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+  });
+
+  const stats = pebcBankStats();
+  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
+    x: 800, y: 690, size: 24, fill: SKY, o: 0, stroke: SKY,
+  }), m('end'));
+}],
+
+['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>
