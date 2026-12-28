@@ -1,0 +1,727 @@
+<!doctype html>
+<html lang="fr" data-system="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1613">
+<title>Chapitre 22 : L'otite moyenne aiguë — Maladies infectieuses I (BEPC)</title>
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="stylesheet" href="../lib/book.css">
+<link rel="stylesheet" href="../lib/phone_rails.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/med.js"></script>
+<script src="items.js"></script>
+<script src="../lib/pebc_bank.js"></script>
+<script src="../lib/phone_rails.js"></script>
+<script src="audio/fr/timings.js"></script>
+<script>
+'use strict';
+
+MED.accent = '#70d47e';
+const EMER  = '#70d47e';
+const CRIM  = '#f06565';
+const ROSE  = '#e86b7a';
+const GOLD  = '#f2b84b';
+const BLUE  = '#6ec2f7';
+const GREEN = '#6fd38a';
+const PURP  = '#b08af5';
+const TEAL  = '#4ec9b0';
+
+const CHAPTER = {
+  number: 22,
+  label: 22,
+  title: "L'otite moyenne aiguë (SCP 2024)",
+  unit: 'Maladies infectieuses I · BEPC',
+  minutes: 15,
+  language: 'fr',
+};
+
+const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+/* ---------- Reusable vector primitives for Chapter 22 ---------- */
+
+function glowDot(p, r, fill, o = 1) {
+  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+// Reusable Middle Ear Anatomy + Tympanic Membrane Bulge + Spontaneous Resolution Stage
+function omaEarStage(w) {
+  const g = G(w);
+
+  // Left: Middle Ear & Tympanic Membrane Cross-Section (x=88..858, y=150..595)
+  mk('rect', { x: 88, y: 150, width: 770, height: 445, rx: 26, fill: 'rgba(112,212,126,0.06)', stroke: EMER, 'stroke-width': 3 }, g);
+  medFitBoxText(g, 'OREILLE MOYENNE · ÉPANCHEMENT + INFLAMMATION', 100, 188, 746, { size: 19, fill: EMER, weight: 800, maxLines: 1 });
+
+  // External canal (left tube)
+  path(g, 'M135 280 H385 M135 415 H385', { stroke: MED.dim, 'stroke-width': 7, fill: 'none', 'stroke-linecap': 'round' });
+  medFitBoxText(g, 'Conduit externe', 140, 355, 220, { size: 16, fill: MED.dim, weight: 700, maxLines: 1 });
+
+  // Middle ear cavity (right chamber)
+  const cavity = mk('ellipse', { cx: 560, cy: 348, rx: 168, ry: 120, fill: 'rgba(242,184,75,0.14)', stroke: GOLD, 'stroke-width': 3 }, g);
+  // Fluid level inside cavity
+  const fluid = path(g, 'M415 390 Q560 365 705 390 A168 120 0 0 1 415 390 Z', { fill: 'rgba(242,184,75,0.38)', stroke: 'none' });
+
+  // Eustachian tube going down-right
+  path(g, 'M645 445 L770 530 M688 422 L795 495', { stroke: GOLD, 'stroke-width': 6, fill: 'none', 'stroke-linecap': 'round' });
+  medFitBoxText(g, "Trompe d'Eustache (dysfonction post-IVRS)", 510, 560, 330, { size: 15, fill: GOLD, weight: 700, maxLines: 1 });
+
+  // Tympanic membrane (bulging curve)
+  const drum = path(g, 'M392 276 Q362 348 392 418', { fill: 'rgba(240,101,101,0.34)', stroke: CRIM, 'stroke-width': 8, 'stroke-linecap': 'round' });
+  medFitBoxText(g, 'Tympan bombé, rouge, opaque, immobile', 120, 466, 360, { size: 16, fill: CRIM, weight: 800, maxLines: 2 });
+
+  // Animated bacteria inside middle ear
+  const bugs = Array.from({ length: 10 }, (_, i) => ({
+    el: glowDot(g, i % 3 === 0 ? 7 : 5.5, i % 3 === 0 ? CRIM : i % 3 === 1 ? GOLD : BLUE, 0.9),
+    ang: (i / 10) * Math.PI * 2,
+    rad: 42 + (i % 3) * 32,
+  }));
+
+  // 4 criteria pill bar at bottom-left
+  const critLbl = medLabel(g, '2 critères requis : Épanchement + Inflammation', { x: 473, y: 522, size: 17, fill: CRIM, stroke: CRIM });
+
+  // Right: 3 Pathogens & Spontaneous Resolution Bars (x=892..1512, y=150..595)
+  mk('rect', { x: 892, y: 150, width: 620, height: 445, rx: 26, fill: 'rgba(110,194,247,0.06)', stroke: BLUE, 'stroke-width': 3 }, g);
+  medFitBoxText(g, '3 PATHOGÈNES & RÉSOLUTION SPONTANÉE', 904, 188, 596, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
+
+  const germData = [
+    { name: 'Streptococcus pneumoniae', pct: 20, mech: 'Mutation PBP → Amox dose élevée', col: CRIM, y: 245 },
+    { name: 'Haemophilus influenzae',   pct: 50, mech: 'β-lactamase → Clavulanate',       col: GOLD, y: 360 },
+    { name: 'Moraxella catarrhalis',    pct: 75, mech: 'β-lactamase → Souvent résol. seul', col: GREEN, y: 475 },
+  ];
+  const bars = germData.map((gd) => {
+    medFitBoxText(g, gd.name, 916, gd.y, 420, { size: 18, fill: MED.chalk, weight: 800, anchor: 'start', maxLines: 1 });
+    T(g, `${gd.pct} %`, { x: 1488, y: gd.y, size: 20, weight: 800, fill: gd.col, anchor: 'end' });
+    mk('rect', { x: 916, y: gd.y + 12, width: 572, height: 22, rx: 11, fill: 'rgba(255,255,255,0.08)' }, g);
+    const bar = mk('rect', { x: 916, y: gd.y + 12, width: 10, height: 22, rx: 11, fill: gd.col }, g);
+    medFitBoxText(g, gd.mech, 916, gd.y + 60, 572, { size: 15, fill: gd.col, weight: 700, anchor: 'start', maxLines: 1 });
+    return { ...gd, bar };
+  });
+
+  let lastMode = -1;
+  g.tick = (t, { inflame = 1, showBars = 0 } = {}) => {
+    const bulge = 392 - (10 + 26 * inflame + 4 * Math.sin(t * 4.5));
+    drum.setAttribute('d', `M392 276 Q${bulge.toFixed(1)} 348 392 418`);
+    cavity.setAttribute('fill', inflame > 0.4 ? 'rgba(240,101,101,0.16)' : 'rgba(242,184,75,0.12)');
+    for (const b of bugs) {
+      const a = b.ang + t * (0.7 + 0.5 * inflame);
+      put(b.el, {
+        x: 560 + Math.cos(a) * b.rad * 1.15,
+        y: 355 + Math.sin(a * 1.2) * b.rad * 0.65,
+      });
+    }
+    bars.forEach((b) => {
+      const wBar = Math.max(12, 5.72 * b.pct * showBars);
+      b.bar.setAttribute('width', wBar.toFixed(1));
+    });
+    const mode = inflame > 0.5 ? 1 : 0;
+    if (mode !== lastMode) {
+      lastMode = mode;
+      critLbl.setText(mode ? 'OMA vraie : Épanchement + Inflammation ✓' : 'OME (liquide seul) : 0 antibiotique !', mode ? CRIM : GOLD);
+    }
+  };
+
+  return { g };
+}
+
+/* ---------- BEATS ---------- */
+const BEATS = [
+
+// ============================================================================
+// PART 1: DIAGNOSTIC, PATHOGENS, ANALGESIA & WATCHFUL WAITING
+// ============================================================================
+['intro', "Chapitre 22 : L'otite moyenne aiguë (SCP 2024)", (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.88 });
+  cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.2);
+  const w = cam.world;
+
+  // Living ambient tympanic pressure wave across chalkboard bottom
+  const wavePath = path(w, '', { stroke: EMER, 'stroke-width': 3.5, fill: 'none', opacity: 0.55 });
+  const dots = Array.from({ length: 12 }, (_, i) => ({
+    el: glowDot(w, 6, i % 2 === 0 ? EMER : GOLD, 0.78),
+    ph: i / 12,
+  }));
+  clockRun((t) => {
+    let d = 'M140 560';
+    for (let x = 140; x <= 1460; x += 24) {
+      const y = 560 + Math.sin(x * 0.014 - t * 2.6) * 26 * Math.sin(((x - 140) / 1320) * Math.PI);
+      d += ` L${x} ${y.toFixed(1)}`;
+    }
+    wavePath.setAttribute('d', d);
+    for (const pt of dots) {
+      const u = (pt.ph + t * 0.12) % 1;
+      const x = 160 + u * 1280;
+      const y = 560 + Math.sin(x * 0.014 - t * 2.6) * 26 * Math.sin(u * Math.PI);
+      put(pt.el, { x, y });
+    }
+  }, D);
+
+  const titleG = G(p, { o: 0, y: 20 });
+  T(titleG, 'MALADIES INFECTIEUSES I · CHAPITRE 22 · ÉNONCÉ SCP RECONDUIT 2024', {
+    x: 800, y: 120, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  });
+  T(titleG, "L'otite moyenne aiguë", { x: 800, y: 218, size: 72, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(titleG, 'Diagnostic, analgésie, amoxicilline & règle des 72 heures', { x: 800, y: 290, size: 38, weight: 800, fill: EMER, anchor: 'middle' });
+  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+  show(medLabel(p, "Épanchement + Inflammation (les deux) · Analgésie d'abord, toujours", {
+    x: 800, y: 405, size: 25, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('rule1'));
+
+  show(medLabel(p, 'Repères BEPC : < 6 mois = ATB · Obs. vigilante 24–48 h · Échec à 72 h · < 2 ans = 10 j / ≥ 2 ans = 5 j', {
+    x: 800, y: 705, size: 21, fill: MED.chalk, o: 0, stroke: EMER,
+  }), m('rule2'));
+}],
+
+['diag_pathogens', 'Diagnostic, 3 pathogènes & drapeaux rouges', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 405, z: 0.94 });
+  const stage = omaEarStage(cam.world);
+
+  medSectionTag(p, 'Partie 1 · Diagnostic otoscopique, bactéries & drapeaux rouges');
+  medBadge(p, 'exam', m('redflags'));
+
+  cam.to({ x: 470, y: 360, z: 1.22 }, m('two', 0.2), 1.3);
+  cam.to({ x: 1185, y: 360, z: 1.18 }, m('pathogens', 0.2), 1.3);
+  cam.to({ x: 800, y: 405, z: 0.94 }, m('redflags', 0.1), 1.2);
+
+  const cap1 = medLabel(p, '4 critères du tympan : couleur, position, translucidité, mobilité · Douleur tragus = otite EXTERNE !', {
+    x: 800, y: 742, size: 21, fill: GOLD, o: 0, stroke: GOLD,
+  });
+  const cap2 = medLabel(p, 'Résolution spontanée : Pneumocoque 20 % · H. influenzae 50 % · M. catarrhalis 75 % (base obs. vigilante)', {
+    x: 800, y: 742, size: 20, fill: BLUE, o: 0, stroke: BLUE,
+  });
+  const cap3 = medLabel(p, '🚨 Référer : mastoïdite, paralysie faciale, otorrhée + surdité, < 6 mois, ≥ 3 en 6 mois ou ≥ 4 en 12 mois (ORL)', {
+    x: 800, y: 742, size: 20, fill: CRIM, o: 0, stroke: CRIM,
+  });
+
+  show(cap1, m('two', 0.2));
+  hide(cap1, m('pathogens', -0.1), 0.25);
+  show(cap2, m('pathogens', 0.15));
+  hide(cap2, m('redflags', -0.1), 0.25);
+  show(cap3, m('redflags', 0.15));
+
+  clockRun((t) => {
+    stage.g.tick(t, {
+      inflame: ramp(t, m('two'), m('two', 1.4)),
+      showBars: ramp(t, m('pathogens'), m('pathogens', 1.5)),
+    });
+  }, D);
+}],
+
+['analgesia_watchful', 'Analgésie obligatoire & Qui reçoit un antibiotique', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 1 · Analgésie universelle & Observation vigilante (SCP 2024)');
+  medBadge(p, 'exam', m('watch'));
+
+  // Left: Analgesia first (x=85..775, y=135..595)
+  mk('rect', { x: 85, y: 135, width: 690, height: 460, rx: 22, fill: 'rgba(112,212,126,0.07)', stroke: EMER, 'stroke-width': 3 }, p);
+  medFitBoxText(p, "1. L'ANALGÉSIE D'ABORD (TOUJOURS)", 97, 176, 666, { size: 20, fill: EMER, weight: 800, maxLines: 1 });
+
+  mk('rect', { x: 112, y: 204, width: 636, height: 84, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: BLUE, 'stroke-width': 2 }, p);
+  medFitBoxText(p, 'Acétaminophène : 10–15 mg/kg q4–6h', 128, 238, 604, { size: 18, fill: BLUE, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(p, 'Max 75 mg/kg/j (ne jamais dépasser 4 000 mg/j)', 128, 272, 604, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+
+  mk('rect', { x: 112, y: 304, width: 636, height: 84, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: TEAL, 'stroke-width': 2 }, p);
+  medFitBoxText(p, 'Ibuprofène : 10 mg/kg q6–8h', 128, 338, 604, { size: 18, fill: TEAL, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(p, 'Max 40 mg/kg/j (ne jamais dépasser 2 400 mg/j)', 128, 372, 604, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+
+  mk('rect', { x: 112, y: 406, width: 636, height: 164, rx: 14, fill: 'rgba(240,101,101,0.11)', stroke: CRIM, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, '✗ JAMAIS AAS (syndrome de Reye) · ✗ JAMAIS codéine < 12 ans', 124, 444, 612, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(p, '✗ Gouttes anesthésiantes, décongestionnants et antihistaminiques inutiles', 124, 492, 612, { size: 16, fill: GOLD, weight: 700, maxLines: 2 });
+  medFitBoxText(p, '✓ Compresse chaude externe OK · Rien dans le conduit si perforation possible', 124, 548, 612, { size: 16, fill: GREEN, weight: 700, maxLines: 1 });
+
+  // Right: Watchful Waiting vs Immediate Antibiotic (x=815..1515, y=135..595)
+  const wwG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 815, y: 135, width: 700, height: 460, rx: 22, fill: 'rgba(242,184,75,0.07)', stroke: GOLD, 'stroke-width': 3 }, wwG);
+  medFitBoxText(wwG, '2. QUI REÇOIT UN ANTIBIOTIQUE ?', 827, 176, 676, { size: 20, fill: GOLD, weight: 800, maxLines: 1 });
+
+  const rows = [
+    ['< 6 mois (tout cas)', 'Antibiotique immédiat TOUJOURS', CRIM],
+    ['Très malade / Fièvre ≥ 39 °C / Perforation + otorrhée', 'Antibiotique immédiat (10 j si perforation)', CRIM],
+    ['≥ 6 mois · Léger, non sévère · Suivi 24–48 h garanti', 'Observation vigilante 48 h + analgésie', GREEN],
+    ['Suivi 24–48 h NON garanti (transport/distance)', 'Traiter d’emblée ou ordonnance différée', GOLD],
+  ];
+  rows.forEach(([cond, act, col], i) => {
+    const y = 204 + i * 94;
+    mk('rect', { x: 842, y, width: 646, height: 80, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2.5 }, wwG);
+    medFitBoxText(wwG, cond, 858, y + 32, 614, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+    medFitBoxText(wwG, `→ ${act}`, 858, y + 64, 614, { size: 17, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+  });
+  tw(wwG, { o: 1, x: 0 }, m('watch'), 0.55, out);
+
+  show(medLabel(p, 'Observation vigilante = révision active à 24–48 h + analgésie complète (jamais « ne rien faire »)', {
+    x: 800, y: 690, size: 21, fill: EMER, o: 0, stroke: EMER,
+  }), m('delay'));
+}],
+
+['q_part1', 'Questions BEPC · Pathogènes, Garderie, Otorrhée & Observation', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('2_Août 2020.docx#133'),
+    pebcMcq('3_Novembre 2019.docx#104'),
+    pebcMcq('10_Mai 2016.docx#199'),
+    pebcMcq('6_Mai 2018.docx#117'),
+  ], done, 'Questions BEPC · Diagnostic & Observation vigilante'),
+}],
+
+['blanks_reperes', 'Rappel éclair · 4 repères chiffrés de l’OMA', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Vérification active · Repères numériques BEPC');
+  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(112,212,126,0.08)', stroke: EMER, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
+  T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: EMER, anchor: 'middle' });
+  medLabel(p, 'Âge ATB obligatoire · Échec · Durée < 2 ans · Durée ≥ 2 ans', { x: 800, y: 440, size: 22, fill: MED.dim });
+  clockRun((t) => put(ring, { r: t * 14 }), D);
+}, {
+  ask: (done) => quiz(BAND_Q, [
+    {
+      id: 'c-22-reperes',
+      prompt: ['Complétez les 4 repères clés de l’otite moyenne aiguë :'],
+      build: blanks([
+        { parts: ['Antibiotique toujours indiqué si âge < ', { box: '6', accept: ['6'] }, ' mois'],
+          why: 'Tous les nourrissons de moins de 6 mois atteints d’OMA reçoivent un antibiotique d’emblée.',
+          hint: 'Seuil d’âge en mois : 6 mois.' },
+        { parts: ['L’échec thérapeutique est jugé à ', { box: '72', accept: ['72'] }, ' heures'],
+          why: 'Fièvre et douleur diminuent en 24–72 h ; l’absence d’amélioration après 72 h définit l’échec.',
+          hint: 'Trois jours : 72 heures.' },
+        { parts: ['Durée si < 2 ans, perforation ou récidive : ', { box: '10', accept: ['10'] }, ' jours'],
+          why: 'Les moins de 2 ans, les perforations tympaniques, les récidives et les échecs exigent 10 jours.',
+          hint: 'Cure complète de 10 jours.' },
+        { parts: ['Durée si ≥ 2 ans (OMA non compliquée) : ', { box: '5', accept: ['5'] }, ' jours'],
+          why: 'Chez l’enfant de 2 ans et plus sans complication ni récidive, une cure de 5 jours suffit.',
+          hint: 'Cure courte de 5 jours.' },
+      ]),
+    },
+  ], done, 'Rappel éclair · Repères OMA'),
+}],
+
+// ============================================================================
+// PART 2: AMOXICILLIN DOSING, FAILURE AT 72H & SIMULATOR
+// ============================================================================
+['amox_dosing', 'Amoxicilline (standard vs élevée), Échec 72 h & Interdits', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 2 · Posologie amoxicilline, Amox-Clav & Agents à éviter');
+  medBadge(p, 'exam', m('fail72'));
+
+  // Left: Amoxicillin 1st line (x=85..775, y=135..595)
+  mk('rect', { x: 85, y: 135, width: 690, height: 460, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: EMER, 'stroke-width': 3 }, p);
+  medFitBoxText(p, '1. AMOXICILLINE : 1re INTENTION', 97, 176, 666, { size: 21, fill: EMER, weight: 800, maxLines: 1 });
+  medPill(p, { x: 430, y: 234, label: 'Dose élevée : 75–90 mg/kg/j (surmonte PBP)', color: EMER, size: 18 });
+
+  mk('rect', { x: 112, y: 278, width: 636, height: 132, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'QUAND UTILISER LA DOSE ÉLEVÉE (75–90 mg/kg/j) ?', 124, 312, 612, { size: 17, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(p, '• Antibiotique dans les 3 derniers mois · Fréquentation garderie', 128, 352, 604, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(p, '• OMA récente / récidivante · Échec thérapeutique', 128, 386, 604, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+
+  mk('rect', { x: 112, y: 428, width: 636, height: 142, rx: 14, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, '⚠ PIÈGE PTM BEPC : SOUS-DOSAGE À 40 mg/kg/j !', 124, 466, 612, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(p, 'Au Canada (SCP 2024), dose standard possible si 0 FDR, mais chez un enfant avec garderie ou récidive, 40 mg/kg/j = sous-dosage !', 124, 524, 612, { size: 16, fill: MED.chalk, weight: 600, maxLines: 2 });
+
+  // Right: Failure 72h + Forbidden drugs (x=815..1515, y=135..595)
+  const rG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 815, y: 135, width: 700, height: 225, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, rG);
+  medFitBoxText(rG, '2. ÉCHEC À 72 H OU RÉCIDIVE < 30 JOURS', 827, 176, 676, { size: 20, fill: BLUE, weight: 800, maxLines: 1 });
+  medPill(rG, { x: 1165, y: 232, label: 'Amoxicilline-clavulanate (ratio 14:1) × 10 jours', color: BLUE, size: 17 });
+  medFitBoxText(rG, 'Le clavulanate bloque les β-lactamases (H. influenzae, M. catarrhalis)', 827, 294, 676, { size: 17, fill: MED.chalk, weight: 700, maxLines: 1 });
+  medFitBoxText(rG, 'Note : si amox il y a > 30 jours (ex. 2 mois), amox dose élevée reste valide !', 827, 336, 676, { size: 16, fill: GOLD, weight: 700, maxLines: 1 });
+
+  mk('rect', { x: 815, y: 382, width: 700, height: 213, rx: 22, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, rG);
+  medFitBoxText(rG, '✗ JAMAIS RECOMMANDÉS EN OMA (PIÈGE BEPC)', 827, 422, 676, { size: 20, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(rG, '• Cloxacilline : anti-staphylocoque uniquement (0 couverture OMA !)', 835, 472, 660, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(rG, '• Céphalexine (C1G) : trop faible contre H. influenzae', 835, 514, 660, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(rG, '• TMP-SMX : résistance pneumococcique beaucoup trop élevée', 835, 556, 660, { size: 17, fill: GOLD, weight: 700, anchor: 'start', maxLines: 1 });
+  tw(rG, { o: 1, x: 0 }, m('fail72'), 0.55, out);
+
+  show(medLabel(p, '★ En pédiatrie, le GOÛT de la suspension décide de l’adhésion plus que tout autre facteur !', {
+    x: 800, y: 690, size: 21, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('highdose'));
+}],
+
+['sim_oma', 'Simulateur · Décision OMA (Âge, Dose, Allergie & Durée)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Simulateur interactif · Décision thérapeutique OMA (SCP 2024)');
+
+  // Top-left: Clinical Profile & Coverage Bars (y=96..392)
+  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  const scenTitle = medFitBoxText(p, 'Scénario : 18 mois (11 kg) · Amox il y a 2 mois · Garderie', 92, 128, 676, { size: 18, fill: EMER, weight: 800, maxLines: 1 });
+
+  T(p, 'Couverture S. pneumoniae (PBP)', { x: 112, y: 174, size: 17, weight: 800, fill: MED.chalk });
+  const spValT = T(p, '0 %', { x: 745, y: 174, size: 20, weight: 800, fill: GOLD, anchor: 'end' });
+  mk('rect', { x: 112, y: 188, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
+  const spBar = mk('rect', { x: 112, y: 188, width: 60, height: 26, rx: 13, fill: GOLD }, p);
+
+  T(p, 'Couverture β-lactamases (H. flu / M. cat)', { x: 112, y: 264, size: 17, weight: 800, fill: MED.chalk });
+  const blValT = T(p, '0 %', { x: 745, y: 264, size: 20, weight: 800, fill: BLUE, anchor: 'end' });
+  mk('rect', { x: 112, y: 278, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
+  const blBar = mk('rect', { x: 112, y: 278, width: 60, height: 26, rx: 13, fill: BLUE }, p);
+
+  const statusLbl = medLabel(p, 'Activez les interventions adaptées à ce patient', { x: 430, y: 360, size: 17, fill: GOLD, stroke: GOLD });
+
+  // Top-right: 4 Clinical Safety & SCP Meters (y=96..392)
+  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'CONFORMITÉ SCP 2024 & SÉCURITÉ CLINIQUE', 822, 128, 686, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
+
+  const meters = [
+    { key: 'analg', name: 'Analgésie d’emblée',   y: 175, col: EMER },
+    { key: 'cho',   name: 'Pertinence ATB / Obs', y: 230, col: BLUE },
+    { key: 'dur',   name: 'Durée appropriée',     y: 285, col: GOLD },
+    { key: 'safe',  name: 'Sécurité allergie',    y: 340, col: PURP },
+  ];
+  const mUI = meters.map((mt) => {
+    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
+    medFitBoxText(p, mt.name, 848, mt.y + 6, 211, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
+    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 40, height: 20, rx: 10, fill: mt.col }, p);
+    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    return { ...mt, bar, st };
+  });
+
+  const alertRibbon = medLabel(p, 'Choisissez un scénario puis bâtissez la conduite SCP 2024', {
+    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
+  });
+
+  const SCENARIOS = {
+    rec18:   { name: 'Scénario : 18 mois (11 kg) · Amox il y a 2 mois · Garderie' },
+    mild6:   { name: 'Scénario : 6 ans · OMA légère unilatérale · Suivi 24–48 h garanti' },
+    fail24:  { name: 'Scénario : 2 ans · Récidive < 30 j après amox (ou échec 72 h)' },
+    allergy: { name: 'Scénario : 6 ans · Allergie pénicilline non sévère (plaque simple)' },
+  };
+
+  const sim = S.omaSim = {
+    scen: 'rec18',
+    opts: { analg: 1, watch: 0, amoxHi: 0, amoxClav: 0, cefur: 0, d10: 1 },
+    render() {
+      const o = this.opts;
+      scenTitle.textContent = SCENARIOS[this.scen].name;
+
+      let sp = 20;
+      let bl = 25;
+      if (o.amoxHi)   { sp = 95; bl = 55; }
+      if (o.amoxClav) { sp = 95; bl = 98; }
+      if (o.cefur)    { sp = 85; bl = 92; }
+      if (o.watch && !o.amoxHi && !o.amoxClav && !o.cefur) { sp = 55; bl = 65; }
+
+      spValT.textContent = `${sp} %`;
+      blValT.textContent = `${bl} %`;
+      spBar.setAttribute('width', (6.33 * sp).toFixed(1));
+      spBar.setAttribute('fill', sp >= 85 ? GREEN : sp >= 50 ? GOLD : CRIM);
+      blBar.setAttribute('width', (6.33 * bl).toFixed(1));
+      blBar.setAttribute('fill', bl >= 85 ? GREEN : bl >= 50 ? BLUE : CRIM);
+
+      const analgOk = !!o.analg;
+      let choOk = false, durOk = false, safeOk = true, msg = '', rib = '';
+
+      if (this.scen === 'rec18') {
+        choOk = !!o.amoxHi && !o.watch;
+        durOk = !!o.d10;
+        if (o.watch) { msg = '⚠ Garderie + récidive < 2 ans : ATB indiqué !'; rib = '⚠ Enfant 18 mois avec ATB il y a 2 mois (> 30 j) : amoxicilline dose élevée 10 jours !'; }
+        else if (o.amoxHi && o.d10 && analgOk) { msg = '✓ Amox 75–90 mg/kg/j × 10 j + Analgésie !'; rib = '✓ PARFAIT : Amox il y a > 30 j → Amoxicilline dose élevée × 10 jours (< 2 ans) !'; }
+        else if (o.amoxHi && !o.d10) { msg = '⚠ < 2 ans exige 10 jours (pas 5 j) !'; rib = '⚠ Durée insuffisante : chez les moins de 2 ans, la durée obligatoire est de 10 jours.'; }
+        else { msg = 'Sélectionnez Amox dose élevée + 10 jours'; rib = 'Amoxicilline il y a 2 mois (> 30 j) + garderie → quelle molécule et quelle durée ?'; }
+      } else if (this.scen === 'mild6') {
+        choOk = !!o.watch && !o.amoxHi && !o.amoxClav && !o.cefur;
+        durOk = true;
+        if (choOk && analgOk) { msg = '✓ Observation vigilante 48 h + Analgésie !'; rib = '✓ PARFAIT : ≥ 6 mois, OMA légère unilatérale + suivi 24–48 h → Observation vigilante !'; }
+        else { msg = 'Évitez le surtraitement : essayez Obs. vigilante'; rib = 'Enfant 6 ans, OMA légère et suivi garanti : l’observation vigilante 48 h + analgésie est de mise.'; }
+      } else if (this.scen === 'fail24') {
+        choOk = !!o.amoxClav;
+        durOk = !!o.d10;
+        if (choOk && durOk && analgOk) { msg = '✓ Amox-Clav 14:1 × 10 j + Analgésie !'; rib = '✓ PARFAIT : Récidive < 30 j ou échec à 72 h → Amoxicilline-clavulanate pendant 10 jours !'; }
+        else if (o.amoxHi) { msg = '⚠ β-lactamases non couvertes !'; rib = '⚠ Échec / récidive < 30 j : ajouter le clavulanate (Amox-Clav × 10 j) pour H. influenzae et M. catarrhalis.'; }
+        else { msg = 'Couvrez les β-lactamases × 10 jours'; rib = 'Récidive < 30 jours après amoxicilline : quel agent couvre les β-lactamases ?'; }
+      } else if (this.scen === 'allergy') {
+        safeOk = !o.amoxHi && !o.amoxClav;
+        choOk = !!o.cefur && safeOk;
+        durOk = !o.d10;
+        if (!safeOk) { msg = '🚨 Pénicilline chez un allergique !'; rib = '🚨 Éviter amoxicilline : choisir céfuroxime axétil (chaîne latérale différente) × 5 jours !'; }
+        else if (choOk && durOk && analgOk) { msg = '✓ Céfuroxime axétil × 5 j (≥ 2 ans) !'; rib = '✓ PARFAIT : Allergie non sévère → Céfuroxime axétil 5 jours (enfant ≥ 2 ans non compliqué) !'; }
+        else if (choOk && o.d10) { msg = '✓ Bon agent · 5 j suffisent à 6 ans !'; rib = '✓ Céfuroxime axétil est optimal ; chez l’enfant de 6 ans non compliqué, 5 jours suffisent.'; }
+        else { msg = 'Choisissez une C2G sûre × 5 jours'; rib = 'Allergie pénicilline non anaphylactique chez un enfant de 6 ans : quelle céphalosporine ?'; }
+      }
+
+      const vals = {
+        analg: [analgOk ? 100 : 10, analgOk ? 'OK ✓' : 'MANQUE !', analgOk ? GREEN : CRIM],
+        cho:   [choOk ? 100 : 25,   choOk ? 'OPTIMAL ✓' : 'À AJUSTER', choOk ? GREEN : GOLD],
+        dur:   [durOk ? 100 : 30,   durOk ? (o.d10 ? '10 J ✓' : '5 J ✓') : 'ERREUR', durOk ? GREEN : CRIM],
+        safe:  [safeOk ? 100 : 15,  safeOk ? 'SÛR ✓' : 'DANGER !', safeOk ? GREEN : CRIM],
+      };
+      mUI.forEach((mRow) => {
+        const [pct, txt, col] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
+        mRow.bar.setAttribute('fill', col);
+        mRow.st.textContent = txt;
+        mRow.st.setAttribute('fill', col);
+      });
+
+      const okAll = analgOk && choOk && durOk && safeOk;
+      statusLbl.setText(msg, okAll ? GREEN : !safeOk ? CRIM : GOLD);
+      alertRibbon.setText(rib, okAll ? GREEN : !safeOk ? CRIM : GOLD);
+    },
+    setScen(sc) {
+      this.scen = sc;
+      this.opts = { analg: 1, watch: 0, amoxHi: 0, amoxClav: 0, cefur: 0, d10: sc === 'allergy' || sc === 'mild6' ? 0 : 1 };
+      this.render();
+    },
+    toggle(k) {
+      const excl = ['watch', 'amoxHi', 'amoxClav', 'cefur'];
+      if (excl.includes(k) && !this.opts[k]) {
+        excl.forEach((ek) => { this.opts[ek] = 0; });
+      }
+      this.opts[k] = this.opts[k] ? 0 : 1;
+      this.render();
+    },
+  };
+  sim.render();
+}, {
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+    {
+      id: 'c-22-sim',
+      prompt: ['Testez le simulateur · ', h('b', '', 'Quel schéma pour un enfant de 18 mois traité à l’amoxicilline il y a 2 mois'), ' ?'],
+      build(body, api) {
+        const sim = S.omaSim;
+        const row1 = h('div', 'sim-controls');
+        const scenList = [
+          ['rec18', '18 mois · Amox 2 mois'],
+          ['mild6', '6 ans · OMA légère'],
+          ['fail24', '2 ans · Échec / < 30 j'],
+          ['allergy', '6 ans · Allergie simple'],
+        ];
+        const sBtns = [];
+        scenList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => {
+            sim.setScen(k);
+            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            syncOpts();
+          };
+          sBtns.push([k, b]);
+          row1.appendChild(b);
+        });
+
+        const row2 = h('div', 'sim-controls');
+        const optList = [
+          ['analg', 'Analgésie orale'],
+          ['watch', 'Obs. vigilante 48 h'],
+          ['amoxHi', 'Amox dose élevée'],
+          ['amoxClav', 'Amox-Clav 14:1'],
+          ['cefur', 'Céfuroxime axétil'],
+          ['d10', 'Durée : 10 j (off = 5 j)'],
+        ];
+        const oBtns = [];
+        const syncOpts = () => oBtns.forEach(([kk, bb]) => {
+          bb.className = 'sim-btn' + (sim.opts[kk] ? ' on safe' : '');
+        });
+        optList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.opts[k] ? ' on safe' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => { sim.toggle(k); syncOpts(); };
+          oBtns.push([k, b]);
+          row2.appendChild(b);
+        });
+
+        body.append(row1, row2);
+        const qBox = h('div', '');
+        body.appendChild(qBox);
+        return choice(
+          [
+            ['Amoxicilline à dose élevée (75–90 mg/kg/j) pendant 10 jours + analgésie'],
+            ['Amoxicilline-clavulanate pendant 5 jours'],
+            ['Cloxacilline pendant 10 jours'],
+          ],
+          0,
+          'Exact ! L’amoxicilline précédente date de > 30 jours (2 mois), donc l’amoxicilline à dose élevée reste le 1er choix, pendant 10 jours car l’enfant a moins de 2 ans.',
+          [
+            null,
+            'Le clavulanate est réservé aux récidives < 30 jours ou échecs à 72 h, et 5 jours est trop court avant 2 ans.',
+            'La cloxacilline est inefficace contre tous les pathogènes majeurs de l’OMA (S. pneumoniae, H. influenzae, M. catarrhalis).',
+          ],
+          () => floatText('Amox dose élevée × 10 j ✓', 800, 400, GREEN)
+        )(qBox, api);
+      },
+    },
+  ], done, 'Simulateur · OMA'),
+}],
+
+['q_part2', 'Questions BEPC · Posologie, PTM Sous-dosage, Amox-Clav & Interdits', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('12_MAI 2015.docx#198'),
+    pebcMcq('12_MAI 2015.docx#199'),
+    pebcMcq('10_Mai 2016.docx#200'),
+    pebcMcq('8_Mai 2017.docx#150'),
+  ], done, 'Questions BEPC · Antibiothérapie OMA'),
+}],
+
+// ============================================================================
+// PART 3: PENICILLIN ALLERGY, CEPHALOSPORINS, MACROLIDES & STORAGE
+// ============================================================================
+['allergies_suspensions', 'Allergies, Urticaire IgE & Conservation des suspensions', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 3 · Alternatives en allergie & conseils de conservation');
+  medBadge(p, 'exam', m('storage'));
+
+  // 3 columns (x=90, 577, 1065, width=445, y=145..610)
+  const c1 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 90, y: 145, width: 445, height: 465, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, c1);
+  medFitBoxText(c1, '1. ALLERGIE NON SÉVÈRE', 102, 188, 421, { size: 21, fill: BLUE, weight: 800, maxLines: 1 });
+  medPill(c1, { x: 312, y: 244, label: 'Céfuroxime axétil (chaîne ≠)', color: BLUE, size: 17 });
+  medFitBoxText(c1, 'Plaque simple / rash sans anaphylaxie → C2G orale', 106, 310, 413, { size: 17, fill: MED.chalk, weight: 700, maxLines: 2 });
+  medFitBoxText(c1, 'Cefprozil : bien absorbé, avec ou sans nourriture', 106, 376, 413, { size: 16, fill: TEAL, weight: 700, maxLines: 2 });
+  mk('rect', { x: 112, y: 428, width: 401, height: 156, rx: 16, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2.5 }, c1);
+  medFitBoxText(c1, '⚠ URTICAIRE SOUS β-LACTAMINE', 124, 466, 377, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(c1, 'Réaction IgE → CESSER et aviser le médecin (jamais antihistaminique seul !)', 124, 514, 377, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  tw(c1, { o: 1, y: 0 }, m('nonsev'), 0.55, out);
+
+  const c2 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 577, y: 145, width: 445, height: 465, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, c2);
+  medFitBoxText(c2, '2. ANAPHYLAXIE / VOMISSEMENTS', 589, 188, 421, { size: 20, fill: CRIM, weight: 800, maxLines: 1 });
+  medPill(c2, { x: 800, y: 244, label: 'Angio-œdème · Sifflement · Choc', color: CRIM, size: 16 });
+  medFitBoxText(c2, '✓ Azithromycine (QD 3–5 j) : meilleure adhésion, moins d’interactions', 593, 314, 413, { size: 16, fill: GREEN, weight: 700, maxLines: 2 });
+  medFitBoxText(c2, '• Clindamycine : NE couvre PAS H. influenzae ni M. catarrhalis', 593, 386, 413, { size: 16, fill: GOLD, weight: 700, maxLines: 2 });
+  mk('rect', { x: 599, y: 448, width: 401, height: 136, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: PURP, 'stroke-width': 2.5 }, c2);
+  medFitBoxText(c2, 'VOMISSEMENTS / VOIE ORALE IMPOSSIBLE', 611, 484, 377, { size: 16, fill: PURP, weight: 800, maxLines: 1 });
+  medFitBoxText(c2, 'Ceftriaxone IM × 3 jours (boue biliaire réversible à l’écho)', 611, 534, 377, { size: 16, fill: MED.chalk, weight: 600, maxLines: 2 });
+  tw(c2, { o: 1, y: 0 }, m('anaph'), 0.55, out);
+
+  const c3 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 1065, y: 145, width: 445, height: 465, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, c3);
+  medFitBoxText(c3, '3. PIÈGES SUSPENSIONS (BEPC)', 1077, 188, 421, { size: 20, fill: GOLD, weight: 800, maxLines: 1 });
+  mk('rect', { x: 1087, y: 218, width: 401, height: 110, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2.5 }, c3);
+  medFitBoxText(c3, 'Clarithromycine (Biaxin)', 1099, 252, 377, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(c3, 'JAMAIS au frigo (T° ambiante 14 j) · Prendre AVEC nourriture', 1099, 294, 377, { size: 16, fill: MED.chalk, weight: 700, maxLines: 2 });
+
+  mk('rect', { x: 1087, y: 344, width: 401, height: 106, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: BLUE, 'stroke-width': 2 }, c3);
+  medFitBoxText(c3, 'Cefprozil suspension', 1099, 378, 377, { size: 18, fill: BLUE, weight: 800, maxLines: 1 });
+  medFitBoxText(c3, 'AU RÉFRIGÉRATEUR (2–8 °C) · Jeter après 14 jours', 1099, 418, 377, { size: 16, fill: MED.chalk, weight: 700, maxLines: 2 });
+
+  mk('rect', { x: 1087, y: 466, width: 401, height: 118, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GREEN, 'stroke-width': 2 }, c3);
+  medFitBoxText(c3, 'Amoxicilline capsules', 1099, 500, 377, { size: 18, fill: GREEN, weight: 800, maxLines: 1 });
+  medFitBoxText(c3, 'On peut ouvrir la capsule et mélanger à une compote (goût amer)', 1099, 544, 377, { size: 16, fill: MED.chalk, weight: 600, maxLines: 2 });
+  tw(c3, { o: 1, y: 0 }, m('storage'), 0.55, out);
+}],
+
+['q_part3', 'Questions BEPC · Allergie, Cefprozil, Urticaire & Clarithromycine', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('2_Août 2020.docx#134'),
+    pebcMcq('6_Mai 2018.docx#118'),
+    pebcMcq('6_Mai 2018.docx#119'),
+    pebcMcq('13_Novembre 2014.docx#262'),
+  ], done, 'Questions BEPC · Allergies & Suspensions'),
+}],
+
+['grid_triage', 'Triage rapide · Conduite clinique OMA', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    {
+      id: 'c-22-grid',
+      prompt: ['Associez chaque tableau d’OMA à la conduite prioritaire :'],
+      build: grid(
+        [
+          { parts: ['Enfant 6 ans, OMA légère unilatérale, suivi 24–48 h garanti'], ans: ['watch'], why: 'Observation vigilante 48 h + analgésie orale (acétaminophène ou ibuprofène).' },
+          { parts: ['Enfant 18 mois, garderie, amoxicilline prise il y a 2 mois'], ans: ['amox'], why: 'Amoxicilline à dose élevée (75–90 mg/kg/j) pendant 10 jours (< 2 ans).' },
+          { parts: ['Échec à 72 heures ou récidive < 30 jours après amoxicilline'], ans: ['clav'], why: 'Amoxicilline-clavulanate (ratio 14:1) pendant 10 jours pour couvrir les β-lactamases.' },
+          { parts: ['Allergie pénicilline non sévère (éruption cutanée simple)'], ans: ['cefur'], why: 'Céfuroxime axétil (C2G orale à chaîne latérale différente).' },
+          { parts: ['Otorrhée abondante + surdité ou douleur mastoïdienne'], ans: ['ref'], why: 'Drapeau rouge : orienter immédiatement vers le médecin pour otoscopie / imagerie.' },
+        ],
+        [
+          ['watch', 'Obs. vigilante + analgésie', GREEN, '1'],
+          ['amox',  'Amox dose élevée 10 j', BLUE, '2'],
+          ['clav',  'Amox-Clav 10 j', GOLD, '3'],
+          ['cefur', 'Céfuroxime axétil', PURP, '4'],
+          ['ref',   'Référer médecin', CRIM, '5'],
+        ],
+        { multi: false, text: true }
+      ),
+    },
+  ], done, 'Triage rapide · OMA'),
+}],
+
+// ============================================================================
+// PART 4: 72-HOUR RULE, AMOX OVERDOSE, PREVENTION & SUMMARY
+// ============================================================================
+['monitoring_safety', 'Règle des 72 h, Surdosage d’amoxicilline & Prévention', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 4 · Suivi 72 h, Surdosage accidentel & Prévention');
+  medBadge(p, 'exam', m('overdose'));
+
+  // Top-left: 72-Hour Rule (x=90..775, y=135..410)
+  const r72 = G(p, { o: 0, x: -20 });
+  mk('rect', { x: 90, y: 135, width: 685, height: 275, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, r72);
+  medFitBoxText(r72, '1. LA RÈGLE DES 72 HEURES', 102, 176, 661, { size: 21, fill: BLUE, weight: 800, maxLines: 1 });
+  medFitBoxText(r72, '• Fièvre et otalgie régressent en 24 à 72 h sous ATB approprié', 112, 228, 641, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(r72, '• Échec = aucune amélioration après 72 h (pas à 24 ou 48 h !)', 112, 276, 641, { size: 17, fill: GOLD, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(r72, '• Terminer toute la cure (ne pas cesser dès que la fièvre tombe)', 112, 324, 641, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(r72, '• Instillation gouttes si prescrites : < 3 ans = bas & arrière !', 112, 372, 641, { size: 17, fill: TEAL, weight: 700, anchor: 'start', maxLines: 1 });
+  tw(r72, { o: 1, x: 0 }, m('rule72'), 0.55, out);
+
+  // Top-right: Accidental Amoxicillin Overdose (x=815..1510, y=135..410)
+  const ovG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 815, y: 135, width: 695, height: 275, rx: 22, fill: 'rgba(242,184,75,0.09)', stroke: GOLD, 'stroke-width': 3 }, ovG);
+  medFitBoxText(ovG, '2. SURDOSAGE ACCIDENTEL D’AMOXICILLINE', 827, 176, 671, { size: 20, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(ovG, '✓ Large marge d’innocuité : double dose / seringue en trop rarement toxique', 835, 228, 655, { size: 16, fill: GREEN, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(ovG, '✓ Rassurer, appeler centre antipoison, observer 48 h (diarrhée / GI / rash)', 835, 286, 655, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(ovG, '✗ JAMAIS de charbon activé, lavage gastrique ni vomissements provoqués !', 835, 354, 655, { size: 17, fill: CRIM, weight: 800, anchor: 'start', maxLines: 2 });
+  tw(ovG, { o: 1, x: 0 }, m('overdose'), 0.55, out);
+
+  // Bottom: Prevention Banner (x=90..1510, y=440..640)
+  const prG = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 90, y: 440, width: 1420, height: 200, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: EMER, 'stroke-width': 3 }, prG);
+  medFitBoxText(prG, '3. PRÉVENTION & FACTEURS DE RISQUE', 102, 482, 1396, { size: 21, fill: EMER, weight: 800, maxLines: 1 });
+  medFitBoxText(prG, '✓ Vaccin antipneumococcique conjugué (#1) + vaccin grippe · ✓ Allaitement maternel protecteur', 102, 534, 1396, { size: 18, fill: MED.chalk, weight: 700, maxLines: 1 });
+  medFitBoxText(prG, '✗ Éliminer l’exposition à la fumée de tabac (seul FDR modifiable à la maison) · ✗ Ne pas caler le biberon à plat', 102, 580, 1396, { size: 18, fill: GOLD, weight: 700, maxLines: 1 });
+  medFitBoxText(prG, '★ Garderie = exposition sociale majeure qui alimente les IVRS, les récidives et la résistance', 102, 622, 1396, { size: 17, fill: BLUE, weight: 800, maxLines: 1 });
+  tw(prG, { o: 1, y: 0 }, m('prev'), 0.55, out);
+}],
+
+['q_part4', 'Questions BEPC · Règle 72 h, Surdosage, Capsules & Instillation', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('11_Novembre 2015.docx#17'),
+    pebcMcq('9_Novembre 2016.docx#156'),
+    pebcMcq('Qcms Minou.docx#14'),
+    pebcMcq('12_MAI 2015.docx#428'),
+  ], done, 'Questions BEPC · Suivi & Sécurité pratique'),
+}],
+
+['summary', 'Synthèse réflexe · Chapitre 22 (BEPC)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Chapitre 22 · Synthèse finale');
+
+  const pillars = [
+    ['1. Diagnostic & Analgésie', 'Épanchement + Inflammation (les deux) · Analgésie orale toujours (acétaminophène/ibuprofène ; 0 AAS) · Otorrhée + surdité = référer', EMER],
+    ['2. Qui traiter & Combien de temps', '< 6 mois ou sévère ou perforation = ATB · ≥ 6 mois léger + suivi 24–48 h = Obs. vigilante · < 2 ans / récidive / perforation = 10 j · ≥ 2 ans = 5 j', BLUE],
+    ['3. Amoxicilline, Échec & Interdits', 'Amox 1re intention (75–90 mg/kg/j si FDR/garderie/récidive) · Échec 72 h ou récidive < 30 j = Amox-Clav 10 j · JAMAIS cloxacilline ni céphalexine', GOLD],
+    ['4. Allergies, Suspensions & Surdosage', 'Allergie simple = céfuroxime · Urticaire β-lact = CESSER · Clarithro = T° ambiante + nourriture · Cefprozil = frigo 14 j · Surdosage amox = observer 48 h', CRIM],
+  ];
+
+  pillars.forEach(([hd, body, col], i) => {
+    const y = 135 + i * 124;
+    const g = G(p, { o: 0, x: -20 });
+    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, hd, 112, y + 38, 1376, { size: 22, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, body, 112, y + 76, 1376, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+  });
+
+  const stats = pebcBankStats();
+  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
+    x: 800, y: 690, size: 24, fill: EMER, o: 0, stroke: EMER,
+  }), m('end'));
+}],
+
+['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>
