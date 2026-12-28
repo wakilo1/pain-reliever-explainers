@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="fr" data-system="resp">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1613">
+<title>Chapitre 135 : Débits de perfusion intraveineuse — Calculs (BEPC)</title>
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="stylesheet" href="../lib/book.css">
+<link rel="stylesheet" href="../lib/phone_rails.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/med.js"></script>
+<script src="items.js"></script>
+<script src="../lib/pebc_bank.js"></script>
+<script src="../lib/phone_rails.js"></script>
+<script src="audio/fr/timings.js"></script>
+<script>
+'use strict';
+
+MED.accent = '#5fb4f5';
+const ACC   = '#5fb4f5';
+const CRIM  = '#f06565';
+const GOLD  = '#f2b84b';
+const BLUE  = '#6ec2f7';
+const GREEN = '#6fd38a';
+const PURP  = '#b08af5';
+const TEAL  = '#4ec9b0';
+
+const CHAPTER = {
+  number: 135,
+  label: 135,
+  title: 'Débits de perfusion intraveineuse',
+  unit: 'Calculs pharmaceutiques · BEPC',
+  minutes: 15,
+  language: 'fr',
+};
+
+const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+
+/* ---------- Reusable vector primitives for Chapter 135 ---------- */
+
+function glowDot(p, r, fill, o = 1) {
+  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+// Animated IV bag + drip chamber with falling drops
+function ivDripRig(parent, { x = 0, y = 0, w = 130, h = 230, fillCol = ACC, dropCol = GOLD, label = '' }) {
+  const g = G(parent, { x, y });
+  const bagH = Math.round(h * 0.56);
+  // Hanger loop
+  path(g, `M${w * 0.42} 0 Q${w * 0.5} -14 ${w * 0.58} 0`, { fill: 'none', stroke: MED.dim, 'stroke-width': 3 });
+  // IV Bag body
+  mk('rect', { x: 8, y: 0, width: w - 16, height: bagH, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: MED.chalk, 'stroke-width': 3, opacity: 0.85 }, g);
+  const liqH = Math.round(bagH * 0.68);
+  const liqY = bagH - liqH;
+  const liq = mk('rect', { x: 13, y: liqY, width: w - 26, height: liqH - 5, rx: 12, fill: fillCol, opacity: 0.28 }, g);
+  const surf = path(g, `M15 ${liqY} Q${w * 0.5} ${liqY - 4} ${w - 15} ${liqY}`, { stroke: fillCol, 'stroke-width': 2.5, fill: 'none' });
+
+  // Drip chamber below bag
+  const chY = bagH + 14;
+  const chH = Math.round(h * 0.34);
+  path(g, `M${w * 0.5} ${bagH} V${chY}`, { stroke: MED.dim, 'stroke-width': 4 });
+  mk('rect', { x: w * 0.30, y: chY, width: w * 0.40, height: chH, rx: 14, fill: 'rgba(255,255,255,0.03)', stroke: MED.chalk, 'stroke-width': 2.5, opacity: 0.8 }, g);
+  // Fluid pool at bottom of chamber
+  mk('rect', { x: w * 0.33, y: chY + chH - 22, width: w * 0.34, height: 18, rx: 7, fill: fillCol, opacity: 0.45 }, g);
+  // Falling drops inside chamber
+  const d1 = glowDot(g, 5.5, dropCol, 0.95);
+  const d2 = glowDot(g, 5.5, dropCol, 0.95);
+  // Tubing exit
+  path(g, `M${w * 0.5} ${chY + chH} V${h + 10}`, { stroke: fillCol, 'stroke-width': 3.5, opacity: 0.7 });
+
+  if (label) medFitBoxText(g, label, -28, h + 36, w + 56, { size: 17, fill: fillCol, weight: 800, anchor: 'middle', minSize: 12, maxLines: 2 });
+
+  g.tick = (t, speed = 1) => {
+    const wave = Math.sin(t * 2.4) * 3;
+    surf.setAttribute('d', `M15 ${liqY} Q${w * 0.5} ${(liqY + wave).toFixed(1)} ${w - 15} ${liqY}`);
+    const u1 = (t * 0.9 * speed) % 1;
+    const u2 = (u1 + 0.5) % 1;
+    put(d1, { x: w * 0.5, y: chY + 10 + u1 * (chH - 34) });
+    put(d2, { x: w * 0.5, y: chY + 10 + u2 * (chH - 34) });
+  };
+  g.setColor = (col) => {
+    liq.setAttribute('fill', col);
+    surf.setAttribute('stroke', col);
+    d1.setAttribute('fill', col);
+    d2.setAttribute('fill', col);
+  };
+  return g;
+}
+
+/* ---------- BEATS ---------- */
+const BEATS = [
+
+// ============================================================================
+// PART 1: RELATIONS FONDAMENTALES, CHAÎNES D'UNITÉS & FACTEUR DE GOUTTES
+// ============================================================================
+['intro', 'Chapitre 135 : Débits de perfusion intraveineuse', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.90 });
+  cam.to({ x: 800, y: 450, z: 0.96 }, 0.15, 2.0);
+  const w = cam.world;
+
+  // Living twin IV rigs flanking the bottom center
+  const rigL = ivDripRig(w, { x: 185, y: 445, w: 125, h: 205, fillCol: ACC, dropCol: GOLD, label: 'Gravité · gtt/min' });
+  const rigR = ivDripRig(w, { x: 1290, y: 445, w: 125, h: 205, fillCol: TEAL, dropCol: GREEN, label: 'Pompe · mL/h' });
+
+  // Flowing unit-cancellation pulse line between rigs
+  path(w, 'M355 545 H1245', { stroke: ACC, 'stroke-width': 4, 'stroke-dasharray': '10 10', opacity: 0.45 });
+  const flowDots = Array.from({ length: 7 }, (_, i) => ({
+    el: glowDot(w, 6.5, i % 2 === 0 ? ACC : GOLD, 0.92),
+    phase: i / 7,
+  }));
+
+  clockRun((t) => {
+    rigL.tick(t, 0.85);
+    rigR.tick(t + 0.6, 1.35);
+    for (const d of flowDots) {
+      const u = (d.phase + t * 0.25) % 1;
+      put(d.el, { x: 365 + u * 870, y: 545 + Math.sin(u * Math.PI * 4) * 14 });
+    }
+  }, D);
+
+  const titleG = G(p, { o: 0, y: 18 });
+  T(titleG, 'CALCULS PHARMACEUTIQUES · CHAPITRE 135 · HAUT RENDEMENT BEPC', {
+    x: 800, y: 120, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  });
+  T(titleG, 'Débits de perfusion intraveineuse', { x: 800, y: 215, size: 62, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(titleG, 'mL/h · gtt/min · mcg/kg/min · Électrolytes & Titration', { x: 800, y: 288, size: 34, weight: 800, fill: ACC, anchor: 'middle' });
+  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+  show(medLabel(p, 'Règle d’or : chaque question de perfusion est une chaîne d’annulation d’unités vers l’unité cible', {
+    x: 800, y: 398, size: 22, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('chain_rule'));
+
+  show(medLabel(p, 'Repères : Microgouttes 60 gtt/mL → gtt/min = mL/h · K⁺ périphérique ≤ 10 mmol/h · CVP < 900 mOsm/L', {
+    x: 800, y: 710, size: 21, fill: MED.chalk, o: 0, stroke: ACC,
+  }), m('landmarks'));
+}],
+
+['flow_chain', 'Chaînes d’unités : gtt/min, mg/min, mcg/min → mg/h & mcg/kg/min', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
+  const w = cam.world;
+
+  medSectionTag(p, 'Partie 1 · Chaînes d’unités & facteur de gouttes');
+  medBadge(p, 'exam', m('mass_trap'));
+
+  // Top: 4-node vasoactive weight-based chain (y=155..305)
+  const nodes = [
+    [95,  'mL / h',       'Pompe IV',          ACC],
+    [455, 'mcg / h',      '× conc (mcg/mL)',   GOLD],
+    [815, 'mcg / min',    '÷ 60 min/h',        TEAL],
+    [1175,'mcg / kg / min','÷ poids (kg)',     GREEN],
+  ];
+  nodes.forEach(([x, hd, sub, col], i) => {
+    mk('rect', { x, y: 158, width: 300, height: 130, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, w);
+    medFitBoxText(w, hd, x + 12, 206, 276, { size: 24, fill: col, weight: 800, anchor: 'middle', minSize: 14, maxLines: 1 });
+    medFitBoxText(w, sub, x + 12, 256, 276, { size: 17, fill: MED.chalk, weight: 700, anchor: 'middle', minSize: 12, maxLines: 1 });
+    if (i < 3) {
+      path(w, `M${x + 308} 223 H${x + 350}`, { stroke: col, 'stroke-width': 4 });
+      path(w, `M${x + 340} 213 L${x + 353} 223 L${x + 340} 233`, { fill: 'none', stroke: col, 'stroke-width': 3.5 });
+    }
+  });
+  const chainDot = glowDot(w, 7.5, GOLD, 1);
+
+  // Bottom-left: Gravity Drip Formula & Microdrip (x=95..775, y=345..605)
+  const dripG = G(w, { o: 0, y: 14 });
+  mk('rect', { x: 95, y: 345, width: 680, height: 255, rx: 20, fill: 'rgba(95,180,245,0.08)', stroke: ACC, 'stroke-width': 2.5 }, dripG);
+  medFitBoxText(dripG, 'FACTEUR DE GOUTTES (PERFUSION PAR GRAVITÉ)', 111, 386, 648, { size: 19, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
+  medFitBoxText(dripG, 'gtt / min = (mL/h × facteur gtt/mL) ÷ 60', 111, 434, 648, { size: 20, fill: GOLD, weight: 800, minSize: 13, maxLines: 1 });
+  medFitBoxText(dripG, 'Macro : 10, 15, 20 gtt/mL · Micro (pédiatrie) : 60 gtt/mL', 111, 482, 648, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
+  medFitBoxText(dripG, 'Ex. 1000 mL en 8 h (15 gtt/mL) → 125 mL/h → 31 gtt/min', 111, 530, 648, { size: 17, fill: TEAL, weight: 800, minSize: 12, maxLines: 2 });
+  medFitBoxText(dripG, '★ À 60 gtt/mL, les 60 s’annulent : gtt/min = mL/h !', 111, 576, 648, { size: 17, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
+  tw(dripG, { o: 1, y: 0 }, m('drip'), 0.55, out);
+
+  // Bottom-right: Mass/Time Trap (mg/min & mcg/min -> mg/h) (x=825..1505, y=345..605)
+  const trapG = G(w, { o: 0, y: 14 });
+  mk('rect', { x: 825, y: 345, width: 680, height: 255, rx: 20, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 2.5 }, trapG);
+  medFitBoxText(trapG, '⚠ PIÈGE BEPC : MASSE/TEMPS SANS CONCENTRATION', 841, 386, 648, { size: 19, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
+  medFitBoxText(trapG, '1) Débit unitaire : 362,25 mg ÷ 75 min = 4,83 mg/min', 841, 434, 648, { size: 18, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 1 });
+  medFitBoxText(trapG, '2) 2 mcg/min → mg/h : PAS besoin de concentration !', 841, 482, 648, { size: 18, fill: GOLD, weight: 800, minSize: 12, maxLines: 2 });
+  medFitBoxText(trapG, '2 mcg/min × 60 = 120 mcg/h ÷ 1000 = 0,12 mg/h', 841, 530, 648, { size: 19, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
+  medFitBoxText(trapG, '(La concentration n’est requise QUE pour trouver des mL/h)', 841, 576, 648, { size: 16, fill: MED.dim, weight: 700, minSize: 11, maxLines: 1 });
+  tw(trapG, { o: 1, y: 0 }, m('mass_trap'), 0.55, out);
+
+  cam.to({ x: 800, y: 230, z: 1.08 }, m('vaso', 0.1), 1.0);
+  cam.to({ x: 435, y: 475, z: 1.10 }, m('drip', 0.1), 1.0);
+  cam.to({ x: 800, y: 450, z: 0.96 }, m('mass_trap', 0.1), 1.1);
+
+  show(medLabel(p, 'Dopamine 400 mg/250 mL = 1600 mcg/mL · À 15 mL/h chez 80 kg → 5 mcg/kg/min (inverse : × kg × 60 ÷ conc)', {
+    x: 800, y: 710, size: 20, fill: MED.chalk, o: 0, stroke: TEAL,
+  }), m('mass_trap', 1.2));
+
+  clockRun((t) => {
+    const u = (t * 0.35) % 1;
+    put(chainDot, { x: 110 + u * 1350, y: 158 });
+  }, D);
+}],
+
+['q_part1', 'Questions BEPC · Débit unitaire & conversion mcg/min → mg/h', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('6_Mai 2018.docx#293'),
+    pebcMcq('2_Août 2020.docx#405'),
+  ], done, 'Questions BEPC · Chaînes d’unités'),
+}],
+
+['blanks_iv', 'Rappel éclair · 4 réflexes de perfusion intraveineuse', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Vérification active · Réflexes IV BEPC');
+  const ring = mk('circle', { cx: 800, cy: 280, r: 94, fill: 'rgba(95,180,245,0.08)', stroke: ACC, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
+  T(p, '4 réflexes', { x: 800, y: 274, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(p, 'débits · sécurité IV', { x: 800, y: 308, size: 19, weight: 700, fill: ACC, anchor: 'middle' });
+  medLabel(p, 'Microgouttes · Heures décimales · K⁺ périphérique · Osmolarité CVP', { x: 800, y: 435, size: 22, fill: MED.dim });
+  clockRun((t) => put(ring, { r: t * 14 }), D);
+}, {
+  ask: (done) => quiz(BAND_Q, [
+    {
+      id: 'c-135-reperes',
+      prompt: ['Complétez les 4 valeurs clés des perfusions IV :'],
+      build: blanks([
+        { parts: ['Avec un microgoutteur (60 gtt/mL), 45 gtt/min = ', { box: '45', accept: ['45'] }, ' mL/h'],
+          why: 'À 60 gtt/mL, le facteur 60 et les 60 min/h s’annulent : gtt/min = mL/h exactement.',
+          hint: 'Même chiffre.' },
+        { parts: ['Une durée de 6,25 heures équivaut à 6 h ', { box: '15', accept: ['15'] }, ' min'],
+          why: 'Multipliez la partie décimale par 60 : 0,25 × 60 = 15 min (jamais 25 min !).',
+          hint: '0,25 × 60.' },
+        { parts: ['Débit maximal périphérique de K⁺ : ', { box: '10', accept: ['10'] }, ' mmol/h'],
+          why: 'Au-delà de 10 mmol/h (ou > 40 mmol/L), un accès central + monitorage ECG sont requis.',
+          hint: 'Dix mmol par heure.' },
+        { parts: ['Osmolarité maximale en voie périphérique : ', { box: '900', accept: ['900'] }, ' mOsm/L'],
+          why: 'Au-dessus de 900 mOsm/L (NPT, NaCl 3 %), une voie centrale est obligatoire pour éviter la phlébite.',
+          hint: 'Neuf cents mOsm/L.' },
+      ]),
+    },
+  ], done, 'Rappel éclair · Perfusion IV'),
+}],
+
+// ============================================================================
+// PART 2: DOSES DE CHARGE, PERFUSIONS 24 H & DURÉE DE SAC
+// ============================================================================
+['loading_24h', 'Dose de charge (phénytoïne), besoins sur 24 h & durée de sac', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
+  const w = cam.world;
+
+  medSectionTag(p, 'Partie 2 · Dose de charge, besoins 24 h & changement de débit');
+  medBadge(p, 'exam', m('ampoules'));
+
+  // Left: Pediatric Phenytoin Loading Dose (x=95..775, y=145..585)
+  mk('rect', { x: 95, y: 145, width: 680, height: 440, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, w);
+  medFitBoxText(w, 'DOSE DE CHARGE : LE POIDS S’ANNULE !', 111, 186, 648, { size: 20, fill: GOLD, weight: 800, minSize: 12, maxLines: 1 });
+  medFitBoxText(w, 'Phénytoïne 20 mg/kg à 0,5 mg/kg/min (enfant 33 lb, sac 100 mL)', 111, 232, 648, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+
+  // Animated cancellation box
+  mk('rect', { x: 130, y: 274, width: 610, height: 86, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GREEN, 'stroke-width': 2.5 }, w);
+  medFitBoxText(w, 'Temps = (20 mg/kg) ÷ (0,5 mg/kg/min) = 40 min !', 142, 310, 586, { size: 19, fill: GREEN, weight: 800, anchor: 'middle', minSize: 12, maxLines: 1 });
+  medFitBoxText(w, '(Ou : 33 lb ÷ 2,2 = 15 kg → 300 mg ÷ 7,5 mg/min = 40 min)', 142, 344, 586, { size: 15, fill: MED.dim, weight: 700, anchor: 'middle', minSize: 11, maxLines: 1 });
+  const cancelDot = glowDot(w, 7, GREEN, 1);
+
+  medFitBoxText(w, 'Débit pompe : (100 mL ÷ 40 min) × 60 = 150 mL/h', 111, 408, 648, { size: 20, fill: ACC, weight: 800, minSize: 13, maxLines: 1 });
+  mk('rect', { x: 125, y: 446, width: 620, height: 112, rx: 14, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 2 }, w);
+  medFitBoxText(w, '⚠ Sécurité phénytoïne IV (propylèneglycol) :', 141, 480, 588, { size: 17, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
+  medFitBoxText(w, 'Adulte ≤ 50 mg/min · Enfant ≤ 1–3 mg/kg/min (sinon hypotension/arythmie)', 141, 520, 588, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+
+  // Right: 24h Ampoule Count & Mid-Bag Rate Change (x=825..1505, y=145..585)
+  const rG = G(w, { o: 0, x: 20 });
+  mk('rect', { x: 825, y: 145, width: 680, height: 215, rx: 20, fill: 'rgba(95,180,245,0.08)', stroke: ACC, 'stroke-width': 2.5 }, rG);
+  medFitBoxText(rG, 'BESOINS SUR 24 H → NOMBRE D’AMPOULES', 841, 184, 648, { size: 19, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
+  medFitBoxText(rG, '10 mg/kg/h × 100 kg × 24 h = 24 000 mg / jour', 841, 232, 648, { size: 18, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 1 });
+  medFitBoxText(rG, '1 ampoule (25 mL à 10 mg/mL) = 250 mg', 841, 276, 648, { size: 18, fill: GOLD, weight: 700, minSize: 12, maxLines: 1 });
+  medFitBoxText(rG, '24 000 ÷ 250 = 96 ampoules / 24 h (⚠ piège 8 h = 32, 12 h = 48)', 841, 326, 648, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
+
+  mk('rect', { x: 825, y: 380, width: 680, height: 205, rx: 20, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 2.5 }, rG);
+  medFitBoxText(rG, 'CHANGEMENT DE DÉBIT & HEURES DÉCIMALES', 841, 418, 648, { size: 19, fill: PURP, weight: 800, minSize: 12, maxLines: 1 });
+  medFitBoxText(rG, 'Sac 1000 mL : 125 mL/h × 4 h = 500 mL → reste 500 mL à 80 mL/h', 841, 464, 648, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(rG, '500 ÷ 80 = 6,25 h → 0,25 × 60 = 15 min → Total 10 h 15 min', 841, 514, 648, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(rG, '⚠ 6,25 h ≠ 6 h 25 min ! Toujours multiplier la décimale par 60', 841, 558, 648, { size: 16, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  tw(rG, { o: 1, x: 0 }, m('ampoules'), 0.55, out);
+
+  cam.to({ x: 435, y: 365, z: 1.12 }, m('load', 0.1), 1.0);
+  cam.to({ x: 1165, y: 365, z: 1.12 }, m('ampoules', 0.1), 1.0);
+  cam.to({ x: 800, y: 450, z: 0.96 }, m('dec_hr', 0.1), 1.1);
+
+  clockRun((t) => {
+    const u = (Math.sin(t * 2.4) + 1) * 0.5;
+    put(cancelDot, { x: 145 + u * 580, y: 274 });
+  }, D);
+}],
+
+['q_part2', 'Questions BEPC · Phénytoïne pédiatrique & ampoules sur 24 h', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('1_Novembre 2020.docx#222'),
+    pebcMcq('8_Mai 2017.docx#183'),
+  ], done, 'Questions BEPC · Dose de charge & 24 h'),
+}],
+
+['grid_triage', 'Triage rapide · Réflexes cliniques et de calcul IV', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    {
+      id: 'c-135-grid',
+      prompt: ['Associez chaque situation clinique IV à la règle prioritaire :'],
+      build: grid(
+        [
+          { parts: ['2 mcg/min à convertir en mg/h'], ans: ['unit'], why: 'Masse/temps → masse/temps : × 60 ÷ 1000 = 0,12 mg/h, sans avoir besoin de la concentration.' },
+          { parts: ['Phénytoïne 20 mg/kg à 0,5 mg/kg/min'], ans: ['load'], why: 'Dose et vitesse max sont toutes deux par kg : le poids s’annule (temps = 40 min).' },
+          { parts: ['NaCl 3 % hypertonique ou NPT > 900'], ans: ['cent'], why: 'Osmolarité > 900 mOsm/L ou électrolyte hypertonique = phlébite chimique → voie centrale.' },
+          { parts: ['Protocole IgIV augmenté q30min'], ans: ['step'], why: 'Chaque palier de 30 min délivre exactement la moitié (× 0,5 h) du débit horaire.' },
+        ],
+        [
+          ['unit', '×60 ÷ 1000', ACC, '1'],
+          ['load', 'Poids s’annule', GOLD, '2'],
+          ['cent', 'Voie centrale', CRIM, '3'],
+          ['step', 'Palier × 0,5 h', PURP, '4'],
+        ],
+        { multi: false, text: true }
+      ),
+    },
+  ], done, 'Triage rapide · Perfusion IV'),
+}],
+
+// ============================================================================
+// PART 3: ÉLECTROLYTES IV (K+, Na+) & VOIE PÉRIPHÉRIQUE VS CENTRALE
+// ============================================================================
+['electrolytes_access', 'Électrolytes IV (K⁺, Na⁺) & Voie périphérique vs centrale', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
+  const w = cam.world;
+
+  medSectionTag(p, 'Partie 3 · Sécurité K⁺ IV & Voie périphérique vs centrale');
+  medBadge(p, 'exam', m('cvp_vs_cvc'));
+
+  // Left: Potassium IV & Maintenance Electrolytes (x=95..775, y=145..585)
+  mk('rect', { x: 95, y: 145, width: 680, height: 440, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, w);
+  medFitBoxText(w, 'POTASSIUM IV (HIGH-ALERT) & SOLUTÉS', 111, 186, 648, { size: 20, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
+
+  medFitBoxText(w, 'Ex. KCl 60 mmol/L · max 3 L / 24 h :', 111, 236, 648, { size: 18, fill: GOLD, weight: 800, minSize: 12, maxLines: 1 });
+  medFitBoxText(w, '60 mmol/L × 3 L = 180 mmol/j ÷ 24 h = 7,5 mmol/h', 111, 280, 648, { size: 19, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
+  medFitBoxText(w, '⚠ 180 mmol = dose 24 h (jamais le débit horaire !)', 111, 322, 648, { size: 16, fill: CRIM, weight: 700, minSize: 11, maxLines: 1 });
+
+  mk('rect', { x: 125, y: 356, width: 620, height: 102, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 2 }, w);
+  medFitBoxText(w, 'PLAFONDS K⁺ : JAMAIS EN BOLUS IV DIRECT (PUSH)', 141, 390, 588, { size: 17, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
+  medFitBoxText(w, 'Périphérique ≤ 10 mmol/h (≤ 40 mmol/L) · > 10 mmol/h = Centrale + ECG', 141, 430, 588, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+
+  medFitBoxText(w, 'Soluté d’entretien (mL vs L) : 18 mL/h × 24 h = 432 mL = 0,432 L', 111, 502, 648, { size: 16, fill: ACC, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(w, '→ À 20 mmol/L : 0,432 L × 20 = 8,64 mmol/jour', 111, 546, 648, { size: 17, fill: MED.chalk, weight: 800, minSize: 12, maxLines: 1 });
+
+  // Right: Peripheral CVP vs Central CVC/PICC & Chemical Phlebitis (x=825..1505, y=145..585)
+  const accG = G(w, { o: 0, x: 20 });
+  mk('rect', { x: 825, y: 145, width: 680, height: 440, rx: 22, fill: 'rgba(95,180,245,0.08)', stroke: ACC, 'stroke-width': 3 }, accG);
+  medFitBoxText(accG, 'VOIE PÉRIPHÉRIQUE (CVP) vs CENTRALE (CVC)', 841, 186, 648, { size: 20, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
+
+  // Animated osmolarity gauge bar
+  mk('rect', { x: 855, y: 214, width: 300, height: 44, rx: 10, fill: 'rgba(111,211,138,0.28)', stroke: GREEN, 'stroke-width': 2 }, accG);
+  mk('rect', { x: 1165, y: 214, width: 310, height: 44, rx: 10, fill: 'rgba(240,101,101,0.28)', stroke: CRIM, 'stroke-width': 2 }, accG);
+  medFitBoxText(accG, 'CVP : < 900 mOsm/L', 865, 242, 280, { size: 16, fill: GREEN, weight: 800, anchor: 'middle', minSize: 11, maxLines: 1 });
+  medFitBoxText(accG, 'CVC / PICC : > 900 mOsm/L', 1175, 242, 290, { size: 16, fill: CRIM, weight: 800, anchor: 'middle', minSize: 11, maxLines: 1 });
+  const osmDot = glowDot(accG, 7, CRIM, 1);
+
+  medFitBoxText(accG, '✓ CVP : courte durée (< 7 j), éviter ponctions répétées, isotoniques', 841, 304, 648, { size: 17, fill: GREEN, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(accG, '✗ CVP INTERDIT : sports de contact (hockey, tennis → arrachement)', 841, 356, 648, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
+
+  mk('rect', { x: 855, y: 400, width: 620, height: 158, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 2.5 }, accG);
+  medFitBoxText(accG, 'PHLÉBITE CHIMIQUE : QUI LÈSE LA VEINE ?', 871, 434, 588, { size: 18, fill: GOLD, weight: 800, minSize: 12, maxLines: 1 });
+  medFitBoxText(accG, '• Na⁺ hypertonique (NaCl 3 %), K⁺ concentré, D10W/NPT → phlébite !', 871, 478, 588, { size: 17, fill: CRIM, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(accG, '• Lipides IV = ISOTONIQUES (protègent la veine) · Vit. C / oligo = neutres', 871, 526, 588, { size: 16, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
+  tw(accG, { o: 1, x: 0 }, m('cvp_vs_cvc'), 0.55, out);
+
+  cam.to({ x: 435, y: 365, z: 1.12 }, m('kcl', 0.1), 1.0);
+  cam.to({ x: 1165, y: 365, z: 1.12 }, m('cvp_vs_cvc', 0.1), 1.0);
+  cam.to({ x: 800, y: 450, z: 0.96 }, m('phlebitis', 0.1), 1.1);
+
+  clockRun((t) => {
+    const u = (Math.sin(t * 2.2) + 1) * 0.5;
+    put(osmDot, { x: 1175 + u * 285, y: 214 });
+  }, D);
+}],
+
+['q_part3', 'Questions BEPC · Potassium IV, phlébite chimique & CVP', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('6_Mai 2018.docx#290'),
+    pebcMcq('11_Novembre 2015.docx#79'),
+    pebcMcq('10_Mai 2016.docx#207'),
+  ], done, 'Questions BEPC · Électrolytes & Accès IV'),
+}],
+
+// ============================================================================
+// PART 4: TITRATION PAR PALIERS, SIMULATEUR & SYNTHÈSE
+// ============================================================================
+['titration_steps', 'Perfusions par paliers (IgIV, désensibilisation) & piège du temps', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
+  const w = cam.world;
+
+  medSectionTag(p, 'Partie 4 · Titration par paliers (q30min & q15min)');
+  medBadge(p, 'exam', m('double15'));
+
+  // Left: Animated Staircase Chart for q30min additive titration (x=95..775, y=145..585)
+  mk('rect', { x: 95, y: 145, width: 680, height: 440, rx: 22, fill: 'rgba(95,180,245,0.08)', stroke: ACC, 'stroke-width': 3 }, w);
+  medFitBoxText(w, '1. PALIERS DE 30 MIN (× 0,5 h PAR PALIER)', 111, 186, 648, { size: 19, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
+  medFitBoxText(w, '900 mg total : 50 mg/h, +50 mg/h q30min (max 400 mg/h)', 111, 228, 648, { size: 17, fill: GOLD, weight: 700, minSize: 11, maxLines: 1 });
+
+  // 8 animated staircase bars (50 -> 400 mg/h)
+  const stepBars = [];
+  for (let i = 0; i < 8; i++) {
+    const bx = 135 + i * 74;
+    const bh = 22 + i * 18;
+    const by = 415 - bh;
+    const r = mk('rect', { x: bx, y: by, width: 58, height: bh, rx: 6, fill: i === 7 ? GREEN : ACC, opacity: 0.72 }, w);
+    T(w, `${(i + 1) * 25}`, { x: bx + 29, y: by - 8, size: 14, weight: 800, fill: MED.chalk, anchor: 'middle' });
+    T(w, `P${i + 1}`, { x: bx + 29, y: 436, size: 13, weight: 700, fill: MED.dim, anchor: 'middle' });
+    stepBars.push(r);
+  }
+  medFitBoxText(w, 'Dose/palier = débit × 0,5 h → 25+50+75+100+125+150+175+200 = 900 mg', 111, 486, 648, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(w, '8 paliers × 30 min = 240 min = 4 h exactement ✓', 111, 542, 648, { size: 19, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
+
+  // Right: Doubling q15min titration (× 0,25 h) (x=825..1505, y=145..585)
+  const g2 = G(w, { o: 0, x: 20 });
+  mk('rect', { x: 825, y: 145, width: 680, height: 440, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, g2);
+  medFitBoxText(g2, '2. DOUBLEMENT Q15 MIN (× 0,25 h = ÷ 4)', 841, 186, 648, { size: 19, fill: PURP, weight: 800, minSize: 12, maxLines: 1 });
+  medFitBoxText(g2, 'Solution 20 % (200 mg/mL) : 10 → 20 → 40 → 80 → 160 mL/h', 841, 228, 648, { size: 17, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
+
+  const q15Rows = [
+    ['10 → 20 → 40 mL/h (× 0,25 h)', '2,5 + 5 + 10 mL = 17,5 mL', ACC],
+    ['80 → 160 mL/h (× 0,25 h)',      '20 + 40 mL = 60,0 mL',      TEAL],
+    ['Volume total perfusé (75 min)',  '17,5 + 60,0 = 77,5 mL',     GOLD],
+    ['Dose totale (× 200 mg/mL)',      '77,5 × 200 = 15 500 mg !',  GREEN],
+  ];
+  q15Rows.forEach(([lbl, val, col], i) => {
+    const ry = 270 + i * 64;
+    mk('rect', { x: 855, y: ry, width: 620, height: 52, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, g2);
+    medFitBoxText(g2, lbl, 855, ry + 32, 360, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+    medFitBoxText(g2, val, 1215, ry + 32, 260, { size: 17, fill: col, weight: 800, anchor: 'end', minSize: 11, maxLines: 1 });
+  });
+  medFitBoxText(g2, '⚠ Utilisé pour IgIV, rituximab, paclitaxel (réactions à la perfusion)', 841, 554, 648, { size: 16, fill: MED.dim, weight: 700, minSize: 11, maxLines: 1 });
+  tw(g2, { o: 1, x: 0 }, m('double15'), 0.55, out);
+
+  cam.to({ x: 435, y: 365, z: 1.12 }, m('step30', 0.1), 1.0);
+  cam.to({ x: 1165, y: 365, z: 1.12 }, m('double15', 0.1), 1.0);
+  cam.to({ x: 800, y: 450, z: 0.96 }, m('double15', 4.5), 1.1);
+
+  clockRun((t) => {
+    const activeIdx = Math.floor(t * 2) % 8;
+    stepBars.forEach((b, idx) => {
+      b.setAttribute('opacity', idx === activeIdx ? '1' : '0.58');
+    });
+  }, D);
+}],
+
+['q_part4', 'Questions BEPC · Perfusions par paliers (q30min & q15min)', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('2_Août 2020.docx#259'),
+    pebcMcq('2_Août 2020.docx#471'),
+  ], done, 'Questions BEPC · Titration par paliers'),
+}],
+
+['sim_iv', 'Simulateur · Pompe volumétrique & facteur de gouttes BEPC', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Simulateur interactif · Pompe IV, gtt/min & sécurité clinique');
+
+  // Top-left panel (x=80..780, y=96..392)
+  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  const scenTitle = medFitBoxText(p, 'Scénario : Soluté NaCl 0,9 % · 1000 mL en 8 h', 92, 128, 676, { size: 18, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
+
+  // Mini animated IV rig inside left panel
+  const simRig = ivDripRig(p, { x: 112, y: 152, w: 105, h: 175, fillCol: ACC, dropCol: GOLD });
+  let dripSpeed = 1.0;
+  clockRun((t) => simRig.tick(t, dripSpeed), D);
+
+  // Live pump readouts beside rig
+  T(p, 'Débit pompe (mL/h)', { x: 256, y: 182, size: 16, weight: 700, fill: MED.dim });
+  const mlhValT = T(p, '125 mL/h', { x: 748, y: 182, size: 22, weight: 800, fill: ACC, anchor: 'end' });
+
+  T(p, 'Débit gravité (gtt/min)', { x: 256, y: 232, size: 16, weight: 700, fill: MED.dim });
+  const gttValT = T(p, '31 gtt/min', { x: 748, y: 232, size: 22, weight: 800, fill: GOLD, anchor: 'end' });
+
+  T(p, 'Dose délivrée', { x: 256, y: 282, size: 16, weight: 700, fill: MED.dim });
+  const doseValT = T(p, '125 mL/h · 8 h', { x: 748, y: 282, size: 20, weight: 800, fill: GREEN, anchor: 'end' });
+
+  const statusLbl = medLabel(p, 'Facteur 15 gtt/mL : (125 × 15) ÷ 60 = 31,25 → 31 gtt/min', { x: 430, y: 360, size: 16, fill: GOLD, stroke: GOLD });
+
+  // Top-right panel: 4 Live Safety & Conversion Meters (x=810..1520, y=96..392)
+  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'CONTRÔLES DE POMPE & SÉCURITÉ', 822, 128, 686, { size: 18, fill: MED.dim, weight: 800, minSize: 12, maxLines: 1 });
+
+  const meters = [
+    { key: 'mlh',  name: 'Débit (mL/h)',     y: 175, col: ACC },
+    { key: 'gtt',  name: 'Gouttes (gtt/min)', y: 230, col: GOLD },
+    { key: 'dose', name: 'Dose clinique',     y: 285, col: GREEN },
+    { key: 'safe', name: 'Accès / Alerte',    y: 340, col: TEAL },
+  ];
+  const mUI = meters.map((mt) => {
+    mk('rect', { x: 836, y: mt.y - 18, width: 225, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
+    medFitBoxText(p, mt.name, 848, mt.y + 6, 201, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
+    mk('rect', { x: 1080, y: mt.y - 10, width: 235, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1080, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
+    const st  = T(p, '—', { x: 1425, y: mt.y + 6, size: 15, weight: 800, fill: mt.col, anchor: 'middle' });
+    return { ...mt, bar, st };
+  });
+
+  const alertRibbon = medLabel(p, 'Explorez les 4 perfusions BEPC et faites varier le facteur de gouttes (10, 15, 20, 60 gtt/mL)', {
+    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
+  });
+
+  const SCENARIOS = {
+    ns:   { title: 'Scénario : NaCl 0,9 % · 1000 mL en 8 h', mlh: 125, dose: '1000 mL / 8 h', safe: 'CVP OK', safeCol: GREEN, col: ACC, speed: 1.1,
+            note: '1000 ÷ 8 = 125 mL/h · À 60 gtt/mL (microgouttes), gtt/min = 125 exactement ✓' },
+    dopa: { title: 'Scénario : Dopamine 400 mg/250 mL · 15 mL/h (80 kg)', mlh: 15, dose: '5 mcg/kg/min', safe: 'Pompe CVC', safeCol: CRIM, col: PURP, speed: 0.65,
+            note: '1600 mcg/mL × 15 mL/h ÷ 60 ÷ 80 kg = 5 mcg/kg/min · Vasopresseur = pompe intelligente !' },
+    phen: { title: 'Scénario : Phénytoïne 20 mg/kg à 0,5 mg/kg/min (100 mL)', mlh: 150, dose: '40 min (poids annulé)', safe: '≤ 1–3 mg/kg/min', safeCol: GOLD, col: GOLD, speed: 1.45,
+            note: '20 ÷ 0,5 = 40 min → (100 mL / 40 min) × 60 = 150 mL/h · Ne jamais dépasser la vitesse max !' },
+    kcl:  { title: 'Scénario : KCl 60 mmol/L · 3 L sur 24 h', mlh: 125, dose: '7,5 mmol/h', safe: 'CVC (>40/L)', safeCol: CRIM, col: CRIM, speed: 1.1,
+            note: '180 mmol / 24 h = 7,5 mmol/h (≤ 10 mmol/h, mais 60 mmol/L > 40 mmol/L → voie centrale !)' },
+  };
+
+  const sim = S.ivSim = {
+    scen: 'ns',
+    df: 15,
+    render() {
+      const sc = SCENARIOS[this.scen];
+      const gtt = Math.round((sc.mlh * this.df) / 60);
+      dripSpeed = sc.speed * (this.df / 15) * 0.55 + 0.45;
+      scenTitle.textContent = sc.title;
+      simRig.setColor(sc.col);
+      mlhValT.textContent = `${sc.mlh} mL/h`;
+      gttValT.textContent = `${gtt} gtt/min`;
+      doseValT.textContent = sc.dose;
+
+      statusLbl.setText(`Facteur ${this.df} gtt/mL : (${sc.mlh} × ${this.df}) ÷ 60 = ${gtt} gtt/min`, sc.col);
+      alertRibbon.setText(sc.note, sc.safeCol);
+
+      const vals = {
+        mlh:  [Math.min(100, sc.mlh / 2), `${sc.mlh} mL/h`, ACC],
+        gtt:  [Math.min(100, gtt / 1.6),  `${gtt} gtt/min`, GOLD],
+        dose: [72,                        sc.dose,          GREEN],
+        safe: [sc.safeCol === GREEN ? 35 : 88, sc.safe,     sc.safeCol],
+      };
+      mUI.forEach((mRow) => {
+        const [bp, txt, col] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (2.35 * Math.min(100, Math.max(12, bp))).toFixed(1));
+        mRow.bar.setAttribute('fill', col);
+        mRow.st.textContent = txt;
+        mRow.st.setAttribute('fill', col);
+      });
+    },
+    setScen(k) { this.scen = k; this.render(); },
+    setDf(v) { this.df = v; this.render(); },
+  };
+  sim.render();
+}, {
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+    {
+      id: 'c-135-sim',
+      prompt: ['Testez la pompe IV · ', h('b', '', 'Pour 1000 mL en 8 h (125 mL/h) avec un microgoutteur à 60 gtt/mL, quel est le débit en gtt/min'), ' ?'],
+      build(body, api) {
+        const sim = S.ivSim;
+        const row1 = h('div', 'sim-controls');
+        const scenList = [
+          ['ns',   'NaCl 1000 mL / 8 h'],
+          ['dopa', 'Dopamine 5 mcg/kg/min'],
+          ['phen', 'Phénytoïne 150 mL/h'],
+          ['kcl',  'KCl 60 mmol/L (3 L/j)'],
+        ];
+        const sBtns = [];
+        scenList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on safe' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => {
+            sim.setScen(k);
+            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on safe' : ''));
+          };
+          sBtns.push([k, b]);
+          row1.appendChild(b);
+        });
+
+        const row2 = h('div', 'sim-controls');
+        const dfs = [10, 15, 20, 60];
+        const dBtns = [];
+        dfs.forEach((v) => {
+          const b = h('button', 'sim-btn' + (sim.df === v ? ' on warn' : ''), `${v} gtt/mL`);
+          b.type = 'button';
+          b.onclick = () => {
+            sim.setDf(v);
+            dBtns.forEach(([vv, bb]) => bb.className = 'sim-btn' + (sim.df === vv ? ' on warn' : ''));
+          };
+          dBtns.push([v, b]);
+          row2.appendChild(b);
+        });
+
+        body.append(row1, row2);
+        const qBox = h('div', '');
+        body.appendChild(qBox);
+        return choice(
+          [
+            ['125 gtt/min (car à 60 gtt/mL, gtt/min = mL/h)'],
+            ['31 gtt/min (comme avec un macrogoutteur 15 gtt/mL)'],
+            ['42 gtt/min (comme avec un macrogoutteur 20 gtt/mL)'],
+          ],
+          0,
+          'Exact ! (125 mL/h × 60 gtt/mL) ÷ 60 min/h = 125 gtt/min. Avec un microgoutteur 60 gtt/mL, gtt/min égale toujours mL/h.',
+          [
+            null,
+            '31 gtt/min correspond au dispositif macrogouttes de 15 gtt/mL.',
+            '42 gtt/min correspond au dispositif macrogouttes de 20 gtt/mL.',
+          ],
+          () => floatText('60 gtt/mL → gtt/min = mL/h ✓', 800, 400, GREEN)
+        )(qBox, api);
+      },
+    },
+  ], done, 'Simulateur · Pompe IV'),
+}],
+
+['summary', 'Synthèse réflexe · Chapitre 135 (BEPC)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Chapitre 135 · Synthèse finale');
+
+  const pillars = [
+    ['1. Chaînes d’unités & Gouttes', 'gtt/min = (mL/h × facteur) ÷ 60 · 60 gtt/mL → gtt/min = mL/h · mcg/min → mg/h : ×60 ÷ 1000 (sans concentration !)', ACC],
+    ['2. Dose de charge & 24 h', 'Phénytoïne : poids s’annule (mg/kg ÷ mg/kg/min) · 24 h : × kg × 24 h ÷ mg/amp · Heures décimales : 0,25 h × 60 = 15 min', GREEN],
+    ['3. Potassium IV & Accès veineux', 'K⁺ : JAMAIS en bolus push · Périphérique ≤ 10 mmol/h & ≤ 40 mmol/L · CVP < 7 j, < 900 mOsm/L, pas de sports · NaCl 3 % = phlébite', CRIM],
+    ['4. Perfusions par paliers', 'Multiplier chaque débit horaire par la fraction d’heure (q30min = ×0,5 h · q15min = ×0,25 h) puis additionner tous les paliers', PURP],
+  ];
+
+  pillars.forEach(([hd, body, col], i) => {
+    const y = 135 + i * 124;
+    const g = G(p, { o: 0, x: -20 });
+    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, hd, 112, y + 38, 1376, { size: 22, fill: col, weight: 800, anchor: 'start', minSize: 13, maxLines: 1 });
+    medFitBoxText(g, body, 112, y + 76, 1376, { size: 19, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 12, maxLines: 2 });
+    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+  });
+
+  const stats = pebcBankStats();
+  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
+    x: 800, y: 690, size: 24, fill: ACC, o: 0, stroke: ACC,
+  }), m('end'));
+}],
+
+['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

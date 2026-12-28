@@ -1,0 +1,746 @@
+<!doctype html>
+<html lang="fr" data-system="resp">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1613">
+<title>Chapitre 140 : Calculs de biostatistique et lecture critique — Calculs (BEPC)</title>
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="stylesheet" href="../lib/book.css">
+<link rel="stylesheet" href="../lib/phone_rails.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/med.js"></script>
+<script src="items.js"></script>
+<script src="../lib/pebc_bank.js"></script>
+<script src="../lib/phone_rails.js"></script>
+<script src="audio/fr/timings.js"></script>
+<script>
+'use strict';
+
+MED.accent = '#5fb4f5';
+const BLUE  = '#5fb4f5';
+const TEAL  = '#4ec9b0';
+const GOLD  = '#f2b84b';
+const GREEN = '#6fd38a';
+const CRIM  = '#f06565';
+const PURP  = '#b08af5';
+
+const CHAPTER = {
+  number: 140,
+  label: 140,
+  title: 'Calculs de biostatistique et lecture critique',
+  unit: 'Calculs pharmaceutiques · BEPC',
+  minutes: 16,
+  language: 'fr',
+};
+
+const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+/* ---------- Reusable vector primitives for Chapter 140 ---------- */
+
+function glowDot(p, r, fill, o = 1) {
+  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+// Animated Event-Rate & NNT Flow Stage
+function riskFlowStage(w) {
+  const g = G(w);
+
+  // Left: Two Study Arms (x=90..770, y=150..570)
+  mk('rect', { x: 90, y: 150, width: 680, height: 420, rx: 24, fill: 'rgba(95,180,245,0.07)', stroke: BLUE, 'stroke-width': 3 }, g);
+  medFitBoxText(g, '1. CONVERTIR EFFECTIFS EN TAUX (n₁ ≠ n₂)', 106, 188, 648, { size: 20, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
+
+  // Control bar (CER = 20%)
+  T(g, 'Témoin (CER = 20 / 100 = 0,20)', { x: 124, y: 246, size: 17, weight: 800, fill: CRIM });
+  mk('rect', { x: 124, y: 262, width: 610, height: 34, rx: 14, fill: 'rgba(255,255,255,0.08)' }, g);
+  const cerBar = mk('rect', { x: 124, y: 262, width: 420, height: 34, rx: 14, fill: CRIM }, g);
+
+  // Experimental bar (EER = 12%)
+  T(g, 'Traitement (EER = 12 / 100 = 0,12)', { x: 124, y: 342, size: 17, weight: 800, fill: TEAL });
+  mk('rect', { x: 124, y: 358, width: 610, height: 34, rx: 14, fill: 'rgba(255,255,255,0.08)' }, g);
+  const eerBar = mk('rect', { x: 124, y: 358, width: 252, height: 34, rx: 14, fill: TEAL }, g);
+
+  // Bracket showing ARR = 0.08
+  const arrSpan = mk('rect', { x: 376, y: 358, width: 168, height: 34, rx: 10, fill: 'rgba(242,184,75,0.32)', stroke: GOLD, 'stroke-width': 2.5, 'stroke-dasharray': '6 4' }, g);
+  medFitBoxText(g, 'RAR = 0,08 (8 %)', 376, 381, 168, { size: 15, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+
+  // Animated cohort dots streaming through
+  const dots = Array.from({ length: 10 }, (_, i) => ({
+    el: glowDot(g, 6, i % 2 === 0 ? CRIM : TEAL, 0.85),
+    phase: i / 10,
+    row: i % 2,
+  }));
+
+  mk('rect', { x: 124, y: 432, width: 610, height: 112, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 2 }, g);
+  medFitBoxText(g, 'RAR = CER − EER = 0,20 − 0,12 = 0,08', 140, 470, 578, { size: 18, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(g, 'RRR = RAR / CER = 0,08 / 0,20 = 40 %  ·  RR = EER / CER = 0,60', 140, 514, 578, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+
+  // Right: NNT Ceiling & Decimal Trap (x=820..1510, y=150..570)
+  mk('rect', { x: 820, y: 150, width: 690, height: 420, rx: 24, fill: 'rgba(111,211,138,0.07)', stroke: GREEN, 'stroke-width': 3 }, g);
+  medFitBoxText(g, '2. NNT = 1 / RAR (DÉCIMALE) → ARRONDI HAUT', 836, 188, 658, { size: 20, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
+
+  // Animated NNT patient silhouette grid (13 dots, 1 saved)
+  const patDots = [];
+  for (let i = 0; i < 13; i++) {
+    const cx = 875 + (i % 7) * 86;
+    const cy = 260 + Math.floor(i / 7) * 76;
+    const c = mk('circle', { cx, cy, r: 22, fill: i === 12 ? 'rgba(111,211,138,0.35)' : 'rgba(95,180,245,0.16)', stroke: i === 12 ? GREEN : BLUE, 'stroke-width': 2.5 }, g);
+    T(g, `${i + 1}`, { x: cx, y: cy + 6, size: 16, weight: 800, fill: i === 12 ? GREEN : MED.chalk, anchor: 'middle' });
+    patDots.push(c);
+  }
+
+  mk('rect', { x: 850, y: 392, width: 630, height: 152, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: CRIM, 'stroke-width': 2.5 }, g);
+  medFitBoxText(g, 'NNT = 1 / 0,08 = 12,5 → 13 patients', 866, 434, 598, { size: 22, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(g, '✗ JAMAIS 1 / RRR (erreur classique BEPC !)', 866, 480, 598, { size: 18, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(g, '✗ Ne pas mélanger 1 / 8 (utiliser 1 / 0,08 ou 100 / 8)', 866, 518, 598, { size: 16, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
+
+  g.tick = (t, { pulseNnt = 0 } = {}) => {
+    for (const d of dots) {
+      const u = (d.phase + t * 0.28) % 1;
+      const maxX = d.row === 0 ? 410 : 242;
+      put(d.el, { x: 130 + u * maxX, y: d.row === 0 ? 279 : 375 });
+    }
+    const pulse = 0.8 + 0.2 * Math.sin(t * 4);
+    arrSpan.setAttribute('opacity', pulse.toFixed(2));
+    if (pulseNnt > 0.2) {
+      const s = 22 + 4 * Math.abs(Math.sin(t * 4.5));
+      patDots[12].setAttribute('r', s.toFixed(1));
+    }
+  };
+  return { g };
+}
+
+/* ---------- BEATS (15 beats · 4-Part Arc) ---------- */
+const BEATS = [
+
+// ============================================================================
+// PART 1: RISK RATES (CER/EER/ARR/RRR/NNT) & ABSOLUTE VS RELATIVE
+// ============================================================================
+['intro', 'Chapitre 140 : Calculs de biostatistique et lecture critique', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.88 });
+  cam.to({ x: 800, y: 450, z: 0.96 }, 0.15, 2.0);
+  const w = cam.world;
+
+  // Living 2x2 pulse frame in background
+  const boxG = G(w, { o: 0.85 });
+  const cells = [
+    [540, 470, 'a (VP)', BLUE], [820, 470, 'b (FP)', GOLD],
+    [540, 575, 'c (FN)', CRIM], [820, 575, 'd (VN)', GREEN],
+  ];
+  const cellRects = cells.map(([x, y, lbl, col]) => {
+    const r = mk('rect', { x, y, width: 240, height: 84, rx: 16, fill: 'rgba(18,28,24,0.85)', stroke: col, 'stroke-width': 2.5 }, boxG);
+    medFitBoxText(boxG, lbl, x + 12, y + 50, 216, { size: 22, fill: col, weight: 800, minSize: 11, maxLines: 1 });
+    return r;
+  });
+  const scanDot = glowDot(boxG, 8, BLUE, 0.95);
+  clockRun((t) => {
+    const idx = Math.floor(t * 1.4) % 4;
+    cellRects.forEach((r, i) => r.setAttribute('stroke-width', i === idx ? '4' : '2'));
+    const ang = t * 1.6;
+    put(scanDot, { x: 800 + Math.cos(ang) * 290, y: 565 + Math.sin(ang) * 95 });
+  }, D);
+
+  const titleG = G(p, { o: 0, y: 18 });
+  T(titleG, 'CALCULS PHARMACEUTIQUES · CHAPITRE 140 · BEPC', {
+    x: 800, y: 116, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  });
+  T(titleG, 'Biostatistique & lecture critique', { x: 800, y: 208, size: 68, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(titleG, 'RAR · RRR · NNT · NNH · OR · Tests diagnostiques', { x: 800, y: 278, size: 36, weight: 800, fill: BLUE, anchor: 'middle' });
+  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+  show(medLabel(p, 'Méthode unique : Tableau 2 × 2 → Taux décimaux → Formule', {
+    x: 800, y: 382, size: 25, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('rule1'));
+
+  show(medLabel(p, 'NNT = 1 / RAR (arrondi ↑) · OR = (a × d) / (b × c) · VPP varie avec la prévalence', {
+    x: 800, y: 718, size: 22, fill: MED.chalk, o: 0, stroke: BLUE,
+  }), m('rule2'));
+}],
+
+['risk_rates', 'CER, EER, RAR, RRR, RR & NNT', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
+  const stage = riskFlowStage(cam.world);
+
+  medSectionTag(p, 'Partie 1 · Mesures du risque & NNT');
+  medBadge(p, 'exam', m('nnt'));
+
+  cam.to({ x: 440, y: 350, z: 1.18 }, m('rates', 0.2), 1.2);
+  cam.to({ x: 1150, y: 350, z: 1.16 }, m('nnt', 0.2), 1.2);
+  cam.to({ x: 800, y: 450, z: 0.96 }, m('nnt', 3.5), 1.2);
+
+  const cap1 = medLabel(p, 'Effectifs inégaux (ex. 55/100 vs 35/107) : diviser chaque bras par son propre n !', { x: 800, y: 726, size: 21, fill: BLUE, o: 0, stroke: BLUE });
+  const cap2 = medLabel(p, 'RAR = CER − EER  ·  RRR = RAR / CER = 1 − RR', { x: 800, y: 726, size: 22, fill: GOLD, o: 0, stroke: GOLD });
+  const cap3 = medLabel(p, 'NNT = 1 / RAR (décimale) · Toujours arrondir à l’entier SUPÉRIEUR', { x: 800, y: 726, size: 22, fill: GREEN, o: 0, stroke: GREEN });
+
+  show(cap1, m('rates', 0.2));
+  hide(cap1, m('arr', -0.1), 0.25);
+  show(cap2, m('arr', 0.1));
+  hide(cap2, m('nnt', -0.1), 0.25);
+  show(cap3, m('nnt', 0.1));
+
+  clockRun((t) => {
+    stage.g.tick(t, { pulseNnt: ramp(t, m('nnt'), m('nnt', 1.2)) });
+  }, D);
+}],
+
+['abs_vs_rel', 'Lire au-delà du titre : Absolu vs Relatif & RR → NNT', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
+  const w = cam.world;
+
+  medSectionTag(p, 'Partie 1 · Absolu vs Relatif, RR → NNT & Éthique');
+  medBadge(p, 'exam', m('rr_to_nnt'));
+
+  // Left: Headline Trap (x=90..770, y=155..590)
+  mk('rect', { x: 90, y: 155, width: 680, height: 435, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, w);
+  medFitBoxText(w, 'PIÈGE DU TITRE : 2/1000 vs 1/1000', 106, 196, 648, { size: 21, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
+
+  // Animated bars comparing 50% RRR vs 0.1% ARR
+  T(w, 'RRR = 50 % (« réduit le risque de moitié ! »)', { x: 122, y: 262, size: 18, weight: 800, fill: GOLD });
+  mk('rect', { x: 122, y: 278, width: 616, height: 32, rx: 12, fill: 'rgba(255,255,255,0.08)' }, w);
+  const rrrBar = mk('rect', { x: 122, y: 278, width: 308, height: 32, rx: 12, fill: GOLD }, w);
+
+  T(w, 'RAR = 0,1 % (0,002 − 0,001 = 0,001)', { x: 122, y: 356, size: 18, weight: 800, fill: BLUE });
+  mk('rect', { x: 122, y: 372, width: 616, height: 32, rx: 12, fill: 'rgba(255,255,255,0.08)' }, w);
+  mk('rect', { x: 122, y: 372, width: 12, height: 32, rx: 6, fill: BLUE }, w);
+
+  mk('rect', { x: 122, y: 440, width: 616, height: 122, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, w);
+  medFitBoxText(w, 'NNT = 1 / 0,001 = 1 000 patients traités !', 138, 484, 584, { size: 22, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(w, '★ Toujours communiquer le risque ABSOLU (RAR / NNT) au patient.', 138, 532, 584, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+
+  // Right-top: RR -> ARR -> NNT chain (x=820..1510, y=155..365)
+  const rrG = G(w, { o: 0, x: 20 });
+  mk('rect', { x: 820, y: 155, width: 690, height: 210, rx: 22, fill: 'rgba(95,180,245,0.08)', stroke: BLUE, 'stroke-width': 3 }, rrG);
+  medFitBoxText(rrG, 'PASSER D’UN RR OU RRR AU NNT', 836, 194, 658, { size: 20, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(rrG, '1) RRR = 1 − RR   ·   2) RAR = CER × RRR', 836, 246, 658, { size: 19, fill: MED.chalk, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(rrG, '3) Nouveau risque = CER × (1 − RRR)', 836, 290, 658, { size: 18, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(rrG, 'Ex. : Risque initial 15 %, RRR 40 % → 15 % × 0,60 = 9 %', 836, 334, 658, { size: 17, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
+  tw(rrG, { o: 1, x: 0 }, m('rr_to_nnt'), 0.55, out);
+
+  // Right-bottom: IC 95% & Ethical domain (x=820..1510, y=390..590)
+  const ethG = G(w, { o: 0, x: 20 });
+  mk('rect', { x: 820, y: 390, width: 690, height: 200, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 2.5 }, ethG);
+  medFitBoxText(ethG, 'SIGNIFICATIVITÉ (IC 95 %) & ÉTHIQUE DU NNT', 836, 428, 658, { size: 19, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(ethG, '• IC 95 % d’un RR ou OR traverse 1,0 → NON significatif (p > 0,05)', 842, 480, 646, { size: 17, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(ethG, '• NNT : réservé aux essais d’efficacité (ex. prophylaxie migraine)', 842, 536, 646, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  tw(ethG, { o: 1, x: 0 }, m('ethics'), 0.55, out);
+
+  cam.to({ x: 430, y: 370, z: 1.15 }, m('headline', 0.2), 1.1);
+  cam.to({ x: 1160, y: 370, z: 1.14 }, m('rr_to_nnt', 0.2), 1.1);
+  cam.to({ x: 800, y: 450, z: 0.96 }, m('ethics', 0.3), 1.1);
+
+  clockRun((t) => {
+    const wBar = 295 + 22 * Math.sin(t * 2.6);
+    rrrBar.setAttribute('width', wBar.toFixed(1));
+  }, D);
+}],
+
+['q_part1', 'Questions BEPC · CER, EER, RAR, RRR & NNT', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('12_MAI 2015.docx#48'),
+    pebcMcq('12_MAI 2015.docx#49'),
+    pebcMcq('13_Novembre 2014.docx#197'),
+    pebcMcq('7_Novembre 2017.docx#125'),
+    pebcMcq('8_Mai 2017.docx#234'),
+  ], done, 'Questions BEPC · Risque absolu, relatif & NNT'),
+}],
+
+['blanks_formules', 'Rappel éclair · 4 calculs réflexes de biostatistique', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Vérification active · Repères numériques BEPC');
+  const ring = mk('circle', { cx: 800, cy: 275, r: 92, fill: 'rgba(95,180,245,0.08)', stroke: BLUE, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
+  T(p, '4 calculs', { x: 800, y: 268, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(p, 'réflexes BEPC', { x: 800, y: 304, size: 19, weight: 700, fill: BLUE, anchor: 'middle' });
+  medLabel(p, 'RAR · NNT arrondi ↑ · RRR depuis RR · Nouveau risque', { x: 800, y: 428, size: 22, fill: MED.dim });
+  clockRun((t) => put(ring, { r: t * 14 }), D);
+}, {
+  ask: (done) => quiz(BAND_Q, [
+    {
+      id: 'c-140-reperes',
+      prompt: ['Complétez ces 4 calculs clés de biostatistique :'],
+      build: blanks([
+        { parts: ['CER 20 % et EER 12 % → NNT arrondi : ', { box: '13', accept: ['13'] }, ' patients'],
+          why: 'RAR = 0,20 − 0,12 = 0,08 → NNT = 1 / 0,08 = 12,5, toujours arrondi à la hausse à 13.',
+          hint: '1 / 0,08 = 12,5 → arrondir à la hausse.' },
+        { parts: ['Si RR = 0,75 → RRR = ', { box: '25', accept: ['25'] }, ' %'],
+          why: 'RRR = 1 − RR = 1 − 0,75 = 0,25 soit 25 %.',
+          hint: '1 − 0,75 en pourcentage.' },
+        { parts: ['Risque initial 15 % et RRR 40 % → nouveau risque : ', { box: '9', accept: ['9'] }, ' %'],
+          why: 'Nouveau risque = 15 % × (1 − 0,40) = 15 % × 0,60 = 9 %.',
+          hint: '15 % − (40 % de 15 %).' },
+        { parts: ['ARI = 2 % (0,02) → NNH = ', { box: '50', accept: ['50'] }, ' patients'],
+          why: 'NNH = 1 / ARI = 1 / 0,02 = 50 patients.',
+          hint: '1 / 0,02 = 100 / 2.' },
+      ]),
+    },
+  ], done, 'Rappel éclair · Biostatistique'),
+}],
+
+// ============================================================================
+// PART 2: NNH, ODDS RATIO (2x2) & TRIAGE GRID
+// ============================================================================
+['nnh_odds', 'Préjudice (NNH) & Rapport de cotes (OR = ad / bc)', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
+  const w = cam.world;
+
+  medSectionTag(p, 'Partie 2 · NNH & Tableau 2 × 2 du Rapport de cotes');
+  medBadge(p, 'exam', m('odds'));
+
+  // Left: NNH Balance (x=90..750, y=150..595)
+  mk('rect', { x: 90, y: 150, width: 660, height: 445, rx: 22, fill: 'rgba(240,101,101,0.07)', stroke: CRIM, 'stroke-width': 3 }, w);
+  medFitBoxText(w, '1. PRÉJUDICE : ARI & NNH', 106, 190, 628, { size: 21, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
+  medPill(w, { x: 420, y: 250, label: 'ARI = EER − CER  →  NNH = 1 / ARI', color: CRIM, size: 19 });
+  medFitBoxText(w, 'Ex. Ulcère : 1,4 % vs 0,28 % → ARI = 1,12 % = 0,0112', 106, 316, 628, { size: 18, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(w, 'NNH = 1 / 0,0112 = 89 patients', 106, 362, 628, { size: 22, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+
+  mk('rect', { x: 118, y: 412, width: 604, height: 152, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: GREEN, 'stroke-width': 2.5 }, w);
+  medFitBoxText(w, 'ÉQUILIBRE BÉNÉFICE / RISQUE (MÊME DURÉE !)', 134, 448, 572, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(w, 'NNT = 50 (AVC évités) vs NNH = 100 (hémorragie)', 134, 492, 572, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(w, '→ Pour 100 traités : 2 AVC prévenus pour 1 hémorragie', 134, 534, 572, { size: 17, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
+
+  // Right: Interactive-look 2x2 Odds Ratio Table (x=790..1510, y=150..595)
+  const orG = G(w, { o: 0, x: 20 });
+  mk('rect', { x: 790, y: 150, width: 720, height: 445, rx: 22, fill: 'rgba(95,180,245,0.07)', stroke: BLUE, 'stroke-width': 3 }, orG);
+  medFitBoxText(orG, '2. TABLEAU 2 × 2 : RAPPORT DE COTES (OR)', 806, 190, 688, { size: 21, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
+
+  // Headers
+  T(orG, 'Événement (+)', { x: 1105, y: 242, size: 16, weight: 800, fill: GOLD, anchor: 'middle' });
+  T(orG, 'Aucun (−)  [Total − Évén.]', { x: 1355, y: 242, size: 16, weight: 800, fill: TEAL, anchor: 'middle' });
+  T(orG, 'Exposé (A)', { x: 895, y: 300, size: 16, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(orG, 'Témoin (B)', { x: 895, y: 392, size: 16, weight: 800, fill: MED.chalk, anchor: 'middle' });
+
+  const cA = mk('rect', { x: 990, y: 260, width: 230, height: 74, rx: 12, fill: 'rgba(111,211,138,0.18)', stroke: GREEN, 'stroke-width': 2.5 }, orG);
+  const cB = mk('rect', { x: 1240, y: 260, width: 230, height: 74, rx: 12, fill: 'rgba(242,184,75,0.14)', stroke: GOLD, 'stroke-width': 2.5 }, orG);
+  const cC = mk('rect', { x: 990, y: 352, width: 230, height: 74, rx: 12, fill: 'rgba(242,184,75,0.14)', stroke: GOLD, 'stroke-width': 2.5 }, orG);
+  const cD = mk('rect', { x: 1240, y: 352, width: 230, height: 74, rx: 12, fill: 'rgba(111,211,138,0.18)', stroke: GREEN, 'stroke-width': 2.5 }, orG);
+
+  medFitBoxText(orG, 'a = 44', 1002, 304, 206, { size: 22, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(orG, 'b = 56', 1252, 304, 206, { size: 22, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(orG, 'c = 29', 1002, 396, 206, { size: 22, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(orG, 'd = 71', 1252, 396, 206, { size: 22, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
+
+  // Cross-product diagonals
+  const diagAD = path(orG, 'M1105 297 L1355 389', { stroke: GREEN, 'stroke-width': 3.5, 'stroke-dasharray': '7 5', opacity: 0.75 });
+  const diagBC = path(orG, 'M1355 297 L1105 389', { stroke: GOLD, 'stroke-width': 3.5, 'stroke-dasharray': '7 5', opacity: 0.75 });
+
+  mk('rect', { x: 820, y: 452, width: 660, height: 114, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: BLUE, 'stroke-width': 2 }, orG);
+  medFitBoxText(orG, 'OR = (a × d) / (b × c) = (44 × 71) / (56 × 29) ≈ 1,92', 836, 492, 628, { size: 19, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(orG, 'Issue rare (< 10 %) : OR ≈ RR  ·  Cas-témoins : OR seul valide !', 836, 536, 628, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  tw(orG, { o: 1, x: 0 }, m('odds'), 0.55, out);
+
+  cam.to({ x: 420, y: 370, z: 1.15 }, m('nnh', 0.2), 1.1);
+  cam.to({ x: 1150, y: 370, z: 1.14 }, m('odds', 0.2), 1.1);
+  cam.to({ x: 800, y: 450, z: 0.96 }, m('converge', 0.2), 1.1);
+
+  clockRun((t) => {
+    const phase = Math.sin(t * 2.4) > 0;
+    diagAD.setAttribute('opacity', phase ? '0.95' : '0.25');
+    diagBC.setAttribute('opacity', phase ? '0.25' : '0.95');
+    cA.setAttribute('stroke-width', phase ? '3.5' : '2');
+    cD.setAttribute('stroke-width', phase ? '3.5' : '2');
+    cB.setAttribute('stroke-width', phase ? '2' : '3.5');
+    cC.setAttribute('stroke-width', phase ? '2' : '3.5');
+  }, D);
+}],
+
+['q_part2', 'Questions BEPC · Grands essais, RRR vs RAR & NNT', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('6_Mai 2018.docx#184'),
+    pebcMcq('1_Novembre 2020.docx#215'),
+    pebcMcq('4_Mai 2019.docx#182'),
+    pebcMcq('4_Mai 2019.docx#292'),
+  ], done, 'Questions BEPC · Lecture critique & NNT'),
+}],
+
+['grid_biostat', 'Triage rapide · Quelle mesure choisir ?', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    {
+      id: 'c-140-grid',
+      prompt: ['Associez chaque situation à la mesure biostatistique appropriée :'],
+      build: grid(
+        [
+          { parts: ['Étude cas-témoins rétrospective'], ans: ['or'], why: 'Dans une étude cas-témoins, l’investigateur fixe le nombre de cas : seul le rapport de cotes (OR = ad/bc) est valide.' },
+          { parts: ['Effet indésirable plus fréquent'], ans: ['nnh'], why: 'Lorsque le traitement augmente un préjudice (EER > CER), on calcule ARI = EER − CER puis NNH = 1 / ARI.' },
+          { parts: ['Nombre à traiter pour 1 succès'], ans: ['nnt'], why: 'NNT = 1 / RAR (toujours arrondi à l’entier supérieur) quantifie l’effort thérapeutique absolu.' },
+          { parts: ['Proportion totale de bons tests'], ans: ['acc'], why: 'L’exactitude (précision globale) = (VP + VN) / Total des sujets testés.' },
+        ],
+        [
+          ['nnt', 'NNT = 1 / RAR', GREEN, '1'],
+          ['nnh', 'NNH = 1 / ARI', CRIM,  '2'],
+          ['or',  'OR = ad / bc',  BLUE,  '3'],
+          ['acc', 'Exactitude',    GOLD,  '4'],
+        ],
+        { multi: false, text: true }
+      ),
+    },
+  ], done, 'Triage rapide · Mesures biostatistiques'),
+}],
+
+// ============================================================================
+// PART 3: DIAGNOSTIC TESTS (2x2 MATRIX, SENS/SPEC/ACC & PREVALENCE/PPV)
+// ============================================================================
+['diag_table', 'Tests diagnostiques : Colonnes (Se/Sp) & Exactitude', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
+  const w = cam.world;
+
+  medSectionTag(p, 'Partie 3 · Matrice diagnostique 2 × 2');
+  medBadge(p, 'exam', m('sens_spec'));
+
+  // Left: 2x2 Diagnostic Matrix (x=90..820, y=150..595)
+  mk('rect', { x: 90, y: 150, width: 730, height: 445, rx: 22, fill: 'rgba(95,180,245,0.07)', stroke: BLUE, 'stroke-width': 3 }, w);
+  medFitBoxText(w, 'MATRICE 2 × 2 : MALADIE EN COLONNES', 106, 188, 698, { size: 20, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
+
+  T(w, 'Maladie +', { x: 425, y: 240, size: 17, weight: 800, fill: CRIM, anchor: 'middle' });
+  T(w, 'Maladie −', { x: 665, y: 240, size: 17, weight: 800, fill: GREEN, anchor: 'middle' });
+  T(w, 'Test +', { x: 205, y: 310, size: 17, weight: 800, fill: GOLD, anchor: 'middle' });
+  T(w, 'Test −', { x: 205, y: 424, size: 17, weight: 800, fill: TEAL, anchor: 'middle' });
+
+  const mVP = mk('rect', { x: 315, y: 260, width: 220, height: 92, rx: 14, fill: 'rgba(111,211,138,0.18)', stroke: GREEN, 'stroke-width': 2.5 }, w);
+  const mFP = mk('rect', { x: 555, y: 260, width: 220, height: 92, rx: 14, fill: 'rgba(240,101,101,0.14)', stroke: CRIM, 'stroke-width': 2.5 }, w);
+  const mFN = mk('rect', { x: 315, y: 374, width: 220, height: 92, rx: 14, fill: 'rgba(240,101,101,0.14)', stroke: CRIM, 'stroke-width': 2.5 }, w);
+  const mVN = mk('rect', { x: 555, y: 374, width: 220, height: 92, rx: 14, fill: 'rgba(111,211,138,0.18)', stroke: GREEN, 'stroke-width': 2.5 }, w);
+
+  medFitBoxText(w, 'VP (A) = 80', 327, 314, 196, { size: 21, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(w, 'FP (B) = 10', 567, 314, 196, { size: 21, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(w, 'FN (C) = 25', 327, 428, 196, { size: 21, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(w, 'VN (D) = 85', 567, 428, 196, { size: 21, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
+
+  // Column highlight frames
+  const col1 = mk('rect', { x: 306, y: 251, width: 238, height: 224, rx: 18, fill: 'none', stroke: GOLD, 'stroke-width': 3, 'stroke-dasharray': '8 5', opacity: 0.2 }, w);
+  const col2 = mk('rect', { x: 546, y: 251, width: 238, height: 224, rx: 18, fill: 'none', stroke: TEAL, 'stroke-width': 3, 'stroke-dasharray': '8 5', opacity: 0.2 }, w);
+
+  medFitBoxText(w, 'Total colonne 1 = 105 (VP+FN) · Total colonne 2 = 95 (VN+FP) · N = 200', 110, 534, 690, { size: 16, fill: MED.dim, weight: 700, minSize: 11, maxLines: 2 });
+
+  // Right: 3 Formulas (x=860..1510, y=150..595)
+  const fG = G(w, { o: 0, x: 20 });
+  mk('rect', { x: 860, y: 150, width: 650, height: 132, rx: 18, fill: 'rgba(242,184,75,0.09)', stroke: GOLD, 'stroke-width': 2.5 }, fG);
+  medFitBoxText(fG, 'SENSIBILITÉ = VP / (VP + FN) = A / (A + C)', 876, 192, 618, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(fG, 'Parmi les MALADES, combien ont un test positif ? (80/105 = 76,2 %)', 876, 240, 618, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+
+  mk('rect', { x: 860, y: 306, width: 650, height: 132, rx: 18, fill: 'rgba(78,201,176,0.09)', stroke: TEAL, 'stroke-width': 2.5 }, fG);
+  medFitBoxText(fG, 'SPÉCIFICITÉ = VN / (VN + FP) = D / (D + B)', 876, 348, 618, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(fG, 'Parmi les SAINS, combien ont un test négatif ? (85/95 = 89,5 %)', 876, 396, 618, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+
+  const accBox = G(w, { o: 0, y: 14 });
+  mk('rect', { x: 860, y: 462, width: 650, height: 133, rx: 18, fill: 'rgba(111,211,138,0.10)', stroke: GREEN, 'stroke-width': 3 }, accBox);
+  medFitBoxText(accBox, 'EXACTITUDE = (VP + VN) / TOTAL', 876, 504, 618, { size: 20, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(accBox, 'Diagonale correcte : (80 + 85) / 200 = 165 / 200 = 82,5 %', 876, 552, 618, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+
+  tw(fG, { o: 1, x: 0 }, m('sens_spec'), 0.55, out);
+  tw(accBox, { o: 1, y: 0 }, m('acc'), 0.55, out);
+
+  cam.to({ x: 460, y: 370, z: 1.14 }, m('matrix', 0.2), 1.1);
+  cam.to({ x: 800, y: 450, z: 0.96 }, m('sens_spec', 0.2), 1.1);
+
+  clockRun((t) => {
+    const mode = Math.floor(t * 0.9) % 3;
+    col1.setAttribute('opacity', mode === 0 ? '0.95' : '0.18');
+    col2.setAttribute('opacity', mode === 1 ? '0.95' : '0.18');
+    mVP.setAttribute('stroke-width', mode === 2 ? '4' : '2.5');
+    mVN.setAttribute('stroke-width', mode === 2 ? '4' : '2.5');
+  }, D);
+}],
+
+['prevalence_ppv', 'Prévalence, VPP & VPN : L’effet dépistage', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
+  const w = cam.world;
+
+  medSectionTag(p, 'Partie 3 · Valeurs prédictives (lignes) & Prévalence');
+  medBadge(p, 'exam', m('prev'));
+
+  // Left: Row-based Predictive Values (x=90..750, y=155..585)
+  mk('rect', { x: 90, y: 155, width: 660, height: 430, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, w);
+  medFitBoxText(w, 'VALEURS PRÉDICTIVES = DÉNOMINATEURS DE LIGNE', 106, 196, 628, { size: 19, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
+
+  mk('rect', { x: 120, y: 248, width: 600, height: 132, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2.5 }, w);
+  medFitBoxText(w, 'VPP = VP / (VP + FP)', 136, 290, 568, { size: 22, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(w, 'Si le test est POSITIF, probabilité d’être vraiment malade', 136, 340, 568, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+
+  mk('rect', { x: 120, y: 412, width: 600, height: 132, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2.5 }, w);
+  medFitBoxText(w, 'VPN = VN / (VN + FN)', 136, 454, 568, { size: 22, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(w, 'Si le test est NÉGATIF, probabilité d’être vraiment sain', 136, 504, 568, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+
+  // Right: Animated Prevalence Meter (x=790..1510, y=155..585)
+  const prG = G(w, { o: 0, x: 20 });
+  mk('rect', { x: 790, y: 155, width: 720, height: 430, rx: 22, fill: 'rgba(95,180,245,0.08)', stroke: BLUE, 'stroke-width': 3 }, prG);
+  medFitBoxText(prG, 'MÊME TEST (Se 90 %, Sp 80 %) · EFFET PRÉVALENCE', 806, 196, 688, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
+
+  const prevLbl = T(prG, 'Prévalence : 10 % (dépistage)', { x: 824, y: 256, size: 19, weight: 800, fill: GOLD });
+  T(prG, 'VPP (s’effondre si prévalence ↓)', { x: 824, y: 310, size: 17, weight: 800, fill: CRIM });
+  mk('rect', { x: 824, y: 326, width: 650, height: 28, rx: 12, fill: 'rgba(255,255,255,0.08)' }, prG);
+  const ppvBar = mk('rect', { x: 824, y: 326, width: 216, height: 28, rx: 12, fill: CRIM }, prG);
+  const ppvVal = T(prG, '33,3 %', { x: 1468, y: 310, size: 20, weight: 800, fill: CRIM, anchor: 'end' });
+
+  T(prG, 'VPN (augmente si prévalence ↓)', { x: 824, y: 400, size: 17, weight: 800, fill: GREEN });
+  mk('rect', { x: 824, y: 416, width: 650, height: 28, rx: 12, fill: 'rgba(255,255,255,0.08)' }, prG);
+  const npvBar = mk('rect', { x: 824, y: 416, width: 640, height: 28, rx: 12, fill: GREEN }, prG);
+  const npvVal = T(prG, '98,6 %', { x: 1468, y: 400, size: 20, weight: 800, fill: GREEN, anchor: 'end' });
+
+  medFitBoxText(prG, '★ Sensibilité & Spécificité = CONSTANTES · VPP & VPN = VARIENT', 806, 502, 688, { size: 18, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(prG, 'À 10 % de prévalence : 9× plus de sains → 180 FP vs 90 VP !', 806, 548, 688, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  tw(prG, { o: 1, x: 0 }, m('prev'), 0.55, out);
+
+  cam.to({ x: 800, y: 450, z: 0.96 }, m('prev', 0.2), 1.0);
+
+  clockRun((t) => {
+    // Oscillate prevalence smoothly between 5% and 40%
+    const prev = 0.05 + 0.35 * (0.5 + 0.5 * Math.sin(t * 0.75));
+    const tp = prev * 0.90;
+    const fp = (1 - prev) * 0.20;
+    const tn = (1 - prev) * 0.80;
+    const fn = prev * 0.10;
+    const ppv = tp / (tp + fp);
+    const npv = tn / (tn + fn);
+    prevLbl.textContent = `Prévalence simulée : ${(prev * 100).toFixed(0)} %`;
+    ppvBar.setAttribute('width', Math.max(20, ppv * 650).toFixed(1));
+    ppvBar.setAttribute('fill', ppv < 0.5 ? CRIM : GREEN);
+    ppvVal.textContent = `${(ppv * 100).toFixed(1)} %`;
+    ppvVal.setAttribute('fill', ppv < 0.5 ? CRIM : GREEN);
+    npvBar.setAttribute('width', Math.max(20, npv * 650).toFixed(1));
+    npvVal.textContent = `${(npv * 100).toFixed(1)} %`;
+  }, D);
+}],
+
+['q_part3', 'Questions BEPC · NNH, Rapport de cotes (OR) & NNT comparatif', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('4_Mai 2019.docx#183'),
+    pebcMcq('2_Août 2020.docx#127'),
+    pebcMcq('7_Novembre 2017.docx#288'),
+    pebcMcq('6_Mai 2018.docx#286'),
+  ], done, 'Questions BEPC · NNH & Rapport de cotes'),
+}],
+
+// ============================================================================
+// PART 4: BESPOKE BIOSTATISTICS & DIAGNOSTIC SIMULATOR + SUMMARY
+// ============================================================================
+['sim_biostat', 'Simulateur · Risque (RAR/RRR/NNT) & Prévalence (VPP/VPN)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Simulateur interactif · Biostatistique & Dépistage 2 × 2');
+
+  // Top-left panel (y=96..392): Event Rates & NNT Live Gauge
+  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  const scenTitle = medFitBoxText(p, 'Scénario : Essai classique (CER 20 % · RRR 40 %)', 92, 128, 676, { size: 18, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
+
+  T(p, 'Risque Témoin (CER) vs Traitement (EER)', { x: 110, y: 170, size: 16, weight: 800, fill: MED.chalk });
+  const rateTxt = T(p, 'CER 20,0 % → EER 12,0 %', { x: 750, y: 170, size: 18, weight: 800, fill: GOLD, anchor: 'end' });
+  mk('rect', { x: 110, y: 184, width: 640, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, p);
+  const cerB = mk('rect', { x: 110, y: 184, width: 320, height: 24, rx: 12, fill: CRIM }, p);
+  mk('rect', { x: 110, y: 216, width: 640, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, p);
+  const eerB = mk('rect', { x: 110, y: 216, width: 192, height: 24, rx: 12, fill: TEAL }, p);
+
+  T(p, 'Prévalence (test Se 90 %, Sp 80 %) → VPP', { x: 110, y: 278, size: 16, weight: 800, fill: MED.chalk });
+  const prevTxt = T(p, 'Prév. 10 % → VPP 33,3 %', { x: 750, y: 278, size: 18, weight: 800, fill: PURP, anchor: 'end' });
+  mk('rect', { x: 110, y: 292, width: 640, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, p);
+  const ppvB = mk('rect', { x: 110, y: 292, width: 213, height: 24, rx: 12, fill: PURP }, p);
+
+  const statusLbl = medLabel(p, 'RAR = 8,0 % → NNT = 1 / 0,08 = 12,5 → 13 patients', { x: 430, y: 362, size: 17, fill: GREEN, stroke: GREEN });
+
+  // Top-right panel (y=96..392): 4 Live Biostat Meters
+  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'MESURES CALCULÉES EN TEMPS RÉEL', 822, 128, 686, { size: 18, fill: MED.dim, weight: 800, minSize: 11, maxLines: 1 });
+
+  const meters = [
+    { key: 'arr', name: 'RAR (Absolue)',     y: 175, col: GOLD  },
+    { key: 'rrr', name: 'RRR (Relative)',    y: 230, col: BLUE  },
+    { key: 'nnt', name: 'NNT (Arrondi ↑)',   y: 285, col: GREEN },
+    { key: 'ppv', name: 'VPP (Test +)',      y: 340, col: PURP  },
+  ];
+  const mUI = meters.map((mt) => {
+    mk('rect', { x: 836, y: mt.y - 18, width: 220, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
+    medFitBoxText(p, mt.name, 846, mt.y + 6, 200, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
+    mk('rect', { x: 1076, y: mt.y - 10, width: 280, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1076, y: mt.y - 10, width: 90, height: 20, rx: 10, fill: mt.col }, p);
+    const st  = T(p, '—', { x: 1438, y: mt.y + 6, size: 16, weight: 800, fill: MED.chalk, anchor: 'middle' });
+    return { ...mt, bar, st };
+  });
+
+  const alertRibbon = medLabel(p, 'Comparez les 4 scénarios : voyez pourquoi une RRR de 50 % peut donner un NNT de 1 000 !', {
+    x: 800, y: 424, size: 18, fill: GOLD, stroke: GOLD,
+  });
+
+  const SCENARIOS = {
+    classic:  { name: 'Essai classique : CER 20 % · EER 12 % (RRR 40 %)',    cer: 0.20, rrr: 0.40, prev: 0.10 },
+    headline: { name: 'Piège du titre : CER 0,2 % · EER 0,1 % (RRR 50 %)',  cer: 0.002, rrr: 0.50, prev: 0.05 },
+    highrisk: { name: 'Haut risque : CER 30 % · EER 20 % (RRR 33,3 %)',     cer: 0.30, rrr: 0.3333, prev: 0.33 },
+    clinic:   { name: 'Clinique spécialisée : Prévalence 40 % (Se 90/Sp 80)', cer: 0.15, rrr: 0.40, prev: 0.40 },
+  };
+
+  const sim = S.biostatSim = {
+    scen: 'classic',
+    cer: 0.20,
+    rrr: 0.40,
+    prev: 0.10,
+    render() {
+      const eer = this.cer * (1 - this.rrr);
+      const arr = this.cer - eer;
+      const nntExact = arr > 0 ? 1 / arr : 9999;
+      const nntCeil = Math.ceil(nntExact - 1e-9);
+
+      const tp = this.prev * 0.90;
+      const fp = (1 - this.prev) * 0.20;
+      const ppv = tp / (tp + fp);
+
+      scenTitle.textContent = SCENARIOS[this.scen].name;
+      rateTxt.textContent = `CER ${(this.cer * 100).toFixed(1)} % → EER ${(eer * 100).toFixed(1)} %`;
+      cerB.setAttribute('width', Math.max(8, Math.min(640, this.cer * 1600)).toFixed(1));
+      eerB.setAttribute('width', Math.max(6, Math.min(640, eer * 1600)).toFixed(1));
+
+      prevTxt.textContent = `Prév. ${(this.prev * 100).toFixed(0)} % → VPP ${(ppv * 100).toFixed(1)} %`;
+      ppvB.setAttribute('width', Math.max(14, ppv * 640).toFixed(1));
+      ppvB.setAttribute('fill', ppv < 0.5 ? CRIM : GREEN);
+
+      statusLbl.setText(`RAR = ${(arr * 100).toFixed(2)} % · NNT exact = ${nntExact.toFixed(1)} → ${nntCeil} patients`, nntCeil <= 25 ? GREEN : GOLD);
+
+      const vals = {
+        arr: [Math.min(100, arr * 500), `${(arr * 100).toFixed(2)} %`, GOLD],
+        rrr: [Math.min(100, this.rrr * 100), `${(this.rrr * 100).toFixed(0)} %`, BLUE],
+        nnt: [Math.min(100, Math.max(10, 100 - Math.log10(Math.max(1, nntCeil)) * 28)), `${nntCeil} pts`, nntCeil <= 25 ? GREEN : CRIM],
+        ppv: [ppv * 100, `${(ppv * 100).toFixed(1)} %`, ppv >= 0.6 ? GREEN : CRIM],
+      };
+      mUI.forEach((row) => {
+        const [pct, txt, col] = vals[row.key];
+        row.bar.setAttribute('width', (2.8 * pct).toFixed(1));
+        row.bar.setAttribute('fill', col);
+        row.st.textContent = txt;
+        row.st.setAttribute('fill', col);
+      });
+
+      if (this.scen === 'headline') {
+        alertRibbon.setText('⚠ RRR = 50 % mais CER = 0,2 % → RAR = 0,1 % et NNT = 1 000 ! Toujours lire le risque absolu.', CRIM);
+      } else if (this.scen === 'clinic') {
+        alertRibbon.setText('✓ Même test (Se 90 %, Sp 80 %) : à 40 % de prévalence, la VPP bondit à 75 % !', GREEN);
+      } else if (this.scen === 'highrisk') {
+        alertRibbon.setText('✓ Plus le risque de base (CER) est élevé, plus la RAR grandit et plus le NNT diminue (NNT = 10) !', GREEN);
+      } else {
+        alertRibbon.setText('✓ NNT = 1 / 0,08 = 12,5 → toujours arrondir à la hausse à 13 patients !', GOLD);
+      }
+    },
+    setScen(k) {
+      this.scen = k;
+      this.cer = SCENARIOS[k].cer;
+      this.rrr = SCENARIOS[k].rrr;
+      this.prev = SCENARIOS[k].prev;
+      this.render();
+    },
+    setPrev(pVal) {
+      this.prev = pVal;
+      this.render();
+    },
+  };
+  sim.render();
+}, {
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+    {
+      id: 'c-140-sim',
+      prompt: ['Explorez le simulateur · ', h('b', '', 'Que se passe-t-il si la prévalence passe de 40 % à 5 % avec le même test'), ' ?'],
+      build(body, api) {
+        const sim = S.biostatSim;
+        const row1 = h('div', 'sim-controls');
+        const scenList = [
+          ['classic',  'Classique (NNT 13)'],
+          ['headline', 'Piège RRR 50 % (NNT 1000)'],
+          ['highrisk', 'Haut risque (NNT 10)'],
+          ['clinic',   'Clinique (Prév. 40 %)'],
+        ];
+        const sBtns = [];
+        scenList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => {
+            sim.setScen(k);
+            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+          };
+          sBtns.push([k, b]);
+          row1.appendChild(b);
+        });
+
+        const row2 = h('div', 'sim-controls');
+        [[0.05, 'Prév. 5 %'], [0.10, 'Prév. 10 %'], [0.33, 'Prév. 33 %'], [0.40, 'Prév. 40 %']].forEach(([pv, lbl]) => {
+          const b = h('button', 'sim-btn', lbl);
+          b.type = 'button';
+          b.onclick = () => sim.setPrev(pv);
+          row2.appendChild(b);
+        });
+
+        body.append(row1, row2);
+        const qBox = h('div', '');
+        body.appendChild(qBox);
+        return choice(
+          [
+            ['La VPP chute fortement et la VPN augmente (sensibilité et spécificité inchangées)'],
+            ['La sensibilité et la spécificité chutent toutes les deux'],
+            ['La VPP augmente car il y a moins de faux positifs'],
+          ],
+          0,
+          'Exact ! La sensibilité et la spécificité sont intrinsèques au test ; quand la prévalence baisse, les sujets sains génèrent beaucoup plus de faux positifs, faisant chuter la VPP et monter la VPN.',
+          [
+            null,
+            'Non : la sensibilité et la spécificité ne dépendent pas de la prévalence.',
+            'Au contraire : à faible prévalence, les sujets sains sont très majoritaires et génèrent beaucoup plus de faux positifs.',
+          ],
+          () => floatText('Prévalence ↓ → VPP ↓, VPN ↑ ✓', 800, 400, GREEN)
+        )(qBox, api);
+      },
+    },
+  ], done, 'Simulateur · Biostatistique'),
+}],
+
+['q_part4', 'Questions BEPC · Tests diagnostiques, Exactitude & Synthèse', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('12_MAI 2015.docx#454'),
+    pebcMcq('13_Novembre 2014.docx#306'),
+    pebcMcq('2_Août 2020.docx#406'),
+    pebcMcq('1_Novembre 2020.docx#176'),
+    pebcMcq('5_Novembre 2018.docx#112'),
+  ], done, 'Questions BEPC · Diagnostics & Synthèse'),
+}],
+
+['summary', 'Synthèse réflexe · Chapitre 140 (BEPC)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Chapitre 140 · Synthèse finale');
+
+  const pillars = [
+    ['1. Taux, RAR, RRR & NNT', 'Convertir en taux décimaux (CER, EER) · RAR = CER − EER · RRR = RAR / CER = 1 − RR · NNT = 1 / RAR toujours arrondi à la HAUSSE', BLUE],
+    ['2. Absolu vs Relatif', 'RRR seule ne donne pas le NNT : RAR = CER × RRR · Nouveau risque = CER × (1 − RRR) · Citer le chiffre absolu au patient · IC 95 % incluant 1 = NS', GOLD],
+    ['3. NNH & Rapport de cotes', 'ARI = EER − CER → NNH = 1 / ARI · Tableau 2 × 2 : OR = (a × d) / (b × c) (soustraire pour b et d) · Issue rare (< 10 %) : OR ≈ RR · Cas-témoins = OR seul', CRIM],
+    ['4. Tests diagnostiques', 'Colonnes : Sensibilité = VP/(VP+FN), Spécificité = VN/(VN+FP) · Diagonale : Exactitude = (VP+VN)/Total · Lignes : VPP/VPN dépendent de la prévalence', GREEN],
+  ];
+
+  pillars.forEach(([hd, body, col], i) => {
+    const y = 135 + i * 124;
+    const g = G(p, { o: 0, x: -20 });
+    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, hd, 112, y + 36, 1376, { size: 22, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+    medFitBoxText(g, body, 112, y + 76, 1376, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    tw(g, { o: 1, x: 0 }, m('recap', i * 0.45), 0.5, out);
+  });
+
+  const stats = pebcBankStats();
+  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
+    x: 800, y: 690, size: 24, fill: BLUE, o: 0, stroke: BLUE,
+  }), m('end'));
+}],
+
+['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

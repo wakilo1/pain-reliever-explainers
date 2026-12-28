@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="fr" data-system="resp">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1613">
+<title>Chapitre 103 : Dégénérescence maculaire liée à l'âge (DMLA) — Ophtalmologie (BEPC)</title>
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="stylesheet" href="../lib/book.css">
+<link rel="stylesheet" href="../lib/phone_rails.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/med.js"></script>
+<script src="items.js"></script>
+<script src="../lib/pebc_bank.js"></script>
+<script src="../lib/phone_rails.js"></script>
+<script src="audio/fr/timings.js"></script>
+<script>
+'use strict';
+
+MED.accent = '#5fb4f5';
+const BLUE  = '#5fb4f5';
+const CRIM  = '#f06565';
+const ROSE  = '#e86b7a';
+const GOLD  = '#f2b84b';
+const GREEN = '#6fd38a';
+const PURP  = '#b08af5';
+const TEAL  = '#4ec9b0';
+
+const CHAPTER = {
+  number: 103,
+  label: 103,
+  title: "Dégénérescence maculaire liée à l'âge (DMLA)",
+  unit: 'Ophtalmologie & Otologie · BEPC',
+  minutes: 14,
+  language: 'fr',
+};
+
+const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+/* ---------- Reusable vector primitives for Chapter 103 ---------- */
+
+function glowDot(p, r, fill, o = 1) {
+  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+// Living Retina (Drusen vs Choroidal Neovascularization) + Amsler Grid Metamorphopsia Stage
+function maculaAmslerStage(w) {
+  const g = G(w);
+
+  // Left: Retinal Cross-Section (x=90..850, y=145..605)
+  mk('rect', { x: 90, y: 145, width: 760, height: 460, rx: 26, fill: 'rgba(95,180,245,0.07)', stroke: BLUE, 'stroke-width': 3 }, g);
+  medFitBoxText(g, 'COUPE RÉTINIENNE · MACULA (SÈCHE vs NÉOVASCULAIRE)', 105, 184, 730, { size: 19, fill: BLUE, weight: 800, minSize: 12, maxLines: 2 });
+
+  // Retinal layers
+  mk('rect', { x: 130, y: 230, width: 680, height: 78, rx: 12, fill: 'rgba(110,194,247,0.16)', stroke: BLUE, 'stroke-width': 2 }, g);
+  medFitBoxText(g, 'Photorécepteurs maculaires (vision centrale)', 140, 275, 660, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
+
+  // RPE layer
+  mk('rect', { x: 130, y: 318, width: 680, height: 34, rx: 8, fill: 'rgba(176,138,245,0.22)', stroke: PURP, 'stroke-width': 2 }, g);
+  medFitBoxText(g, 'Épithélium pigmentaire rétinien (EPR)', 140, 340, 660, { size: 14, fill: PURP, weight: 700, minSize: 11, maxLines: 1 });
+
+  // Bruch membrane + Choroid
+  mk('rect', { x: 130, y: 362, width: 680, height: 84, rx: 12, fill: 'rgba(240,101,101,0.14)', stroke: ROSE, 'stroke-width': 2 }, g);
+  medFitBoxText(g, 'Choroïde (réseau vasculaire sous-rétinien)', 140, 428, 660, { size: 15, fill: ROSE, weight: 700, minSize: 11, maxLines: 1 });
+
+  // Drusen (yellow deposits under RPE — Dry AMD)
+  const drusenG = G(g);
+  const drusenPos = [235, 345, 470, 595, 705];
+  const drusenEls = drusenPos.map((cx, i) =>
+    mk('ellipse', { cx, cy: 356, rx: 22 + (i % 2) * 8, ry: 11, fill: 'rgba(242,184,75,0.72)', stroke: GOLD, 'stroke-width': 2 }, drusenG)
+  );
+  medFitBoxText(drusenG, 'Drusen (dépôts jaunâtres) · Évolution sur des années', 135, 488, 670, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
+
+  // Choroidal Neovascularization (CNV — Wet AMD)
+  const cnvG = G(g, { o: 0 });
+  path(cnvG, 'M360 405 Q395 360 430 316 T495 278 M470 405 Q490 350 535 302 T585 272', {
+    stroke: CRIM, 'stroke-width': 5, fill: 'none', 'stroke-linecap': 'round',
+  });
+  const leakPool = mk('ellipse', { cx: 485, cy: 298, rx: 115, ry: 26, fill: 'rgba(240,101,101,0.34)', stroke: CRIM, 'stroke-width': 2.5 }, cnvG);
+  const leakDrops = Array.from({ length: 8 }, (_, i) => ({
+    el: glowDot(cnvG, 5, i % 2 ? CRIM : GOLD, 0.9),
+    phase: i / 8,
+  }));
+  medFitBoxText(cnvG, '⚠ Néovaisseaux + fuite liquide/sang → Perte en semaines !', 135, 536, 670, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
+
+  const stateLbl = medLabel(g, 'Forme SÈCHE : drusen & atrophie EPR (lente)', { x: 470, y: 580, size: 17, fill: GOLD, stroke: GOLD });
+
+  // Right: Living Amsler Grid (x=890..1510, y=145..605)
+  mk('rect', { x: 890, y: 145, width: 620, height: 460, rx: 26, fill: 'rgba(255,255,255,0.035)', stroke: TEAL, 'stroke-width': 3 }, g);
+  medFitBoxText(g, "GRILLE D'AMSLER · VISION CENTRALE vs PÉRIPHÉRIE", 905, 184, 590, { size: 18, fill: TEAL, weight: 800, minSize: 12, maxLines: 2 });
+
+  const gx0 = 1040, gy0 = 218, gSize = 320, cells = 8, step = gSize / cells;
+  mk('rect', { x: gx0, y: gy0, width: gSize, height: gSize, rx: 8, fill: 'rgba(10,16,14,0.92)', stroke: MED.dim, 'stroke-width': 2 }, g);
+
+  const hLines = [];
+  const vLines = [];
+  for (let i = 1; i < cells; i++) {
+    hLines.push(path(g, '', { stroke: 'rgba(220,238,248,0.68)', 'stroke-width': 1.8, fill: 'none' }));
+    vLines.push(path(g, '', { stroke: 'rgba(220,238,248,0.68)', 'stroke-width': 1.8, fill: 'none' }));
+  }
+  const scotoma = mk('circle', { cx: gx0 + gSize / 2, cy: gy0 + gSize / 2, r: 0, fill: 'rgba(14,20,18,0.88)', stroke: CRIM, 'stroke-width': 2.5, opacity: 0 }, g);
+  mk('circle', { cx: gx0 + gSize / 2, cy: gy0 + gSize / 2, r: 6, fill: GOLD }, g);
+
+  // Peripheral vision ring highlight
+  const periphRing = mk('rect', { x: gx0 - 12, y: gy0 - 12, width: gSize + 24, height: gSize + 24, rx: 14, fill: 'none', stroke: GREEN, 'stroke-width': 3, 'stroke-dasharray': '10 7', opacity: 0 }, g);
+  const amslerLbl = medLabel(g, 'Lignes droites normales (stade initial)', { x: 1200, y: 576, size: 17, fill: TEAL, stroke: TEAL });
+
+  let lastMode = -1;
+  g.tick = (t, { wet = 0, periph = 0 } = {}) => {
+    // Gentle pulse on drusen
+    drusenEls.forEach((el, i) => {
+      const s = 1 + 0.08 * Math.sin(t * 2.2 + i);
+      el.setAttribute('ry', (11 * s).toFixed(1));
+    });
+    // Wet CNV reveal
+    cnvG.setAttribute('opacity', wet.toFixed(2));
+    leakPool.setAttribute('rx', (95 + 22 * wet + 8 * Math.sin(t * 3.5)).toFixed(1));
+    for (const d of leakDrops) {
+      const u = (d.phase + t * 0.45) % 1;
+      const ang = d.phase * Math.PI * 2;
+      put(d.el, { x: 485 + Math.cos(ang) * (25 + u * 85), y: 298 + Math.sin(ang) * (8 + u * 22) });
+    }
+
+    // Deform Amsler grid lines in center when wet > 0
+    const amp = 18 * wet * (0.85 + 0.15 * Math.sin(t * 3));
+    const cx = gx0 + gSize / 2, cy = gy0 + gSize / 2;
+    for (let i = 1; i < cells; i++) {
+      const y = gy0 + i * step;
+      const distY = Math.abs(y - cy) / (gSize / 2);
+      const wY = amp * Math.max(0, 1 - distY * 1.15);
+      hLines[i - 1].setAttribute('d', `M${gx0} ${y} Q${cx - 60} ${y - wY} ${cx} ${y + wY * 0.9} T${gx0 + gSize} ${y}`);
+
+      const x = gx0 + i * step;
+      const distX = Math.abs(x - cx) / (gSize / 2);
+      const wX = amp * Math.max(0, 1 - distX * 1.15);
+      vLines[i - 1].setAttribute('d', `M${x} ${gy0} Q${x + wX} ${cy - 60} ${x - wX * 0.9} ${cy} T${x} ${gy0 + gSize}`);
+    }
+    scotoma.setAttribute('r', (44 * wet).toFixed(1));
+    scotoma.setAttribute('opacity', (wet * 0.92).toFixed(2));
+    periphRing.setAttribute('opacity', periph.toFixed(2));
+
+    const mode = periph > 0.5 ? 2 : wet > 0.4 ? 1 : 0;
+    if (mode !== lastMode) {
+      lastMode = mode;
+      if (mode === 0) {
+        stateLbl.setText('Forme SÈCHE : drusen & atrophie EPR (lente)', GOLD);
+        amslerLbl.setText('Lignes droites normales (ou flou central léger)', TEAL);
+      } else if (mode === 1) {
+        stateLbl.setText('⚠ Forme NÉOVASCULAIRE : fuite active → URGENCE !', CRIM);
+        amslerLbl.setText('⚠ Métamorphopsie (lignes ondulées) + scotome !', CRIM);
+      } else {
+        stateLbl.setText('Vision périphérique préservée (≠ cécité totale)', GREEN);
+        amslerLbl.setText('✓ Périphérie intacte · Centre atteint', GREEN);
+      }
+    }
+  };
+
+  return { g };
+}
+
+/* ---------- BEATS ---------- */
+const BEATS = [
+
+// ============================================================================
+// PART 1: MENTAL MODEL, DRY vs WET AMD & AMSLER METAMORPHOPSIA
+// ============================================================================
+['intro', "Chapitre 103 : Dégénérescence maculaire liée à l'âge (DMLA)", (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.88 });
+  cam.to({ x: 800, y: 450, z: 0.96 }, 0.15, 2.2);
+  const w = cam.world;
+
+  // Living macula pulse rings at bottom-center
+  const eyeG = G(w, { x: 800, y: 545 });
+  mk('ellipse', { cx: 0, cy: 0, rx: 190, ry: 72, fill: 'rgba(95,180,245,0.09)', stroke: BLUE, 'stroke-width': 3 }, eyeG);
+  const iris = mk('circle', { cx: 0, cy: 0, r: 54, fill: 'rgba(95,180,245,0.22)', stroke: TEAL, 'stroke-width': 3 }, eyeG);
+  const macRing = mk('circle', { cx: 0, cy: 0, r: 22, fill: 'rgba(242,184,75,0.38)', stroke: GOLD, 'stroke-width': 3 }, eyeG);
+  mk('circle', { cx: 0, cy: 0, r: 7, fill: MED.chalk }, eyeG);
+  clockRun((t) => {
+    macRing.setAttribute('r', (20 + 6 * Math.sin(t * 2.8)).toFixed(1));
+    iris.setAttribute('r', (52 + 3 * Math.cos(t * 1.9)).toFixed(1));
+  }, D);
+
+  const titleG = G(p, { o: 0, y: 20 });
+  T(titleG, 'OPHTALMOLOGIE & OTOLOGIE · CHAPITRE 103 · BEPC', {
+    x: 800, y: 120, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  });
+  T(titleG, 'Dégénérescence maculaire (DMLA)', { x: 800, y: 215, size: 68, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(titleG, "AREDS2, grille d'Amsler & traitement anti-VEGF", { x: 800, y: 288, size: 38, weight: 800, fill: BLUE, anchor: 'middle' });
+  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+  show(medLabel(p, 'Sèche (années · suppléments)  ≠  Néovasculaire (semaines · anti-VEGF URGENT)', {
+    x: 800, y: 398, size: 23, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('rule1'));
+
+  show(medLabel(p, "Repères BEPC : AREDS2 sans β-carotène · Amsler 33 cm (1 œil) · 0 prévention primaire", {
+    x: 800, y: 705, size: 22, fill: MED.chalk, o: 0, stroke: BLUE,
+  }), m('rule2'));
+}],
+
+['macula_mech', 'Forme sèche vs néovasculaire : drusen, fuite & métamorphopsie', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.94 });
+  const stage = maculaAmslerStage(cam.world);
+
+  medSectionTag(p, 'Partie 1 · Physiopathologie rétinienne & vision centrale');
+  medBadge(p, 'exam', m('wet'));
+
+  cam.to({ x: 470, y: 365, z: 1.18 }, m('dry', 0.2), 1.3);
+  cam.to({ x: 1180, y: 375, z: 1.16 }, m('wet', 0.2), 1.3);
+  cam.to({ x: 800, y: 450, z: 0.96 }, m('periph', 0.1), 1.2);
+
+  const cap1 = medLabel(p, 'DMLA sèche (~1/3 des > 75 ans) : drusen jaunâtres, dégradation lente sur des années', { x: 800, y: 745, size: 22, fill: GOLD, o: 0, stroke: GOLD });
+  const cap2 = medLabel(p, 'DMLA néovasculaire (toujours sur DMLA sèche) : fuite active → métamorphopsie URGENTE', { x: 800, y: 745, size: 22, fill: CRIM, o: 0, stroke: CRIM });
+  const cap3 = medLabel(p, 'Vision périphérique largement préservée : rarement une cécité totale', { x: 800, y: 745, size: 22, fill: GREEN, o: 0, stroke: GREEN });
+
+  show(cap1, m('dry', 0.25));
+  hide(cap1, m('wet', -0.1), 0.25);
+  show(cap2, m('wet', 0.15));
+  hide(cap2, m('periph', -0.1), 0.25);
+  show(cap3, m('periph', 0.15));
+
+  clockRun((t) => {
+    stage.g.tick(t, {
+      wet: ramp(t, m('wet'), m('wet', 1.4)),
+      periph: ramp(t, m('periph'), m('periph', 1.2)),
+    });
+  }, D);
+}],
+
+['q_part1', 'Questions BEPC · Principes DMLA & prévention primaire', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('5_Novembre 2018.docx#184'),
+    pebcMcq('10_Mai 2016.docx#81'),
+  ], done, 'Questions BEPC · Principes & Prévention'),
+}],
+
+// ============================================================================
+// PART 2: DECISION ALGORITHM, AMSLER PROTOCOL & TRIAGE
+// ============================================================================
+['triage_amsler', "Protocole grille d'Amsler, triage urgent & facteurs de risque", (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, "Partie 2 · Autosurveillance par grille d'Amsler & triage");
+  medBadge(p, 'exam', m('urgent'));
+
+  // Left: 5-step Amsler protocol (x=85..775, y=135..605)
+  mk('rect', { x: 85, y: 135, width: 690, height: 470, rx: 22, fill: 'rgba(95,180,245,0.07)', stroke: BLUE, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, "AUTO-EXAMEN HEBDOMADAIRE · GRILLE D'AMSLER", 100, 174, 660, { size: 20, fill: BLUE, weight: 800, minSize: 12, maxLines: 2 });
+
+  const steps = [
+    ['1. Lunettes & distance', 'Porter lunettes de lecture · tenir à 33 cm sous bon éclairage', TEAL],
+    ['2. Un œil à la fois', "Couvrir complètement l'autre œil (sinon il compense !)", GOLD],
+    ['3. Fixer le centre', 'Regarder uniquement le point central sans errer sur la grille', BLUE],
+    ['4. Repérer anomalies', 'Noter ligne ondulée, floue, interrompue ou coin manquant', CRIM],
+    ['5. Chaque semaine', "Répéter l'autre œil · afficher sur le réfrigérateur", GREEN],
+  ];
+  steps.forEach(([hd, desc, col], i) => {
+    const y = 204 + i * 76;
+    mk('rect', { x: 110, y, width: 640, height: 62, rx: 13, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, p);
+    medFitBoxText(p, `${hd} : ${desc}`, 124, y + 36, 612, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  });
+
+  // Right-top: Urgent referral (x=815..1515, y=135..360)
+  const urgG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 815, y: 135, width: 700, height: 225, rx: 22, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, urgG);
+  const urgDot = mk('circle', { cx: 850, cy: 172, r: 9, fill: CRIM }, urgG);
+  medFitBoxText(urgG, '🚨 DISTORSION NOUVELLE = ORIENTATION URGENTE', 868, 178, 632, { size: 19, fill: CRIM, weight: 800, anchor: 'start', minSize: 12, maxLines: 2 });
+  medFitBoxText(urgG, '• Toute métamorphopsie nouvelle ou scotome central = DMLA humide jusqu’à preuve du contraire', 835, 232, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(urgG, '• Anti-VEGF préserve la vision restante, ne récupère pas la vision perdue', 835, 286, 660, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(urgG, '• Les jours comptent : ne jamais proposer de surveillance attentive !', 835, 334, 660, { size: 16, fill: ROSE, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  tw(urgG, { o: 1, x: 0 }, m('urgent'), 0.55, out);
+
+  // Right-bottom: Modifiable risk factors (x=815..1515, y=385..605)
+  const riskG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 815, y: 385, width: 700, height: 220, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 2.5 }, riskG);
+  medFitBoxText(riskG, 'FACTEURS DE RISQUE & INTERVENTION #1', 830, 424, 670, { size: 20, fill: GREEN, weight: 800, minSize: 12, maxLines: 2 });
+  medPill(riskG, { x: 1165, y: 478, label: '★ TABAGISME = #1 FACTEUR MODIFIABLE', color: GOLD, size: 18 });
+  medFitBoxText(riskG, "Autres facteurs : âge, antécédents familiaux, risque cardiovasculaire", 830, 534, 670, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(riskG, "Abandon du tabac compte plus que tout supplément → aborder à chaque visite", 830, 578, 670, { size: 16, fill: TEAL, weight: 700, minSize: 11, maxLines: 2 });
+  tw(riskG, { o: 1, x: 0 }, m('risk'), 0.55, out);
+
+  clockRun((t) => {
+    urgDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
+  }, D);
+}],
+
+['blanks_dmla', 'Rappel éclair · 4 repères chiffrés de la DMLA', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Vérification active · Repères numériques BEPC');
+  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(95,180,245,0.08)', stroke: BLUE, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
+  T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: BLUE, anchor: 'middle' });
+  medLabel(p, "Réduction AREDS · Distance Amsler · Œil testé · Facteur #1", { x: 800, y: 440, size: 22, fill: MED.dim });
+  clockRun((t) => put(ring, { r: t * 14 }), D);
+}, {
+  ask: (done) => quiz(BAND_Q, [
+    {
+      id: 'c-103-reperes',
+      prompt: ['Complétez les 4 repères clés de la DMLA :'],
+      build: blanks([
+        { parts: ['Réduction perte de vision AREDS sur 7 ans : ', { box: '25', accept: ['25'] }, ' %'],
+          why: "La formulation AREDS a réduit d'environ 25 % la perte de vision liée à la DMLA sur 7 ans chez les patients appropriés.",
+          hint: 'Un quart : 25 %.' },
+        { parts: ["Distance d'observation grille d'Amsler : ", { box: '33', accept: ['33'] }, ' cm'],
+          why: "La grille d'Amsler se tient à 33 cm avec les lunettes de lecture habituelles.",
+          hint: 'Environ un pied : 33 cm.' },
+        { parts: ["Tester la grille d'Amsler : ", { box: '1', accept: ['1', 'un'] }, ' œil à la fois'],
+          why: "Tester un œil à la fois empêche l'autre œil de compenser et de masquer une métamorphopsie précoce.",
+          hint: 'Un seul œil à la fois (1).' },
+        { parts: ['Principal facteur modifiable : le ', { box: 'tabagisme', accept: ['tabagisme', 'tabac'] }],
+          why: 'Le tabagisme est le facteur de risque modifiable le plus puissant de la DMLA.',
+          hint: 'Fumer : tabagisme ou tabac.' },
+      ]),
+    },
+  ], done, 'Rappel éclair · Repères DMLA'),
+}],
+
+['grid_dmla', 'Triage rapide · Conduite prioritaire en DMLA', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    {
+      id: 'c-103-grid',
+      prompt: ['Associez chaque tableau clinique à la conduite prioritaire :'],
+      build: grid(
+        [
+          { parts: ['Lignes ondulées soudaines (1 œil)'], ans: ['urgent'], why: 'Métamorphopsie nouvelle = DMLA néovasculaire jusqu’à preuve du contraire → orientation ophtalmologique urgente.' },
+          { parts: ['DMLA sèche modérée, ancien fumeur'], ans: ['areds2'], why: 'AREDS2 sans bêta-carotène (lutéine + zéaxanthine) après vérification rénale : ralentit l’évolution de la maladie modérée/avancée.' },
+          { parts: ['35 ans, ATCD familiaux, sans DMLA'], ans: ['diet'], why: 'Aucune indication en prévention primaire : alimentation équilibrée riche en lutéine/zéaxanthine + non-tabagisme.' },
+          { parts: ['Liquide persistant sous anti-VEGF'], ans: ['switch'], why: 'Les réponses individuelles varient : changer pour un autre agent anti-VEGF est la pratique courante.' },
+        ],
+        [
+          ['urgent', 'Ophtalmo urgent', CRIM, '1'],
+          ['areds2', 'AREDS2 sans β-car.', BLUE, '2'],
+          ['diet',   'Diète (0 suppl.)', GREEN, '3'],
+          ['switch', 'Changer anti-VEGF', GOLD, '4'],
+        ],
+        { multi: false, text: true }
+      ),
+    },
+  ], done, 'Triage rapide · DMLA'),
+}],
+
+// ============================================================================
+// PART 3: AREDS2 PHARMACOLOGY, SAFETY TRAPS & ANTI-VEGF
+// ============================================================================
+['areds2_pharma', 'Suppléments AREDS2 : Composition, contre-indications & pièges', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 3 · AREDS vs AREDS2 & vérifications officinales');
+  medBadge(p, 'exam', m('beta'));
+
+  // Left: Beta-carotene -> Lutein/Zeaxanthin swap (x=85..775, y=135..595)
+  mk('rect', { x: 85, y: 135, width: 690, height: 460, rx: 22, fill: 'rgba(95,180,245,0.08)', stroke: BLUE, 'stroke-width': 3 }, p);
+  medFitBoxText(p, 'CE QUI A CHANGÉ DANS AREDS2', 100, 174, 660, { size: 21, fill: BLUE, weight: 800, minSize: 12, maxLines: 2 });
+
+  mk('rect', { x: 112, y: 204, width: 636, height: 124, rx: 16, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, '✗ BÊTA-CAROTÈNE RETIRÉ (risque cancer du poumon)', 124, 240, 612, { size: 18, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(p, 'Risque présent chez fumeur ACTUEL OU ANCIEN (même arrêté depuis des années) · Aussi CI si maladie hépatique grave, IR, dialyse, grossesse', 124, 288, 612, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+
+  mk('rect', { x: 112, y: 344, width: 636, height: 116, rx: 16, fill: 'rgba(111,211,138,0.10)', stroke: GREEN, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, '✓ SUBSTITUÉ PAR : LUTÉINE + ZÉAXANTHINE', 124, 380, 612, { size: 18, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(p, 'Caroténoïdes maculaires plus sûrs · Même efficacité qu’AREDS (sans bénéfice ajouté) · Vérifier l’étiquette en pharmacie !', 124, 424, 612, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+
+  mk('rect', { x: 112, y: 476, width: 636, height: 96, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, p);
+  medFitBoxText(p, 'ZINC + CUIVRE CONSERVÉS', 124, 510, 612, { size: 18, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(p, 'Le cuivre est ajouté pour prévenir la carence en cuivre (anémie) induite par le zinc', 124, 548, 612, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+
+  // Right-top: Renal & Retinitis Pigmentosa Traps (x=815..1515, y=135..355)
+  const renG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 815, y: 135, width: 700, height: 220, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.5 }, renG);
+  medFitBoxText(renG, '⚠ VITAMINES C & E : CONTRE-INDICATIONS', 830, 174, 670, { size: 20, fill: GOLD, weight: 800, minSize: 12, maxLines: 2 });
+  medFitBoxText(renG, '• Vitamine C forte dose : CI en maladie rénale (oxalose & calculs rénaux)', 835, 228, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(renG, '• Vitamine E forte dose : CI en maladie rénale ET aggrave la rétinite pigmentaire', 835, 282, 660, { size: 16, fill: CRIM, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(renG, '• Oméga-3 : aucun bénéfice démontré dans AREDS2', 835, 330, 660, { size: 16, fill: MED.dim, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
+  tw(renG, { o: 1, x: 0 }, m('renal'), 0.55, out);
+
+  // Right-bottom: Strict Indication Rule (x=815..1515, y=380..595)
+  const indG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 815, y: 380, width: 700, height: 215, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 2.5 }, indG);
+  medFitBoxText(indG, 'INDICATION STRICTE (PIÈGE #1 AU BEPC)', 830, 418, 670, { size: 20, fill: TEAL, weight: 800, minSize: 12, maxLines: 2 });
+  medFitBoxText(indG, '✓ OUI : DMLA modérée ou avancée (ralentit l’évolution, ne répare pas)', 835, 470, 660, { size: 17, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(indG, '✗ NON : DMLA précoce sans symptôme · Prévention primaire (ATCD familiaux)', 835, 520, 660, { size: 17, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(indG, '→ Si prévention primaire : alimentation riche en lutéine/zéaxanthine + arrêt tabac', 835, 566, 660, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+  tw(indG, { o: 1, x: 0 }, m('indication'), 0.55, out);
+}],
+
+['q_part3', 'Questions BEPC · Statut tabagique, AREDS2 & lutéine', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('12_MAI 2015.docx#181'),
+    pebcMcq('10_Mai 2016.docx#184'),
+    pebcMcq('6_Mai 2018.docx#56'),
+  ], done, 'Questions BEPC · AREDS2 & Sécurité'),
+}],
+
+['antivegf_tx', 'Anti-VEGF intravitréens : Préservation, changement & endophtalmie', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 3 · Traitement anti-VEGF de la forme néovasculaire');
+  medBadge(p, 'exam', m('switch'));
+
+  // 3 columns (x=90, 577, 1065, width=445, y=145..605)
+  const c1 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 90, y: 145, width: 445, height: 460, rx: 22, fill: 'rgba(95,180,245,0.08)', stroke: BLUE, 'stroke-width': 3 }, c1);
+  medFitBoxText(c1, '1. PLACE & SCHÉMAS', 105, 190, 415, { size: 21, fill: BLUE, weight: 800, minSize: 12, maxLines: 2 });
+  medPill(c1, { x: 312, y: 248, label: 'Injection intravitréenne', color: BLUE, size: 18 });
+  medFitBoxText(c1, 'Supprime les néovaisseaux anormaux sous la rétine', 105, 316, 415, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(c1, 'Schéma individualisé : intervalle fixe, traiter-et-prolonger ou au besoin', 105, 390, 415, { size: 17, fill: TEAL, weight: 700, minSize: 11, maxLines: 2 });
+  mk('rect', { x: 114, y: 460, width: 397, height: 112, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, c1);
+  medFitBoxText(c1, '★ PRÉSERVE ≠ RESTAURE', 124, 502, 377, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(c1, 'Démarrer tôt sauve la vision restante', 124, 544, 377, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  tw(c1, { o: 1, y: 0 }, m('vegf'), 0.55, out);
+
+  const c2 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 577, y: 145, width: 445, height: 460, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, c2);
+  medFitBoxText(c2, "2. CHANGEMENT D'AGENT", 592, 190, 415, { size: 21, fill: GOLD, weight: 800, minSize: 12, maxLines: 2 });
+  medPill(c2, { x: 800, y: 248, label: 'Réponse individuelle variable', color: GOLD, size: 17 });
+  medFitBoxText(c2, 'Écarts moyens faibles entre agents dans les essais cliniques', 592, 316, 415, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  mk('rect', { x: 601, y: 382, width: 397, height: 190, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: GREEN, 'stroke-width': 2.5 }, c2);
+  medFitBoxText(c2, 'SI RÉPONSE INSUFFISANTE', 611, 424, 377, { size: 19, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(c2, 'Liquide persistant à la tomographie par cohérence optique (OCT) ou absence de gain', 611, 476, 377, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  medFitBoxText(c2, '✓ Passer à un autre anti-VEGF = pratique courante', 611, 538, 377, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
+  tw(c2, { o: 1, y: 0 }, m('switch'), 0.55, out);
+
+  const c3 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 1065, y: 145, width: 445, height: 460, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, c3);
+  medFitBoxText(c3, '3. SUIVI POST-INJECTION', 1080, 190, 415, { size: 21, fill: CRIM, weight: 800, minSize: 12, maxLines: 2 });
+  mk('rect', { x: 1090, y: 224, width: 395, height: 114, rx: 14, fill: 'rgba(111,211,138,0.10)', stroke: GREEN, 'stroke-width': 2 }, c3);
+  medFitBoxText(c3, '✓ Attendu : inconfort ~1 jour · hémorragie sous-conjonctivale', 1102, 286, 371, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  mk('rect', { x: 1090, y: 358, width: 395, height: 214, rx: 16, fill: 'rgba(240,101,101,0.14)', stroke: CRIM, 'stroke-width': 2.5 }, c3);
+  medFitBoxText(c3, '🚨 URGENCE : ENDOPHTALMIE', 1102, 398, 371, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(c3, 'Douleur oculaire, rougeur croissante ou perte de vision soudaine', 1102, 452, 371, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(c3, 'Autres risques rares : décollement de la rétine, hausse de la PIO', 1102, 522, 371, { size: 15, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
+  tw(c3, { o: 1, y: 0 }, m('endo'), 0.55, out);
+}],
+
+// ============================================================================
+// PART 4: RED FLAGS, LOW VISION SUPPORT, SIMULATOR & SUMMARY
+// ============================================================================
+['redflags_lowvision', 'Signaux d’alarme & soutien en basse vision', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 4 · Urgences ophtalmologiques & réadaptation basse vision');
+  medBadge(p, 'exam', m('flags'));
+
+  // Left: 5 Red Flags (x=85..775, y=135..605)
+  const flG = G(p, { o: 0, x: -20 });
+  mk('rect', { x: 85, y: 135, width: 690, height: 470, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, flG);
+  medFitBoxText(flG, "🚨 5 SIGNAUX D'ALARME : ORIENTER EN URGENCE", 100, 174, 660, { size: 20, fill: CRIM, weight: 800, minSize: 12, maxLines: 2 });
+  const flags = [
+    '1. Distorsion nouvelle des lignes droites ou nouvelle tache vide centrale',
+    '2. Détérioration soudaine de la vision centrale',
+    '3. Douleur, rougeur croissante ou perte de vision après anti-VEGF',
+    '4. Tout nouveau symptôme visuel au 2e œil chez un patient atteint',
+    '5. Éclairs lumineux, corps flottants ou voile visuel (décollement rétine)',
+  ];
+  flags.forEach((txt, i) => {
+    const y = 210 + i * 74;
+    mk('rect', { x: 110, y, width: 640, height: 60, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2 }, flG);
+    medFitBoxText(flG, txt, 124, y + 36, 612, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  });
+  tw(flG, { o: 1, x: 0 }, m('flags'), 0.55, out);
+
+  // Right: Low-vision counseling & driving (x=815..1515, y=135..605)
+  const supG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 815, y: 135, width: 700, height: 295, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 2.5 }, supG);
+  medFitBoxText(supG, 'SOUTIEN EN BASSE VISION & AUTONOMIE', 830, 174, 670, { size: 20, fill: GREEN, weight: 800, minSize: 12, maxLines: 2 });
+  medFitBoxText(supG, '• Vérifier le contenant de supplément (AREDS2 sans β-carotène)', 835, 224, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(supG, '• Éclairage de tâche plus intense, fort contraste, loupes, formats audio', 835, 274, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(supG, '• Services de réadaptation en basse vision : efficaces et sous-utilisés', 835, 324, 660, { size: 16, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(supG, '• Arrêt du tabac + grille d’Amsler hebdomadaire (1 œil à la fois)', 835, 374, 660, { size: 16, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  tw(supG, { o: 1, x: 0 }, m('support'), 0.55, out);
+
+  const drvG = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 815, y: 455, width: 700, height: 150, rx: 22, fill: 'rgba(95,180,245,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, drvG);
+  medFitBoxText(drvG, 'LECTURE & CONDUITE AUTOMOBILE', 830, 492, 670, { size: 19, fill: BLUE, weight: 800, minSize: 12, maxLines: 1 });
+  medFitBoxText(drvG, 'Aborder tôt et avec réalisme les répercussions sur la lecture et la conduite · Rappeler que la vision périphérique reste habituellement préservée', 835, 548, 660, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+  tw(drvG, { o: 1, y: 0 }, m('drive'), 0.55, out);
+}],
+
+['sim_dmla', 'Simulateur · Décision DMLA & Sécurité AREDS2 / Anti-VEGF', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Simulateur interactif · DMLA Decision & AREDS2 Safety Builder');
+
+  // Top-left: Patient & Retinal Status Panel (y=96..392)
+  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  const scenTitle = medFitBoxText(p, 'Scénario : Homme 68 ans, ancien fumeur, DMLA sèche modérée', 92, 128, 676, { size: 17, fill: BLUE, weight: 800, maxLines: 1, minSize: 11 });
+
+  T(p, 'Préservation vision centrale', { x: 112, y: 174, size: 17, weight: 800, fill: MED.chalk });
+  const visValT = T(p, '55 %', { x: 745, y: 174, size: 22, weight: 800, fill: GOLD, anchor: 'end' });
+  mk('rect', { x: 112, y: 188, width: 633, height: 28, rx: 14, fill: 'rgba(255,255,255,0.08)' }, p);
+  const visBar = mk('rect', { x: 112, y: 188, width: 348, height: 28, rx: 14, fill: GOLD }, p);
+
+  T(p, 'Score de sécurité (poumon / rein / délai)', { x: 112, y: 266, size: 17, weight: 800, fill: MED.chalk });
+  const safValT = T(p, '80 %', { x: 745, y: 266, size: 22, weight: 800, fill: GREEN, anchor: 'end' });
+  mk('rect', { x: 112, y: 280, width: 633, height: 28, rx: 14, fill: 'rgba(255,255,255,0.08)' }, p);
+  const safBar = mk('rect', { x: 112, y: 280, width: 506, height: 28, rx: 14, fill: GREEN }, p);
+
+  const statusLbl = medLabel(p, 'Choisissez la conduite adaptée au profil clinique', { x: 430, y: 364, size: 17, fill: GOLD, stroke: GOLD });
+
+  // Top-right: 4 Safety & Clinical Meters (y=96..392)
+  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'INDICATEURS CLINIQUES & SÉCURITÉ', 822, 128, 686, { size: 18, fill: MED.dim, weight: 800, maxLines: 1, minSize: 11 });
+
+  const meters = [
+    { key: 'lung',  name: 'Risque cancer poumon',  y: 175, col: CRIM },
+    { key: 'renal', name: 'Risque oxalose / rein', y: 230, col: GOLD },
+    { key: 'urg',   name: 'Urgence anti-VEGF',     y: 285, col: PURP },
+    { key: 'fit',   name: 'Pertinence clinique',   y: 340, col: GREEN },
+  ];
+  const mUI = meters.map((mt) => {
+    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
+    medFitBoxText(p, mt.name, 844, mt.y + 6, 219, { size: 14, fill: MED.chalk, weight: 700, maxLines: 1, minSize: 11 });
+    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
+    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    return { ...mt, bar, st };
+  });
+
+  const alertRibbon = medLabel(p, 'Testez les 4 scénarios et observez les alertes β-carotène, rein et urgence', {
+    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
+  });
+
+  const SCENARIOS = {
+    smoker: { name: 'Homme 68 ans · Ancien fumeur · DMLA sèche modérée', smoker: true, renal: false, wet: false, primary: false },
+    sain:   { name: 'Femme 38 ans · Sœur DMLA · Sans symptôme visuel', smoker: false, renal: false, wet: false, primary: true },
+    renal:  { name: 'Patiente 76 ans · DMLA sèche avancée + IRC stade 4', smoker: false, renal: true, wet: false, primary: false },
+    wet:    { name: 'Homme 74 ans · Lignes ondulées soudaines œil droit', smoker: false, renal: false, wet: true, primary: false },
+  };
+
+  const sim = S.dmlaSim = {
+    scen: 'smoker',
+    act: { areds1: 0, areds2: 0, urgent: 0, diet: 0, amsler: 0 },
+    render() {
+      const sc = SCENARIOS[this.scen];
+      const a = this.act;
+      scenTitle.textContent = sc.name;
+
+      const lungRisk = a.areds1 ? 96 : 8;
+      const renalRisk = (sc.renal && (a.areds1 || a.areds2)) ? 94 : 10;
+      const urgRisk = (sc.wet && !a.urgent) ? 95 : sc.wet && a.urgent ? 15 : 10;
+
+      let fit = 25;
+      if (this.scen === 'smoker') fit = a.areds2 && !a.areds1 ? (a.amsler ? 98 : 84) : a.areds1 ? 10 : 30;
+      if (this.scen === 'sain')   fit = a.diet && !a.areds1 && !a.areds2 ? 96 : (a.areds1 || a.areds2) ? 15 : 35;
+      if (this.scen === 'renal')  fit = !a.areds1 && !a.areds2 && a.amsler ? 92 : (a.areds1 || a.areds2) ? 12 : 30;
+      if (this.scen === 'wet')    fit = a.urgent ? 98 : 10;
+
+      const vis = sc.wet ? (a.urgent ? 88 : 22) : fit;
+      const saf = Math.max(8, 100 - Math.max(lungRisk, renalRisk, sc.wet && !a.urgent ? 85 : 0));
+
+      visValT.textContent = `${vis} %`;
+      visBar.setAttribute('width', Math.max(24, (vis / 100) * 633).toFixed(1));
+      visBar.setAttribute('fill', vis >= 80 ? GREEN : vis >= 45 ? GOLD : CRIM);
+      visValT.setAttribute('fill', vis >= 80 ? GREEN : vis >= 45 ? GOLD : CRIM);
+
+      safValT.textContent = `${saf} %`;
+      safBar.setAttribute('width', Math.max(24, (saf / 100) * 633).toFixed(1));
+      safBar.setAttribute('fill', saf >= 75 ? GREEN : saf >= 45 ? GOLD : CRIM);
+      safValT.setAttribute('fill', saf >= 75 ? GREEN : saf >= 45 ? GOLD : CRIM);
+
+      const vals = {
+        lung:  [lungRisk, lungRisk >= 70 ? 'CANCER !' : 'SÛR ✓', lungRisk >= 70 ? CRIM : GREEN],
+        renal: [renalRisk, renalRisk >= 70 ? 'OXALOSE !' : 'SÛR ✓', renalRisk >= 70 ? CRIM : GREEN],
+        urg:   [urgRisk, urgRisk >= 70 ? 'RETARD !' : 'GÉRÉ ✓', urgRisk >= 70 ? CRIM : GREEN],
+        fit:   [fit, fit >= 80 ? 'OPTIMAL ✓' : fit >= 45 ? 'PARTIEL' : 'ERREUR', fit >= 80 ? GREEN : fit >= 45 ? GOLD : CRIM],
+      };
+      mUI.forEach((mRow) => {
+        const [pct, txt, col] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
+        mRow.bar.setAttribute('fill', col);
+        mRow.st.textContent = txt;
+        mRow.st.setAttribute('fill', col);
+      });
+
+      if (a.areds1) {
+        statusLbl.setText('🚨 BÊTA-CAROTÈNE : risque de cancer du poumon !', CRIM);
+        alertRibbon.setText('🚨 AREDS1 NON RECOMMANDÉ : le bêta-carotène ↑ le cancer du poumon même chez un ancien fumeur !', CRIM);
+      } else if (sc.renal && a.areds2) {
+        statusLbl.setText('⚠ MALADIE RÉNALE : fortes doses vit C/E CI !', CRIM);
+        alertRibbon.setText('⚠ CONTRE-INDICATION RÉNALE : vit C/E à forte dose = risque d’oxalose et de calculs rénaux !', CRIM);
+      } else if (sc.wet && !a.urgent) {
+        statusLbl.setText('🚨 MÉTAMORPHOPSIE = ORIENTATION URGENTE !', CRIM);
+        alertRibbon.setText('🚨 DMLA NÉOVASCULAIRE PROBABLE : orienter d’urgence pour anti-VEGF (chaque jour compte) !', CRIM);
+      } else if (sc.primary && a.areds2) {
+        statusLbl.setText('⚠ PAS DE PRÉVENTION PRIMAIRE PAR AREDS2 !', GOLD);
+        alertRibbon.setText('⚠ PATIENT SAIN : aucun supplément AREDS2 indiqué → alimentation équilibrée + non-tabagisme !', GOLD);
+      } else if (fit >= 84) {
+        statusLbl.setText('✓ Conduite clinique optimale et sécuritaire !', GREEN);
+        alertRibbon.setText('✓ PARFAIT : décision conforme aux lignes directrices DMLA / AREDS2 du BEPC !', GREEN);
+      } else {
+        statusLbl.setText('Activez les interventions appropriées ci-dessous', GOLD);
+        alertRibbon.setText('Comparez les scénarios (Ancien fumeur · Prévention · IRC · Métamorphopsie)', GOLD);
+      }
+    },
+    setScen(sc) {
+      this.scen = sc;
+      this.act = { areds1: 0, areds2: 0, urgent: 0, diet: 0, amsler: 0 };
+      this.render();
+    },
+    toggle(k) {
+      if (k === 'areds1' && !this.act.areds1) this.act.areds2 = 0;
+      if (k === 'areds2' && !this.act.areds2) this.act.areds1 = 0;
+      this.act[k] = this.act[k] ? 0 : 1;
+      this.render();
+    },
+  };
+  sim.render();
+}, {
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+    {
+      id: 'c-103-sim',
+      prompt: ['Testez le simulateur · ', h('b', '', 'Quelle recommandation chez un ancien fumeur atteint de DMLA sèche modérée (fonction rénale normale)'), ' ?'],
+      build(body, api) {
+        const sim = S.dmlaSim;
+        const row1 = h('div', 'sim-controls');
+        const scenList = [
+          ['smoker', 'Ancien fumeur (DMLA)'],
+          ['sain', '38 ans (ATCD fam.)'],
+          ['renal', 'DMLA + IRC stade 4'],
+          ['wet', 'Lignes ondulées'],
+        ];
+        const sBtns = [];
+        scenList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => {
+            sim.setScen(k);
+            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            syncAct();
+          };
+          sBtns.push([k, b]);
+          row1.appendChild(b);
+        });
+
+        const row2 = h('div', 'sim-controls');
+        const actList = [
+          ['areds1', 'AREDS1 (β-carotène)'],
+          ['areds2', 'AREDS2 (lutéine/zéax.)'],
+          ['urgent', 'Ophtalmo urgent'],
+          ['diet', 'Diète seule (0 suppl.)'],
+          ['amsler', 'Amsler + arrêt tabac'],
+        ];
+        const aBtns = [];
+        const syncAct = () => aBtns.forEach(([kk, bb]) => {
+          bb.className = 'sim-btn' + (sim.act[kk] ? ' on safe' : '');
+        });
+        actList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.act[k] ? ' on safe' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => { sim.toggle(k); syncAct(); };
+          aBtns.push([k, b]);
+          row2.appendChild(b);
+        });
+
+        body.append(row1, row2);
+        const qBox = h('div', '');
+        body.appendChild(qBox);
+        return choice(
+          [
+            ['Formule AREDS2 sans bêta-carotène (lutéine + zéaxanthine) + grille d’Amsler hebdomadaire'],
+            ['Formule AREDS1 originale avec bêta-carotène car il a cessé de fumer'],
+            ['Aucun supplément et surveillance attentive même si des lignes ondulées apparaissent'],
+          ],
+          0,
+          'Exact ! Un ancien fumeur conserve un risque accru de cancer du poumon sous bêta-carotène ; on choisit AREDS2 sans bêta-carotène et on enseigne la grille d’Amsler.',
+          [
+            null,
+            'Le risque de cancer du poumon lié au bêta-carotène persiste chez les anciens fumeurs — AREDS2 l’a retiré pour tous.',
+            'En DMLA modérée, AREDS2 est indiqué (sauf CI rénale), et toute ligne ondulée impose une orientation urgente.',
+          ],
+          () => floatText('AREDS2 sans β-carotène + Amsler ✓', 800, 400, GREEN)
+        )(qBox, api);
+      },
+    },
+  ], done, 'Simulateur · DMLA'),
+}],
+
+['q_part4', 'Questions BEPC · Prévention primaire & conseils officinaux', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('11_Novembre 2015.docx#209'),
+    pebcMcq('3_Novembre 2019.docx#74'),
+    pebcMcq('1_Novembre 2020.docx#32'),
+  ], done, 'Questions BEPC · Prévention & Conseils'),
+}],
+
+['summary', 'Synthèse réflexe · Chapitre 103 (BEPC)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Chapitre 103 · Synthèse finale');
+
+  const pillars = [
+    ['1. Deux formes, deux urgences', 'Sèche (drusen, lente, années) · Néovasculaire (toujours sur DMLA sèche, semaines) · Métamorphopsie nouvelle = ophtalmo URGENT', BLUE],
+    ['2. Supplémentation AREDS2', 'Uniquement DMLA modérée/avancée (JAMAIS prévention primaire) · Sans β-carotène (cancer poumon) → lutéine/zéaxanthine · Vit C/E CI si maladie rénale', GOLD],
+    ['3. Traitement anti-VEGF', 'Intravitréen pour forme néovasculaire : préserve la vision restante (ne restaure pas) · Changer d’agent si réponse insuffisante · Douleur/rougeur = endophtalmie', CRIM],
+    ["4. Amsler & soutien patient", "Grille d'Amsler chaque semaine, 1 œil à la fois, à 33 cm · Arrêt du tabac = #1 modifiable · Périphérie préservée · Réadaptation basse vision", GREEN],
+  ];
+
+  pillars.forEach(([hd, body, col], i) => {
+    const y = 135 + i * 124;
+    const g = G(p, { o: 0, x: -20 });
+    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, hd, 112, y + 36, 1376, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
+    medFitBoxText(g, body, 112, y + 74, 1376, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+  });
+
+  const stats = pebcBankStats();
+  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
+    x: 800, y: 690, size: 24, fill: BLUE, o: 0, stroke: BLUE,
+  }), m('end'));
+}],
+
+['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

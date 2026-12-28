@@ -1,0 +1,764 @@
+<!doctype html>
+<html lang="fr" data-system="renal">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1613">
+<title>Chapitre 63 : Hypercalcémie — Néphrologie &amp; Urologie (BEPC)</title>
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="stylesheet" href="../lib/book.css">
+<link rel="stylesheet" href="../lib/phone_rails.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/med.js"></script>
+<script src="items.js"></script>
+<script src="../lib/pebc_bank.js"></script>
+<script src="../lib/phone_rails.js"></script>
+<script src="audio/fr/timings.js"></script>
+<script>
+'use strict';
+
+MED.accent = '#55c4a8';
+const TEAL  = '#55c4a8';
+const CRIM  = '#f06565';
+const GOLD  = '#f2b84b';
+const BLUE  = '#6ec2f7';
+const GREEN = '#6fd38a';
+const PURP  = '#b08af5';
+const ROSE  = '#e86b7a';
+
+const CHAPTER = {
+  number: 63,
+  label: 63,
+  title: 'Hypercalcémie',
+  unit: 'Néphrologie & Urologie · BEPC',
+  minutes: 14,
+  language: 'fr',
+};
+
+const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+function glowDot(p, r, fill, o = 1) {
+  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+/* ---------- Reusable Vector Stage: Ca2+ Axis + QT Shortening ---------- */
+function hypercaAxisStage(w) {
+  const g = G(w);
+
+  // 1. Top-left: Bone - Kidney - Gut Ca2+ Axis (x=90..860, y=150..410)
+  mk('rect', { x: 90, y: 150, width: 770, height: 260, rx: 26, fill: 'rgba(85,196,168,0.07)', stroke: TEAL, 'stroke-width': 3 }, g);
+  medFitBoxText(g, 'AXE CALCIQUE : OS · REIN · INTESTIN', 90, 186, 770, { size: 19, fill: TEAL, weight: 800, maxLines: 1 });
+
+  // 3 organ nodes
+  const nodes = [
+    { x: 215, y: 278, title: 'OS', sub: 'Ostéoclastes ↑', col: GOLD },
+    { x: 475, y: 278, title: 'SANG (Ca²⁺)', sub: 'Albumine + Ionisé', col: CRIM },
+    { x: 735, y: 278, title: 'REIN', sub: 'Polyurie → DFG ↓', col: BLUE },
+  ];
+  nodes.forEach((n) => {
+    mk('rect', { x: n.x - 102, y: n.y - 44, width: 204, height: 88, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: n.col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, n.title, n.x - 94, n.y - 10, 188, { size: 19, fill: n.col, weight: 800, maxLines: 1 });
+    medFitBoxText(g, n.sub, n.x - 94, n.y + 22, 188, { size: 15, fill: MED.chalk, weight: 600, maxLines: 1 });
+  });
+  // Connecting arrows
+  path(g, 'M322 278 H366 M582 278 H626', { stroke: TEAL, 'stroke-width': 4, 'stroke-linecap': 'round' });
+  medFitBoxText(g, 'Intestin (Vit D) → Absorption ↑ · Immobilisation → Résorption ↑', 90, 384, 770, { size: 16, fill: MED.dim, weight: 700, maxLines: 1 });
+
+  const caDots = Array.from({ length: 10 }, (_, i) => ({
+    el: glowDot(g, 7, GOLD, 0.92),
+    phase: i / 10,
+    seg: i % 2,
+  }));
+
+  // 2. Right: Live Ca2+ / PO4 / QT ECG Monitor (x=900..1510, y=150..615)
+  mk('rect', { x: 900, y: 150, width: 610, height: 465, rx: 26, fill: 'rgba(110,194,247,0.07)', stroke: BLUE, 'stroke-width': 3 }, g);
+  medFitBoxText(g, 'ÉQUILIBRE Ca²⁺ / PO₄³⁻ & INTERVALLE QT', 900, 188, 610, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
+
+  T(g, 'Calcium corrigé (mmol/L)', { x: 934, y: 238, size: 16, weight: 800, fill: CRIM });
+  const caValT = T(g, '2,40 mmol/L', { x: 1476, y: 238, size: 18, weight: 800, fill: GREEN, anchor: 'end' });
+  mk('rect', { x: 934, y: 250, width: 542, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, g);
+  const caBar = mk('rect', { x: 934, y: 250, width: 170, height: 24, rx: 12, fill: GREEN }, g);
+
+  T(g, 'Phosphate PO₄³⁻ (relation INVERSE)', { x: 934, y: 314, size: 16, weight: 800, fill: PURP });
+  const po4ValT = T(g, '1,10 mmol/L', { x: 1476, y: 314, size: 18, weight: 800, fill: PURP, anchor: 'end' });
+  mk('rect', { x: 934, y: 326, width: 542, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, g);
+  const po4Bar = mk('rect', { x: 934, y: 326, width: 290, height: 24, rx: 12, fill: PURP }, g);
+
+  // ECG strip box
+  mk('rect', { x: 934, y: 376, width: 542, height: 132, rx: 16, fill: 'rgba(12,20,18,0.92)', stroke: TEAL, 'stroke-width': 2 }, g);
+  T(g, 'ECG · INTERVALLE QT', { x: 954, y: 404, size: 14, weight: 800, fill: TEAL });
+  const qtTag = T(g, 'QT normal', { x: 1456, y: 404, size: 15, weight: 800, fill: GREEN, anchor: 'end' });
+  const ecgLine = path(g, 'M954 462 H1456', { stroke: GREEN, 'stroke-width': 3.5, fill: 'none', 'stroke-linejoin': 'round' });
+
+  const stateLbl = medLabel(g, 'Calcémie normale : équilibre phosphocalcique stable', { x: 1205, y: 565, size: 18, fill: GREEN, stroke: GREEN });
+
+  // 3. Bottom-left: Corrected Calcium & Inverse PO4 Rule (x=90..860, y=436..615)
+  mk('rect', { x: 90, y: 436, width: 410, height: 179, rx: 22, fill: 'rgba(242,184,75,0.09)', stroke: GOLD, 'stroke-width': 2.5 }, g);
+  medFitBoxText(g, 'FORMULE DU CALCIUM CORRIGÉ', 90, 472, 410, { size: 18, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(g, '0,02 × (40 − albumine g/L) + Ca mesuré', 90, 520, 410, { size: 17, fill: MED.chalk, weight: 800, maxLines: 2 });
+  medFitBoxText(g, 'Ex : alb 28 + Ca 2,45 → Ca corrigé = 2,69 mmol/L !', 90, 578, 410, { size: 15, fill: TEAL, weight: 700, maxLines: 2 });
+
+  mk('rect', { x: 520, y: 436, width: 340, height: 179, rx: 22, fill: 'rgba(176,138,245,0.09)', stroke: PURP, 'stroke-width': 2.5 }, g);
+  medFitBoxText(g, 'PIÈGE BEPC : Ca²⁺ ↔ PO₄³⁻', 520, 472, 340, { size: 18, fill: PURP, weight: 800, maxLines: 1 });
+  medFitBoxText(g, 'Relation inverse : Ca bas → PO₄ élevé', 520, 524, 340, { size: 17, fill: MED.chalk, weight: 800, maxLines: 2 });
+  medFitBoxText(g, 'Ca × PO₄ élevé → précipitation tissulaire !', 520, 578, 340, { size: 15, fill: CRIM, weight: 700, maxLines: 2 });
+
+  let lastSt = -1;
+  g.tick = (t, { surge = 0, pthMode = 0 } = {}) => {
+    const spd = 0.25 + 0.35 * surge;
+    for (const d of caDots) {
+      const u = (d.phase + t * spd) % 1;
+      const x = d.seg === 0 ? 315 + u * 62 : 575 + u * 62;
+      const y = 278 + Math.sin(u * Math.PI * 2) * 8;
+      put(d.el, { x, y });
+    }
+
+    const ca = 2.40 + 1.35 * surge;
+    const po4 = 1.15 - 0.38 * surge;
+    caValT.textContent = `${ca.toFixed(2).replace('.', ',')} mmol/L`;
+    po4ValT.textContent = `${po4.toFixed(2).replace('.', ',')} mmol/L`;
+    const caW = Math.min(542, Math.max(40, ((ca - 1.8) / 2.4) * 542));
+    const po4W = Math.min(542, Math.max(40, (po4 / 1.8) * 542));
+    caBar.setAttribute('width', caW.toFixed(1));
+    po4Bar.setAttribute('width', po4W.toFixed(1));
+    const col = ca >= 3.5 ? CRIM : ca >= 3.0 ? GOLD : GREEN;
+    caBar.setAttribute('fill', col);
+    caValT.setAttribute('fill', col);
+
+    // Animated scrolling ECG with QT shortening as surge rises
+    const qtGap = 52 - 26 * surge;
+    const shift = (t * 85) % 165;
+    let dStr = '';
+    for (let k = -1; k <= 3; k++) {
+      const bx = 954 + k * 165 - shift;
+      const pts = [
+        [bx, 462], [bx + 18, 462], [bx + 25, 452], [bx + 32, 462],
+        [bx + 44, 462], [bx + 49, 472], [bx + 55, 422], [bx + 61, 476], [bx + 67, 462],
+        [bx + 67 + qtGap * 0.45, 462], [bx + 67 + qtGap * 0.78, 444], [bx + 67 + qtGap, 462],
+        [bx + 165, 462],
+      ];
+      for (const [px, py] of pts) {
+        if (px >= 954 && px <= 1456) {
+          dStr += (dStr ? ' L' : 'M') + `${px.toFixed(1)} ${py.toFixed(1)}`;
+        }
+      }
+    }
+    if (dStr) ecgLine.setAttribute('d', dStr);
+    ecgLine.setAttribute('stroke', surge > 0.5 ? CRIM : GREEN);
+
+    const st = pthMode > 0.5 ? 2 : surge > 0.5 ? 1 : 0;
+    if (st !== lastSt) {
+      lastSt = st;
+      if (st === 0) {
+        qtTag.textContent = 'QT normal';
+        qtTag.setAttribute('fill', GREEN);
+        stateLbl.setText('Calcémie normale : équilibre phosphocalcique stable ✓', GREEN);
+      } else if (st === 1) {
+        qtTag.textContent = '⚠ QT RACCOURCI !';
+        qtTag.setAttribute('fill', CRIM);
+        stateLbl.setText('⚠ Hypercalcémie aiguë : polyurie, QT raccourci, confusion', CRIM);
+      } else {
+        qtTag.textContent = 'PTH AVANT bisphosphonate !';
+        qtTag.setAttribute('fill', GOLD);
+        stateLbl.setText('★ Prélever la PTH intacte AVANT tout bisphosphonate IV !', GOLD);
+      }
+    }
+  };
+
+  return { g };
+}
+
+/* ---------- BEATS ---------- */
+const BEATS = [
+
+// ============================================================================
+// PART 1: MENTAL MODEL, PHYSIOLOGY & DIAGNOSIS
+// ============================================================================
+['intro', 'Chapitre 63 : Hypercalcémie', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.9 });
+  cam.to({ x: 800, y: 450, z: 0.96 }, 0.15, 2.2);
+  const w = cam.world;
+
+  const vessel = medVessel(w, { x: 240, y: 555, w: 1120, h: 102, rbcCount: 12, o: 0.8 });
+  const ions = Array.from({ length: 8 }, (_, i) => ({
+    el: glowDot(w, 8, GOLD, 0.95),
+    phase: i / 8,
+    lane: (i % 3) - 1,
+  }));
+  clockRun((t) => {
+    vessel.tick(t, 0.24);
+    for (const ion of ions) {
+      const u = (ion.phase + t * 0.28) % 1;
+      put(ion.el, { x: 260 + u * 1080, y: 555 + ion.lane * 22 });
+    }
+  }, D);
+
+  const titleG = G(p, { o: 0, y: 20 });
+  T(titleG, 'NÉPHROLOGIE & UROLOGIE · CHAPITRE 63 · BEPC', {
+    x: 800, y: 122, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  });
+  T(titleG, 'Hypercalcémie', { x: 800, y: 218, size: 74, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(titleG, 'Correction albumine, PTH, hydratation & antirésorptifs', { x: 800, y: 290, size: 38, weight: 800, fill: TEAL, anchor: 'middle' });
+  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+  show(medLabel(p, 'Corriger pour l’albumine d’abord · Prélever la PTH AVANT tout bisphosphonate', {
+    x: 800, y: 405, size: 24, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('rule1'));
+
+  show(medLabel(p, '90 % = HPT primaire ou Cancer · Réhydrater (NS) avant toute chose · Calcitonine si > 3,5 mmol/L', {
+    x: 800, y: 710, size: 21, fill: MED.chalk, o: 0, stroke: TEAL,
+  }), m('rule2'));
+}],
+
+['physio_axis', 'Axe calcique, formule de correction & relation Ca²⁺/PO₄³⁻', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.94 });
+  const stage = hypercaAxisStage(cam.world);
+
+  medSectionTag(p, 'Partie 1 · Physiopathologie, Albumine & PTH');
+  medBadge(p, 'exam', m('pth'));
+
+  cam.to({ x: 475, y: 280, z: 1.22 }, m('axis', 0.2), 1.3);
+  cam.to({ x: 475, y: 520, z: 1.18 }, m('formula', 0.2), 1.3);
+  cam.to({ x: 800, y: 450, z: 0.96 }, m('pth', 0.1), 1.2);
+
+  const c1 = medLabel(p, 'Os + Rein + Intestin : l’hypercalcémie bloque la concentration urinaire → polyurie & déshydratation', { x: 800, y: 740, size: 21, fill: TEAL, o: 0, stroke: TEAL });
+  const c2 = medLabel(p, 'Toujours corriger pour l’albumine (ou doser le Ca ionisé) · Relation inverse Ca²⁺ ↔ PO₄³⁻', { x: 800, y: 740, size: 21, fill: GOLD, o: 0, stroke: GOLD });
+  const c3 = medLabel(p, 'Prélever la PTH intacte AVANT tout bisphosphonate (sinon la PTH est faussée !)', { x: 800, y: 740, size: 22, fill: CRIM, o: 0, stroke: CRIM });
+
+  show(c1, m('axis', 0.3));
+  hide(c1, m('formula', -0.1), 0.25);
+  show(c2, m('formula', 0.15));
+  hide(c2, m('pth', -0.1), 0.25);
+  show(c3, m('pth', 0.15));
+
+  clockRun((t) => {
+    stage.g.tick(t, {
+      surge: ramp(t, m('axis', 1.2), m('formula', 0.8)),
+      pthMode: ramp(t, m('pth', 0.3), m('pth', 1.2)),
+    });
+  }, D);
+}],
+
+['diag_causes', 'PTH vs PTHrP, causes médicamenteuses & signaux d’alarme', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 1 · Étiologie, Médicaments en cause & Urgence');
+  medBadge(p, 'exam', m('drugs'));
+
+  // Left: PTH / PTHrP Diagnostic Split (x=85..775, y=135..605)
+  mk('rect', { x: 85, y: 135, width: 690, height: 470, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: TEAL, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'DÉPARTAGER LES 90 % : PTH & VITESSE', 85, 174, 690, { size: 20, fill: TEAL, weight: 800, maxLines: 1 });
+
+  const diagRows = [
+    ['PTH élevée / normale', 'Hyperparathyroïdie primaire (chronique, souvent silencieuse)', GREEN],
+    ['PTH basse + PTHrP ↑', 'Cancer / malignité (installation AIGUË, chiffre élevé)', CRIM],
+    ['Ca/Cr urinaire < 0,02', 'Hypercalcémie hypocalciurique familiale (HHF)', BLUE],
+    ['PTH basse + 1,25-Vit D ↑', 'Sarcoïdose, granulomatose, lymphome, toxicité Vit D', GOLD],
+  ];
+  diagRows.forEach(([hd, desc, col], i) => {
+    const y = 206 + i * 88;
+    mk('rect', { x: 112, y, width: 636, height: 74, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2.5 }, p);
+    medFitBoxText(p, `${hd} → ${desc}`, 124, y + 42, 612, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  });
+  medFitBoxText(p, '★ Mobiliser le patient ! L’immobilisation aggrave la résorption osseuse.', 85, 584, 690, { size: 16, fill: GOLD, weight: 800, maxLines: 1 });
+
+  // Right-top: Drug-induced causes (x=815..1515, y=135..365)
+  const drG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 815, y: 135, width: 700, height: 230, rx: 20, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.5 }, drG);
+  medFitBoxText(drG, 'CAUSES MÉDICAMENTEUSES À CESSER D’ABORD', 815, 172, 700, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(drG, '• Diurétiques thiazidiques (↓ excrétion rénale Ca) · Lithium', 838, 220, 656, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(drG, '• Suppléments Ca / Vit D / Vit A · Antiacides (lait-alcalins)', 838, 264, 656, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(drG, '• SGLT2i · Inhib. point de contrôle · Hormones · Rebond arrêt dénosumab', 838, 308, 656, { size: 16, fill: TEAL, weight: 700, anchor: 'start', maxLines: 2 });
+  tw(drG, { o: 1, x: 0 }, m('drugs'), 0.55, out);
+
+  // Right-bottom: Red Flags (x=815..1515, y=388..605)
+  const alG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 815, y: 388, width: 700, height: 217, rx: 20, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, alG);
+  const alDot = mk('circle', { cx: 850, cy: 422, r: 9, fill: CRIM }, alG);
+  medFitBoxText(alG, '🚨 SIGNAUX D’ALARME → URGENCES', 815, 428, 700, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(alG, '• Hausse rapide du Ca ou Ca corrigé > 3,5 mmol/L (sévère)', 838, 474, 656, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(alG, '• Somnolence, confusion, hyporéflexie · Déshydratation / oligurie', 838, 518, 656, { size: 17, fill: GOLD, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(alG, '• Arythmie cardiaque ou intervalle QT raccourci · Cancer / perte de poids', 838, 562, 656, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  tw(alG, { o: 1, x: 0 }, m('alarm'), 0.55, out);
+
+  clockRun((t) => {
+    alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
+  }, D);
+}],
+
+['blanks_reperes', 'Rappel éclair · 4 repères chiffrés de l’hypercalcémie', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Vérification active · Repères numériques BEPC');
+  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(85,196,168,0.08)', stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
+  T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: TEAL, anchor: 'middle' });
+  medLabel(p, 'Albumine · Rapport Ca/Cr · Seuil calcitonine · Pic bisphosphonate', { x: 800, y: 440, size: 21, fill: MED.dim });
+  clockRun((t) => put(ring, { r: t * 14 }), D);
+}, {
+  ask: (done) => quiz(BAND_Q, [
+    {
+      id: 'c-63-reperes',
+      prompt: ['Complétez les 4 repères clés de l’hypercalcémie :'],
+      build: blanks([
+        { parts: ['Ca corrigé = ', { box: '0,02', accept: ['0,02', '0.02'] }, ' × (40 − albumine) + Ca'],
+          why: 'Chaque baisse de 1 g/L d’albumine sous 40 g/L exige d’ajouter 0,02 mmol/L au calcium mesuré.',
+          hint: 'Facteur de correction en mmol/L : 0,02.' },
+        { parts: ['Rapport Ca/Cr urinaire de l’affection familiale : < ', { box: '0,02', accept: ['0,02', '0.02'] }],
+          why: 'Un rapport calcium/créatinine urinaire < 0,02 oriente vers une hypercalcémie hypocalciurique familiale.',
+          hint: 'Même valeur que le facteur albumine : 0,02.' },
+        { parts: ['Ajouter la calcitonine si Ca corrigé > ', { box: '3,5', accept: ['3,5', '3.5'] }, ' mmol/L'],
+          why: 'Au-dessus de 3,5 mmol/L (hypercalcémie sévère), on ajoute la calcitonine comme pont rapide de 4–6 h.',
+          hint: 'Seuil d’hypercalcémie sévère : 3,5 mmol/L.' },
+        { parts: ['Effet maximal d’un bisphosphonate IV : 3 à ', { box: '7', accept: ['7'] }, ' jours'],
+          why: 'Les bisphosphonates IV débutent vers 24–72 h et atteignent leur baisse maximale entre 3 et 7 jours.',
+          hint: 'Jusqu’à une semaine : 7 jours.' },
+      ]),
+    },
+  ], done, 'Rappel éclair · Hypercalcémie'),
+}],
+
+['q_part1', 'Questions BEPC · Albumine & PTH avant bisphosphonate', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('13_Novembre 2014.docx#34'),
+    pebcMcq('12_MAI 2015.docx#20'),
+  ], done, 'Questions BEPC · Diagnostic initial'),
+}],
+
+// ============================================================================
+// PART 2: ACUTE VS CHRONIC LADDER & ONSET TIMELINE
+// ============================================================================
+['acute_ladder', 'Séquence de traitement : NS, Calcitonine & Bisphosphonates', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 2 · Chronologie d’action & Échelle de sévérité');
+  medBadge(p, 'exam', m('bridge'));
+
+  // Top: Animated Onset Timeline (x=90..1510, y=130..315)
+  mk('rect', { x: 90, y: 130, width: 1420, height: 185, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: TEAL, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'POURQUOI CET ORDRE ? DÉBUT ET DURÉE D’ACTION', 90, 166, 1420, { size: 19, fill: TEAL, weight: 800, maxLines: 1 });
+
+  const steps = [
+    { x: 120, w: 280, hd: '1. Soluté salin NS', sub: 'Quelques heures · Transitoire', col: BLUE },
+    { x: 425, w: 320, hd: '2. Calcitonine (pont)', sub: '4–6 h · Tachyphylaxie 48–72 h', col: GOLD },
+    { x: 770, w: 340, hd: '3. Bisphosphonate IV', sub: 'Début 24–72 h · Effet max 3–7 j', col: GREEN },
+    { x: 1135, w: 345, hd: '4. Traitement de fond', sub: 'Cancer · Chirurgie · Dénosumab', col: PURP },
+  ];
+  steps.forEach((s) => {
+    mk('rect', { x: s.x, y: 194, width: s.w, height: 96, rx: 14, fill: 'rgba(18,28,24,0.92)', stroke: s.col, 'stroke-width': 2.5 }, p);
+    medFitBoxText(p, s.hd, s.x + 12, 228, s.w - 24, { size: 17, fill: s.col, weight: 800, maxLines: 1 });
+    medFitBoxText(p, s.sub, s.x + 12, 266, s.w - 24, { size: 15, fill: MED.chalk, weight: 600, maxLines: 1 });
+  });
+  const timeDot = glowDot(p, 9, '#fff', 0.95);
+
+  // Bottom-left: Hydration Protocol (x=90..775, y=342..645)
+  const hydG = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 90, y: 342, width: 685, height: 303, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, hydG);
+  medFitBoxText(hydG, 'ÉTAPE 1 : RÉHYDRATATION (PRIORITÉ ABSOLUE)', 90, 382, 685, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
+  medFitBoxText(hydG, '• Légère/chronique asymptomatique : 3 L/j per os (sans caféine) + mobiliser', 112, 434, 642, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(hydG, '• Modérée/sévère (> 3,0 ou sympt.) : NS IV bolus 1–2 L puis 250–500 mL/h', 112, 492, 642, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 2 });
+  medFitBoxText(hydG, '• Cible diurèse : 100–150 mL/h · Baisse modeste (0,25–0,375 mmol/L/24 h)', 112, 548, 642, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(hydG, '⚠ Surveiller surcharge (âgés, IC, IRC) + remplacer K⁺ et Mg²⁺ qui chutent !', 112, 606, 642, { size: 16, fill: CRIM, weight: 800, anchor: 'start', maxLines: 2 });
+  tw(hydG, { o: 1, y: 0 }, m('saline'), 0.55, out);
+
+  // Bottom-right: Bridge + Bisphosphonate (x=815..1510, y=342..645)
+  const bpG = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 815, y: 342, width: 695, height: 303, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, bpG);
+  medFitBoxText(bpG, 'ÉTAPE 2 & 3 : CALCITONINE + BISPHOSPHONATE IV', 815, 382, 695, { size: 19, fill: GREEN, weight: 800, maxLines: 1 });
+  medFitBoxText(bpG, '• Calcitonine : ajoutée si Ca > 3,5 mmol/L · agit en 4–6 h · limitée à 48–72 h', 838, 434, 650, { size: 16, fill: GOLD, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(bpG, '• Acide zolédronique 4 mg IV / 15 min (préféré au pamidronate) : référence !', 838, 492, 650, { size: 16, fill: MED.chalk, weight: 800, anchor: 'start', maxLines: 2 });
+  medFitBoxText(bpG, '• Inhibent la résorption ostéoclastique · effet durable plusieurs semaines', 838, 548, 650, { size: 16, fill: TEAL, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(bpG, '• Si fonction rénale réduite : prolonger la perfusion · répéter après ~7 j si besoin', 838, 606, 650, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  tw(bpG, { o: 1, y: 0 }, m('bisph'), 0.55, out);
+
+  clockRun((t) => {
+    const u = (t * 0.16) % 1;
+    put(timeDot, { x: 130 + u * 1340, y: 194 });
+  }, D);
+}],
+
+['grid_triage', 'Triage rapide · Choisir le bon agent en hypercalcémie', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    {
+      id: 'c-63-grid',
+      prompt: ['Associez chaque situation clinique à l’intervention prioritaire :'],
+      build: grid(
+        [
+          { parts: ['Ca 3,3 + déshydratation aiguë'], ans: ['ns'], why: 'La réhydratation par soluté physiologique IV est toujours la première étape pour restaurer le DFG et l’excrétion du calcium.' },
+          { parts: ['Ca 3,8 + confusion (pont 4–6 h)'], ans: ['calc'], why: 'Au-dessus de 3,5 mmol/L, la calcitonine abaisse rapidement le calcium en 4–6 h en attendant le bisphosphonate.' },
+          { parts: ['Métastases osseuses (long terme)'], ans: ['bp'], why: 'Les bisphosphonates IV (acide zolédronique ou pamidronate) sont le traitement de choix durable de l’hypercalcémie maligne.' },
+          { parts: ['Sarcoïdose ou toxicité Vit D'], ans: ['cort'], why: 'Les glucocorticoïdes sont indiqués pour les causes médiées par la vitamine D (granulomatoses, certains lymphomes, toxicité Vit D).' },
+        ],
+        [
+          ['ns',   'NS IV d’abord', BLUE, '1'],
+          ['calc', 'Calcitonine', GOLD, '2'],
+          ['bp',   'Bisphosphonate IV', GREEN, '3'],
+          ['cort', 'Glucocorticoïdes', PURP, '4'],
+        ],
+        { multi: false, text: true }
+      ),
+    },
+  ], done, 'Triage rapide · Hypercalcémie'),
+}],
+
+['q_part2', 'Questions BEPC · Hypercalcémie maligne & Bisphosphonates IV', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('12_MAI 2015.docx#21'),
+    pebcMcq('13_Novembre 2014.docx#33'),
+  ], done, 'Questions BEPC · Traitement de choix'),
+}],
+
+// ============================================================================
+// PART 3: DIURETIC TRAPS, DENOSUMAB, CINACALCET & PHOSPHATE
+// ============================================================================
+['drugs_traps', 'Pièges BEPC : Diurétiques, Dénosumab, Cinacalcet & Phosphate', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 3 · Nuances pharmacologiques & contre-indications');
+  medBadge(p, 'exam', m('diur'));
+
+  // Col 1: Diuretics (x=90..535, y=145..620)
+  const c1 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 90, y: 145, width: 445, height: 475, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, c1);
+  medFitBoxText(c1, '1. PIÈGE DIURÉTIQUES', 90, 188, 445, { size: 21, fill: CRIM, weight: 800, maxLines: 1 });
+  mk('rect', { x: 114, y: 216, width: 397, height: 150, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2 }, c1);
+  medFitBoxText(c1, '✗ THIAZIDIQUES (HCTZ) : CI !', 124, 250, 377, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(c1, 'Augmentent la réabsorption rénale du Ca → aggravent l’hypercalcémie !', 124, 306, 377, { size: 16, fill: MED.chalk, weight: 600, maxLines: 2 });
+  mk('rect', { x: 114, y: 386, width: 397, height: 204, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, c1);
+  medFitBoxText(c1, '⚠ FUROSÉMIDE (ANSE)', 124, 420, 377, { size: 18, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(c1, 'Usage systématique DÉCONSEILLÉ !', 124, 464, 377, { size: 16, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(c1, 'UNIQUEMENT si surcharge liquidienne ou IC APRÈS correction volémique complète.', 124, 526, 377, { size: 16, fill: MED.chalk, weight: 600, maxLines: 3 });
+  tw(c1, { o: 1, y: 0 }, m('diur'), 0.55, out);
+
+  // Col 2: Denosumab (x=577..1022, y=145..620)
+  const c2 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 577, y: 145, width: 445, height: 475, rx: 22, fill: 'rgba(85,196,168,0.08)', stroke: TEAL, 'stroke-width': 3 }, c2);
+  medFitBoxText(c2, '2. DÉNOSUMAB', 577, 188, 445, { size: 21, fill: TEAL, weight: 800, maxLines: 1 });
+  medPill(c2, { x: 800, y: 246, label: 'Malignité réfractaire / récidivante', color: TEAL, size: 16 });
+  medFitBoxText(c2, '• Suggéré par l’Endocrine Society · Anti-RANKL', 600, 314, 400, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(c2, '• ✗ JAMAIS associé à un bisphosphonate !', 600, 374, 400, { size: 17, fill: CRIM, weight: 800, anchor: 'start', maxLines: 2 });
+  mk('rect', { x: 601, y: 422, width: 397, height: 168, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2 }, c2);
+  medFitBoxText(c2, '⚠ HYPOCALCÉMIE SÉVÈRE', 611, 458, 377, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(c2, 'Risque majeur si DFGe < 30 mL/min ou dialyse : surveiller Ca et risque osseux MRC.', 611, 520, 377, { size: 16, fill: MED.chalk, weight: 600, maxLines: 3 });
+  tw(c2, { o: 1, y: 0 }, m('antires'), 0.55, out);
+
+  // Col 3: Cinacalcet, Phosphate & Dialysis (x=1065..1510, y=145..620)
+  const c3 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 1065, y: 145, width: 445, height: 475, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, c3);
+  medFitBoxText(c3, '3. AUTRES AGENTS & DIALYSE', 1065, 188, 445, { size: 21, fill: PURP, weight: 800, maxLines: 1 });
+  medFitBoxText(c3, '• Cinacalcet (calcimimétique) : carcinome parathyroïdien ou HPT inopérable / refusée', 1088, 254, 400, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 3 });
+  medFitBoxText(c3, '• Phosphate oral (1–2 g/j) : cible 0,8–1 mmol/L · JAMAIS en IRC (précipitation Ca×PO₄ !)', 1088, 356, 400, { size: 16, fill: GOLD, weight: 700, anchor: 'start', maxLines: 3 });
+  medFitBoxText(c3, '• Glucocorticoïdes : causes Vit D (sarcoïdose, lymphomes)', 1088, 456, 400, { size: 16, fill: BLUE, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(c3, '• Dialyse : hypercalcémie sévère + insuffisance rénale', 1088, 536, 400, { size: 16, fill: GREEN, weight: 800, anchor: 'start', maxLines: 2 });
+  tw(c3, { o: 1, y: 0 }, m('other'), 0.55, out);
+}],
+
+['q_part3', 'Questions BEPC · Classe de choix & Relation Ca²⁺ / PO₄³⁻', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('9_Novembre 2016.docx#183'),
+    pebcMcq('2_Août 2020.docx#383'),
+  ], done, 'Questions BEPC · Pharmacologie & Électrolytes'),
+}],
+
+// ============================================================================
+// PART 4: SPECIAL HPT, VITAMIN D, SIMULATOR & SUMMARY
+// ============================================================================
+['special_hpt', 'Hyperparathyroïdie primaire : Chirurgie, Vitamine D & Pharmacien', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 4 · Critères chirurgicaux & Réflexes officinaux');
+  medBadge(p, 'exam', m('vitd'));
+
+  // Left: Parathyroidectomy criteria (x=90..775, y=135..615)
+  const sG = G(p, { o: 0, x: -20 });
+  mk('rect', { x: 90, y: 135, width: 685, height: 480, rx: 22, fill: 'rgba(85,196,168,0.08)', stroke: TEAL, 'stroke-width': 3 }, sG);
+  medFitBoxText(sG, 'QUAND OPÉRER L’HPT PRIMAIRE ?', 90, 176, 685, { size: 20, fill: TEAL, weight: 800, maxLines: 1 });
+  medFitBoxText(sG, 'Symptomatique → Parathyroïdectomie recommandée', 114, 224, 638, { size: 17, fill: GREEN, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(sG, 'Asymptomatique si ≥ 1 critère chirurgical :', 114, 268, 638, { size: 17, fill: GOLD, weight: 800, anchor: 'start', maxLines: 1 });
+  const crits = [
+    '• Ca corrigé > LSN + 0,25 mmol/L',
+    '• Âge < 50 ans',
+    '• Fracture vertébrale / fragilisation ou score T ≤ −2,5',
+    '• DFGe ou ClCr < 60 mL/min',
+    '• Néphrolithiase, néphrocalcinose ou hypercalciurie',
+    '• Sinon : surveillance ou cinacalcet si chirurgie refusée',
+  ];
+  crits.forEach((line, i) => {
+    medFitBoxText(sG, line, 122, 314 + i * 48, 630, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  });
+  tw(sG, { o: 1, x: 0 }, m('surg'), 0.55, out);
+
+  // Right-top: Vitamin D & Dietary Ca trap (x=815..1510, y=135..355)
+  const vG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 815, y: 135, width: 695, height: 220, rx: 20, fill: 'rgba(242,184,75,0.09)', stroke: GOLD, 'stroke-width': 2.5 }, vG);
+  medFitBoxText(vG, 'PIÈGE HPT PRIMAIRE : CALCIUM & VITAMINE D', 815, 174, 695, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(vG, '✓ NE PAS restreindre le calcium alimentaire (sinon PTH ↑ davantage)', 838, 226, 650, { size: 17, fill: GREEN, weight: 800, anchor: 'start', maxLines: 2 });
+  medFitBoxText(vG, '✓ CORRIGER une carence en vitamine D, mais en titrant doucement sous surveillance de la calcémie (marge étroite !)', 838, 294, 650, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  tw(vG, { o: 1, x: 0 }, m('vitd'), 0.55, out);
+
+  // Right-bottom: Pharmacist 5-point checklist (x=815..1510, y=380..615)
+  const phG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 815, y: 380, width: 695, height: 235, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, phG);
+  medFitBoxText(phG, 'CE QUE LE PHARMACIEN VÉRIFIE', 815, 418, 695, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
+  medFitBoxText(phG, '1) Corriger pour l’albumine · 2) Cesser thiazidique / lithium / Ca-Vit D', 838, 464, 650, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(phG, '3) Questionner le furosémide chez un patient déshydraté', 838, 506, 650, { size: 16, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(phG, '4) Vérifier que la PTH a été prélevée AVANT le bisphosphonate', 838, 548, 650, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(phG, '5) Prolonger perfusion si IR · Surveiller ↓ K⁺ et ↓ Mg²⁺ sous NS', 838, 590, 650, { size: 16, fill: TEAL, weight: 700, anchor: 'start', maxLines: 1 });
+  tw(phG, { o: 1, x: 0 }, m('pharm'), 0.55, out);
+}],
+
+['sim_hyperca', 'Simulateur · Prise en charge aiguë de l’hypercalcémie', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Simulateur interactif · Séquence thérapeutique & Sécurité');
+
+  // Top-left: Live Ca2+ & Volémic/Renal Meters (y=96..392)
+  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  const scenTitle = medFitBoxText(p, 'Scénario : Cancer + Ca 3,80 mmol/L · Déshydraté', 80, 128, 700, { size: 18, fill: TEAL, weight: 800, maxLines: 1 });
+
+  // Ca bar (scale 2.0..4.2 mmol/L)
+  T(p, 'Calcium corrigé projeté (mmol/L)', { x: 112, y: 174, size: 17, weight: 800, fill: MED.chalk });
+  const caValT = T(p, '3,80 mmol/L', { x: 745, y: 174, size: 22, weight: 800, fill: CRIM, anchor: 'end' });
+  mk('rect', { x: 112, y: 188, width: 633, height: 28, rx: 14, fill: 'rgba(255,255,255,0.08)' }, p);
+  const caBar = mk('rect', { x: 112, y: 188, width: 518, height: 28, rx: 14, fill: CRIM }, p);
+  const xCa26 = 112 + ((2.6 - 2.0) / 2.2) * 633;
+  const xCa35 = 112 + ((3.5 - 2.0) / 2.2) * 633;
+  path(p, `M${xCa26.toFixed(1)} 182 V222 M${xCa35.toFixed(1)} 182 V222`, { stroke: GOLD, 'stroke-width': 2.5, 'stroke-dasharray': '4 3' });
+  T(p, 'Normal ≤ 2,6', { x: xCa26, y: 240, size: 13, weight: 700, fill: GREEN, anchor: 'middle' });
+  T(p, 'Sévère > 3,5', { x: xCa35, y: 240, size: 13, weight: 700, fill: CRIM, anchor: 'middle' });
+
+  // Volume / Urine Output bar (scale 0..200 mL/h)
+  T(p, 'Débit urinaire / Statut volémique', { x: 112, y: 274, size: 17, weight: 800, fill: MED.chalk });
+  const volValT = T(p, '35 mL/h (Déshydraté)', { x: 745, y: 274, size: 19, weight: 800, fill: CRIM, anchor: 'end' });
+  mk('rect', { x: 112, y: 286, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
+  const volBar = mk('rect', { x: 112, y: 286, width: 110, height: 26, rx: 13, fill: CRIM }, p);
+
+  const statusLbl = medLabel(p, 'Hypercalcémie sévère (> 3,5) : agissez dans le bon ordre !', { x: 430, y: 372, size: 17, fill: GOLD, stroke: GOLD });
+
+  // Top-right: 4 Safety & Efficacy Meters (y=96..392)
+  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'CONTRÔLE CALCIQUE & SÉCURITÉ CLINIQUE', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
+
+  const meters = [
+    { key: 'rapid', name: 'Baisse rapide (4–24 h)', y: 175, col: GOLD },
+    { key: 'long',  name: 'Effet durable (3–7 j)',  y: 230, col: GREEN },
+    { key: 'diag',  name: 'Diagnostic PTH intact',  y: 285, col: BLUE },
+    { key: 'safe',  name: 'Sécurité volém./rénale', y: 340, col: TEAL },
+  ];
+  const mUI = meters.map((mt) => {
+    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
+    medFitBoxText(p, mt.name, 836, mt.y + 6, 235, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
+    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
+    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    return { ...mt, bar, st };
+  });
+
+  const alertRibbon = medLabel(p, 'Activez les interventions ci-dessous pour stabiliser le patient sans piège', {
+    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
+  });
+
+  const SCENARIOS = {
+    malign: { name: 'Scénario : Cancer + Ca 3,80 mmol/L · Déshydraté · PTH non faite', baseCa: 3.80, baseVol: 35, overload: false, ckd: false },
+    hf:     { name: 'Scénario : Ca 3,30 mmol/L + IC systolique · Surcharge après NS',   baseCa: 3.30, baseVol: 175, overload: true,  ckd: false },
+    ckd:    { name: 'Scénario : Ca 3,60 réfractaire + DFGe 22 mL/min (IRC avancée)',  baseCa: 3.60, baseVol: 65, overload: false, ckd: true  },
+    hctz:   { name: 'Scénario : Ca mesuré 2,45 (Alb 28 → 2,69) sous HCTZ',            baseCa: 2.69, baseVol: 100, overload: false, ckd: false },
+  };
+
+  const sim = S.hypercaSim = {
+    scen: 'malign',
+    acts: { pth: 0, ns: 0, calc: 0, zol: 0, furo: 0, hctz: 0 },
+    render() {
+      const sc = SCENARIOS[this.scen];
+      const a = this.acts;
+      scenTitle.textContent = sc.name;
+
+      let ca = sc.baseCa;
+      let vol = sc.baseVol;
+      if (a.ns)   { ca -= 0.32; vol += 90; }
+      if (a.calc) { ca -= 0.48; }
+      if (a.zol)  { ca -= 0.65; }
+      if (a.furo && !sc.overload && !a.ns) { ca += 0.22; vol -= 25; }
+      else if (a.furo) { vol -= 45; }
+      if (a.hctz) { ca += 0.35; }
+
+      ca = Math.max(2.15, Math.min(4.15, ca));
+      vol = Math.max(15, Math.min(195, vol));
+
+      caValT.textContent = `${ca.toFixed(2).replace('.', ',')} mmol/L`;
+      const caW = Math.min(633, Math.max(24, ((ca - 2.0) / 2.2) * 633));
+      const caCol = ca <= 2.65 ? GREEN : ca <= 3.1 ? GOLD : CRIM;
+      caBar.setAttribute('width', caW.toFixed(1));
+      caBar.setAttribute('fill', caCol);
+      caValT.setAttribute('fill', caCol);
+
+      const volOk = vol >= 100 && vol <= 155;
+      const volTxt = vol < 70 ? `${vol} mL/h (Déshydraté)` : vol > 160 ? `${vol} mL/h (Surcharge !)` : `${vol} mL/h (Euvolémie ✓)`;
+      volValT.textContent = volTxt;
+      volBar.setAttribute('width', Math.min(633, Math.max(24, (vol / 200) * 633)).toFixed(1));
+      const volCol = volOk ? GREEN : CRIM;
+      volBar.setAttribute('fill', volCol);
+      volValT.setAttribute('fill', volCol);
+
+      const rapidPct = Math.min(100, (a.ns ? 42 : 0) + (a.calc ? 55 : 0));
+      const longPct = a.zol ? 95 : 15;
+      const diagBroken = a.zol && !a.pth && this.scen === 'malign';
+      const diagPct = diagBroken ? 10 : a.pth ? 100 : 45;
+      const badFuro = a.furo && !sc.overload && !a.ns;
+      const safePct = a.hctz ? 8 : badFuro ? 12 : (sc.overload && a.ns && !a.furo) ? 25 : 92;
+
+      const vals = {
+        rapid: [Math.max(12, rapidPct), rapidPct >= 80 ? 'RAPIDE ✓' : rapidPct >= 40 ? 'PARTIEL' : 'FAIBLE', rapidPct >= 80 ? GREEN : GOLD],
+        long:  [longPct, a.zol ? 'DURABLE ✓' : 'TRANSITOIRE', a.zol ? GREEN : GOLD],
+        diag:  [diagPct, diagBroken ? 'FAUSSÉ !' : a.pth ? 'PTH OK ✓' : 'À PRÉLEVER', diagBroken ? CRIM : a.pth ? GREEN : GOLD],
+        safe:  [safePct, safePct >= 80 ? 'SÛR ✓' : 'DANGER !', safePct >= 80 ? GREEN : CRIM],
+      };
+      mUI.forEach((mRow) => {
+        const [pct, txt, col] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
+        mRow.bar.setAttribute('fill', col);
+        mRow.st.textContent = txt;
+        mRow.st.setAttribute('fill', col);
+      });
+
+      if (a.hctz) {
+        statusLbl.setText('🚨 THIAZIDIQUE CONTRE-INDIQUÉ : Ca²⁺ remonte !', CRIM);
+        alertRibbon.setText('🚨 ERREUR MAJEURE : Les thiazidiques bloquent l’excrétion du Ca → les CESSER immédiatement !', CRIM);
+      } else if (badFuro) {
+        statusLbl.setText('⚠ FUROSÉMIDE CHEZ UN DÉSHYDRATÉ = ERREUR !', CRIM);
+        alertRibbon.setText('⚠ NE PAS donner de furosémide avant euvolémie : aggrave la déshydratation et l’hypercalcémie !', CRIM);
+      } else if (diagBroken) {
+        statusLbl.setText('⚠ BISPHOSPHONATE DONNÉ AVANT LA PTH !', CRIM);
+        alertRibbon.setText('⚠ PIÈGE BEPC : Prélevez toujours la PTH intacte AVANT d’administrer un bisphosphonate IV !', CRIM);
+      } else if (sc.overload && a.furo) {
+        statusLbl.setText('✓ Surcharge maîtrisée par furosémide (indication valide)', GREEN);
+        alertRibbon.setText('✓ JUSTE : Le furosémide est réservé à la surcharge liquidienne / IC après remplissage !', GREEN);
+      } else if (this.scen === 'malign' && a.pth && a.ns && a.calc && a.zol && !a.furo && !a.hctz) {
+        statusLbl.setText('✓ Séquence parfaite : PTH → NS → Calcitonine → Zolédronate !', GREEN);
+        alertRibbon.setText('✓ MAÎTRISE 100 % : PTH prélevée, euvolémie NS, pont calcitonine (4–6 h) & bisphosphonate IV !', GREEN);
+      } else {
+        statusLbl.setText('Activez les interventions optimales pour ce scénario', GOLD);
+        alertRibbon.setText('Comparez PTH, NS IV, Calcitonine, Ac. zolédronique, Furosémide et Thiazidique', GOLD);
+      }
+    },
+    setScen(sc) {
+      this.scen = sc;
+      this.acts = { pth: 0, ns: 0, calc: 0, zol: 0, furo: 0, hctz: sc === 'hctz' ? 1 : 0 };
+      this.render();
+    },
+    toggle(k) {
+      this.acts[k] = this.acts[k] ? 0 : 1;
+      this.render();
+    },
+  };
+  sim.render();
+}, {
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+    {
+      id: 'c-63-sim',
+      prompt: ['Testez le simulateur · ', h('b', '', 'Quelle séquence est optimale pour un cancer avec Ca corrigé 3,80 mmol/L déshydraté'), ' ?'],
+      build(body, api) {
+        const sim = S.hypercaSim;
+        const row1 = h('div', 'sim-controls');
+        const scenList = [
+          ['malign', 'Cancer Ca 3,80'],
+          ['hf', 'IC + Surcharge'],
+          ['ckd', 'IRC DFGe 22'],
+          ['hctz', 'Sous HCTZ'],
+        ];
+        const sBtns = [];
+        scenList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => {
+            sim.setScen(k);
+            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            syncActs();
+          };
+          sBtns.push([k, b]);
+          row1.appendChild(b);
+        });
+
+        const row2 = h('div', 'sim-controls');
+        const actList = [
+          ['pth', 'Prélever PTH'],
+          ['ns', 'Soluté NS IV'],
+          ['calc', 'Calcitonine'],
+          ['zol', 'Ac. zolédronique'],
+          ['furo', 'Furosémide'],
+          ['hctz', 'HCTZ (thiazide)'],
+        ];
+        const aBtns = [];
+        const syncActs = () => aBtns.forEach(([kk, bb]) => {
+          bb.className = 'sim-btn' + (sim.acts[kk] ? ' on safe' : '');
+        });
+        actList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.acts[k] ? ' on safe' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => { sim.toggle(k); syncActs(); };
+          aBtns.push([k, b]);
+          row2.appendChild(b);
+        });
+
+        body.append(row1, row2);
+        const qBox = h('div', '');
+        body.appendChild(qBox);
+        return choice(
+          [
+            ['Prélever la PTH → NS IV → Calcitonine (pont) + Acide zolédronique IV'],
+            ['Furosémide IV d’emblée + Hydrochlorothiazide pour forcer la diurèse'],
+            ['Acide zolédronique IV immédiatement, puis doser la PTH le lendemain'],
+          ],
+          0,
+          'Exact ! On prélève la PTH avant tout bisphosphonate, on corrige d’abord la déshydratation au NS IV, puis on ajoute calcitonine (pont 4–6 h car Ca > 3,5) + bisphosphonate IV.',
+          [
+            null,
+            'Le furosémide chez un patient déshydraté aggrave l’hypercalcémie, et les thiazidiques sont formellement contre-indiqués !',
+            'Donner le bisphosphonate avant de prélever la PTH fausse l’interprétation diagnostique de la PTH.',
+          ],
+          () => floatText('PTH → NS → Calcitonine + Zolédronate ✓', 800, 400, GREEN)
+        )(qBox, api);
+      },
+    },
+  ], done, 'Simulateur · Hypercalcémie aiguë'),
+}],
+
+['summary', 'Synthèse réflexe · Chapitre 63 (BEPC)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Chapitre 63 · Synthèse finale');
+
+  const pillars = [
+    ['1. Corriger & Diagnostiquer', 'Ca corrigé = 0,02 × (40 − albumine) + Ca mesuré · PTH intacte AVANT tout bisphosphonate · PTH ↑ = HPT primaire · PTH ↓ + PTHrP ↑ = Cancer · Ca/Cr < 0,02 = HHF', TEAL],
+    ['2. Séquence Aiguë', 'NS IV d’abord (baisse 0,25–0,375 mmol/L/24 h, surveiller K⁺ & Mg²⁺) · Calcitonine si > 3,5 (4–6 h, max 48–72 h) · Bisphosphonate IV (24–72 h, max 3–7 j)', BLUE],
+    ['3. Pièges Pharmacologiques', 'Thiazidiques CI · Furosémide UNIQUEMENT si surcharge après euvolémie · Dénosumab jamais avec bisphosphonate (hypocalcémie si DFGe < 30) · Relation inverse Ca²⁺ ↔ PO₄³⁻', CRIM],
+    ['4. HPT Primaire & Terrain', 'Mobiliser · Parathyroïdectomie si symptomatique ou critère (< 50 ans, DFGe < 60, T ≤ −2,5, lithiase, Ca > LSN+0,25) · Ne pas restreindre Ca alimentaire · Corriger Vit D sous suivi', GOLD],
+  ];
+
+  pillars.forEach(([hd, body, col], i) => {
+    const y = 135 + i * 124;
+    const g = G(p, { o: 0, x: -20 });
+    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, hd, 110, y + 36, 1380, { size: 21, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, body, 110, y + 74, 1380, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
+    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+  });
+
+  const stats = pebcBankStats();
+  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
+    x: 800, y: 690, size: 24, fill: TEAL, o: 0, stroke: TEAL,
+  }), m('end'));
+}],
+
+['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,738 @@
+<!doctype html>
+<html lang="fr" data-system="renal">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1613">
+<title>Chapitre 62 : Hyperkaliémie et hypokaliémie — Néphrologie & Électrolytes (BEPC)</title>
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="stylesheet" href="../lib/book.css">
+<link rel="stylesheet" href="../lib/phone_rails.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/med.js"></script>
+<script src="items.js"></script>
+<script src="../lib/pebc_bank.js"></script>
+<script src="../lib/phone_rails.js"></script>
+<script src="audio/fr/timings.js"></script>
+<script>
+'use strict';
+
+MED.accent = '#55c4a8';
+const TEAL  = '#55c4a8';
+const GREEN = '#6fd38a';
+const BLUE  = '#6ec2f7';
+const GOLD  = '#f2b84b';
+const CRIM  = '#f06565';
+const PURP  = '#b08af5';
+
+const CHAPTER = {
+  number: 62,
+  label: 62,
+  title: 'Hyperkaliémie et hypokaliémie',
+  unit: 'Néphrologie & Électrolytes · BEPC',
+  minutes: 15,
+  language: 'fr',
+};
+
+const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+/* ---------- Reusable vector primitives for Chapter 62 ---------- */
+
+function glowDot(p, r, fill, o = 1) {
+  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+// Build a dynamic ECG trace path across [x0..x0+w] at baseline y0
+function ecgPath(x0, y0, w, mode = 'norm') {
+  // mode: 'hypo' (flat T, U wave, long QT), 'norm', 'hyper' (peaked T, wide QRS, flat P)
+  const seg = w / 2;
+  let d = `M${x0} ${y0}`;
+  for (let k = 0; k < 2; k++) {
+    const bx = x0 + k * seg;
+    if (mode === 'hyper') {
+      // Flat/absent P, widened QRS, tall peaked T
+      d += ` L${bx + 42} ${y0} L${bx + 62} ${y0 + 12} L${bx + 84} ${y0 - 62} L${bx + 114} ${y0 + 26} L${bx + 136} ${y0}`
+        + ` Q${bx + 172} ${y0 - 92} ${bx + 204} ${y0} L${bx + seg} ${y0}`;
+    } else if (mode === 'hypo') {
+      // Normal P, QRS, ST depression, flat T + U wave (long QT)
+      d += ` Q${bx + 26} ${y0 - 14} ${bx + 44} ${y0} L${bx + 58} ${y0} L${bx + 68} ${y0 + 10} L${bx + 78} ${y0 - 54} L${bx + 88} ${y0 + 16} L${bx + 104} ${y0 + 10}`
+        + ` Q${bx + 140} ${y0 + 6} ${bx + 172} ${y0 - 8} Q${bx + 206} ${y0 - 18} ${bx + 236} ${y0} L${bx + seg} ${y0}`;
+    } else {
+      d += ` Q${bx + 26} ${y0 - 14} ${bx + 44} ${y0} L${bx + 60} ${y0} L${bx + 68} ${y0 + 10} L${bx + 78} ${y0 - 58} L${bx + 88} ${y0 + 16} L${bx + 100} ${y0}`
+        + ` Q${bx + 142} ${y0 - 30} ${bx + 178} ${y0} L${bx + seg} ${y0}`;
+    }
+  }
+  return d;
+}
+
+// Reusable K+ Scale + Live ECG Stage
+function potassiumScaleStage(w) {
+  const g = G(w);
+
+  // Top: Full Potassium Spectrum Bar (x=90..1510, y=135..340)
+  mk('rect', { x: 90, y: 135, width: 1420, height: 205, rx: 24, fill: 'rgba(85,196,168,0.06)', stroke: TEAL, 'stroke-width': 2.5 }, g);
+  medFitBoxText(g, 'ÉCHELLE COMPLÈTE DE LA KALIÉMIE PLASMATIQUE (mmol/L)', 90, 170, 1420, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
+
+  const zones = [
+    [120, 210, CRIM,  '< 2,5',    'Hypo sévère (IV)'],
+    [338, 220, GOLD,  '2,5–3,5',  'Hypo modérée/légère'],
+    [566, 360, GREEN, '3,5–5,0',  'NORMALE'],
+    [934, 240, GOLD,  '5,0–6,5',  'Hyper légère/modérée'],
+    [1182, 298, CRIM, '> 6,5',    'Hyper SÉVÈRE (Urgence)'],
+  ];
+  zones.forEach(([x, zw, col, rng, lbl]) => {
+    mk('rect', { x, y: 202, width: zw, height: 52, rx: 10, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, rng, x, 230, zw, { size: 19, fill: col, weight: 800, minSize: 11, maxLines: 1 });
+    medFitBoxText(g, lbl, x, 286, zw, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
+  });
+  const kMarker = glowDot(g, 10, '#fff', 1);
+
+  // Bottom-left: Live ECG Monitor (x=90..780, y=370..625)
+  mk('rect', { x: 90, y: 370, width: 690, height: 255, rx: 22, fill: 'rgba(18,28,24,0.92)', stroke: BLUE, 'stroke-width': 2.5 }, g);
+  const ecgTitle = medFitBoxText(g, 'ECG · RYTHME SINUSAL NORMAL', 90, 404, 690, { size: 18, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
+  const ecgLine = path(g, ecgPath(130, 518, 610, 'norm'), { stroke: GREEN, 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+  const scanDot = glowDot(g, 7, '#fff', 0.95);
+  const ecgSub = medFitBoxText(g, 'K+ 3,5–5,0 mmol/L : repolarisation stable', 90, 594, 690, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
+
+  // Bottom-right: Pseudo-hyperkalemia & Urgency Rules (x=815..1510, y=370..625)
+  mk('rect', { x: 815, y: 370, width: 695, height: 255, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.5 }, g);
+  medFitBoxText(g, 'ÉCARTER UN FAUX RÉSULTAT & JUGER L’URGENCE', 815, 406, 695, { size: 18, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(g, '• Pseudo-hyperK : hémolyse, garrot/poing serré, thrombocytose, leucocytose', 835, 456, 655, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(g, '  → Reprendre sans garrot avant de traiter si le patient va bien !', 835, 504, 655, { size: 15, fill: TEAL, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(g, '• Urgence ≠ chiffre seul : vitesse de hausse, IRA, rhabdomyolyse/lyse tumorale', 835, 550, 655, { size: 16, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(g, '• Hypocalcémie, hyponatrémie & acidose ↑ cardiotoxicité à tout niveau !', 835, 598, 655, { size: 15, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+
+  let lastMode = '';
+  g.tick = (t, { mode = 'norm' } = {}) => {
+    const mx = mode === 'hypo' ? 225 : mode === 'hyper' ? 1330 : 746;
+    put(kMarker, { x: mx + Math.sin(t * 2.5) * 14, y: 228 });
+    const u = (t * 0.42) % 1;
+    put(scanDot, { x: 130 + u * 610, y: 518 });
+
+    if (mode !== lastMode) {
+      lastMode = mode;
+      ecgLine.setAttribute('d', ecgPath(130, 518, 610, mode));
+      const col = mode === 'norm' ? GREEN : CRIM;
+      ecgLine.setAttribute('stroke', col);
+      ecgTitle.setAttribute('fill', col);
+      if (mode === 'hyper') {
+        ecgTitle.textContent = 'ECG · HYPERKALIÉMIE : ONDES T POINTUES → QRS LARGE';
+        ecgSub.textContent = 'K+ > 6,5 ou perte onde P / QRS élargi = Calcium IV immédiat !';
+      } else if (mode === 'hypo') {
+        ecgTitle.textContent = 'ECG · HYPOKALIÉMIE : QT LONG → TORSADES DE POINTES';
+        ecgSub.textContent = 'K+ < 2,5 ou arythmie : monitorage cardiaque + KCl IV contrôlé !';
+      } else {
+        ecgTitle.textContent = 'ECG · RYTHME SINUSAL NORMAL (3,5–5,0 mmol/L)';
+        ecgSub.textContent = 'Toujours écarter une pseudo-hyperkaliémie si patient asymptomatique';
+      }
+    }
+  };
+  return { g };
+}
+
+/* ---------- BEATS ---------- */
+const BEATS = [
+
+// ============================================================================
+// PART 1: POTASSIUM SCALE, PSEUDO-HYPERKALEMIA, ECG & CAUSES
+// ============================================================================
+['intro', 'Chapitre 62 : Hyperkaliémie et hypokaliémie', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.90 });
+  cam.to({ x: 800, y: 450, z: 0.96 }, 0.15, 2.2);
+  const w = cam.world;
+
+  // Ambient live ECG ribbon in lower half
+  const trace = path(w, ecgPath(240, 565, 1120, 'hyper'), { stroke: TEAL, 'stroke-width': 4.5, fill: 'none', opacity: 0.85, 'stroke-linecap': 'round' });
+  const kDots = Array.from({ length: 10 }, (_, i) => ({ el: glowDot(w, 6, i % 2 ? TEAL : GOLD, 0.8), ph: i / 10 }));
+  clockRun((t) => {
+    const pulse = 0.65 + 0.35 * Math.abs(Math.sin(t * 2.4));
+    trace.setAttribute('opacity', pulse.toFixed(2));
+    for (const d of kDots) {
+      const u = (d.ph + t * 0.18) % 1;
+      put(d.el, { x: 240 + u * 1120, y: 565 + Math.sin(u * Math.PI * 6 + t * 2) * 28 });
+    }
+  }, D);
+
+  const titleG = G(p, { o: 0, y: 20 });
+  T(titleG, 'NÉPHROLOGIE & ÉLECTROLYTES · CHAPITRE 62 · BEPC', {
+    x: 800, y: 122, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  });
+  T(titleG, 'Hyperkaliémie et hypokaliémie', { x: 800, y: 218, size: 66, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(titleG, 'Protéger, déplacer, éliminer · Hypokaliémie & magnésium', { x: 800, y: 288, size: 35, weight: 800, fill: TEAL, anchor: 'middle' });
+  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+  show(medLabel(p, 'Normale : 3,5–5,0 mmol/L · Les deux extrêmes tuent par arythmie cardiaque', {
+    x: 800, y: 392, size: 23, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('rule1'));
+
+  show(medLabel(p, 'Réflexes BEPC : Écarter faux résultat · Calcium protège · Insuline déplace · Éliminer ensemble', {
+    x: 800, y: 720, size: 21, fill: MED.chalk, o: 0, stroke: TEAL,
+  }), m('rule2'));
+}],
+
+['k_scale_pseudo', 'Échelle du K+, ECG, Pseudo-hyperkaliémie & Urgence', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
+  const stage = potassiumScaleStage(cam.world);
+
+  medSectionTag(p, 'Partie 1 · Seuils, ECG, Pseudo-hyperkaliémie & Vitesse d’évolution');
+  medBadge(p, 'exam', m('urgency'));
+
+  cam.to({ x: 500, y: 495, z: 1.15 }, m('ecg', 0.2), 1.2);
+  cam.to({ x: 1120, y: 495, z: 1.15 }, m('pseudo', 0.2), 1.2);
+  cam.to({ x: 800, y: 450, z: 0.96 }, m('urgency', 0.1), 1.2);
+
+  const cap1 = medLabel(p, 'Hypokaliémie allonge le QTc (torsades de pointes) · Hyperkaliémie donne ondes T pointues & QRS large', { x: 800, y: 742, size: 20, fill: CRIM, o: 0, stroke: CRIM });
+  const cap2 = medLabel(p, 'Écarter une pseudo-hyperkaliémie (hémolyse, garrot, thrombocytose) : reprendre sans garrot !', { x: 800, y: 742, size: 21, fill: GOLD, o: 0, stroke: GOLD });
+  const cap3 = medLabel(p, 'L’urgence dépend de la VITESSE de hausse, de l’IRA et des autres électrolytes (Ca↓, Na↓, acidose)', { x: 800, y: 742, size: 20, fill: TEAL, o: 0, stroke: TEAL });
+
+  show(cap1, m('ecg', 0.2));
+  hide(cap1, m('pseudo', -0.1), 0.25);
+  show(cap2, m('pseudo', 0.15));
+  hide(cap2, m('urgency', -0.1), 0.25);
+  show(cap3, m('urgency', 0.15));
+
+  clockRun((t) => {
+    const mode = t < m('pseudo') ? (Math.floor(t / 4) % 2 === 0 ? 'hyper' : 'hypo') : t < m('urgency') ? 'norm' : 'hyper';
+    stage.g.tick(t, { mode });
+  }, D);
+}],
+
+['causes_drugs', 'Causes médicamenteuses, Acidose & Transfert transcellulaire', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 1 · Commencer par la liste de médicaments & l’équilibre acido-basique');
+  medBadge(p, 'exam', m('acidosis'));
+
+  // Left: Hyperkalemia Drugs (x=85..775, y=135..585)
+  const hG = G(p, { o: 0, x: -18 });
+  mk('rect', { x: 85, y: 135, width: 690, height: 450, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, hG);
+  medFitBoxText(hG, '↑ HYPERKALIÉMIE : MÉDICAMENTS & ACIDOSE', 85, 176, 690, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(hG, '• SRAA : IECA · ARA · Aliskirène · ARM (spironolactone, éplérénone, finérénone)', 105, 228, 650, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(hG, '• Triméthoprime (TMP-SMX) = bloque ENaC comme l’amiloride !', 105, 286, 650, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(hG, '• AINS · Héparine · Cyclosporine/Tacrolimus · Substituts de sel (KCl)', 105, 342, 650, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  mk('rect', { x: 110, y: 396, width: 640, height: 162, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, hG);
+  medFitBoxText(hG, 'ACIDOSE MÉTABOLIQUE MINÉRALE (TA NORMAL)', 110, 430, 640, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(hG, 'H+ entre dans la cellule → K+ sort (+0,4 à 0,6 mmol/L par −0,1 pH)', 110, 474, 640, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(hG, '✓ ACÉTAMINOPHÈNE = 0 effet sur le K+ (analgésique sûr vs AINS !)', 110, 526, 640, { size: 16, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
+  tw(hG, { o: 1, x: 0 }, m('hyper_c'), 0.55, out);
+
+  // Right: Hypokalemia Drugs & Losses (x=815..1515, y=135..585)
+  const lG = G(p, { o: 0, x: 18 });
+  mk('rect', { x: 815, y: 135, width: 700, height: 450, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, lG);
+  medFitBoxText(lG, '↓ HYPOKALIÉMIE : PERTES & TRANSFERT', 815, 176, 700, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(lG, '• Diurétiques de l’anse (furosémide) & thiazidiques (HCTZ)', 835, 228, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(lG, '• Corticostéroïdes (prednisone) · Bêta-2 agonistes · Insuline', 835, 286, 660, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(lG, '• Amphotéricine B · Aminosides · Vomissements · Diarrhée · Laxatifs', 835, 342, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  mk('rect', { x: 840, y: 396, width: 650, height: 162, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2 }, lG);
+  medFitBoxText(lG, '★ INDICES CLINIQUES HAUTE RENTABILITÉ BEPC', 840, 430, 650, { size: 17, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(lG, 'Hypokaliémie + HTA nouvelle → évoquer HYPERALDOSTÉRONISME', 840, 474, 650, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
+  medFitBoxText(lG, 'Réglisse (glycyrrhizine) + Alcalose → perte rénale de K+', 840, 524, 650, { size: 16, fill: GOLD, weight: 700, minSize: 11, maxLines: 1 });
+  tw(lG, { o: 1, x: 0 }, m('hypo_c'), 0.55, out);
+
+  // Subtle animated H+/K+ exchange ions in center gap
+  const ion1 = glowDot(p, 7, CRIM, 0.9);
+  const ion2 = glowDot(p, 7, BLUE, 0.9);
+  show(medLabel(p, 'Astuce BEPC : Attention aux sources cachées de K+ (substituts de sel, bananes sous ARA/IECA)', {
+    x: 800, y: 685, size: 21, fill: TEAL, o: 0, stroke: TEAL,
+  }), m('acidosis'));
+
+  clockRun((t) => {
+    put(ion1, { x: 795, y: 260 + Math.sin(t * 2.5) * 90 });
+    put(ion2, { x: 795, y: 450 - Math.sin(t * 2.5) * 90 });
+  }, D);
+}],
+
+['q_part1', 'Questions BEPC · QTc, Acétaminophène, Aliskirène & Alimentation', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('10_Mai 2016.docx#166'),
+    pebcMcq('10_Mai 2016.docx#125'),
+    pebcMcq('15_Novembre 2013.docx#140'),
+    pebcMcq('9_Novembre 2016.docx#203'),
+  ], done, 'Questions BEPC · ECG & Causes du Potassium'),
+}],
+
+['blanks_reperes', 'Rappel éclair · 4 repères chiffrés du potassium', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Vérification active · Repères numériques BEPC');
+  const ring = mk('circle', { cx: 800, cy: 280, r: 92, fill: 'rgba(85,196,168,0.08)', stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
+  T(p, '4 repères', { x: 800, y: 274, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(p, 'haute rentabilité BEPC', { x: 800, y: 308, size: 19, weight: 700, fill: TEAL, anchor: 'middle' });
+  medLabel(p, 'Plage normale · Seuil sévère · Dextrose/Insuline · Espacement résine', { x: 800, y: 438, size: 22, fill: MED.dim });
+  clockRun((t) => put(ring, { r: t * 14 }), D);
+}, {
+  ask: (done) => quiz(BAND_Q, [
+    {
+      id: 'c-62-reperes',
+      prompt: ['Complétez les 4 repères clés du chapitre 62 :'],
+      build: blanks([
+        { parts: ['Kaliémie normale : 3,5 à ', { box: '5,0', accept: ['5', '5.0', '5,0'] }, ' mmol/L'],
+          why: 'La kaliémie normale est de 3,5 à 5,0 mmol/L ; les deux extrêmes menacent la vie par arythmie cardiaque.',
+          hint: '5,0 mmol/L.' },
+        { parts: ['Hyperkaliémie sévère (urgence) : > ', { box: '6,5', accept: ['6.5', '6,5'] }, ' mmol/L'],
+          why: 'Une kaliémie > 6,5 mmol/L ou toute anomalie ECG avancée impose monitorage, calcium IV, insuline + dextrose et élimination immédiate.',
+          hint: 'Au-dessus de 6,5 mmol/L.' },
+        { parts: ['Dextrose avec 10 U insuline IV : ', { box: '50', accept: ['50', '25', '25-50'] }, ' g'],
+          why: 'On administre 50 g de dextrose (ou 25–50 g selon la glycémie) avec 10 U d’insuline régulière IV pour prévenir l’hypoglycémie et abaisser K+ de 1–1,5 mmol/L en 60 min.',
+          hint: '50 g (ou 25 g selon protocole).' },
+        { parts: ['Espacer résine (SPS) et Rx oraux : ', { box: '3', accept: ['3'] }, ' heures'],
+          why: 'Les résines chélatent d’autres médicaments oraux (ex. lévothyroxine, lithium) : espacer d’au moins 3 heures avant ou après.',
+          hint: 'Au moins 3 heures.' },
+      ]),
+    },
+  ], done, 'Rappel éclair · Repères Potassium'),
+}],
+
+// ============================================================================
+// PART 2: ACUTE HYPERKALEMIA — PROTECT, SHIFT, ELIMINATE
+// ============================================================================
+['hyper_3steps', 'Hyperkaliémie aiguë : Protéger, Déplacer, Éliminer', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
+  const w = cam.world;
+
+  medSectionTag(p, 'Partie 2 · Les 3 étapes de l’hyperkaliémie aiguë (amorcées ENSEMBLE !)');
+  medBadge(p, 'exam', m('elim'));
+
+  // 3 columns (x=85, 575, 1065, width=450, y=138..620)
+  const s1 = G(w, { o: 0, y: 16 });
+  mk('rect', { x: 85, y: 138, width: 450, height: 482, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, s1);
+  medFitBoxText(s1, 'ÉTAPE 1 · PROTÉGER LE CŒUR', 85, 180, 450, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  medPill(s1, { x: 310, y: 238, label: 'Gluconate de Ca 10 % IV', color: CRIM, size: 18 });
+  medFitBoxText(s1, '• Début 1–3 min · Durée 30–60 min', 105, 300, 410, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(s1, '• Si anomalies ECG ou K+ > 6,5 mmol/L', 105, 350, 410, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  mk('rect', { x: 108, y: 416, width: 404, height: 176, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2.5 }, s1);
+  medFitBoxText(s1, '⚠ PIÈGE CLASSIQUE BEPC', 108, 454, 404, { size: 18, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(s1, 'Le calcium N’ABAISSE PAS le K+ !', 108, 502, 404, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(s1, 'Il antagonise seulement la cardiotoxicité.', 108, 550, 404, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 1 });
+  tw(s1, { o: 1, y: 0 }, m('protect'), 0.55, out);
+
+  const s2 = G(w, { o: 0, y: 16 });
+  mk('rect', { x: 575, y: 138, width: 450, height: 482, rx: 22, fill: 'rgba(110,194,247,0.09)', stroke: BLUE, 'stroke-width': 3 }, s2);
+  medFitBoxText(s2, 'ÉTAPE 2 · DÉPLACER (SHIFT)', 575, 180, 450, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
+  medPill(s2, { x: 800, y: 238, label: 'Insuline 10 U IV + Dextrose 50 g', color: BLUE, size: 16 });
+  medFitBoxText(s2, '• 1er choix : ↓ K+ 1–1,5 mmol/L en 60 min', 595, 300, 410, { size: 16, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(s2, '  Surveiller la glycémie ! (effet 4–6 h)', 595, 344, 410, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(s2, '• Salbutamol 10–20 mg néb : synergique,', 595, 404, 410, { size: 16, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(s2, '  mais arythmogène & échoue ~50 % MRC', 595, 446, 410, { size: 15, fill: MED.dim, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(s2, '• Bicarbonate IV : SEULEMENT si acidose', 595, 512, 410, { size: 16, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(s2, '  métabolique importante concomitante', 595, 554, 410, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
+  tw(s2, { o: 1, y: 0 }, m('shift'), 0.55, out);
+
+  const s3 = G(w, { o: 0, y: 16 });
+  mk('rect', { x: 1065, y: 138, width: 450, height: 482, rx: 22, fill: 'rgba(85,196,168,0.09)', stroke: TEAL, 'stroke-width': 3 }, s3);
+  medFitBoxText(s3, 'ÉTAPE 3 · ÉLIMINER DU CORPS', 1065, 180, 450, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
+  medPill(s3, { x: 1290, y: 238, label: 'SEULE étape qui ↓ K+ corporel total', color: TEAL, size: 15 });
+  medFitBoxText(s3, '• Réplétion volémique si oligurique/déplété', 1085, 300, 410, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(s3, '• Furosémide IV si rein fonctionnel', 1085, 356, 410, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(s3, '• Chélateurs : SZC, Patiromer, SPS', 1085, 412, 410, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(s3, '• Hémodialyse : définitive (IRA/anurie)', 1085, 468, 410, { size: 16, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  mk('rect', { x: 1088, y: 518, width: 404, height: 74, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, s3);
+  medFitBoxText(s3, '★ Amorcer EN MÊME TEMPS (évite le rebond !)', 1088, 558, 404, { size: 15, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+  tw(s3, { o: 1, y: 0 }, m('elim'), 0.55, out);
+
+  // Flowing arrows connecting steps
+  const f1 = glowDot(w, 7, CRIM, 0.9);
+  const f2 = glowDot(w, 7, BLUE, 0.9);
+  cam.to({ x: 520, y: 380, z: 1.08 }, m('shift', 0.1), 1.0);
+  cam.to({ x: 800, y: 450, z: 0.96 }, m('elim', 0.1), 1.1);
+
+  clockRun((t) => {
+    const u = (t * 0.45) % 1;
+    put(f1, { x: 535 + u * 40, y: 380 });
+    put(f2, { x: 1025 + u * 40, y: 380 });
+  }, D);
+}],
+
+['q_part2', 'Questions BEPC · Calcium IV, Insuline/Dextrose & HyperK modérée', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('Qcms Hichem.docx#27'),
+    pebcMcq('9_Novembre 2016.docx#196'),
+    pebcMcq('6_Mai 2018.docx#57'),
+    pebcMcq('10_Mai 2016.docx#191'),
+  ], done, 'Questions BEPC · Prise en charge Hyperkaliémie'),
+}],
+
+// ============================================================================
+// PART 3: BINDERS, TMP-SMX/SRAA, SADMANS & HYPOKALEMIA + MAGNESIUM
+// ============================================================================
+['binders_interactions', 'Chélateurs du K+, Piège TMP-SMX/SRAA & SADMANS', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
+  const w = cam.world;
+
+  medSectionTag(p, 'Partie 3 · Chélateurs (SZC, Patiromer, SPS), TMP-SMX & Jours de maladie');
+  medBadge(p, 'exam', m('tmpsmx'));
+
+  // Top-left: Binders Comparison (x=85..775, y=135..445)
+  mk('rect', { x: 85, y: 135, width: 690, height: 310, rx: 22, fill: 'rgba(85,196,168,0.08)', stroke: TEAL, 'stroke-width': 3 }, w);
+  medFitBoxText(w, 'CHÉLATEURS DU POTASSIUM (ÉLIMINATION DIGESTIVE)', 85, 174, 690, { size: 18, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(w, '• SZC (Lokelma) : début ~1 h · Maintien chronique sous SRAA · EI : œdème', 105, 224, 650, { size: 16, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(w, '• Patiromer (Veltassa) : début ~7 h (chronique, pas en urgence aiguë)', 105, 278, 650, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(w, '• SPS (Kayexalate) : risque nécrose colique · 100 mg Na+/g → HYPERNATRÉMIE !', 105, 334, 650, { size: 16, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(w, '★ Chélation digestive : espacer LÉVOTHYROXINE & LITHIUM de ≥ 3 heures !', 105, 396, 650, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+
+  // Top-right: TMP-SMX + SRAA Danger Box (x=815..1515, y=135..445)
+  const tmpG = G(w, { o: 0, x: 18 });
+  mk('rect', { x: 815, y: 135, width: 700, height: 310, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, tmpG);
+  const pDot = mk('circle', { cx: 848, cy: 172, r: 8, fill: CRIM }, tmpG);
+  medFitBoxText(tmpG, '🚨 PIÈGE MAJEUR : IECA / ARA + TMP-SMX', 855, 174, 635, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(tmpG, 'Triméthoprime bloque ENaC (effet amiloride) dans le tubule distal', 835, 232, 660, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(tmpG, '+ IECA/ARA (↓ aldostérone) = HYPERKALIÉMIE SÉVÈRE !', 835, 294, 660, { size: 17, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(tmpG, '✓ Chez un patient sous énalapril/ramipril : choisir un autre antibiotique !', 835, 356, 660, { size: 16, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(tmpG, '(Note : TMP fausse aussi la créatinine en bloquant sa sécrétion tubulaire)', 835, 412, 660, { size: 15, fill: MED.dim, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
+  tw(tmpG, { o: 1, x: 0 }, m('tmpsmx'), 0.55, out);
+
+  // Bottom: SADMANS & Monitoring Schedule (x=85..1515, y=474..646)
+  const sadG = G(w, { o: 0, y: 16 });
+  mk('rect', { x: 85, y: 474, width: 1430, height: 172, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, sadG);
+  medFitBoxText(sadG, 'JOURS DE MALADIE (SADMANS) & CALENDRIER DE SURVEILLANCE', 85, 512, 1430, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(sadG, '• Déshydratation / diarrhée : suspendre Sulfonylurées · IECA/ARA/ARM · Diurétiques · Metformine · AINS · SGLT2i', 110, 560, 1380, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(sadG, '• Suivi K+ & Créatinine : 2–4 sem après IECA/ARA · 3 et 7 jours après spironolactone (surtout si + IECA/ARA) !', 110, 612, 1380, { size: 16, fill: TEAL, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  tw(sadG, { o: 1, y: 0 }, m('sadmans'), 0.55, out);
+
+  cam.to({ x: 1165, y: 290, z: 1.12 }, m('tmpsmx', 0.1), 1.0);
+  cam.to({ x: 800, y: 450, z: 0.96 }, m('sadmans', 0.1), 1.1);
+
+  clockRun((t) => {
+    pDot.setAttribute('r', (6.5 + 3 * Math.abs(Math.sin(t * 4.5))).toFixed(1));
+  }, D);
+}],
+
+['hypok_mg', 'Corriger l’hypokaliémie & Le verrou du Magnésium', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 3 · Voie orale vs IV · Hypokaliémie réfractaire = Magnésium !');
+  medBadge(p, 'exam', m('mg_lock'));
+
+  // Left: Oral vs IV Replacement (x=85..775, y=140..605)
+  mk('rect', { x: 85, y: 140, width: 690, height: 465, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, p);
+  medFitBoxText(p, '1. REMPLACEMENT DU POTASSIUM', 85, 182, 690, { size: 20, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
+  medPill(p, { x: 430, y: 242, label: 'Voie ORALE privilégiée chaque fois que possible !', color: GREEN, size: 17 });
+  medFitBoxText(p, '• 3,0–3,5 (légère) : aliments riches en K+ si pertes cessées, sinon K+ oral', 105, 308, 650, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(p, '• 2,5–3,0 (modérée) : remplacer par voie orale + vérifier Mg2+', 105, 368, 650, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(p, '• < 2,5 ou arythmie : monitorage cardiaque + KCl IV à DÉBIT CONTRÔLÉ', 105, 428, 650, { size: 16, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  mk('rect', { x: 110, y: 486, width: 640, height: 92, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2 }, p);
+  medFitBoxText(p, 'Combinaisons BEPC : Furosémide + Prednisone → Hypokaliémie !', 110, 520, 640, { size: 16, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(p, 'Spironolactone peut prévenir l’hypokaliémie des corticostéroïdes', 110, 558, 640, { size: 15, fill: TEAL, weight: 700, minSize: 11, maxLines: 1 });
+
+  // Right: Animated ROMK Channel / Magnesium Lock (x=815..1515, y=140..605)
+  const mgG = G(p, { o: 0, x: 18 });
+  mk('rect', { x: 815, y: 140, width: 700, height: 465, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, mgG);
+  medFitBoxText(mgG, '2. HYPOKALIÉMIE RÉFRACTAIRE = MAGNÉSIUM !', 815, 182, 700, { size: 19, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
+
+  // Animated tubular leak diagram
+  mk('rect', { x: 865, y: 226, width: 600, height: 110, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: MED.dim, 'stroke-width': 2 }, mgG);
+  const mgPlug = mk('rect', { x: 1138, y: 236, width: 54, height: 90, rx: 10, fill: GREEN, opacity: 0.25 }, mgG);
+  medFitBoxText(mgG, 'Mg2+', 1138, 286, 54, { size: 16, fill: '#fff', weight: 800, minSize: 11, maxLines: 1 });
+  const leakDots = Array.from({ length: 6 }, (_, i) => ({ el: glowDot(mgG, 7, BLUE, 0.95), ph: i / 6 }));
+  const gateLbl = medFitBoxText(mgG, 'Mg2+ bas → fuite rénale continue de K+ (le KCl ne tient pas !)', 835, 366, 660, { size: 16, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+
+  medFitBoxText(mgG, 'Toujours vérifier le magnésium devant :', 840, 418, 650, { size: 17, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(mgG, '• IPP chroniques (apparition graduelle !) · Diurétiques', 840, 464, 650, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(mgG, '• Trouble lié à l’alcool · Diarrhée · Cisplatine · Aminosides', 840, 508, 650, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(mgG, '★ Remplacer Mg2+ EN MÊME TEMPS avant d’augmenter le K+ !', 840, 566, 650, { size: 17, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  tw(mgG, { o: 1, x: 0 }, m('mg_lock'), 0.55, out);
+
+  clockRun((t) => {
+    const sealed = (Math.floor(t / 5) % 2) === 1;
+    mgPlug.setAttribute('opacity', sealed ? '0.92' : '0.22');
+    gateLbl.textContent = sealed ? '✓ Mg2+ remplacé → canal ROMK verrouillé, le K+ remonte !' : '⚠ Mg2+ bas → fuite rénale continue de K+ (KCl échoue !)';
+    gateLbl.setAttribute('fill', sealed ? GREEN : CRIM);
+    for (const d of leakDots) {
+      const u = (d.ph + t * 0.30) % 1;
+      const x = sealed ? 885 + Math.min(u, 0.42) * 540 : 885 + u * 560;
+      put(d.el, { x, y: 281 });
+    }
+  }, D);
+}],
+
+['q_part3', 'Questions BEPC · SPS (Hypernatrémie, Lévothyroxine) & TMP-SMX', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('2_Août 2020.docx#176'),
+    pebcMcq('2_Août 2020.docx#178'),
+    pebcMcq('11_Novembre 2015.docx#215'),
+    pebcMcq('8_Mai 2017.docx#186'),
+  ], done, 'Questions BEPC · Chélateurs & Cotrimoxazole'),
+}],
+
+['q_part4', 'Questions BEPC · Énalapril/TMP-SMX, Furosémide & Corticoïdes', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('8_Mai 2017.docx#299'),
+    pebcMcq('14_mai 2014.docx#91'),
+    pebcMcq('3_Novembre 2019.docx#214'),
+    pebcMcq('2_Août 2020.docx#147'),
+  ], done, 'Questions BEPC · Interactions & Hypokaliémie'),
+}],
+
+// ============================================================================
+// PART 4: INTERACTIVE CLINICAL SIMULATOR, TRIAGE & SUMMARY
+// ============================================================================
+['sim_potassium', 'Simulateur · Urgences & Sécurité du Potassium', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Simulateur interactif · Hyperkaliémie aiguë, Pseudo-hyperK & Hypokaliémie');
+
+  // Top-left: Live K+ Gauge & ECG Preview (y=96..392)
+  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  const scenTitle = medFitBoxText(p, 'Scénario : K+ 6,9 mmol/L + ondes T pointues (IRA + SRAA)', 80, 128, 700, { size: 17, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
+
+  T(p, 'Kaliémie plasmatique (mmol/L)', { x: 112, y: 172, size: 16, weight: 800, fill: MED.chalk });
+  const kValT = T(p, '6,9 mmol/L', { x: 745, y: 172, size: 20, weight: 800, fill: CRIM, anchor: 'end' });
+  mk('rect', { x: 112, y: 186, width: 633, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, p);
+  const kBar = mk('rect', { x: 112, y: 186, width: 540, height: 24, rx: 12, fill: CRIM }, p);
+
+  // Mini ECG preview box
+  mk('rect', { x: 112, y: 226, width: 633, height: 102, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: MED.dim, 'stroke-width': 1.5 }, p);
+  const miniEcg = path(p, ecgPath(136, 296, 585, 'hyper'), { stroke: CRIM, 'stroke-width': 3.2, fill: 'none', 'stroke-linecap': 'round' });
+
+  const statusLbl = medLabel(p, 'Choisissez les gestes cliniques ci-dessous', { x: 430, y: 364, size: 17, fill: GOLD, stroke: GOLD });
+
+  // Top-right: 4 Clinical Safety Meters (y=96..392)
+  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'CONTRÔLE CARDIAQUE & SÉCURITÉ THÉRAPEUTIQUE', 810, 128, 710, { size: 17, fill: MED.dim, weight: 800, minSize: 11, maxLines: 1 });
+
+  const meters = [
+    { key: 'ecg',  name: 'Stabilité myocardique', y: 174, col: GREEN },
+    { key: 'shift', name: 'Correction K+ aiguë',  y: 229, col: BLUE },
+    { key: 'elim', name: 'Élimination / Durabilité', y: 284, col: TEAL },
+    { key: 'safe', name: 'Alerte erreur critique', y: 339, col: CRIM },
+  ];
+  const mUI = meters.map((mt) => {
+    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
+    medFitBoxText(p, mt.name, 836, mt.y + 5, 235, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
+    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
+    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 5, size: 14, weight: 800, fill: MED.dim, anchor: 'middle' });
+    return { ...mt, bar, st };
+  });
+
+  const alertRibbon = medLabel(p, 'Explorez les 4 scénarios : urgence ECG, faux résultat, hyperK chronique & hypokaliémie réfractaire', {
+    x: 800, y: 424, size: 18, fill: GOLD, stroke: GOLD,
+  });
+
+  const SCENS = {
+    severe:   { name: 'Scénario : K+ 6,9 + ondes T pointues (IC + IRA + SRAA)', baseK: 6.9, ecg: 'hyper' },
+    pseudo:   { name: 'Scénario : K+ 6,2 asymptomatique · Garrot serré · ECG normal', baseK: 6.2, ecg: 'norm' },
+    chronic:  { name: 'Scénario : K+ 5,8 chronique sous IECA (MRC) · ECG normal', baseK: 5.8, ecg: 'norm' },
+    hypo_ref: { name: 'Scénario : K+ 2,7 persistant malgré KCl oral (Furosémide + IPP)', baseK: 2.7, ecg: 'hypo' },
+  };
+
+  const sim = S.kSim = {
+    scen: 'severe',
+    act: 'none',
+    render() {
+      const sc = SCENS[this.scen];
+      scenTitle.textContent = sc.name;
+      let k = sc.baseK, ecgMode = sc.ecg;
+      let ecgS = sc.ecg === 'norm' ? 90 : 20, shS = 20, elS = 15, sfS = 15;
+      let stTxt = 'Sélectionnez la mesure prioritaire ci-dessous', stCol = GOLD;
+      let ribTxt = 'Testez les options thérapeutiques et surveillez l’ECG et la kaliémie', ribCol = GOLD;
+
+      if (this.scen === 'severe') {
+        if (this.act === 'ca_ins_elim') {
+          k = 5.4; ecgMode = 'norm'; ecgS = 95; shS = 92; elS = 90; sfS = 10;
+          stTxt = '✓ Myocarde protégé + K+ déplacé + élimination lancée !'; stCol = GREEN;
+          ribTxt = '✓ PROTOCOLE COMPLET : Gluconate Ca IV + Insuline 10 U/D50 + Élimination (stop SRAA) !'; ribCol = GREEN;
+        } else if (this.act === 'ca_only') {
+          k = 6.9; ecgMode = 'norm'; ecgS = 85; shS = 10; elS = 5; sfS = 85;
+          stTxt = '⚠ K+ toujours à 6,9 ! Rebond dans 30–60 min'; stCol = GOLD;
+          ribTxt = '⚠ Le calcium protège le cœur sans baisser le K+ : amorcer insuline + élimination EN MÊME TEMPS !'; ribCol = CRIM;
+        }
+      } else if (this.scen === 'pseudo') {
+        if (this.act === 'redraw') {
+          k = 4.3; ecgMode = 'norm'; ecgS = 98; shS = 95; elS = 95; sfS = 10;
+          stTxt = '✓ Pseudo-hyperkaliémie confirmée : K+ réel = 4,3 !'; stCol = GREEN;
+          ribTxt = '✓ EXCELLENT : Toujours reprendre sans garrot avant de traiter un patient asymptomatique !'; ribCol = GREEN;
+        } else if (this.act === 'ca_ins_elim') {
+          k = 2.9; ecgMode = 'hypo'; ecgS = 35; shS = 40; elS = 30; sfS = 95;
+          stTxt = '🚨 HYPOKALIÉMIE IATROGÈNE SUR FAUX RÉSULTAT !'; stCol = CRIM;
+          ribTxt = '🚨 Traiter une pseudo-hyperkaliémie à l’insuline précipite hypoglycémie et hypokaliémie !'; ribCol = CRIM;
+        }
+      } else if (this.scen === 'chronic') {
+        if (this.act === 'binder') {
+          k = 4.7; ecgMode = 'norm'; ecgS = 96; shS = 82; elS = 95; sfS = 10;
+          stTxt = '✓ K+ normalisé · IECA néphroprotecteur maintenu'; stCol = GREEN;
+          ribTxt = '✓ IDÉAL : Chélateur (SZC/Patiromer) + diète ≤ 60 mmol/j (SPS en option ancienne) !'; ribCol = GREEN;
+        } else if (this.act === 'ca_only') {
+          k = 5.8; ecgMode = 'norm'; ecgS = 90; shS = 10; elS = 5; sfS = 75;
+          stTxt = '⚠ Calcium inutile si ECG normal et K+ < 6,5'; stCol = GOLD;
+          ribTxt = '⚠ Le calcium IV n’est pas indiqué sans anomalie ECG ni hyperkaliémie sévère !'; ribCol = CRIM;
+        }
+      } else if (this.scen === 'hypo_ref') {
+        if (this.act === 'mg_k') {
+          k = 4.0; ecgMode = 'norm'; ecgS = 96; shS = 92; elS = 95; sfS = 10;
+          stTxt = '✓ Mg2+ remplacé → K+ normalisé durablement !'; stCol = GREEN;
+          ribTxt = '✓ RÉFLEXE BEPC : Hypokaliémie réfractaire (IPP/diurétique) = corriger le MAGNÉSIUM !'; ribCol = GREEN;
+        } else if (this.act === 'k_only') {
+          k = 2.8; ecgMode = 'hypo'; ecgS = 30; shS = 25; elS = 15; sfS = 85;
+          stTxt = '⚠ Échec : le K+ fuit toujours dans les urines !'; stCol = CRIM;
+          ribTxt = '⚠ Sans magnésium, le canal rénal reste ouvert et le K+ ne se corrige pas !'; ribCol = CRIM;
+        }
+      }
+
+      kValT.textContent = `${k.toFixed(1)} mmol/L`;
+      const kOk = k >= 3.5 && k <= 5.0;
+      kBar.setAttribute('width', Math.max(24, Math.min(633, ((k - 1.5) / 6.5) * 633)).toFixed(1));
+      kBar.setAttribute('fill', kOk ? GREEN : CRIM);
+      kValT.setAttribute('fill', kOk ? GREEN : CRIM);
+      miniEcg.setAttribute('d', ecgPath(136, 296, 585, ecgMode));
+      miniEcg.setAttribute('stroke', ecgMode === 'norm' ? GREEN : CRIM);
+
+      const vals = {
+        ecg:   [ecgS, ecgS >= 80 ? 'STABLE ✓' : 'INSTABLE !', ecgS >= 80 ? GREEN : CRIM],
+        shift: [shS,  shS >= 80 ? 'EFFICACE ✓' : 'INSUFF.', shS >= 80 ? BLUE : GOLD],
+        elim:  [elS,  elS >= 80 ? 'DURABLE ✓' : 'REBOND !', elS >= 80 ? TEAL : CRIM],
+        safe:  [sfS,  sfS >= 70 ? 'PIÈGE !' : 'SÛR ✓', sfS >= 70 ? CRIM : GREEN],
+      };
+      mUI.forEach((row) => {
+        const [pct, txt, col] = vals[row.key];
+        row.bar.setAttribute('width', (2.7 * pct).toFixed(1));
+        row.bar.setAttribute('fill', col);
+        row.st.textContent = txt;
+        row.st.setAttribute('fill', col);
+      });
+      statusLbl.setText(stTxt, stCol);
+      alertRibbon.setText(ribTxt, ribCol);
+    },
+    setScen(s) { this.scen = s; this.act = 'none'; this.render(); },
+    setAct(a)  { this.act = a; this.render(); },
+  };
+  sim.render();
+}, {
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+    {
+      id: 'c-62-sim',
+      prompt: ['Testez le simulateur · ', h('b', '', 'Quelle priorité chez un patient sous furosémide et IPP dont le K+ reste à 2,7 malgré le KCl oral'), ' ?'],
+      build(body, api) {
+        const sim = S.kSim;
+        const row1 = h('div', 'sim-controls');
+        const scenList = [
+          ['severe', 'K+ 6,9 + ECG'],
+          ['pseudo', 'Pseudo-hyperK'],
+          ['chronic', 'K+ 5,8 chronique'],
+          ['hypo_ref', 'HypoK réfractaire'],
+        ];
+        const sBtns = [];
+        scenList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => {
+            sim.setScen(k);
+            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            syncActs();
+          };
+          sBtns.push([k, b]);
+          row1.appendChild(b);
+        });
+
+        const row2 = h('div', 'sim-controls');
+        const actList = [
+          ['ca_ins_elim', 'Ca IV + Insuline + Élim.'],
+          ['ca_only', 'Calcium IV seul'],
+          ['redraw', 'Reprendre sans garrot'],
+          ['binder', 'Chélateur K+'],
+          ['mg_k', 'Remplacer Mg2+ + K+'],
+          ['k_only', 'Doubler KCl seul'],
+        ];
+        const aBtns = [];
+        const syncActs = () => aBtns.forEach(([kk, bb]) => {
+          bb.className = 'sim-btn' + (sim.act === kk ? ' on safe' : '');
+        });
+        actList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn', lbl);
+          b.type = 'button';
+          b.onclick = () => { sim.setAct(k); syncActs(); };
+          aBtns.push([k, b]);
+          row2.appendChild(b);
+        });
+
+        body.append(row1, row2);
+        const qBox = h('div', '');
+        body.appendChild(qBox);
+        return choice(
+          [
+            ['Vérifier et remplacer le magnésium en même temps que le potassium (hypomagnésémie induite par IPP/diurétique)'],
+            ['Administrer du gluconate de calcium IV seul pour corriger la kaliémie'],
+            ['Ajouter du polystyrène sulfonate de sodium (SPS)'],
+          ],
+          0,
+          'Exact ! Une hypokaliémie réfractaire au remplacement potassique traduit classiquement une hypomagnésémie (favorisée par les IPP et les diurétiques) ; le K+ ne se corrige pas tant que le Mg2+ n’est pas remplacé.',
+          [
+            null,
+            'Le gluconate de calcium IV protège le myocarde en hyperkaliémie sévère et ne corrige jamais une hypokaliémie.',
+            'Le SPS élimine le potassium dans les selles et aggraverait dangereusement une hypokaliémie !',
+          ],
+          () => floatText('HypoK réfractaire = Remplacer Mg2+ ✓', 800, 400, GREEN)
+        )(qBox, api);
+      },
+    },
+  ], done, 'Simulateur · Potassium'),
+}],
+
+['grid_triage', 'Triage rapide · Décision immédiate sur le potassium', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    {
+      id: 'c-62-grid',
+      prompt: ['Associez chaque tableau clinique à l’intervention prioritaire :'],
+      build: grid(
+        [
+          { parts: ['K+ 6,9 + ondes T pointues à l’ECG'], ans: ['ca'], why: 'Priorité absolue : gluconate de calcium 10 % IV pour stabiliser la membrane myocardique (avec insuline et élimination).' },
+          { parts: ['K+ 6,4 aigu sans anomalie ECG'], ans: ['ins'], why: 'Insuline régulière 10 U IV + dextrose 50 % pour déplacer rapidement le K+ dans les cellules en 15–30 min.' },
+          { parts: ['K+ 5,8 chronique, ECG normal'], ans: ['bind'], why: 'Chélateur digestif du K+ (SZC/patiromer préférés au SPS) + restriction alimentaire et révision des médicaments.' },
+          { parts: ['K+ 2,7 réfractaire sous IPP/diurét.'], ans: ['mg'], why: 'Vérifier et remplacer le magnésium en même temps que le potassium pour fermer la fuite rénale.' },
+        ],
+        [
+          ['ca',   'Calcium IV', CRIM, '1'],
+          ['ins',  'Insuline + D50', BLUE, '2'],
+          ['bind', 'Chélateur K+', TEAL, '3'],
+          ['mg',   'Magnésium + K+', PURP, '4'],
+        ],
+        { multi: false, text: true }
+      ),
+    },
+  ], done, 'Triage rapide · Potassium'),
+}],
+
+['summary', 'Synthèse réflexe · Chapitre 62 (BEPC)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Chapitre 62 · Synthèse finale');
+
+  const pillars = [
+    ['1. Seuils, ECG & Faux résultats', 'Normale 3,5–5,0 · Sévère > 6,5 ou < 2,5 · Écarter pseudo-hyperK (hémolyse, garrot) · HypoK allonge QTc (TdP) · Urgence = vitesse + IRA + électrolytes', TEAL],
+    ['2. Protéger, Déplacer, Éliminer', '1) Calcium IV protège sans baisser K+ · 2) Insuline 10 U + Dextrose 50 g (↓ 1–1,5 en 60 min) · 3) Éliminer ENSEMBLE (diurétique, chélateur, dialyse)', CRIM],
+    ['3. Médicaments & Chélateurs', 'HyperK : SRAA, ARM, AINS, TMP-SMX (effet amiloride) · Acétaminophène = neutre · SPS = Na+ (hypernatrémie) & espacer L-T4/lithium ≥ 3 h · SADMANS', GOLD],
+    ['4. Hypokaliémie & Magnésium', 'Voie orale privilégiée (IV contrôlé si < 2,5/arythmie) · Réfractaire = vérifier Mg2+ (IPP, alcool, diurétiques) · HypoK + HTA = hyperaldostéronisme', BLUE],
+  ];
+
+  pillars.forEach(([hd, body, col], i) => {
+    const y = 135 + i * 124;
+    const g = G(p, { o: 0, x: -20 });
+    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, hd, 112, y + 36, 1376, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+    medFitBoxText(g, body, 112, y + 74, 1376, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+  });
+
+  const stats = pebcBankStats();
+  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
+    x: 800, y: 690, size: 23, fill: TEAL, o: 0, stroke: TEAL,
+  }), m('end'));
+}],
+
+['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

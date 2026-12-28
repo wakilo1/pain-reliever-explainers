@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="fr" data-system="cardio">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1613">
+<title>Chapitre 93 : Problèmes courants du pied — Musculosquelettique &amp; Rhumatologie (BEPC)</title>
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="stylesheet" href="../lib/book.css">
+<link rel="stylesheet" href="../lib/phone_rails.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/med.js"></script>
+<script src="items.js"></script>
+<script src="../lib/pebc_bank.js"></script>
+<script src="../lib/phone_rails.js"></script>
+<script src="audio/fr/timings.js"></script>
+<script>
+'use strict';
+
+MED.accent = '#f06565';
+const CRIM  = '#f06565';
+const ROSE  = '#e86b7a';
+const GOLD  = '#f2b84b';
+const BLUE  = '#6ec2f7';
+const GREEN = '#6fd38a';
+const PURP  = '#b08af5';
+const TEAL  = '#4ec9b0';
+
+const CHAPTER = {
+  number: 93,
+  label: 93,
+  title: 'Problèmes courants du pied',
+  unit: 'Musculosquelettique & Rhumatologie · BEPC',
+  minutes: 15,
+  language: 'fr',
+};
+
+const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+function glowDot(p, r, fill, o = 1) {
+  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+/* ---------- Reusable Foot Pressure Zones & Differential Stage ---------- */
+function footLesionStage(w) {
+  const g = G(w);
+
+  // Left panel: Foot Anatomical Pressure Map (x=90..770, y=150..615)
+  mk('rect', { x: 90, y: 150, width: 680, height: 465, rx: 24, fill: 'rgba(110,194,247,0.07)', stroke: BLUE, 'stroke-width': 3 }, g);
+  medFitBoxText(g, 'CARTOGRAPHIE DES 4 AFFECTIONS DU PIED', 90, 188, 680, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
+
+  // Stylized plantar/dorsal foot contour
+  path(g, 'M355 245 C405 225 468 232 490 285 C512 340 495 430 475 495 C460 548 430 578 388 575 C345 572 332 532 340 478 C348 425 325 365 322 312 C320 272 330 255 355 245 Z', {
+    fill: 'rgba(242,184,75,0.12)', stroke: GOLD, 'stroke-width': 3,
+  });
+
+  // 5 hotspots with pulsing rings
+  const spots = [
+    { cx: 355, cy: 258, col: CRIM, lbl: 'Ongle incarné (gros orteil)', lx: 115, ly: 245, anchor: 'start' },
+    { cx: 334, cy: 325, col: ROSE, lbl: 'Oignon (1re MTP > 15°)',       lx: 115, ly: 328, anchor: 'start' },
+    { cx: 472, cy: 280, col: GOLD, lbl: 'Cor dur (5e) · Cor mou (4e-5e)', lx: 500, ly: 266, anchor: 'start' },
+    { cx: 412, cy: 365, col: TEAL, lbl: 'Callosité (avant-pied/talon)', lx: 500, ly: 368, anchor: 'start' },
+    { cx: 400, cy: 525, col: PURP, lbl: 'Appui talon · Hyperkératose', lx: 500, ly: 525, anchor: 'start' },
+  ];
+  const rings = spots.map((s, i) => {
+    mk('circle', { cx: s.cx, cy: s.cy, r: 8, fill: s.col }, g);
+    const rEl = mk('circle', { cx: s.cx, cy: s.cy, r: 15, fill: 'none', stroke: s.col, 'stroke-width': 2.5, opacity: 0.7 }, g);
+    medFitBoxText(g, s.lbl, s.lx, s.ly + 4, s.lx < 300 ? 205 : 255, { size: 14, fill: s.col, weight: 800, anchor: s.anchor, maxLines: 2 });
+    return { el: rEl, phase: i * 1.1 };
+  });
+
+  medFitBoxText(g, 'Cause commune : friction, pression & chaussure mal ajustée (30 % pop.)', 110, 594, 640, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
+
+  // Right panel: Key Clinical Differentials (x=810..1510, y=150..615)
+  mk('rect', { x: 810, y: 150, width: 700, height: 465, rx: 24, fill: 'rgba(240,101,101,0.07)', stroke: CRIM, 'stroke-width': 3 }, g);
+  medFitBoxText(g, 'DISTINGUER LES 4 AFFECTIONS DE LEURS IMITATEURS', 810, 188, 700, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+
+  const rows = [
+    ['Cor vs Callosité', 'Cor : noyau conique DOULOUREUX', 'Callosité : diffuse, indolore', GOLD],
+    ['Cor vs Verrue',    'Cor : stries conservées',       'Verrue : stries coupées + points noirs', CRIM],
+    ['Cor mou vs Tinea', 'Cor mou : DOULOUREUX',          'Pied d’athlète : PRURIGINEUX', TEAL],
+    ['Oignon vs Goutte', 'Oignon : déviation lente > 15°','Goutte : soudain, chaud, rouge', PURP],
+  ];
+  rows.forEach(([k, a, b, col], i) => {
+    const y = 216 + i * 94;
+    mk('rect', { x: 834, y, width: 652, height: 78, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2 }, g);
+    medFitBoxText(g, k, 846, y + 44, 165, { size: 15, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, a, 1018, y + 44, 224, { size: 15, fill: GREEN, weight: 700, anchor: 'start', maxLines: 2 });
+    medFitBoxText(g, b, 1250, y + 44, 226, { size: 15, fill: ROSE, weight: 700, anchor: 'start', maxLines: 2 });
+  });
+
+  g.tick = (t) => {
+    for (const r of rings) {
+      const pulse = 13 + 6 * Math.abs(Math.sin(t * 2.6 + r.phase));
+      r.el.setAttribute('r', pulse.toFixed(1));
+      r.el.setAttribute('opacity', (0.35 + 0.55 * Math.abs(Math.cos(t * 2.6 + r.phase))).toFixed(2));
+    }
+  };
+
+  return { g };
+}
+
+/* ---------- BEATS ---------- */
+const BEATS = [
+
+// ============================================================================
+// PART 1: THE 4 FOOT CONDITIONS, DIFFERENTIALS, FOOTWEAR & HIGH-RISK FEET
+// ============================================================================
+['intro', 'Chapitre 93 : Problèmes courants du pied (BEPC)', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.90 });
+  cam.to({ x: 800, y: 450, z: 0.96 }, 0.15, 2.0);
+  const w = cam.world;
+
+  // Living pressure-wave stride banner
+  mk('rect', { x: 250, y: 500, width: 1100, height: 110, rx: 55, fill: 'rgba(78,201,176,0.09)', stroke: TEAL, 'stroke-width': 3 }, w);
+  const dots = Array.from({ length: 14 }, (_, i) => ({ el: glowDot(w, 7, i % 2 ? TEAL : GOLD, 0.85), phase: i / 14 }));
+  clockRun((t) => {
+    for (const d of dots) {
+      const u = (d.phase + t * 0.19) % 1;
+      put(d.el, { x: 290 + u * 1020, y: 555 + Math.sin(t * 3 + d.phase * 14) * 22 });
+    }
+  }, D);
+
+  const titleG = G(p, { o: 0, y: 20 });
+  T(titleG, 'MUSCULOSQUELETTIQUE & RHUMATOLOGIE · CHAPITRE 93', {
+    x: 800, y: 120, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  });
+  T(titleG, 'Problèmes courants du pied', { x: 800, y: 214, size: 68, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(titleG, 'Cors, callosités, oignons, ongles incarnés & pied d’athlète', { x: 800, y: 284, size: 35, weight: 800, fill: CRIM, anchor: 'middle' });
+  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+  show(medLabel(p, 'Douleur au pied : 30 % · Oignons > 25 % (> 15°) · La chaussure = 1re intervention !', {
+    x: 800, y: 405, size: 22, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('rule1'));
+
+  show(medLabel(p, 'Règle d’or BEPC : Diabète / MVP / Immunodépression = ZÉRO acide salicylique, ZÉRO débridement, ZÉRO trempage', {
+    x: 800, y: 705, size: 21, fill: MED.chalk, o: 0, stroke: CRIM,
+  }), m('rule2'));
+}],
+
+['lesions_diff', 'Modèle mental : Les 4 affections & leurs imitateurs', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
+  const stage = footLesionStage(cam.world);
+
+  medSectionTag(p, 'Partie 1 · Reconnaissance clinique & diagnostic différentiel');
+  medBadge(p, 'exam', m('diff'));
+
+  cam.to({ x: 430, y: 382, z: 1.18 }, m('sites', 0.2), 1.2);
+  cam.to({ x: 1160, y: 382, z: 1.16 }, m('diff', 0.2), 1.2);
+  cam.to({ x: 800, y: 450, z: 0.96 }, m('meca', 0.1), 1.2);
+
+  const cap1 = medLabel(p, 'Hyperkératose = mécanisme de protection normal · Bunionette = oignon de la 5e MTP', { x: 800, y: 740, size: 21, fill: BLUE, o: 0, stroke: BLUE });
+  const cap2 = medLabel(p, 'Stries coupées + points noirs = verrue · Prurit = pied d’athlète · Brutal + chaud = goutte !', { x: 800, y: 740, size: 21, fill: CRIM, o: 0, stroke: CRIM });
+  const cap3 = medLabel(p, 'Traiter la contrainte mécanique (chaussure) avant la peau épaissie · Risque de chutes chez l’aîné', { x: 800, y: 740, size: 21, fill: GOLD, o: 0, stroke: GOLD });
+
+  show(cap1, m('sites', 0.2));
+  hide(cap1, m('diff', -0.1), 0.25);
+  show(cap2, m('diff', 0.15));
+  hide(cap2, m('meca', -0.1), 0.25);
+  show(cap3, m('meca', 0.15));
+
+  clockRun((t) => {
+    stage.g.tick(t);
+  }, D);
+}],
+
+['chaussure_triage', 'Chaussure, Pied à haut risque & Stades de l’ongle incarné', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 1 · Évaluation de la chaussure, diabète & stadification');
+  medBadge(p, 'exam', m('diabete'));
+
+  // 3 cards (x=90, 577, 1065, width=445, y=145..605)
+  const c1 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 90, y: 145, width: 445, height: 460, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, c1);
+  medFitBoxText(c1, '1. ÉVALUER LA CHAUSSURE', 90, 190, 445, { size: 21, fill: GREEN, weight: 800, maxLines: 1 });
+  medPill(c1, { x: 312, y: 244, label: 'Intervention isolée #1 !', color: GREEN, size: 17 });
+  medFitBoxText(c1, '• Attaches : lacets, boucles ou velcro (pas de slip-on)', 110, 306, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(c1, '• Matériau respirant (cuir, toile) · Avant-pied large', 110, 362, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(c1, '• Talon < 3,75 cm (1,5 po) · Jeu 1,25 cm (0,5 po)', 110, 418, 405, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(c1, '• Acheter en FIN DE JOURNÉE (pieds enflés)', 110, 474, 405, { size: 16, fill: TEAL, weight: 800, anchor: 'start' });
+  medFitBoxText(c1, '• Mesurer les 2 pieds · Roder 30 min/j au début', 110, 530, 405, { size: 16, fill: MED.dim, weight: 600, anchor: 'start' });
+  tw(c1, { o: 1, y: 0 }, m('chaussure'), 0.55, out);
+
+  const c2 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 577, y: 145, width: 445, height: 460, rx: 22, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, c2);
+  medFitBoxText(c2, '2. PIED À HAUT RISQUE', 577, 190, 445, { size: 21, fill: CRIM, weight: 800, maxLines: 1 });
+  medPill(c2, { x: 800, y: 244, label: 'Diabète · MVP · Immunodép.', color: CRIM, size: 16 });
+  medFitBoxText(c2, '✗ ZÉRO acide salicylique (ulcère / nécrose)', 598, 308, 405, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(c2, '✗ ZÉRO débridement à domicile', 598, 362, 405, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(c2, '✗ ZÉRO trempage du pied en cas de diabète (Diabète Canada)', 598, 418, 405, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(c2, '✓ ORIENTER vers un spécialiste des soins du pied', 598, 480, 405, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
+  medFitBoxText(c2, '✓ Dépistage du pied diabétique en 60 s d’Inlow', 598, 538, 405, { size: 16, fill: BLUE, weight: 700, anchor: 'start' });
+  tw(c2, { o: 1, y: 0 }, m('diabete'), 0.55, out);
+
+  const c3 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 1065, y: 145, width: 445, height: 460, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, c3);
+  medFitBoxText(c3, '3. ONGLE INCARNÉ (3 STADES)', 1065, 190, 445, { size: 21, fill: BLUE, weight: 800, maxLines: 1 });
+  medPill(c3, { x: 1287, y: 244, label: 'Cause #1 : mauvaise coupe !', color: BLUE, size: 16 });
+  medFitBoxText(c3, '• Stade 1 (léger) : érythème/œdème/douleur → autotraitement (hors diabète)', 1085, 308, 405, { size: 16, fill: GREEN, weight: 700, anchor: 'start' });
+  medFitBoxText(c3, '• Stade 2 (modéré) : pus, infection → ORIENTER', 1085, 374, 405, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(c3, '• Stade 3 (sévère) : granulation, hypertrophie → ORIENTER', 1085, 434, 405, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(c3, '• Couper DROIT, sans arrondir les coins, dépassant le repli latéral', 1085, 496, 405, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
+  medFitBoxText(c3, '• Peau foncée : érythème violacé, brun ou gris', 1085, 554, 405, { size: 15, fill: MED.dim, weight: 600, anchor: 'start' });
+  tw(c3, { o: 1, y: 0 }, m('ongle'), 0.55, out);
+}],
+
+['blanks_reperes', 'Rappel éclair · 4 seuils numériques du pied', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Vérification active · Seuils cliniques BEPC');
+  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
+  T(p, '4 seuils', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(p, 'soins du pied (BEPC)', { x: 800, y: 312, size: 19, weight: 700, fill: CRIM, anchor: 'middle' });
+  medLabel(p, 'Angle oignon · Talon max · Max acide salicylique · Limite ongle incarné', { x: 800, y: 440, size: 22, fill: MED.dim });
+  clockRun((t) => put(ring, { r: t * 14 }), D);
+}, {
+  ask: (done) => quiz(BAND_Q, [
+    {
+      id: 'c-93-reperes',
+      prompt: ['Complétez les 4 seuils chiffrés clés des problèmes du pied :'],
+      build: blanks([
+        { parts: ['Angle radiographique confirmant un oignon : > ', { box: '15', accept: ['15'] }, ' °'],
+          why: 'Un angle de l’hallux valgus supérieur à 15 degrés à la radiographie confirme l’oignon et guide la chirurgie.',
+          hint: 'Quinze degrés.' },
+        { parts: ['Hauteur maximale de talon conseillée : < ', { box: '3.75', accept: ['3.75', '3,75'] }, ' cm'],
+          why: 'Garder le talon sous 3,75 cm (1,5 pouce) évite la surcharge et la compression des orteils vers l’avant.',
+          hint: 'Trois virgule soixante-quinze cm.' },
+        { parts: ['Durée maximale de l’acide salicylique : ', { box: '14', accept: ['14'] }, ' jours'],
+          why: 'L’amélioration est attendue en 10 à 14 jours ; ne pas dépasser 14 jours sans réévaluation/orientation.',
+          hint: 'Quatorze jours.' },
+        { parts: ['Orienter un ongle incarné non résolu à : ', { box: '12', accept: ['12'] }, ' sem'],
+          why: 'Un ongle incarné de stade 1 en autotraitement non résolu après 12 semaines doit être orienté même sans aggravation.',
+          hint: 'Douze semaines.' },
+      ]),
+    },
+  ], done, 'Rappel éclair · Seuils Pied'),
+}],
+
+// ============================================================================
+// PART 2: SALICYLIC ACID, DEBRIDEMENT, BUNIONS & INGROWN TOENAILS
+// ============================================================================
+['traitements_meca', 'Prise en charge : Acide salicylique, Oignons & Ongles incarnés', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 2 · Pharmacothérapie, soins physiques & lacunes de données');
+  medBadge(p, 'exam', m('lacunes'));
+
+  // Left: Salicylic Acid & Debridement (x=85..765, y=135..605)
+  const saG = G(p, { o: 0, x: -16 });
+  mk('rect', { x: 85, y: 135, width: 680, height: 470, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, saG);
+  medFitBoxText(saG, 'CORS & CALLOSITÉS : ACIDE SALICYLIQUE & DÉBRIDEMENT', 85, 174, 680, { size: 18, fill: GOLD, weight: 800, maxLines: 1 });
+
+  medFitBoxText(saG, '• Acide salicylique : collodion 12–17,6 % (inflammable, éviter enfants & vue basse) · Emplâtres/coussinets 12–40 % (laisser ~2 j)', 108, 228, 634, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(saG, '• Protéger la peau saine au PÉTROLATUM · Ne jamais dépasser le bord de la lésion', 108, 294, 634, { size: 16, fill: TEAL, weight: 800, anchor: 'start' });
+  medFitBoxText(saG, '• Si peau saine abîmée : CESSER entièrement jusqu’à guérison (pas espacer !)', 108, 348, 634, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(saG, '• Débridement maison (hors diabète) : trempage 5–10 min + pierre ponce · Jamais d’objet tranchant !', 108, 412, 634, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(saG, '• Prévention : hydratant neutre (JAMAIS entre les orteils → macération !) · Kératolytiques (urée, ac. lactique > 12 %) hors peau lésée', 108, 486, 634, { size: 15, fill: BLUE, weight: 700, anchor: 'start' });
+  medFitBoxText(saG, '• Surveillance : inspecter ≥ 2×/sem · Amélioration en 10–14 j (max 14 j)', 108, 558, 634, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  tw(saG, { o: 1, x: 0 }, m('salic'), 0.55, out);
+
+  // Right-top: Bunions & Ingrown Toenails (x=795..1515, y=135..385)
+  const boG = G(p, { o: 0, x: 16 });
+  mk('rect', { x: 795, y: 135, width: 720, height: 250, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, boG);
+  medFitBoxText(boG, 'OIGNONS & ONGLES INCARNÉS (STADE 1)', 795, 174, 720, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
+  medFitBoxText(boG, '• Oignon : chaussure large, coussinets/attelles, glace, acétaminophène/AINS · Chirurgie si douleur réfractaire', 818, 224, 674, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(boG, '• Ongle stade 1 (hors diabète) : trempage 10–20 min/j + mèche coton ou ruban médical (2–12 sem)', 818, 286, 674, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
+  medFitBoxText(boG, '• Chirurgie unguéale (+ phénol matrice) = prévention des récidives supérieure · Repos/élévation 12–24 h', 818, 344, 674, { size: 15, fill: MED.dim, weight: 600, anchor: 'start' });
+  tw(boG, { o: 1, x: 0 }, m('oignon'), 0.55, out);
+
+  // Right-bottom: 2 Evidence Gaps (x=795..1515, y=405..605)
+  const gapG = G(p, { o: 0, x: 16 });
+  mk('rect', { x: 795, y: 405, width: 720, height: 200, rx: 20, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, gapG);
+  medFitBoxText(gapG, '⚠ 2 LACUNES DANS LES DONNÉES (PIÈGES COUNSELING)', 795, 442, 720, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(gapG, '1. Attelle d’oignon : procure du CONFORT, ne CORRIGE PAS la déformation osseuse !', 818, 494, 674, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(gapG, '2. Antibiotiques oraux péri-opératoires (ongle incarné) : NE raccourcissent PAS la guérison (réservés à une infection constituée)', 818, 554, 674, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  tw(gapG, { o: 1, x: 0 }, m('lacunes'), 0.55, out);
+}],
+
+['grid_triage', 'Triage rapide · Soins du pied au comptoir', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    {
+      id: 'c-93-grid',
+      prompt: ['Associez chaque situation clinique à la conduite prioritaire :'],
+      build: grid(
+        [
+          { parts: ['Cor dur, 5e orteil, adulte sain'], ans: ['sa'], why: 'Chez l’adulte sans diabète ni MVP, l’acide salicylique (avec pétrolatum sur la peau saine, max 14 j) + correction de chaussure convient.' },
+          { parts: ['Callosité chez patient diabétique'], ans: ['ref_diab'], why: 'Diabète, MVP ou immunodépression = contre-indication à l’acide salicylique, au débridement maison et au trempage : orienter !' },
+          { parts: ['Gros orteil chaud soudain (1re MTP)'], ans: ['goutte'], why: 'Une douleur brutale avec gros orteil chaud et rouge évoque une goutte (pas un oignon) : orienter vers un médecin.' },
+          { parts: ['Ongle incarné stade 2 (pus)'], ans: ['ref_ong'], why: 'Les stades 2 (infection/pus) et 3 (granulation) exigent une orientation médicale pour intervention.' },
+        ],
+        [
+          ['sa',       'Ac. salicylique + pétrol.', TEAL, '1'],
+          ['ref_diab', 'Orienter (CI ac. salic.)',  CRIM, '2'],
+          ['goutte',   'Suspicion goutte → MD',     GOLD, '3'],
+          ['ref_ong',  'Orienter (stade 2/3)',      BLUE, '4'],
+        ],
+        { multi: false, text: true }
+      ),
+    },
+  ], done, 'Triage rapide · Problèmes du pied'),
+}],
+
+// ============================================================================
+// PART 3: EXAM-BANK FOCUS — TINEA PEDIS (PIED D'ATHLÈTE) & ORAL TERBINAFINE
+// ============================================================================
+['tinea_pedis', 'Imitateur clé BEPC : Pied d’athlète (Tinea pedis) & Terbinafine', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 3 · Pied d’athlète : Triage, Prévention & Terbinafine orale');
+  medBadge(p, 'exam', m('terb'));
+
+  // Left: Tinea Pedis Assessment & Red Flags (x=85..765, y=135..605)
+  const tpG = G(p, { o: 0, x: -16 });
+  mk('rect', { x: 85, y: 135, width: 680, height: 470, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 3 }, tpG);
+  medFitBoxText(tpG, 'PIED D’ATHLÈTE (TINEA PEDIS) : TRIAGE AU COMPTOIR', 85, 174, 680, { size: 19, fill: TEAL, weight: 800, maxLines: 1 });
+
+  mk('rect', { x: 110, y: 204, width: 630, height: 112, rx: 14, fill: 'rgba(111,211,138,0.12)', stroke: GREEN, 'stroke-width': 2.5 }, tpG);
+  medFitBoxText(tpG, '✓ VENTE LIBRE POSSIBLE (sans référence) :', 126, 236, 598, { size: 17, fill: GREEN, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(tpG, 'Prurit léger, squames et macération des espaces interdigitaux → clotrimazole, miconazole ou terbinafine topique', 126, 280, 598, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+
+  mk('rect', { x: 110, y: 334, width: 630, height: 248, rx: 14, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 2.5 }, tpG);
+  medFitBoxText(tpG, '🚨 SIGNAUX D’ALARME → ORIENTER AU MÉDECIN :', 126, 368, 598, { size: 17, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(tpG, '• Atteinte de l’ongle (épais, jaunâtre = onychomycose) → topiques ne pénètrent pas', 126, 414, 598, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(tpG, '• Pied rouge, chaud, enflé, douloureux avec pus → surinfection / cellulite', 126, 464, 598, { size: 15, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(tpG, '• Enfant < 12 ans (rare avant puberté → confirmer le diagnostic)', 126, 512, 598, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(tpG, '• Diabète, MVP ou immunodépression', 126, 554, 598, { size: 15, fill: ROSE, weight: 700, anchor: 'start' });
+  tw(tpG, { o: 1, x: 0 }, m('triage'), 0.55, out);
+
+  // Right-top: Preventing Recurrence (x=795..1515, y=135..365)
+  const recG = G(p, { o: 0, x: 16 });
+  mk('rect', { x: 795, y: 135, width: 720, height: 230, rx: 20, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, recG);
+  medFitBoxText(recG, 'PRÉVENIR LES RÉCIDIVES (PIÈGES BEPC)', 795, 174, 720, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(recG, '• Règle d’or : poursuivre la crème 1–2 SEM APRÈS guérison visuelle (2–4 sem total) → éradique les spores !', 818, 224, 674, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
+  medFitBoxText(recG, '• ✗ NON recommandé : passer à la poudre de tolnaftate en prophylaxie à vie !', 818, 280, 674, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(recG, '• Hygiène : pieds SECS (entre orteils, en dernier → éviter tinea cruris), sandales douches, chaussettes coton, chaussures aérées', 818, 332, 674, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start' });
+  tw(recG, { o: 1, x: 0 }, m('recidive'), 0.55, out);
+
+  // Right-bottom: Oral Terbinafine Counseling (x=795..1515, y=388..605)
+  const tbG = G(p, { o: 0, x: 16 });
+  mk('rect', { x: 795, y: 388, width: 720, height: 217, rx: 20, fill: 'rgba(176,138,245,0.09)', stroke: PURP, 'stroke-width': 3 }, tbG);
+  medFitBoxText(tbG, 'TERBINAFINE ORALE (250 mg/j · FORMES SÉVÈRES / ONGLE)', 795, 424, 720, { size: 18, fill: PURP, weight: 800, maxLines: 1 });
+  medFitBoxText(tbG, '• ÉVITER L’ALCOOL : risque rare d’hépatotoxicité (bilan ALT/AST · urines foncées, ictère)', 818, 468, 674, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(tbG, '• Avec ou sans nourriture (≠ griséofulvine qui exige un repas gras) · Terminer toute la cure (4 sem pied / 3 mois ongle)', 818, 520, 674, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(tbG, '• Effet distinctif : dysgueusie (perte/altération du goût) · Pas de photosensibilité majeure', 818, 574, 674, { size: 15, fill: TEAL, weight: 700, anchor: 'start' });
+  tw(tbG, { o: 1, x: 0 }, m('terb'), 0.55, out);
+}],
+
+['q_tinea_recidive', 'Questions BEPC · Triage & Récidives du pied d’athlète', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('15_Novembre 2013.docx#166'),
+    pebcMcq('13_Novembre 2014.docx#247'),
+  ], done, 'Questions BEPC · Pied d’athlète (Triage & Prévention)'),
+}],
+
+['q_tinea_tx', 'Questions BEPC · Durée du traitement & Terbinafine orale', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('13_Novembre 2014.docx#284'),
+    pebcMcq('15_Novembre 2013.docx#231'),
+  ], done, 'Questions BEPC · Antifongiques & Terbinafine'),
+}],
+
+// ============================================================================
+// PART 4: BESPOKE SIMULATOR & SUMMARY
+// ============================================================================
+['sim_pied', 'Simulateur · Triage au comptoir des lésions du pied', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Simulateur interactif · Sécurité OTC, Diabète & Orientation');
+
+  // Top-left: Patient Safety & Clinical Accuracy Gauges (y=96..392)
+  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  const scenTitle = medFitBoxText(p, 'Scénario : 66 ans · Diabète type 2 · Cor plantaire douloureux', 80, 130, 700, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
+
+  T(p, 'Sécurité du patient', { x: 112, y: 178, size: 17, weight: 800, fill: MED.chalk });
+  const safVal = T(p, '50 %', { x: 745, y: 178, size: 22, weight: 800, fill: GOLD, anchor: 'end' });
+  mk('rect', { x: 112, y: 192, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
+  const safBar = mk('rect', { x: 112, y: 192, width: 316, height: 26, rx: 13, fill: GOLD }, p);
+
+  T(p, 'Risque d’ulcération / complication', { x: 112, y: 262, size: 17, weight: 800, fill: MED.chalk });
+  const rskVal = T(p, '60 %', { x: 745, y: 262, size: 22, weight: 800, fill: CRIM, anchor: 'end' });
+  mk('rect', { x: 112, y: 276, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
+  const rskBar = mk('rect', { x: 112, y: 276, width: 380, height: 26, rx: 13, fill: CRIM }, p);
+
+  const statusLbl = medLabel(p, 'Choisissez la conduite appropriée au comptoir', { x: 430, y: 356, size: 17, fill: GOLD, stroke: GOLD });
+
+  // Top-right: 4 Clinical Check Meters (y=96..392)
+  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'CONTRÔLES CLINIQUES AU COMPTOIR', 810, 130, 710, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
+
+  const meters = [
+    { key: 'ci',   name: 'Contre-indication OTC', y: 175, col: CRIM },
+    { key: 'dx',   name: 'Diagnostic ciblé',      y: 230, col: BLUE },
+    { key: 'rec',  name: 'Risque de récidive',    y: 285, col: GOLD },
+    { key: 'guid', name: 'Conformité BEPC',       y: 340, col: TEAL },
+  ];
+  const mUI = meters.map((mt) => {
+    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
+    medFitBoxText(p, mt.name, 836, mt.y + 6, 235, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
+    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 50, height: 20, rx: 10, fill: mt.col }, p);
+    const st  = T(p, 'OK', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: GREEN, anchor: 'middle' });
+    return { ...mt, bar, st };
+  });
+
+  const alertRibbon = medLabel(p, 'Testez les 4 patients au comptoir et évitez les pièges de vente libre', {
+    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
+  });
+
+  const SCENARIOS = {
+    diab_cor: { name: 'Scénario : 66 ans · Diabète type 2 · Cor plantaire douloureux' },
+    tinea:    { name: 'Scénario : 34 ans · Prurit interdigital 4e–5e · Pied d’athlète' },
+    ongle2:   { name: 'Scénario : 45 ans · Ongle incarné gros orteil avec pus (Stade 2)' },
+    cor_sain: { name: 'Scénario : 40 ans · Adulte sain · Cor dur sur le 5e orteil' },
+  };
+
+  const sim = S.footSim = {
+    scen: 'diab_cor',
+    act: 'none',
+    render() {
+      const sc = SCENARIOS[this.scen];
+      const a = this.act;
+      scenTitle.textContent = sc.name;
+
+      let saf = 50, rsk = 50, ci = 20, dx = 50, rec = 50, guid = 50;
+
+      if (this.scen === 'diab_cor') {
+        if (a === 'orient') { saf = 98; rsk = 10; ci = 10; dx = 95; rec = 15; guid = 98; }
+        else if (a === 'salic' || a === 'tremp') { saf = 8; rsk = 98; ci = 100; dx = 30; rec = 90; guid = 10; }
+        else if (a !== 'none') { saf = 25; rsk = 80; ci = 85; dx = 20; rec = 85; guid = 15; }
+      } else if (this.scen === 'tinea') {
+        if (a === 'antifong') { saf = 96; rsk = 12; ci = 10; dx = 96; rec = 12; guid = 96; }
+        else if (a === 'tolnaf') { saf = 65; rsk = 40; ci = 20; dx = 65; rec = 88; guid = 25; }
+        else if (a !== 'none') { saf = 40; rsk = 65; ci = 55; dx = 20; rec = 85; guid = 20; }
+      } else if (this.scen === 'ongle2') {
+        if (a === 'orient') { saf = 98; rsk = 12; ci = 10; dx = 96; rec = 15; guid = 98; }
+        else if (a !== 'none') { saf = 18; rsk = 90; ci = 90; dx = 25; rec = 90; guid = 12; }
+      } else if (this.scen === 'cor_sain') {
+        if (a === 'salic') { saf = 94; rsk = 14; ci = 10; dx = 95; rec = 18; guid = 96; }
+        else if (a === 'tremp') { saf = 84; rsk = 22; ci = 12; dx = 85; rec = 30; guid = 82; }
+        else if (a === 'orient') { saf = 85; rsk = 15; ci = 10; dx = 75; rec = 30; guid = 70; }
+        else if (a !== 'none') { saf = 45; rsk = 55; ci = 40; dx = 25; rec = 80; guid = 25; }
+      }
+
+      safVal.textContent = `${saf} %`;
+      safBar.setAttribute('width', (6.33 * saf).toFixed(1));
+      safBar.setAttribute('fill', saf >= 85 ? GREEN : saf >= 50 ? GOLD : CRIM);
+      safVal.setAttribute('fill', saf >= 85 ? GREEN : saf >= 50 ? GOLD : CRIM);
+
+      rskVal.textContent = `${rsk} %`;
+      rskBar.setAttribute('width', Math.max(16, 6.33 * rsk).toFixed(1));
+      rskBar.setAttribute('fill', rsk >= 70 ? CRIM : rsk >= 35 ? GOLD : GREEN);
+      rskVal.setAttribute('fill', rsk >= 70 ? CRIM : rsk >= 35 ? GOLD : GREEN);
+
+      const mapBad = (v, badTxt) => [v, v >= 70 ? badTxt : v >= 40 ? 'MODÉRÉ' : 'SÛR ✓', v >= 70 ? CRIM : v >= 40 ? GOLD : GREEN];
+      const mapGood = (v) => [v, v >= 80 ? 'OPTIMAL ✓' : v >= 50 ? 'PARTIEL' : 'INADAPTÉ', v >= 80 ? GREEN : v >= 50 ? GOLD : CRIM];
+      const vals = {
+        ci:   mapBad(ci, 'CONTRE-IND.'),
+        dx:   mapGood(dx),
+        rec:  mapBad(rec, 'RÉCIDIVE !'),
+        guid: mapGood(guid),
+      };
+      mUI.forEach((mRow) => {
+        const [pct, txt, col] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
+        mRow.bar.setAttribute('fill', col);
+        mRow.st.textContent = txt;
+        mRow.st.setAttribute('fill', col);
+      });
+
+      if (this.scen === 'diab_cor' && a === 'orient') {
+        statusLbl.setText('✓ ORIENTATION PODIATRE / MÉDECIN + INLOW 60 s !', GREEN);
+        alertRibbon.setText('✓ PARFAIT : Chez le diabétique, ZÉRO acide salicylique, ZÉRO autodébridement et ZÉRO trempage → Orienter !', GREEN);
+      } else if (this.scen === 'diab_cor' && a === 'salic') {
+        statusLbl.setText('🚨 CONTRE-INDICATION ABSOLUE EN DIABÈTE !', CRIM);
+        alertRibbon.setText('🚨 DANGER : L’acide salicylique brûle la peau neuropathique/ischémique → risque d’ulcère grave et d’amputation !', CRIM);
+      } else if (this.scen === 'diab_cor' && a === 'tremp') {
+        statusLbl.setText('🚨 TREMPAGE & AUTODÉBRIDEMENT DÉCONSEILLÉS !', CRIM);
+        alertRibbon.setText('🚨 Diabète Canada déconseille le trempage du pied et interdit le débridement maison → Orienter !', CRIM);
+      } else if (this.scen === 'tinea' && a === 'antifong') {
+        statusLbl.setText('✓ Crème antifongique + 1–2 sem post-guérison !', GREEN);
+        alertRibbon.setText('✓ PARFAIT : Clotrimazole 2–4 sem (1–2 sem après guérison visuelle) + hygiène stricte (pieds secs, sandales) !', GREEN);
+      } else if (this.scen === 'tinea' && a === 'tolnaf') {
+        statusLbl.setText('⚠ PROPHYLAXIE AU TOLNAFTATE NON RECOMMANDÉE', GOLD);
+        alertRibbon.setText('⚠ Changer pour la poudre de tolnaftate en prévention continue ne corrige pas l’humidité ni les spores résiduelles !', GOLD);
+      } else if (this.scen === 'ongle2' && a === 'orient') {
+        statusLbl.setText('✓ Stade 2 purulent → Intervention médicale !', GREEN);
+        alertRibbon.setText('✓ PARFAIT : Tout ongle incarné de stade 2 (pus) ou 3 (granulation) exige une orientation médicale.', GREEN);
+      } else if (this.scen === 'ongle2' && a !== 'none') {
+        statusLbl.setText('🚨 INFECTION ACTIVE : AUTOTRAITEMENT INAPPROPRIÉ', CRIM);
+        alertRibbon.setText('🚨 Un ongle incarné avec écoulement purulent (stade 2) ne se traite pas en vente libre → Orienter !', CRIM);
+      } else if (this.scen === 'cor_sain' && a === 'salic') {
+        statusLbl.setText('✓ Acide salicylique + pétrolatum + chaussure large', GREEN);
+        alertRibbon.setText('✓ PARFAIT : Chez l’adulte sain, protéger la peau saine au pétrolatum, max 14 j, et corriger la chaussure !', GREEN);
+      } else {
+        statusLbl.setText('Sélectionnez une conduite clinique ci-dessous', GOLD);
+        alertRibbon.setText('Testez les 4 scénarios patients puis choisissez la conduite appropriée', GOLD);
+      }
+    },
+    setScen(sc) { this.scen = sc; this.act = 'none'; this.render(); },
+    setAct(a)   { this.act = a; this.render(); },
+  };
+  sim.render();
+}, {
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+    {
+      id: 'c-93-sim',
+      prompt: ['Testez le simulateur · ', h('b', '', 'Un patient diabétique demande un emplâtre d’acide salicylique pour un cor douloureux. Que faites-vous'), ' ?'],
+      build(body, api) {
+        const sim = S.footSim;
+        const row1 = h('div', 'sim-controls');
+        const scenList = [
+          ['diab_cor', 'Diabète + Cor'],
+          ['tinea',    'Pied d’athlète'],
+          ['ongle2',   'Ongle stade 2'],
+          ['cor_sain', 'Cor (adulte sain)'],
+        ];
+        const sBtns = [];
+        scenList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => {
+            sim.setScen(k);
+            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            syncActs();
+          };
+          sBtns.push([k, b]);
+          row1.appendChild(b);
+        });
+
+        const row2 = h('div', 'sim-controls');
+        const actList = [
+          ['orient',   'Orienter (MD/podiatre)'],
+          ['salic',    'Acide salicylique'],
+          ['tremp',    'Trempage + pierre ponce'],
+          ['antifong', 'Clotrimazole +1–2 sem'],
+          ['tolnaf',   'Poudre tolnaftate'],
+        ];
+        const aBtns = [];
+        const syncActs = () => aBtns.forEach(([kk, bb]) => {
+          bb.className = 'sim-btn' + (sim.act === kk ? ' on safe' : '');
+        });
+        actList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.act === k ? ' on safe' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => { sim.setAct(k); syncActs(); };
+          aBtns.push([k, b]);
+          row2.appendChild(b);
+        });
+
+        body.append(row1, row2);
+        const qBox = h('div', '');
+        body.appendChild(qBox);
+        return choice(
+          [
+            ['Contre-indication absolue à l’acide salicylique, au débridement maison et au trempage : orienter vers un spécialiste des soins du pied'],
+            ['Vendre un emplâtre d’acide salicylique à 12 % avec du pétrolatum sur le pourtour pendant 7 jours'],
+            ['Recommander un trempage quotidien dans l’eau tiède suivi d’une pierre ponce douce'],
+          ],
+          0,
+          'Exact ! En présence de diabète, de maladie vasculaire périphérique ou d’immunodépression, l’acide salicylique, le débridement maison et le trempage du pied sont proscrits : orienter !',
+          [
+            null,
+            'Santé Canada contre-indique tout produit à l’acide salicylique contre les cors et callosités chez le patient diabétique (risque d’ulcération grave).',
+            'Diabète Canada déconseille le trempage du pied et interdit l’autodébridement chez la personne diabétique.',
+          ],
+          () => floatText('Diabète = Orienter, zéro acide salicylique ✓', 800, 400, GREEN)
+        )(qBox, api);
+      },
+    },
+  ], done, 'Simulateur · Soins du pied'),
+}],
+
+['summary', 'Synthèse réflexe · Chapitre 93 (BEPC)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Chapitre 93 · Synthèse finale');
+
+  const pillars = [
+    ['1. Reconnaissance & Imitateurs', 'Cor = noyau douloureux (stries conservées) · Verrue = stries coupées + points noirs · Cor mou = douloureux vs Pied d’athlète = prurigineux · Oignon (> 15°) lent vs Goutte brutale', BLUE],
+    ['2. Chaussure & Pied à haut risque', 'Chaussure d’abord : attaches, talon < 3,75 cm, jeu 1,25 cm, achat fin de journée · Diabète/MVP/Immunodép. = ZÉRO acide salicylique, ZÉRO débridement, ZÉRO trempage → Orienter', CRIM],
+    ['3. Acide salicylique & Ongle incarné', 'Acide salicylique 12–40 % + pétrolatum, max 14 j (cesser si peau saine irritée) · Coupe droite · Stade 1 ≤ 12 sem ; Stades 2–3 orienter · Attelle oignon ≠ correction · ATB péri-op inutiles', GOLD],
+    ['4. Pied d’athlète & Terbinafine (BEPC)', 'Vente libre si interdigital léger · Poursuivre crème 1–2 sem APRÈS guérison (pas de tolnaftate à vie) · Red flags : ongle, pus, < 12 ans · Terbinafine orale : éviter l’alcool (foie)', TEAL],
+  ];
+
+  pillars.forEach(([hd, body, col], i) => {
+    const y = 135 + i * 124;
+    const g = G(p, { o: 0, x: -20 });
+    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, body, 110, y + 76, 1380, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
+    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+  });
+
+  const stats = pebcBankStats();
+  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
+    x: 800, y: 690, size: 24, fill: CRIM, o: 0, stroke: CRIM,
+  }), m('end'));
+}],
+
+['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

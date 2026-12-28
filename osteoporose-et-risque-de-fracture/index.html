@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="fr" data-system="cardio">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1613">
+<title>Chapitre 88 : Ostéoporose et risque de fracture — Musculosquelettique (BEPC)</title>
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="stylesheet" href="../lib/book.css">
+<link rel="stylesheet" href="../lib/phone_rails.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/med.js"></script>
+<script src="items.js"></script>
+<script src="../lib/pebc_bank.js"></script>
+<script src="../lib/phone_rails.js"></script>
+<script src="audio/fr/timings.js"></script>
+<script>
+'use strict';
+
+MED.accent = '#f06565';
+const CRIM  = '#f06565';
+const ROSE  = '#e86b7a';
+const GOLD  = '#f2b84b';
+const BLUE  = '#6ec2f7';
+const GREEN = '#6fd38a';
+const PURP  = '#b08af5';
+const TEAL  = '#4ec9b0';
+
+const CHAPTER = {
+  number: 88,
+  label: 88,
+  title: "Ostéoporose et risque de fracture",
+  unit: 'Musculosquelettique & Rhumatologie · BEPC',
+  minutes: 15,
+  language: 'fr',
+};
+
+const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+/* ---------- Reusable vector primitives for Chapter 88 ---------- */
+
+function glowDot(p, r, fill, o = 1) {
+  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+// Living Trabecular Bone Remodeling + RANKL & T-score/FRAX Stage
+function osteoBoneStage(w) {
+  const g = G(w);
+
+  // 1. Left: Trabecular Bone & RANKL Remodeling Balance (x=90..855, y=155..405)
+  mk('rect', { x: 90, y: 155, width: 765, height: 250, rx: 26, fill: 'rgba(240,101,101,0.07)', stroke: CRIM, 'stroke-width': 3 }, g);
+  medFitBoxText(g, 'REMODELAGE OSSEUX · OSTÉOCLASTES vs OSTÉOBLASTES', 90, 192, 765, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
+
+  // Trabecular lattice background
+  const struts = [
+    'M135 235 L250 285 L160 355',
+    'M250 285 L385 240 L485 305 L360 365 Z',
+    'M485 305 L615 245 L730 295 L610 360',
+    'M250 285 L360 365',
+    'M615 245 L790 235',
+  ];
+  const strutEls = struts.map((d) => path(g, d, { stroke: GOLD, 'stroke-width': 9, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: 0.75 }));
+
+  // Animated RANKL ligands traveling to osteoclasts
+  const ranklDots = Array.from({ length: 10 }, (_, i) => ({
+    el: glowDot(g, 7, CRIM, 0.9),
+    phase: i / 10,
+    lane: (i % 3) - 1,
+  }));
+
+  // Osteoblast (green) & Osteoclast (crimson) badges
+  medPill(g, { x: 255, y: 374, label: 'Ostéoclastes (Résorption ↑)', color: CRIM, size: 15 });
+  medPill(g, { x: 640, y: 374, label: 'Ostéoblastes (Formation ↓)', color: GREEN, size: 15 });
+
+  // 2. Right: T-score & 10-Year FRAX/CAROC Decision Gauge (x=895..1510, y=155..615)
+  mk('rect', { x: 895, y: 155, width: 615, height: 460, rx: 26, fill: 'rgba(110,194,247,0.07)', stroke: BLUE, 'stroke-width': 3 }, g);
+  medFitBoxText(g, 'SCORE T (DXA) & RISQUE FRAX / CAROC À 10 ANS', 895, 194, 615, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
+
+  // T-score zone bars
+  const zones = [
+    ['Normal (> -1,0)', 'Suivi selon risque (3 à 10 ans)', GREEN, 224],
+    ['Ostéopénie (-1,0 à -2,5)', 'FRAX/CAROC : ≥ 20 % traiter · 15–19,9 % envisager', GOLD, 314],
+    ['Ostéoporose (≤ -2,5)', 'Traiter ≥ 70 ans · Envisager < 70 ans', CRIM, 404],
+  ];
+  zones.forEach(([hd, desc, col, y]) => {
+    mk('rect', { x: 925, y, width: 555, height: 74, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, hd, 942, y + 30, 520, { size: 17, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, desc, 942, y + 58, 520, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+  });
+
+  const dxStatus = medLabel(g, 'Équilibre osseux normal', { x: 1202, y: 545, size: 18, fill: GREEN, stroke: GREEN });
+
+  // 3. Bottom-left: Fragility Fracture Override Cards (x=90..855, y=430..615)
+  mk('rect', { x: 90, y: 430, width: 370, height: 185, rx: 22, fill: 'rgba(242,184,75,0.09)', stroke: GOLD, 'stroke-width': 2.5 }, g);
+  medFitBoxText(g, 'FRACTURE DE FRAGILITÉ', 90, 468, 370, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(g, 'Chute de sa hauteur (> 40 ans)', 90, 508, 370, { size: 17, fill: MED.chalk, weight: 700, maxLines: 1 });
+  medFitBoxText(g, 'Hanche · Vertèbre · Humérus · Bassin = DIAGNOSTIQUE (quel que soit T)', 90, 562, 370, { size: 15, fill: CRIM, weight: 800, maxLines: 2 });
+
+  mk('rect', { x: 485, y: 430, width: 370, height: 185, rx: 22, fill: 'rgba(111,211,138,0.09)', stroke: GREEN, 'stroke-width': 2.5 }, g);
+  medFitBoxText(g, 'OBJECTIF ULTIME DU TRAITEMENT', 485, 468, 370, { size: 19, fill: GREEN, weight: 800, maxLines: 1 });
+  medFitBoxText(g, 'PRÉVENIR LES FRACTURES', 485, 514, 370, { size: 19, fill: MED.chalk, weight: 800, maxLines: 1 });
+  medFitBoxText(g, 'Poignet isolé → évaluer DXA + FRAX (pas auto-traitement)', 485, 566, 370, { size: 15, fill: TEAL, weight: 700, maxLines: 2 });
+
+  let lastSt = -1;
+  g.tick = (t, { loss = 0, fracture = 0 } = {}) => {
+    const speed = 0.22 + 0.18 * loss;
+    for (const d of ranklDots) {
+      const u = (d.phase + t * speed) % 1;
+      const x = 140 + u * 660;
+      const y = 285 + d.lane * 30 + Math.sin(u * Math.PI * 3 + t * 2) * 12;
+      put(d.el, { x, y });
+    }
+    const sw = (9.5 - 5.2 * loss).toFixed(1);
+    const op = (0.82 - 0.35 * loss).toFixed(2);
+    strutEls.forEach((el) => {
+      el.setAttribute('stroke-width', sw);
+      el.setAttribute('opacity', op);
+      el.setAttribute('stroke', loss > 0.5 ? CRIM : GOLD);
+    });
+    const st = fracture > 0.5 ? 2 : loss > 0.5 ? 1 : 0;
+    if (st !== lastSt) {
+      lastSt = st;
+      if (st === 0) dxStatus.setText('Remodelage équilibré · Score T > -1,0 ✓', GREEN);
+      else if (st === 1) dxStatus.setText('⚠ Résorption > Formation → Microarchitecture fragile !', GOLD);
+      else dxStatus.setText('★ Fracture hanche/vertèbre OU FRAX ≥ 20 % → TRAITER !', CRIM);
+    }
+  };
+
+  return { g };
+}
+
+/* ---------- BEATS ---------- */
+const BEATS = [
+
+// ============================================================================
+// PART 1: MENTAL MODEL, BONE REMODELING, FRAGILITY FRACTURE & T-SCORE/FRAX
+// ============================================================================
+['intro', 'Chapitre 88 : Ostéoporose et risque de fracture', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.88 });
+  cam.to({ x: 800, y: 450, z: 0.96 }, 0.15, 2.2);
+  const w = cam.world;
+
+  // Living trabecular mesh background motif
+  const meshG = G(w, { o: 0.4 });
+  const lines = [
+    'M240 530 L420 595 L610 520 L800 590 L990 525 L1180 595 L1360 530',
+    'M290 615 L480 545 L680 615 L890 540 L1090 615 L1290 545',
+  ];
+  const mEls = lines.map((d) => path(meshG, d, { stroke: GOLD, 'stroke-width': 6, fill: 'none', 'stroke-linecap': 'round' }));
+  const ions = Array.from({ length: 12 }, (_, i) => ({ el: glowDot(w, 6, i % 2 ? CRIM : TEAL, 0.85), ph: i / 12 }));
+  clockRun((t) => {
+    mEls.forEach((el, idx) => el.setAttribute('opacity', (0.55 + 0.25 * Math.sin(t * 2 + idx)).toFixed(2)));
+    ions.forEach((ion, i) => {
+      const u = (ion.ph + t * 0.18) % 1;
+      put(ion.el, { x: 250 + u * 1100, y: 565 + Math.sin(u * 10 + i) * 32 });
+    });
+  }, D);
+
+  const titleG = G(p, { o: 0, y: 20 });
+  T(titleG, 'MUSCULOSQUELETTIQUE & RHUMATOLOGIE · CHAPITRE 88 · OSTÉOPOROSE CANADA 2023', {
+    x: 800, y: 122, size: 19, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  });
+  T(titleG, 'Ostéoporose et risque de fracture', { x: 800, y: 222, size: 68, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(titleG, 'Diagnostic, calcium/vitamine D, bisphosphonates & dénosumab', { x: 800, y: 292, size: 36, weight: 800, fill: CRIM, anchor: 'middle' });
+  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+  show(medLabel(p, 'Bisphosphonates = 1re intention (congé possible) · Dénosumab = AUCUN congé (rebond vertébral !)', {
+    x: 800, y: 405, size: 22, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('rule1'));
+
+  show(medLabel(p, 'Repères BEPC : Score T ≤ −2,5 · FRAX ≥ 20 % · Calcium 1200 mg · Debout 30 min · ClCr < 30–35 CI', {
+    x: 800, y: 710, size: 21, fill: MED.chalk, o: 0, stroke: CRIM,
+  }), m('rule2'));
+}],
+
+['remodeling_dx', 'Remodelage osseux, Fracture de fragilité & Score T / FRAX', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
+  const stage = osteoBoneStage(cam.world);
+
+  medSectionTag(p, 'Partie 1 · Physiopathologie, Diagnostic & Évaluation du risque');
+  medBadge(p, 'exam', m('dx'));
+
+  cam.to({ x: 470, y: 280, z: 1.22 }, m('remodel', 0.2), 1.2);
+  cam.to({ x: 1185, y: 385, z: 1.16 }, m('tscore', 0.2), 1.2);
+  cam.to({ x: 800, y: 450, z: 0.96 }, m('dx', 0.1), 1.2);
+
+  const cap1 = medLabel(p, 'Résorption (ostéoclastes) > Formation (ostéoblastes) → perte accélérée à la ménopause', { x: 800, y: 742, size: 22, fill: GOLD, o: 0, stroke: GOLD });
+  const cap2 = medLabel(p, 'Score T ≤ −2,5 = ostéoporose · Entre −1,0 et −2,5 : FRAX/CAROC à 10 ans (≥ 20 % = traiter)', { x: 800, y: 742, size: 21, fill: BLUE, o: 0, stroke: BLUE });
+  const cap3 = medLabel(p, 'Fracture de fragilité (chute de sa hauteur : hanche/vertèbre/humérus/bassin) = DIAGNOSTIQUE !', { x: 800, y: 742, size: 21, fill: CRIM, o: 0, stroke: CRIM });
+
+  show(cap1, m('remodel', 0.2));
+  hide(cap1, m('tscore', -0.1), 0.25);
+  show(cap2, m('tscore', 0.15));
+  hide(cap2, m('dx', -0.1), 0.25);
+  show(cap3, m('dx', 0.15));
+
+  clockRun((t) => {
+    stage.g.tick(t, {
+      loss: ramp(t, m('remodel', 0.8), m('tscore', 0.4)),
+      fracture: ramp(t, m('dx', 0.3), m('dx', 1.4)),
+    });
+  }, D);
+}],
+
+['blanks_reperes', 'Rappel éclair · 4 repères chiffrés de l’ostéoporose', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Vérification active · Repères numériques BEPC');
+  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
+  T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(p, 'Ostéoporose 2023', { x: 800, y: 312, size: 19, weight: 700, fill: CRIM, anchor: 'middle' });
+  medLabel(p, 'Score T · Risque FRAX 10 ans · Calcium total · Temps debout', { x: 800, y: 440, size: 22, fill: MED.dim });
+  clockRun((t) => put(ring, { r: t * 14 }), D);
+}, {
+  ask: (done) => quiz(BAND_Q, [
+    {
+      id: 'c-88-reperes',
+      prompt: ['Complétez les 4 repères clés d’Ostéoporose Canada 2023 :'],
+      build: blanks([
+        { parts: ['Seuil DXA d’ostéoporose : score T ≤ ', { box: '-2,5', accept: ['-2,5', '-2.5', '−2,5', '−2.5'] }],
+          why: 'Un score T de −2,5 ou moins (2,5 écarts-types sous le jeune adulte) définit l’ostéoporose selon l’OMS.',
+          hint: 'Deux virgule cinq sous zéro : -2,5.' },
+        { parts: ['Seuil FRAX/CAROC à 10 ans pour traiter : ≥ ', { box: '20', accept: ['20'] }, ' %'],
+          why: 'Un risque de fracture ostéoporotique majeure à 10 ans ≥ 20 % indique la pharmacothérapie (15–19,9 % : envisager).',
+          hint: 'Vingt pour cent.' },
+        { parts: ['Calcium total après 50 ans (femme) : ', { box: '1200', accept: ['1200'] }, ' mg/j'],
+          why: 'Viser 1200 mg/j alimentation + supplément (1000 mg chez l’homme de 50 à 70 ans), alimentation d’abord.',
+          hint: 'Mille deux cents milligrammes.' },
+        { parts: ['Position droite après bisphosphonate oral : ', { box: '30', accept: ['30'] }, ' min'],
+          why: 'Rester debout ou assis droit au moins 30 minutes avec un grand verre d’eau plate prévient l’œsophagite.',
+          hint: 'Une demi-heure : 30 minutes.' },
+      ]),
+    },
+  ], done, 'Rappel éclair · Repères Ostéoporose'),
+}],
+
+['q_part1', 'Questions BEPC · Diagnostic, Score T, CAROC & Objectif', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('15_Novembre 2013.docx#149'),
+    pebcMcq('7_Novembre 2017.docx#156'),
+    pebcMcq('3_Novembre 2019.docx#117'),
+    pebcMcq('14_mai 2014.docx#121'),
+  ], done, 'Questions BEPC · Diagnostic & Objectifs'),
+}],
+
+// ============================================================================
+// PART 2: DECISION ALGORITHM, CALCIUM/VIT D, LIFESTYLE & SECONDARY CAUSES
+// ============================================================================
+['algo_base', 'Algorithme 2023 : Dépistage, Causes secondaires & Socle Ca/Vit D', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 2 · Algorithme de décision, Calcium/Vit D & Prévention des chutes');
+  medBadge(p, 'exam', m('cavitd'));
+
+  // Left: Screening & Secondary Causes (x=85..775, y=135..595)
+  mk('rect', { x: 85, y: 135, width: 690, height: 460, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, p);
+  medFitBoxText(p, '1. DÉPISTAGE DXA & CAUSES SECONDAIRES', 85, 174, 690, { size: 20, fill: BLUE, weight: 800, maxLines: 1 });
+
+  mk('rect', { x: 112, y: 200, width: 636, height: 112, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: TEAL, 'stroke-width': 2 }, p);
+  medFitBoxText(p, 'Qui dépister par DXA ?', 128, 230, 604, { size: 17, fill: TEAL, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(p, '≥ 70 ans (sans FR) · 65–69 ans (≥ 1 FR) · 50–64 ans (fracture ou ≥ 2 FR)', 128, 276, 604, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+
+  const secG = G(p, { o: 0, y: 12 });
+  mk('rect', { x: 112, y: 328, width: 636, height: 132, rx: 14, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 2.5 }, secG);
+  medFitBoxText(secG, '⚠ MÉDICAMENTS & CAUSES SECONDAIRES', 128, 358, 604, { size: 17, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(secG, 'Corticostéroïdes systémiques (#1 !), inhib. aromatase, IPP, ISRS, tabac, alcool', 128, 398, 604, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(secG, 'Bilan : Ca corrigé, PO₄, créat, PAL, TSH (marqueurs remodelage = NON)', 128, 440, 604, { size: 15, fill: GOLD, weight: 700, anchor: 'start', maxLines: 1 });
+  tw(secG, { o: 1, y: 0 }, m('sec'), 0.55, out);
+
+  const fallG = G(p, { o: 0, y: 12 });
+  mk('rect', { x: 112, y: 476, width: 636, height: 98, rx: 14, fill: 'rgba(111,211,138,0.10)', stroke: GREEN, 'stroke-width': 2 }, fallG);
+  medFitBoxText(fallG, 'ACTIVITÉ & PRÉVENTION DES CHUTES (CHSLD)', 128, 506, 604, { size: 17, fill: GREEN, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(fallG, 'Marche (mise en charge > natation !) · Force/équilibre 2×/sem · Marchettes & déprescription sédatifs', 128, 546, 604, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
+  tw(fallG, { o: 1, y: 0 }, m('falls'), 0.55, out);
+
+  // Right: Calcium, Vitamin D & Treatment Ladder (x=815..1515, y=135..595)
+  const cvG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 815, y: 135, width: 700, height: 460, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, cvG);
+  medFitBoxText(cvG, '2. SOCLE CALCIUM / VITAMINE D & HIÉRARCHIE', 815, 174, 700, { size: 20, fill: GOLD, weight: 800, maxLines: 1 });
+
+  mk('rect', { x: 842, y: 200, width: 646, height: 114, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, cvG);
+  medFitBoxText(cvG, 'CALCIUM : Alimentation d’abord (1200 mg · H 50–70 : 1000 mg)', 858, 230, 614, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(cvG, '• Carbonate = avec repas (acide) · CITRATE = sous IPP (sans acide !)', 858, 266, 614, { size: 16, fill: GREEN, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(cvG, '• Max 500 mg/prise · Séparer 2 h (BP, fer, cipro) & 6 h (lévothyroxine)', 858, 298, 614, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
+
+  mk('rect', { x: 842, y: 328, width: 646, height: 114, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2 }, cvG);
+  medFitBoxText(cvG, 'VITAMINE D : ↑ absorption intestinale active du calcium !', 858, 358, 614, { size: 16, fill: TEAL, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(cvG, '• 600 UI (≤ 70 ans) · 800 UI (> 70 ans) · Supplément ≥ 400 UI dès 50 ans', 858, 392, 614, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(cvG, '• ✗ Ne PAS doubler multivitamine (vit A ↑ fract.) · Max 4000 UI/j · Doser 3 mois', 858, 424, 614, { size: 14, fill: CRIM, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+
+  mk('rect', { x: 842, y: 456, width: 646, height: 118, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: PURP, 'stroke-width': 2.5 }, cvG);
+  medFitBoxText(cvG, 'HIÉRARCHIE PHARMACOLOGIQUE (corriger Ca/Vit D avant !)', 858, 486, 614, { size: 16, fill: PURP, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(cvG, '1re int. : Bisphosphonates (alendronate, risédronate, zolédronate)', 858, 520, 614, { size: 15, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(cvG, '2e : Dénosumab (si BP CI/intoléré) · 3e : Anabolisants (sévère)', 858, 552, 614, { size: 14, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  tw(cvG, { o: 1, x: 0 }, m('cavitd'), 0.55, out);
+
+  show(medLabel(p, 'Calcium + Vitamine D = le socle obligatoire, JAMAIS un traitement suffisant à lui seul contre l’ostéoporose !', {
+    x: 800, y: 690, size: 20, fill: MED.chalk, o: 0, stroke: GOLD,
+  }), m('cavitd', 1.4));
+}],
+
+['q_part2', 'Questions BEPC · Activité, Vitamine D, IPP, Stéroïdes & CHSLD', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('9_Novembre 2016.docx#69'),
+    pebcMcq('12_MAI 2015.docx#265'),
+    pebcMcq('5_Novembre 2018.docx#219'),
+    pebcMcq('6_Mai 2018.docx#145'),
+    pebcMcq('12_MAI 2015.docx#396'),
+  ], done, 'Questions BEPC · Socle, Causes secondaires & Chutes'),
+}],
+
+['grid_triage', 'Triage rapide · Choix d’agent selon le profil', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    {
+      id: 'c-88-grid',
+      prompt: ['Associez chaque profil clinique à l’option prioritaire :'],
+      build: grid(
+        [
+          { parts: ['1re intention ostéoporose (ClCr 70)'], ans: ['bp'], why: 'Les bisphosphonates oraux (alendronate 70 mg/sem, risédronate 35 mg/sem) sont le 1er choix.' },
+          { parts: ['Ostéoporose + IRC (ClCr 24 mL/min)'], ans: ['deno'], why: 'Bisphosphonates CI sous ClCr 30–35 ; dénosumab sans ajustement de dose (surveiller calcémie !).' },
+          { parts: ['Patient sous IPP nécessitant calcium'], ans: ['citr'], why: 'Le citrate de calcium ne dépend pas de l’acidité gastrique, contrairement au carbonate.' },
+          { parts: ['Fractures vertébrales multiples T -3,2'], ans: ['anab'], why: 'Les agents anabolisants (tériparatide, romosozumab) sur avis spécialisé, suivis d’un antirésorptif.' },
+        ],
+        [
+          ['bp',   'Bisphosphonate oral', BLUE, '1'],
+          ['deno', 'Dénosumab SC', CRIM, '2'],
+          ['citr', 'Citrate de calcium', GOLD, '3'],
+          ['anab', 'Agent anabolisant', PURP, '4'],
+        ],
+        { multi: false, text: true }
+      ),
+    },
+  ], done, 'Triage rapide · Ostéoporose'),
+}],
+
+// ============================================================================
+// PART 3: AGENTS ONE BY ONE & EXAM TRAPS
+// ============================================================================
+['agents_bp', 'Bisphosphonates : Technique, Oubli, Congé & Pièges', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 3 · Bisphosphonates — Administration, Durée & Sécurité');
+  medBadge(p, 'exam', m('holiday'));
+
+  // 3 cards (x=90, 577, 1065, width=445, y=140..610)
+  const c1 = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 90, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, c1);
+  medFitBoxText(c1, '1. POSOLOGIE & TECHNIQUE', 90, 184, 445, { size: 21, fill: BLUE, weight: 800, maxLines: 1 });
+  medFitBoxText(c1, 'Alendronate 70 mg/sem · Risédronate 35 mg/sem ou 150 mg/mois · Zolédronate 5 mg IV/an', 105, 240, 415, { size: 16, fill: MED.chalk, weight: 700, maxLines: 2 });
+  medPill(c1, { x: 312, y: 312, label: 'À jeun · Eau PLATE · Debout 30 min', color: GOLD, size: 16 });
+  medFitBoxText(c1, '✗ Pas de jus, café, eau minérale ni calcium (absorption = 0 !)', 105, 378, 415, { size: 16, fill: CRIM, weight: 800, maxLines: 2 });
+  mk('rect', { x: 112, y: 432, width: 400, height: 150, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GREEN, 'stroke-width': 2 }, c1);
+  medFitBoxText(c1, '★ EXCEPTION ACTONEL DR', 112, 466, 400, { size: 17, fill: GREEN, weight: 800, maxLines: 1 });
+  medFitBoxText(c1, 'Risédronate libération retardée : pris AVEC le déjeuner (debout 30 min reste requis !)', 124, 518, 376, { size: 15, fill: MED.chalk, weight: 600, maxLines: 2 });
+  tw(c1, { o: 1, y: 0 }, m('tech'), 0.55, out);
+
+  const c2 = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 577, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, c2);
+  medFitBoxText(c2, '2. OUBLI & CONGÉ (3–6 ANS)', 577, 184, 445, { size: 21, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(c2, 'Oubli hebdo : prendre le LENDEMAIN matin à jeun, puis reprendre jour habituel', 592, 244, 415, { size: 16, fill: MED.chalk, weight: 700, maxLines: 2 });
+  medFitBoxText(c2, '✗ JAMAIS 2 comprimés le même jour !', 592, 304, 415, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(c2, 'Mensuel 150 mg : lendemain si > 7 j avant suivante, sinon sauter', 592, 348, 415, { size: 15, fill: TEAL, weight: 700, maxLines: 2 });
+  mk('rect', { x: 600, y: 404, width: 400, height: 178, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2.5 }, c2);
+  medFitBoxText(c2, 'CONGÉ THÉRAPEUTIQUE', 600, 438, 400, { size: 18, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(c2, 'Retenu dans l’os → congé après 3–6 ans SI risque abaissé (réévaluer à 3 ans)', 612, 488, 376, { size: 15, fill: MED.chalk, weight: 700, maxLines: 2 });
+  medFitBoxText(c2, 'Pas de congé si risque reste élevé !', 600, 550, 400, { size: 15, fill: CRIM, weight: 800, maxLines: 1 });
+  tw(c2, { o: 1, y: 0 }, m('holiday'), 0.55, out);
+
+  const c3 = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 1065, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, c3);
+  medFitBoxText(c3, '3. REIN, ONM & AFF', 1065, 184, 445, { size: 21, fill: CRIM, weight: 800, maxLines: 1 });
+  medPill(c3, { x: 1287, y: 244, label: '✗ ÉVITER si ClCr < 30–35 mL/min', color: CRIM, size: 16 });
+  medFitBoxText(c3, 'Zolédronate IV : réaction de phase aiguë (fièvre/courbatures 1–2 j)', 1080, 308, 415, { size: 16, fill: MED.chalk, weight: 700, maxLines: 2 });
+  medFitBoxText(c3, 'ONM (mâchoire) : surtout bisphosphonates IV fortes doses (cancer) · Rare en oral · Soins dentaires avant', 1080, 386, 415, { size: 15, fill: GOLD, weight: 700, maxLines: 3 });
+  medFitBoxText(c3, 'Fracture fémorale atypique (AFF) : douleur cuisse/aine · Risque ↓ vite à l’arrêt', 1080, 474, 415, { size: 16, fill: MED.chalk, weight: 700, maxLines: 2 });
+  medFitBoxText(c3, '★ Bénéfice >> risque (11 AFF vs 750–4200 hanches)', 1080, 556, 415, { size: 15, fill: GREEN, weight: 800, maxLines: 1 });
+  tw(c3, { o: 1, y: 0 }, m('safety'), 0.55, out);
+}],
+
+['agents_other', 'Dénosumab (Rebond !), Anabolisants & Raloxifène', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 3 · Dénosumab, Tériparatide, Romosozumab & Raloxifène');
+  medBadge(p, 'exam', m('deno'));
+
+  // Left: Denosumab Rebound Trap (x=85..775, y=135..595)
+  const dG = G(p, { o: 0, x: -18 });
+  mk('rect', { x: 85, y: 135, width: 690, height: 460, rx: 22, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, dG);
+  medFitBoxText(dG, '🚨 DÉNOSUMAB (60 mg SC q6m) : PIÈGE DU REBOND', 85, 176, 690, { size: 20, fill: CRIM, weight: 800, maxLines: 1 });
+  medPill(dG, { x: 430, y: 234, label: 'Anti-RANKL · NON retenu dans l’os → AUCUN CONGÉ !', color: CRIM, size: 17 });
+  medFitBoxText(dG, '• Retard > 1 mois ou arrêt = rebond rapide du remodelage → fractures vertébrales < 1 an !', 110, 296, 640, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(dG, '• Arrêt forcé (< 4 doses) : relayer par bisphosphonate à 6 mois pendant 1 an', 110, 360, 640, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 2 });
+  medFitBoxText(dG, '• Arrêt après ≥ 5 doses : avis spécialisé obligatoire pour la transition', 110, 418, 640, { size: 16, fill: GOLD, weight: 700, anchor: 'start', maxLines: 1 });
+  mk('rect', { x: 112, y: 458, width: 636, height: 112, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2.5 }, dG);
+  medFitBoxText(dG, 'IRC SÉVÈRE (ClCr < 30) & DÉNOSUMAB', 128, 490, 604, { size: 17, fill: TEAL, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(dG, 'Aucun ajustement de dose requis, MAIS risque d’HYPOCALCÉMIE SÉVÈRE → corriger Ca/Vit D avant et surveiller calcémie !', 128, 534, 604, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  tw(dG, { o: 1, x: 0 }, m('deno'), 0.55, out);
+
+  // Right-top: Anabolics (x=815..1515, y=135..355)
+  const anG = G(p, { o: 0, x: 18 });
+  mk('rect', { x: 815, y: 135, width: 700, height: 220, rx: 22, fill: 'rgba(176,138,245,0.09)', stroke: PURP, 'stroke-width': 3 }, anG);
+  medFitBoxText(anG, 'AGENTS ANABOLISANTS (CONSTRUISENT L’OS)', 815, 174, 700, { size: 19, fill: PURP, weight: 800, maxLines: 1 });
+  medFitBoxText(anG, '• Tériparatide (20 mcg SC/j × 2 ans) : injecter ASSIS ou COUCHÉ (hypotension !)', 835, 224, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(anG, '• Romosozumab (1 an) : avertissement CV (éviter si IM/AVC récent)', 835, 276, 660, { size: 16, fill: GOLD, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(anG, '★ Toujours faire suivre d’un antirésorptif sinon les gains disparaissent !', 835, 322, 660, { size: 16, fill: GREEN, weight: 800, anchor: 'start', maxLines: 1 });
+  tw(anG, { o: 1, x: 0 }, m('anab'), 0.55, out);
+
+  // Right-bottom: Raloxifene SERM (x=815..1515, y=378..595)
+  const ralG = G(p, { o: 0, x: 18 });
+  mk('rect', { x: 815, y: 378, width: 700, height: 217, rx: 22, fill: 'rgba(242,184,75,0.09)', stroke: GOLD, 'stroke-width': 3 }, ralG);
+  medFitBoxText(ralG, 'RALOXIFÈNE (SERM) · AGONISTE OS/LIPIDES · ANTAG. SEIN/UTÉRUS', 815, 416, 700, { size: 18, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(ralG, '✓ Réduit fractures VERTÉBRALES (30–40 %) & cancer du sein ER+', 835, 464, 660, { size: 16, fill: GREEN, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(ralG, '✗ Zéro donnée hanche/non-vertébrales · ↑ TEV · Aggrave bouffées de chaleur !', 835, 512, 660, { size: 16, fill: CRIM, weight: 800, anchor: 'start', maxLines: 2 });
+  medFitBoxText(ralG, 'Calcitonine nasale retirée (cancer) · THM si < 60 ans + bouffées sévères', 835, 566, 660, { size: 15, fill: MED.dim, weight: 600, anchor: 'start', maxLines: 1 });
+  tw(ralG, { o: 1, x: 0 }, m('ralox'), 0.55, out);
+}],
+
+['q_part3', 'Questions BEPC · Alendronate, Actonel DR, ONM & ClCr', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('10_Mai 2016.docx#2'),
+    pebcMcq('10_Mai 2016.docx#3'),
+    pebcMcq('6_Mai 2018.docx#155'),
+    pebcMcq('10_Mai 2016.docx#88'),
+    pebcMcq('Qcms Bedro_.docx#10'),
+  ], done, 'Questions BEPC · Bisphosphonates & Sécurité'),
+}],
+
+// ============================================================================
+// PART 4: INTERACTIVE SIMULATOR, SPECIAL SITUATIONS & SUMMARY
+// ============================================================================
+['sim_osteo', 'Simulateur · Décision & Sécurité en Ostéoporose', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Simulateur interactif · Osteoporosis Therapy & Rebound Safety Builder');
+
+  // Top-left: Patient Bone & Renal Status Panel (y=96..392)
+  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  const scenTitle = medFitBoxText(p, 'Scénario : IRC modérée-sévère (ClCr 26 · T -2,9)', 80, 128, 700, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+
+  // Bone Protection bar
+  T(p, 'Protection anti-fracture (%)', { x: 112, y: 174, size: 17, weight: 800, fill: MED.chalk });
+  const protValT = T(p, '15 %', { x: 745, y: 174, size: 22, weight: 800, fill: GOLD, anchor: 'end' });
+  mk('rect', { x: 112, y: 188, width: 633, height: 28, rx: 14, fill: 'rgba(255,255,255,0.08)' }, p);
+  const protBar = mk('rect', { x: 112, y: 188, width: 95, height: 28, rx: 14, fill: GOLD }, p);
+
+  // Serum Calcium / Renal Safety bar
+  T(p, 'Sécurité calcémie & rénale', { x: 112, y: 274, size: 17, weight: 800, fill: MED.chalk });
+  const safeValT = T(p, 'À VÉRIFIER', { x: 745, y: 274, size: 20, weight: 800, fill: GOLD, anchor: 'end' });
+  mk('rect', { x: 112, y: 286, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
+  const safeBar = mk('rect', { x: 112, y: 286, width: 320, height: 26, rx: 13, fill: GOLD }, p);
+
+  const statusLbl = medLabel(p, 'Choisissez la stratégie sûre pour ce profil', { x: 430, y: 368, size: 17, fill: GOLD, stroke: GOLD });
+
+  // Top-right: 4 Clinical Risk Gauges (y=96..392)
+  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'INDICATEURS CLINIQUES & PIÈGES BEPC', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
+
+  const meters = [
+    { key: 'dmo',  name: 'Gain DMO / Fracture',  y: 175, col: GREEN },
+    { key: 'ren',  name: 'Toxicité rénale ClCr', y: 230, col: CRIM },
+    { key: 'ca',   name: 'Risque hypocalcémie',  y: 285, col: GOLD },
+    { key: 'reb',  name: 'Risque rebond vert.',  y: 340, col: PURP },
+  ];
+  const mUI = meters.map((mt) => {
+    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
+    medFitBoxText(p, mt.name, 836, mt.y + 6, 235, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
+    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
+    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    return { ...mt, bar, st };
+  });
+
+  const alertRibbon = medLabel(p, 'Sélectionnez un scénario et combinez les interventions ci-dessous', {
+    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
+  });
+
+  const SCENARIOS = {
+    irc:     { name: 'Scénario : IRC (ClCr 26 mL/min) · T-score -2,9 · Ca bas-limite', clcr: 26, denoStop: false, ipp: false, severe: false },
+    rebound: { name: 'Scénario : Sous Dénosumab × 3 doses · Veut un « congé » !',     clcr: 68, denoStop: true,  ipp: false, severe: false },
+    ipp:     { name: 'Scénario : Post-ménopause (T -2,8) sous IPP · ClCr 72',         clcr: 72, denoStop: false, ipp: true,  severe: false },
+    severe:  { name: 'Scénario : 2 fractures vertébrales récentes · T-score -3,3',    clcr: 74, denoStop: false, ipp: false, severe: true  },
+  };
+
+  const sim = S.osteoSim = {
+    scen: 'irc',
+    acts: { bp: 0, deno: 0, anab: 0, caVitD: 0, holiday: 0 },
+    render() {
+      const sc = SCENARIOS[this.scen];
+      const a = this.acts;
+      scenTitle.textContent = sc.name;
+
+      const renRisk = (sc.clcr < 35 && a.bp) ? 96 : 12;
+      const caRisk = (sc.clcr < 35 && a.deno && !a.caVitD) ? 92 : (a.deno && !a.caVitD) ? 68 : 14;
+      const rebRisk = (sc.denoStop && a.holiday && !a.bp) ? 98 : (sc.denoStop && !a.bp && !a.deno) ? 85 : 10;
+      let prot = 12 + (a.caVitD ? 15 : 0) + (a.bp ? 55 : 0) + (a.deno ? 62 : 0) + (a.anab ? 75 : 0) - (a.holiday && sc.denoStop ? 55 : 0);
+      prot = Math.max(8, Math.min(98, prot));
+
+      const safetyScore = Math.max(10, 100 - Math.max(renRisk, caRisk, rebRisk));
+      protValT.textContent = `${prot} %`;
+      protBar.setAttribute('width', ((prot / 100) * 633).toFixed(1));
+      protBar.setAttribute('fill', prot >= 70 ? GREEN : prot >= 40 ? GOLD : CRIM);
+      protValT.setAttribute('fill', prot >= 70 ? GREEN : prot >= 40 ? GOLD : CRIM);
+
+      safeBar.setAttribute('width', ((safetyScore / 100) * 633).toFixed(1));
+      const safeOk = safetyScore >= 75;
+      safeBar.setAttribute('fill', safeOk ? GREEN : safetyScore >= 45 ? GOLD : CRIM);
+      safeValT.textContent = safeOk ? 'SÛR ✓' : safetyScore >= 45 ? 'PRUDENCE' : 'DANGER !';
+      safeValT.setAttribute('fill', safeOk ? GREEN : safetyScore >= 45 ? GOLD : CRIM);
+
+      const vals = {
+        dmo: [prot, prot >= 70 ? 'OPTIMAL ✓' : 'INSUFF.', prot >= 70 ? GREEN : GOLD],
+        ren: [renRisk, renRisk >= 70 ? 'CI ClCr !' : 'SÛR ✓', renRisk >= 70 ? CRIM : GREEN],
+        ca:  [caRisk, caRisk >= 60 ? 'HYPOCALC !' : 'CORRIGÉ ✓', caRisk >= 60 ? CRIM : GREEN],
+        reb: [rebRisk, rebRisk >= 70 ? 'REBOND !' : 'BLOQUÉ ✓', rebRisk >= 70 ? CRIM : GREEN],
+      };
+      mUI.forEach((mRow) => {
+        const [pct, txt, col] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
+        mRow.bar.setAttribute('fill', col);
+        mRow.st.textContent = txt;
+        mRow.st.setAttribute('fill', col);
+      });
+
+      if (sc.clcr < 35 && a.bp) {
+        statusLbl.setText('🚨 BISPHOSPHONATE CI (ClCr < 30–35 mL/min) !', CRIM);
+        alertRibbon.setText('🚨 ÉVITER les bisphosphonates sous ClCr 30–35 → Choisir Dénosumab + corriger Ca/Vit D !', CRIM);
+      } else if (sc.denoStop && a.holiday && !a.bp) {
+        statusLbl.setText('🚨 REBOND VERTÉBRAL : JAMAIS DE CONGÉ SOUS DÉNOSUMAB !', CRIM);
+        alertRibbon.setText('🚨 PIÈGE MAJEUR : Arrêter dénosumab sans relais → fractures vertébrales < 1 an ! Relayer par bisphosphonate.', CRIM);
+      } else if (sc.clcr < 35 && a.deno && !a.caVitD) {
+        statusLbl.setText('⚠ RISQUE D’HYPOCALCÉMIE SÉVÈRE EN IRC !', GOLD);
+        alertRibbon.setText('⚠ CORRIGER Calcium (citrate) + Vitamine D AVANT d’injecter le dénosumab en IRC !', CRIM);
+      } else if (this.scen === 'irc' && a.deno && a.caVitD && !a.bp) {
+        statusLbl.setText('✓ Dénosumab + Ca/Vit D corrigés · Calcémie surveillée !', GREEN);
+        alertRibbon.setText('✓ PARFAIT EN IRC (ClCr 26) : Dénosumab sans ajustement de dose + Ca/Vit D corrigés avant injection !', GREEN);
+      } else if (this.scen === 'rebound' && a.bp && !a.holiday) {
+        statusLbl.setText('✓ Relais bisphosphonate 1 an à 6 mois : rebond bloqué !', GREEN);
+        alertRibbon.setText('✓ TRANSITION SÛRE (< 4 doses) : Bisphosphonate débuté 6 mois après dernière injection × 1 an !', GREEN);
+      } else if (this.scen === 'ipp' && a.bp && a.caVitD) {
+        statusLbl.setText('✓ Bisphosphonate + Citrate de calcium + Vit D !', GREEN);
+        alertRibbon.setText('✓ 1re INTENTION OPTIMALE : Bisphosphonate oral (debout 30 min) + Citrate de calcium (sous IPP) !', GREEN);
+      } else if (this.scen === 'severe' && a.anab && a.caVitD) {
+        statusLbl.setText('✓ Anabolisant amorcé (avis spécialisé) · Prévoir relais !', GREEN);
+        alertRibbon.setText('✓ MALADIE SÉVÈRE : Tériparatide (assis/couché) ou Romosozumab, suivi obligatoirement d’un antirésorptif !', GREEN);
+      } else {
+        statusLbl.setText('Ajustez les interventions pour sécuriser le patient', GOLD);
+        alertRibbon.setText('Testez les choix thérapeutiques et observez les alertes rénales, calcémiques et de rebond', GOLD);
+      }
+    },
+    setScen(sc) {
+      this.scen = sc;
+      this.acts = { bp: 0, deno: 0, anab: 0, caVitD: 0, holiday: 0 };
+      if (sc === 'rebound') this.acts.holiday = 1;
+      this.render();
+    },
+    toggle(k) {
+      this.acts[k] = this.acts[k] ? 0 : 1;
+      this.render();
+    },
+  };
+  sim.render();
+}, {
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+    {
+      id: 'c-88-sim',
+      prompt: ['Testez le simulateur · ', h('b', '', 'Quelle conduite chez une patiente en IRC (ClCr 26 mL/min) avec score T −2,9'), ' ?'],
+      build(body, api) {
+        const sim = S.osteoSim;
+        const row1 = h('div', 'sim-controls');
+        const scenList = [
+          ['irc', 'IRC (ClCr 26)'],
+          ['rebound', 'Arrêt Dénosumab'],
+          ['ipp', 'Post-ménop. + IPP'],
+          ['severe', 'Fractures mult.'],
+        ];
+        const sBtns = [];
+        scenList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => {
+            sim.setScen(k);
+            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            syncActs();
+          };
+          sBtns.push([k, b]);
+          row1.appendChild(b);
+        });
+
+        const row2 = h('div', 'sim-controls');
+        const actList = [
+          ['bp', 'Bisphosphonate'],
+          ['deno', 'Dénosumab SC'],
+          ['anab', 'Anabolisant'],
+          ['caVitD', 'Corriger Ca/Vit D'],
+          ['holiday', 'Congé (arrêt seul)'],
+        ];
+        const aBtns = [];
+        const syncActs = () => aBtns.forEach(([kk, bb]) => {
+          bb.className = 'sim-btn' + (sim.acts[kk] ? ' on safe' : '');
+        });
+        actList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.acts[k] ? ' on safe' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => { sim.toggle(k); syncActs(); };
+          aBtns.push([k, b]);
+          row2.appendChild(b);
+        });
+
+        body.append(row1, row2);
+        const qBox = h('div', '');
+        body.appendChild(qBox);
+        return choice(
+          [
+            ['Corriger calcium/vitamine D puis amorcer le dénosumab 60 mg SC q6m (surveiller calcémie)'],
+            ['Prescrire l’acide zolédronique 5 mg IV une fois par an sans ajustement'],
+            ['Amorcer le dénosumab puis planifier un congé thérapeutique de 2 ans après 3 doses'],
+          ],
+          0,
+          'Exact ! Sous ClCr 30–35 mL/min, les bisphosphonates sont évités ; le dénosumab ne nécessite pas d’ajustement rénal mais impose de corriger et surveiller la calcémie.',
+          [
+            null,
+            'Les bisphosphonates (dont le zolédronate IV) sont contre-indiqués ou évités sous une ClCr de 30–35 mL/min.',
+            'Le dénosumab n’est pas retenu dans l’os : un congé thérapeutique déclenche un rebond de résorption et des fractures vertébrales.',
+          ],
+          () => floatText('Dénosumab + Ca/Vit D corrigés = Choix sûr ✓', 800, 400, GREEN)
+        )(qBox, api);
+      },
+    },
+  ], done, 'Simulateur · Ostéoporose'),
+}],
+
+['special_redflags', 'Situations particulières & Signaux d’alarme', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 4 · Stéroïdes, Hommes, Bariatrie & Signaux d’alarme');
+  medBadge(p, 'exam', m('flags'));
+
+  // Left: Special Populations (x=90..775, y=135..585)
+  const spG = G(p, { o: 0, x: -18 });
+  mk('rect', { x: 90, y: 135, width: 685, height: 450, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, spG);
+  medFitBoxText(spG, 'SITUATIONS PARTICULIÈRES À CONNAÎTRE', 90, 174, 685, { size: 20, fill: BLUE, weight: 800, maxLines: 1 });
+  medFitBoxText(spG, '• Ostéoporose cortico-induite : perte osseuse maximale dès les PREMIERS MOIS → bisphosphonate oral (ou zolédronate) dès le début du stéroïde !', 112, 232, 640, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 3 });
+  medFitBoxText(spG, '• Hommes : souvent sous-traités · Mortalité après fracture de hanche > femmes · Testostérone si hypogonadisme prouvé', 112, 336, 640, { size: 16, fill: GOLD, weight: 700, anchor: 'start', maxLines: 3 });
+  medFitBoxText(spG, '• Chirurgie bariatrique / malabsorption : bisphosphonates oraux mal absorbés → zolédronate IV ou dénosumab SC', 112, 434, 640, { size: 16, fill: TEAL, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(spG, '• Grossesse : calcium + vitamine D adéquats (antirésorptifs évités)', 112, 514, 640, { size: 16, fill: GREEN, weight: 700, anchor: 'start', maxLines: 2 });
+  tw(spG, { o: 1, x: 0 }, m('spec'), 0.55, out);
+
+  // Right: Red Flags (x=815..1510, y=135..585)
+  const rfG = G(p, { o: 0, x: 18 });
+  mk('rect', { x: 815, y: 135, width: 695, height: 450, rx: 22, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, rfG);
+  medFitBoxText(rfG, '🚨 SIGNAUX D’ALARME : ORIENTER SANS DÉLAI', 815, 174, 695, { size: 20, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(rfG, '• Dorsalgie aiguë sévère + perte de taille (> 6 cm total ou > 2 cm/an) : fracture vertébrale par compression', 838, 234, 650, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(rfG, '• Douleur osseuse + hypercalcémie + perte de poids : exclure myélome / néoplasie (électrophorèse protéines)', 838, 320, 650, { size: 16, fill: GOLD, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(rfG, '• Douleur nouvelle cuisse/aine sous bisphosphonate prolongé : fracture fémorale atypique (AFF)', 838, 406, 650, { size: 16, fill: CRIM, weight: 800, anchor: 'start', maxLines: 2 });
+  medFitBoxText(rfG, '• Douleur mâchoire, os exposé ou extraction qui ne guérit pas : ostéonécrose de la mâchoire (ONM)', 838, 492, 650, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  tw(rfG, { o: 1, x: 0 }, m('flags'), 0.55, out);
+}],
+
+['q_part4', 'Questions BEPC · Dénosumab, IRC, Tériparatide & Raloxifène', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('Qcms Hichem.docx#13'),
+    pebcMcq('Qcms Hichem.docx#35'),
+    pebcMcq('2_Août 2020.docx#402'),
+    pebcMcq('6_Mai 2018.docx#200'),
+  ], done, 'Questions BEPC · Dénosumab, Anabolisants & SERM'),
+}],
+
+['summary', 'Synthèse réflexe · Chapitre 88 (BEPC)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Chapitre 88 · Synthèse finale');
+
+  const pillars = [
+    ['1. Diagnostic & Seuils (2023)', 'Fracture hanche/vertèbre/humérus/bassin > 40 ans = diagnostique · Score T ≤ −2,5 · Ostéopénie : FRAX/CAROC ≥ 20 % = traiter · Objectif = prévenir fractures', CRIM],
+    ['2. Socle Ca / Vit D & Chutes', 'Ca 1200 mg (alimentation d’abord ; citrate sous IPP) · Vit D 600–800 UI (↑ absorption Ca ; ≥ 400 UI suppl.) · Marche (mise en charge) · Prévention chutes CHSLD', GOLD],
+    ['3. Bisphosphonates (1re int.)', 'À jeun, eau plate, debout 30 min (Actonel DR = avec déjeuner) · Oubli = lendemain (jamais doubler) · CI si ClCr < 30–35 · Congé après 3–6 ans si risque ↓', BLUE],
+    ['4. Dénosumab, Anabolisants & SERM', 'Dénosumab 60 mg SC q6m : AUCUN congé (rebond vertébral !) + surveiller Ca en IRC · Tériparatide assis/couché · Raloxifène = vertèbres seul, ↑ TEV/bouffées', GREEN],
+  ];
+
+  pillars.forEach(([hd, body, col], i) => {
+    const y = 135 + i * 124;
+    const g = G(p, { o: 0, x: -20 });
+    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, hd, 110, y + 36, 1380, { size: 21, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, body, 110, y + 76, 1380, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
+    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+  });
+
+  const stats = pebcBankStats();
+  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
+    x: 800, y: 690, size: 23, fill: CRIM, o: 0, stroke: CRIM,
+  }), m('end'));
+}],
+
+['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

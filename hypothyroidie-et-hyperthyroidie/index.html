@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="fr" data-system="endo">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1613">
+<title>Chapitre 60 : Hypothyroïdie et hyperthyroïdie — Endocrinologie (BEPC)</title>
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="stylesheet" href="../lib/book.css">
+<link rel="stylesheet" href="../lib/phone_rails.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/med.js"></script>
+<script src="items.js"></script>
+<script src="../lib/pebc_bank.js"></script>
+<script src="../lib/phone_rails.js"></script>
+<script src="audio/fr/timings.js"></script>
+<script>
+'use strict';
+
+MED.accent = '#f0b45a';
+const AMBER = '#f0b45a';
+const GOLD  = '#f2c76b';
+const CRIM  = '#f06565';
+const BLUE  = '#6ec2f7';
+const GREEN = '#6fd38a';
+const PURP  = '#b08af5';
+const TEAL  = '#4ec9b0';
+
+const CHAPTER = {
+  number: 60,
+  label: 60,
+  title: 'Hypothyroïdie et hyperthyroïdie',
+  unit: 'Endocrinologie · BEPC',
+  minutes: 16,
+  language: 'fr',
+};
+
+const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+/* ---------- Reusable vector primitives for Chapter 60 ---------- */
+
+function glowDot(p, r, fill, o = 1) {
+  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+// Butterfly thyroid gland vector centered at (cx, cy)
+function drawThyroidGland(p, cx, cy, scale = 1, stroke = AMBER) {
+  const g = G(p, { x: cx, y: cy, s: scale });
+  // Trachea rings
+  mk('rect', { x: -16, y: -70, width: 32, height: 140, rx: 10, fill: 'rgba(255,255,255,0.05)', stroke: MED.dim, 'stroke-width': 2 }, g);
+  for (let y = -52; y <= 52; y += 20) {
+    path(g, `M-14 ${y} H14`, { stroke: 'rgba(255,255,255,0.16)', 'stroke-width': 2 });
+  }
+  // Left & right lobes + isthmus
+  const d = 'M-14 -10 C-26 -52, -74 -58, -78 -10 C-82 38, -42 56, -14 26 L14 26 C42 56, 82 38, 78 -10 C74 -58, 26 -52, 14 -10 Z';
+  const gland = path(g, d, { fill: 'rgba(240,180,90,0.22)', stroke, 'stroke-width': 3.5 });
+  return { g, gland };
+}
+
+// Animated HPT Axis + Live TSH / T4L Seesaw Stage
+function thyroidAxisStage(w) {
+  const g = G(w);
+
+  // Left: HPT Feedback Loop (x=95..680, y=145..620)
+  mk('rect', { x: 95, y: 145, width: 585, height: 475, rx: 26, fill: 'rgba(240,180,90,0.06)', stroke: AMBER, 'stroke-width': 2.5 }, g);
+  medFitBoxText(g, 'AXE HYPOTHALAMO-HYPOPHYSO-THYROÏDIEN', 95, 182, 585, { size: 18, fill: AMBER, weight: 800, minSize: 11, maxLines: 1 });
+
+  // Pituitary node
+  mk('rect', { x: 255, y: 215, width: 265, height: 64, rx: 16, fill: 'rgba(110,194,247,0.14)', stroke: BLUE, 'stroke-width': 2.5 }, g);
+  medFitBoxText(g, 'HYPOPHYSE → TSH', 255, 248, 265, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
+
+  // Thyroid gland
+  const thy = drawThyroidGland(g, 387, 412, 0.92, AMBER);
+  medFitBoxText(g, 'THYROÏDE (T4 / T3)', 255, 496, 265, { size: 17, fill: AMBER, weight: 800, minSize: 11, maxLines: 1 });
+
+  // Downward TSH arrow & upward T4 negative feedback arc
+  path(g, medArrowPath(345, 282, 345, 345, 11), { stroke: BLUE, 'stroke-width': 3, fill: 'none' });
+  path(g, 'M475 395 C565 395, 565 247, 524 247', { stroke: GREEN, 'stroke-width': 3, fill: 'none', 'stroke-dasharray': '8 6' });
+  medFitBoxText(g, 'Rétroaction (−)', 528, 322, 140, { size: 14, fill: GREEN, weight: 700, minSize: 11, maxLines: 1 });
+
+  const tshDots = Array.from({ length: 4 }, (_, i) => ({ el: glowDot(g, 6.5, BLUE, 0.95), ph: i / 4 }));
+  const t4Dots  = Array.from({ length: 4 }, (_, i) => ({ el: glowDot(g, 6.5, AMBER, 0.95), ph: i / 4 }));
+
+  const axisState = medLabel(g, 'Euthyroïdie · TSH 0,3–4,0 mUI/L', { x: 387, y: 572, size: 18, fill: GREEN, stroke: GREEN });
+
+  // Right-top: Live TSH vs T4L Bars (x=720..1505, y=145..375)
+  mk('rect', { x: 720, y: 145, width: 785, height: 230, rx: 24, fill: 'rgba(110,194,247,0.06)', stroke: BLUE, 'stroke-width': 2.5 }, g);
+  medFitBoxText(g, 'PROFILS TSH & T4 LIBRE (DIAGNOSTIC)', 720, 180, 785, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
+
+  T(g, 'TSH sérique', { x: 755, y: 230, size: 17, weight: 800, fill: BLUE });
+  const tshTxt = T(g, '2,1 mUI/L', { x: 1470, y: 230, size: 19, weight: 800, fill: GREEN, anchor: 'end' });
+  mk('rect', { x: 755, y: 242, width: 715, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, g);
+  const tshBar = mk('rect', { x: 755, y: 242, width: 220, height: 24, rx: 12, fill: GREEN }, g);
+
+  T(g, 'T4 libre (fT4)', { x: 755, y: 310, size: 17, weight: 800, fill: AMBER });
+  const t4Txt = T(g, 'Normale', { x: 1470, y: 310, size: 19, weight: 800, fill: GREEN, anchor: 'end' });
+  mk('rect', { x: 755, y: 322, width: 715, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, g);
+  const t4Bar = mk('rect', { x: 755, y: 322, width: 340, height: 24, rx: 12, fill: GREEN }, g);
+
+  // Right-bottom: Two Etiology & Pitfall Cards (x=720..1505, y=405..620)
+  mk('rect', { x: 720, y: 405, width: 380, height: 215, rx: 20, fill: 'rgba(240,180,90,0.08)', stroke: AMBER, 'stroke-width': 2.5 }, g);
+  medFitBoxText(g, 'HYPO PRIMAIRE · CAUSES', 720, 440, 380, { size: 18, fill: AMBER, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(g, 'Hashimoto (#1 Canada · anti-TPO)', 720, 488, 380, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(g, 'Amiodarone · Lithium · I-131', 720, 540, 380, { size: 16, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(g, 'Infraclinique : traiter si TSH > 10', 720, 588, 380, { size: 15, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
+
+  mk('rect', { x: 1125, y: 405, width: 380, height: 215, rx: 20, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 2.5 }, g);
+  medFitBoxText(g, 'HYPER & PIÈGES DE LABO', 1125, 440, 380, { size: 18, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(g, 'Basedow : captation ↑↑ + TRAb', 1125, 488, 380, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(g, 'Thyroïdite subaiguë : captation ↓↓', 1125, 540, 380, { size: 16, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(g, '⚠ Biotine : cesser 48 h avant test !', 1125, 588, 380, { size: 15, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+
+  let lastMode = -1;
+  g.tick = (t, { mode = 0 } = {}) => {
+    // mode 0 = hypo, mode 1 = hyper, mode 2 = pitfall/normal
+    const tshSpeed = mode === 0 ? 0.55 : mode === 1 ? 0.08 : 0.28;
+    const t4Speed  = mode === 0 ? 0.08 : mode === 1 ? 0.62 : 0.28;
+    for (const d of tshDots) {
+      const u = (d.ph + t * tshSpeed) % 1;
+      put(d.el, { x: 345, y: 282 + u * 62 });
+    }
+    for (const d of t4Dots) {
+      const u = (d.ph + t * t4Speed) % 1;
+      const ang = -Math.PI * 0.5 + u * Math.PI;
+      put(d.el, { x: 488 + Math.cos(ang) * 58, y: 320 - Math.sin(ang) * 72 });
+    }
+    const pulse = 1 + (mode === 1 ? 0.08 * Math.abs(Math.sin(t * 6)) : 0.03 * Math.sin(t * 2));
+    put(thy.g, { s: 0.92 * pulse });
+
+    const tshW = mode === 0 ? 640 : mode === 1 ? 42 : 240;
+    const t4W  = mode === 0 ? 90  : mode === 1 ? 650 : 350;
+    tshBar.setAttribute('width', tshW);
+    t4Bar.setAttribute('width', t4W);
+
+    if (mode !== lastMode) {
+      lastMode = mode;
+      if (mode === 0) {
+        tshBar.setAttribute('fill', CRIM); t4Bar.setAttribute('fill', BLUE);
+        tshTxt.textContent = 'TSH ↑↑ (> 10 mUI/L)'; tshTxt.setAttribute('fill', CRIM);
+        t4Txt.textContent  = 'T4 libre ↓↓ (basse)'; t4Txt.setAttribute('fill', BLUE);
+        axisState.setText('Hypothyroïdie primaire : TSH ↑↑ / T4L ↓', BLUE);
+      } else if (mode === 1) {
+        tshBar.setAttribute('fill', CRIM); t4Bar.setAttribute('fill', CRIM);
+        tshTxt.textContent = 'TSH ↓↓ (supprimée)'; tshTxt.setAttribute('fill', CRIM);
+        t4Txt.textContent  = 'T4 libre ↑↑ (élevée)'; t4Txt.setAttribute('fill', CRIM);
+        axisState.setText('Hyperthyroïdie primaire : TSH ↓↓ / T4L ↑', CRIM);
+      } else {
+        tshBar.setAttribute('fill', GOLD); t4Bar.setAttribute('fill', GREEN);
+        tshTxt.textContent = 'TSH seule en dépistage'; tshTxt.setAttribute('fill', GOLD);
+        t4Txt.textContent  = 'Biotine off 48 h · MNT ≠ hyper'; t4Txt.setAttribute('fill', GREEN);
+        axisState.setText('Cesser biotine 48 h · MNT fausse la TSH', GOLD);
+      }
+    }
+  };
+  return { g };
+}
+
+/* ---------- BEATS ---------- */
+const BEATS = [
+
+// ============================================================================
+// PART 1: HPT AXIS, TSH/fT4 PROFILES & CLINICAL MIRROR
+// ============================================================================
+['intro', 'Chapitre 60 : Hypothyroïdie et hyperthyroïdie', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.90 });
+  cam.to({ x: 800, y: 450, z: 0.96 }, 0.15, 2.2);
+  const w = cam.world;
+
+  // Ambient living butterfly gland in lower center
+  const thy = drawThyroidGland(w, 800, 560, 1.08, AMBER);
+  const orb = Array.from({ length: 10 }, (_, i) => ({
+    el: glowDot(w, 6, i % 2 ? AMBER : BLUE, 0.85),
+    ph: (i / 10) * Math.PI * 2,
+  }));
+  clockRun((t) => {
+    put(thy.g, { s: 1.08 + 0.04 * Math.sin(t * 2.2) });
+    for (const o of orb) {
+      const a = o.ph + t * 0.65;
+      put(o.el, { x: 800 + Math.cos(a) * 195, y: 560 + Math.sin(a) * 68 });
+    }
+  }, D);
+
+  const titleG = G(p, { o: 0, y: 20 });
+  T(titleG, 'ENDOCRINOLOGIE · CHAPITRE 60 · PHARMACOTHÉRAPIE BEPC', {
+    x: 800, y: 122, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  });
+  T(titleG, 'Hypothyroïdie et hyperthyroïdie', { x: 800, y: 218, size: 66, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(titleG, 'TSH, lévothyroxine, thionamides, grossesse & urgences', { x: 800, y: 288, size: 36, weight: 800, fill: AMBER, anchor: 'middle' });
+  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+  show(medLabel(p, 'TSH seule pour dépister · T4 libre confirme · Biotine à cesser 48 h avant', {
+    x: 800, y: 392, size: 23, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('rule1'));
+
+  show(medLabel(p, 'Repères BEPC : L-T4 1,6 mcg/kg/j · Fer/Ca espacés 6 h · PTU 1er trimestre seulement', {
+    x: 800, y: 720, size: 22, fill: MED.chalk, o: 0, stroke: AMBER,
+  }), m('rule2'));
+}],
+
+['hpt_profiles', 'Axe HPT, profils TSH/T4 libre, causes & pièges', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
+  const stage = thyroidAxisStage(cam.world);
+
+  medSectionTag(p, 'Partie 1 · Profils TSH/T4L, Hashimoto, Basedow & Biotine');
+  medBadge(p, 'exam', m('pitfall'));
+
+  cam.to({ x: 460, y: 375, z: 1.15 }, m('hypo', 0.2), 1.2);
+  cam.to({ x: 1120, y: 340, z: 1.14 }, m('hyper', 0.2), 1.2);
+  cam.to({ x: 800, y: 450, z: 0.96 }, m('pitfall', 0.1), 1.2);
+
+  const cap1 = medLabel(p, 'Hypothyroïdie primaire : TSH ↑↑ & T4L ↓ (Hashimoto, amiodarone, lithium)', { x: 800, y: 742, size: 22, fill: BLUE, o: 0, stroke: BLUE });
+  const cap2 = medLabel(p, 'Hyperthyroïdie : TSH ↓↓ & T4L ↑ · Basedow (captation ↑) vs Thyroïdite (captation ↓)', { x: 800, y: 742, size: 21, fill: CRIM, o: 0, stroke: CRIM });
+  const cap3 = medLabel(p, 'Pièges : Biotine fausse les dosages (cesser 48 h) · Maladie non thyroïdienne supprime la TSH', { x: 800, y: 742, size: 21, fill: GOLD, o: 0, stroke: GOLD });
+
+  show(cap1, m('hypo', 0.25));
+  hide(cap1, m('hyper', -0.1), 0.25);
+  show(cap2, m('hyper', 0.15));
+  hide(cap2, m('pitfall', -0.1), 0.25);
+  show(cap3, m('pitfall', 0.15));
+
+  clockRun((t) => {
+    const mode = t >= m('pitfall') ? 2 : t >= m('hyper') ? 1 : 0;
+    stage.g.tick(t, { mode });
+  }, D);
+}],
+
+['clinical_mirror', 'Spectre clinique miroir : Hypothyroïdie vs Thyrotoxicose', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 1 · Ralentissement métabolique vs Emballement adrénergique');
+  medBadge(p, 'exam', m('hyper_sx'));
+
+  // Center live metabolic gauge (x=800, y=380)
+  const dialG = G(p, { x: 800, y: 385 });
+  path(dialG, 'M-110 20 A110 110 0 0 1 110 20', { stroke: 'rgba(255,255,255,0.16)', 'stroke-width': 14, fill: 'none', 'stroke-linecap': 'round' });
+  path(dialG, 'M-110 20 A110 110 0 0 1 -15 -88', { stroke: BLUE, 'stroke-width': 14, fill: 'none', 'stroke-linecap': 'round' });
+  path(dialG, 'M15 -88 A110 110 0 0 1 110 20', { stroke: CRIM, 'stroke-width': 14, fill: 'none', 'stroke-linecap': 'round' });
+  const needle = G(dialG, { x: 0, y: 20 });
+  path(needle, 'M0 0 L0 -84', { stroke: AMBER, 'stroke-width': 5, 'stroke-linecap': 'round' });
+  mk('circle', { cx: 0, cy: 20, r: 10, fill: AMBER }, dialG);
+  medFitBoxText(dialG, 'MÉTABOLISME', -95, 58, 190, { size: 16, fill: MED.dim, weight: 800, minSize: 11, maxLines: 1 });
+
+  // Left card: Hypothyroidism (x=80..650, y=145..615)
+  const hypoG = G(p, { o: 0, x: -20 });
+  mk('rect', { x: 80, y: 145, width: 570, height: 470, rx: 24, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, hypoG);
+  medFitBoxText(hypoG, '❄ HYPOTHYROÏDIE (RALENTISSEMENT)', 80, 188, 570, { size: 20, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
+  medPill(hypoG, { x: 365, y: 246, label: 'Frilosité · Intolérance au froid', color: BLUE, size: 18 });
+  medFitBoxText(hypoG, 'Fatigue · Prise de poids · Constipation', 80, 316, 570, { size: 18, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(hypoG, 'Bradycardie · Peau sèche · Réflexes ralentis', 80, 382, 570, { size: 18, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  mk('rect', { x: 108, y: 446, width: 514, height: 138, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2 }, hypoG);
+  medFitBoxText(hypoG, '★ Cause classique de DÉMENCE RÉVERSIBLE', 108, 488, 514, { size: 18, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(hypoG, 'Troubles cognitifs / mémoire corrigés par lévothyroxine', 108, 540, 514, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  tw(hypoG, { o: 1, x: 0 }, m('hypo_sx'), 0.55, out);
+
+  // Right card: Hyperthyroidism (x=950..1520, y=145..615)
+  const hypRG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 950, y: 145, width: 570, height: 470, rx: 24, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, hypRG);
+  medFitBoxText(hypRG, '🔥 THYROTOXICOSE (HYPERMÉTABOLISME)', 950, 188, 570, { size: 20, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  medPill(hypRG, { x: 1235, y: 246, label: 'Intolérance chaleur · Perte de poids', color: CRIM, size: 18 });
+  medFitBoxText(hypRG, 'Palpitations · Tachycardie · Diarrhée · Anxiété', 950, 316, 570, { size: 18, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(hypRG, 'Myopathie proximale · Peau moite · Hyperréflexie', 950, 382, 570, { size: 18, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  mk('rect', { x: 978, y: 446, width: 514, height: 138, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, hypRG);
+  medFitBoxText(hypRG, '★ Signes spécifiques Basedow & Risque FA', 978, 488, 514, { size: 18, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(hypRG, 'Retard palpébral · Orbitopathie · FA & ostéoporose', 978, 540, 514, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  tw(hypRG, { o: 1, x: 0 }, m('hyper_sx'), 0.55, out);
+
+  show(medLabel(p, 'Même la thyrotoxicose infraclinique ou un surdosage en L-T4 déclenche une fibrillation auriculaire !', {
+    x: 800, y: 710, size: 21, fill: AMBER, o: 0, stroke: AMBER,
+  }), m('fa_link'));
+
+  clockRun((t) => {
+    const targetDeg = t >= m('hyper_sx') ? 55 + 8 * Math.sin(t * 5) : -55 + 4 * Math.sin(t * 1.5);
+    put(needle, { r: targetDeg });
+  }, D);
+}],
+
+['q_part1', 'Questions BEPC · Profils TSH/T4L, Symptômes & Amiodarone', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('12_MAI 2015.docx#104'),
+    pebcMcq('9_Novembre 2016.docx#56'),
+    pebcMcq('7_Novembre 2017.docx#189'),
+    pebcMcq('15_Novembre 2013.docx#174'),
+  ], done, 'Questions BEPC · Diagnostic & Causes'),
+}],
+
+['blanks_reperes', 'Rappel éclair · 4 repères chiffrés de la thyroïde', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Vérification active · Repères numériques BEPC');
+  const ring = mk('circle', { cx: 800, cy: 280, r: 92, fill: 'rgba(240,180,90,0.08)', stroke: AMBER, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
+  T(p, '4 repères', { x: 800, y: 274, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(p, 'haute rentabilité BEPC', { x: 800, y: 308, size: 19, weight: 700, fill: AMBER, anchor: 'middle' });
+  medLabel(p, 'Dose L-T4 · Délai TSH · Biotine · Test de grossesse positif', { x: 800, y: 438, size: 22, fill: MED.dim });
+  clockRun((t) => put(ring, { r: t * 14 }), D);
+}, {
+  ask: (done) => quiz(BAND_Q, [
+    {
+      id: 'c-60-reperes',
+      prompt: ['Complétez les 4 repères clés du chapitre 60 :'],
+      build: blanks([
+        { parts: ['Dose L-T4 adulte : ', { box: '1,6', accept: ['1.6', '1,6'] }, ' mcg/kg/j'],
+          why: 'La substitution moyenne chez l’adulte jeune en bonne santé est de 1,6 mcg/kg/jour (mais dès 12,5–25 mcg/j chez l’aîné ou le coronarien).',
+          hint: 'Entre 1,5 et 1,7 mcg/kg/jour.' },
+        { parts: ['Contrôle TSH après ajustement : ', { box: '6', accept: ['6', '6-8', '6 à 8'] }, ' à 8 sem.'],
+          why: 'En raison de la demi-vie d’environ 7 jours de la T4, l’état d’équilibre de la TSH prend au moins 6 semaines (contrôle à 6–8 semaines).',
+          hint: 'Entre 6 et 8 semaines.' },
+        { parts: ['Cesser la biotine au moins ', { box: '48', accept: ['48'] }, ' h avant bilan'],
+          why: 'La biotine interfère avec les dosages immunologiques thyroïdiens et doit être cessée au moins 48 heures avant le prélèvement.',
+          hint: 'Deux jours complets : 48 h.' },
+        { parts: ['Grossesse sous L-T4 : ajouter ', { box: '2', accept: ['2'] }, ' comp./sem.'],
+          why: 'Dès un test de grossesse positif, on ajoute immédiatement 2 comprimés par semaine (+25–30 %) avant même la première prise de sang.',
+          hint: 'Deux doses supplémentaires par semaine.' },
+      ]),
+    },
+  ], done, 'Rappel éclair · Repères Thyroïde'),
+}],
+
+// ============================================================================
+// PART 2: LEVOTHYROXINE — TITRATION, INTERACTIONS & OVERDOSE
+// ============================================================================
+['levothyroxine_rules', 'Lévothyroxine : Posologie, Absorption & Interactions', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
+  const w = cam.world;
+
+  medSectionTag(p, 'Partie 2 · Lévothyroxine (L-T4) : Titration, Interactions & Surdosage');
+  medBadge(p, 'exam', m('chelation'));
+
+  // Top-left: Dosing & Monitoring (x=85..775, y=135..430)
+  mk('rect', { x: 85, y: 135, width: 690, height: 295, rx: 22, fill: 'rgba(240,180,90,0.08)', stroke: AMBER, 'stroke-width': 3 }, w);
+  medFitBoxText(w, '1. POSOLOGIE & SUIVI DE LA TSH', 85, 174, 690, { size: 20, fill: AMBER, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(w, '• Adulte jeune : 1,6 mcg/kg/j PO (à jeun, ≥ 30 min avant déjeuner)', 105, 226, 650, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(w, '• Aîné (> 60 ans) ou coronarien : 12,5–25 mcg/j (« Start low, go slow »)', 105, 282, 650, { size: 17, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(w, '• TSH à 6–8 semaines (état d’équilibre), puis 1×/an une fois stable', 105, 338, 650, { size: 17, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(w, '★ Ajustement fin : ± 1 comprimé/semaine · TSH basse → réduire dose !', 105, 392, 650, { size: 16, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+
+  // Top-right: Animated Gut Absorption Barrier (x=815..1515, y=135..430)
+  const chelG = G(w, { o: 0, x: 18 });
+  mk('rect', { x: 815, y: 135, width: 700, height: 295, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, chelG);
+  medFitBoxText(chelG, '2. CHÉLATION INTESTINALE (ESPACER DE 6 H)', 815, 174, 700, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+
+  // Animated gut track
+  mk('rect', { x: 850, y: 215, width: 630, height: 58, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: MED.dim, 'stroke-width': 2 }, chelG);
+  const blockGate = mk('rect', { x: 1140, y: 221, width: 16, height: 46, rx: 6, fill: CRIM }, chelG);
+  const lt4Dots = Array.from({ length: 6 }, (_, i) => ({ el: glowDot(chelG, 7, AMBER, 0.95), ph: i / 6 }));
+  medFitBoxText(chelG, 'Fer · Calcium · Antiacides · Cholestyramine · Soya → ↓ Absorption → TSH ↑', 835, 314, 660, { size: 16, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(chelG, 'Œstrogènes & IPP ↑ TSH · Règle d’or : CONSTANCE si patient déjà stable !', 835, 378, 660, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  tw(chelG, { o: 1, x: 0 }, m('chelation'), 0.55, out);
+
+  // Bottom: Systemic Interactions & Overdose Toxicity (x=85..1515, y=462..648)
+  const sysG = G(w, { o: 0, y: 18 });
+  mk('rect', { x: 85, y: 462, width: 1430, height: 186, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, sysG);
+  medFitBoxText(sysG, '3. INTERACTIONS SYSTÉMIQUES & TOXICITÉ DU SURDOSAGE', 85, 500, 1430, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(sysG, '• Digoxine : normaliser la thyroïde ↑ clairance digoxine (surveiller digoxinémie) · Warfarine : surveiller INR · Glycémie peut ↑', 110, 550, 1380, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(sysG, '• Surdosage L-T4 (ex. 100 mcg chez l’aîné) : diarrhée, palpitations, perte de poids, FIBRILLATION AURICULAIRE & ostéoporose !', 110, 608, 1380, { size: 16, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  tw(sysG, { o: 1, y: 0 }, m('systemic'), 0.55, out);
+
+  cam.to({ x: 430, y: 285, z: 1.15 }, m('dosing', 0.2), 1.1);
+  cam.to({ x: 1165, y: 285, z: 1.15 }, m('chelation', 0.1), 1.1);
+  cam.to({ x: 800, y: 450, z: 0.96 }, m('systemic', 0.1), 1.2);
+
+  clockRun((t) => {
+    const blocked = t >= m('chelation') && t < m('systemic');
+    blockGate.setAttribute('opacity', blocked ? '1' : '0.25');
+    for (const d of lt4Dots) {
+      const u = (d.ph + t * 0.26) % 1;
+      const x = blocked ? 870 + Math.min(u, 0.44) * 560 : 870 + u * 580;
+      put(d.el, { x, y: 244 });
+    }
+  }, D);
+}],
+
+['q_part2', 'Questions BEPC · Suivi TSH, Surdosage Aîné, FA & Démence', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('6_Mai 2018.docx#104'),
+    pebcMcq('12_MAI 2015.docx#105'),
+    pebcMcq('12_MAI 2015.docx#367'),
+    pebcMcq('4_Mai 2019.docx#30'),
+    pebcMcq('3_Novembre 2019.docx#130'),
+  ], done, 'Questions BEPC · Titration & Surdosage L-T4'),
+}],
+
+['q_interactions', 'Questions BEPC · Fer, Calcium, Digoxine & Toxicité L-T4', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('15_Novembre 2013.docx#171'),
+    pebcMcq('12_MAI 2015.docx#422'),
+    pebcMcq('13_Novembre 2014.docx#349'),
+    pebcMcq('12_MAI 2015.docx#216'),
+  ], done, 'Questions BEPC · Interactions & Toxicité L-T4'),
+}],
+
+// ============================================================================
+// PART 3: HYPERTHYROIDISM, THIONAMIDES, LUGOL, NODULES, PREGNANCY & EMERGENCIES
+// ============================================================================
+['hyper_tx', 'Hyperthyroïdie : Thionamides, Adjuvants & Nodules', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
+  const w = cam.world;
+
+  medSectionTag(p, 'Partie 3 · Méthimazole vs PTU, Lugol, Bêtabloquants & Nodules');
+  medBadge(p, 'exam', m('warn'));
+
+  // 3 columns (x=85, 575, 1065, width=450, y=138..620)
+  const c1 = G(w, { o: 0, y: 16 });
+  mk('rect', { x: 85, y: 138, width: 450, height: 482, rx: 22, fill: 'rgba(240,180,90,0.08)', stroke: AMBER, 'stroke-width': 3 }, c1);
+  medFitBoxText(c1, '1. THIONAMIDES (MMI vs PTU)', 85, 180, 450, { size: 19, fill: AMBER, weight: 800, minSize: 11, maxLines: 1 });
+  medPill(c1, { x: 310, y: 238, label: 'Méthimazole = 1er choix !', color: GREEN, size: 17 });
+  medFitBoxText(c1, '• MMI : 1×/j · moins d’hépatotoxicité', 105, 298, 410, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(c1, '• PTU : bloque synthèse + T4 → T3', 105, 348, 410, { size: 16, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(c1, '  Réservé : 1er T grossesse & crise (pas enfant)', 105, 396, 410, { size: 15, fill: MED.dim, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+  mk('rect', { x: 108, y: 450, width: 404, height: 144, rx: 14, fill: 'rgba(240,101,101,0.14)', stroke: CRIM, 'stroke-width': 2.5 }, c1);
+  const wDot = mk('circle', { cx: 132, cy: 482, r: 7, fill: CRIM }, c1);
+  medFitBoxText(c1, '⚠ ALARMES : CESSER + CONSULTER', 140, 486, 360, { size: 16, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(c1, 'Fièvre / mal de gorge (agranulocytose ≤ 90 j)', 118, 526, 384, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(c1, 'Ictère (foie ≤ 120 j) · Cesser 5 j avant I-131', 118, 568, 384, { size: 15, fill: GOLD, weight: 700, minSize: 11, maxLines: 1 });
+  tw(c1, { o: 1, y: 0 }, m('thion'), 0.55, out);
+
+  const c2 = G(w, { o: 0, y: 16 });
+  mk('rect', { x: 575, y: 138, width: 450, height: 482, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, c2);
+  medFitBoxText(c2, '2. ADJUVANTS & SOLUTION LUGOL', 575, 180, 450, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(c2, '• Propranolol / Nadolol : soulagent tremblements & palpitations + ↓ T4→T3', 595, 248, 410, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  mk('rect', { x: 598, y: 318, width: 404, height: 154, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2.5 }, c2);
+  medFitBoxText(c2, 'SOLUTION DE LUGOL (IODE FORT)', 598, 354, 404, { size: 17, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(c2, '1) Donner 1 h APRÈS l’antithyroïdien', 610, 396, 380, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(c2, '2) Diluer (eau/jus/lait) + boire à la PAILLE (tache l’émail dentaire !)', 610, 440, 380, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(c2, '• Sélénium 100 mcg BID : orbitopathie légère', 595, 514, 410, { size: 16, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(c2, '• I-131 : CI grossesse (attendre 6 mois)', 595, 568, 410, { size: 16, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  tw(c2, { o: 1, y: 0 }, m('adj'), 0.55, out);
+
+  const c3 = G(w, { o: 0, y: 16 });
+  mk('rect', { x: 1065, y: 138, width: 450, height: 482, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, c3);
+  medFitBoxText(c3, '3. NODULES THYROÏDIENS', 1065, 180, 450, { size: 19, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
+  medPill(c3, { x: 1290, y: 238, label: 'TSH + Écho (TI-RADS) si palpable', color: PURP, size: 16 });
+  medFitBoxText(c3, '• TSH supprimée → Scintigraphie', 1085, 300, 410, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(c3, '  Chaud = presque toujours BÉNIN', 1085, 344, 410, { size: 16, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(c3, '  Froid = 3–15 % cancer → Cytoponction !', 1085, 388, 410, { size: 16, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  mk('rect', { x: 1088, y: 446, width: 404, height: 148, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, c3);
+  medFitBoxText(c3, 'QUAND NE PAS IMAGER', 1088, 484, 404, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(c3, '✗ Pas d’écho sans anomalie palpable', 1102, 526, 376, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(c3, '✗ Pas de scinti si TSH normale/élevée', 1102, 566, 376, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  tw(c3, { o: 1, y: 0 }, m('nodule'), 0.55, out);
+
+  cam.to({ x: 520, y: 380, z: 1.08 }, m('warn', 0.1), 1.0);
+  cam.to({ x: 800, y: 450, z: 0.96 }, m('nodule', 0.1), 1.1);
+
+  clockRun((t) => {
+    wDot.setAttribute('r', (6 + 3 * Math.abs(Math.sin(t * 4.5))).toFixed(1));
+  }, D);
+}],
+
+['pregnancy_emergencies', 'Grossesse & Les deux urgences thyroïdiennes', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 3 · Grossesse (L-T4 & PTU/MMI) · Coma myxœdémateux & Crise thyrotoxique');
+  medBadge(p, 'exam', m('emerg'));
+
+  // Top: Pregnancy Timeline Ribbon (x=85..1515, y=126..372)
+  mk('rect', { x: 85, y: 126, width: 1430, height: 246, rx: 22, fill: 'rgba(78,201,176,0.07)', stroke: TEAL, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'GROSSESSE & ALLAITEMENT : DOUBLE RÈGLE D’OR', 85, 162, 1430, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
+
+  // Left half: Hypo in pregnancy
+  mk('rect', { x: 110, y: 192, width: 665, height: 156, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: BLUE, 'stroke-width': 2 }, p);
+  medFitBoxText(p, 'HYPOTHYROÏDIE : +2 COMPRIMÉS/SEMAINE AU TEST (+)', 110, 224, 665, { size: 17, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(p, '• Besoins ↑ 30–50 % (TBG ↑) · Cible TSH 0,5–2,5 mUI/L · Suivi q4sem T1', 124, 268, 636, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(p, '• Jamais T3 seule (ne passe pas le placenta) · Iode 250 mcg/j · Fer espacé 6 h', 124, 316, 636, { size: 15, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+
+  // Right half: Hyper in pregnancy
+  mk('rect', { x: 800, y: 192, width: 690, height: 156, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: AMBER, 'stroke-width': 2 }, p);
+  medFitBoxText(p, 'HYPERTHYROÏDIE : DOUBLE INVERSION MMI ↔ PTU', 800, 224, 690, { size: 17, fill: AMBER, weight: 800, minSize: 11, maxLines: 1 });
+  // Animated timeline bar
+  mk('rect', { x: 825, y: 248, width: 170, height: 34, rx: 8, fill: 'rgba(111,211,138,0.25)', stroke: GREEN, 'stroke-width': 2 }, p);
+  mk('rect', { x: 1005, y: 248, width: 215, height: 34, rx: 8, fill: 'rgba(240,101,101,0.28)', stroke: CRIM, 'stroke-width': 2 }, p);
+  mk('rect', { x: 1230, y: 248, width: 235, height: 34, rx: 8, fill: 'rgba(111,211,138,0.25)', stroke: GREEN, 'stroke-width': 2 }, p);
+  medFitBoxText(p, 'Avant : MMI', 825, 266, 170, { size: 14, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(p, '1er T : PTU !', 1005, 266, 215, { size: 14, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(p, '2e/3e T & Allait. : MMI', 1230, 266, 235, { size: 14, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
+  const pregDot = glowDot(p, 7, '#fff', 1);
+  medFitBoxText(p, 'Viser T4L limite sup. (TSH retarde) · MMI tératogène T1 / PTU hépatotoxique', 800, 318, 690, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+
+  // Bottom: Two Thyroid Emergencies (y=402..648)
+  const emG = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 85, y: 402, width: 690, height: 246, rx: 22, fill: 'rgba(110,194,247,0.09)', stroke: BLUE, 'stroke-width': 3 }, emG);
+  const b1 = mk('circle', { cx: 118, cy: 438, r: 8, fill: BLUE }, emG);
+  medFitBoxText(emG, '🚨 COMA MYXŒDÉMATEUX (HYPO SÉVÈRE)', 125, 442, 630, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(emG, 'Triade : Hypotension · Hypothermie · Baisse conscience', 105, 496, 650, { size: 17, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(emG, '✓ Lévothyroxine 300–500 mcg IV puis 100 mcg/j IV', 105, 548, 650, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(emG, '✓ + Hydrocortisone 100 mg q8h IV + réchauffement passif', 105, 600, 650, { size: 17, fill: TEAL, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+
+  mk('rect', { x: 815, y: 402, width: 700, height: 246, rx: 22, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, emG);
+  const b2 = mk('circle', { cx: 848, cy: 438, r: 8, fill: CRIM }, emG);
+  medFitBoxText(emG, '🚨 CRISE THYROTOXIQUE (TEMPÊTE)', 855, 442, 640, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(emG, 'Fièvre élevée · Tachycardie extrême · Altération mentale', 835, 496, 660, { size: 17, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(emG, '✓ Soins critiques : Antithyroïdien + BB + Corticostéroïde', 835, 548, 660, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(emG, '✓ Fièvre : ACÉTAMINOPHÈNE · ✗ JAMAIS AAS / AINS (↑ T4 libre !)', 835, 600, 660, { size: 17, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  tw(emG, { o: 1, y: 0 }, m('emerg'), 0.55, out);
+
+  clockRun((t) => {
+    const u = (t * 0.20) % 1;
+    put(pregDot, { x: 835 + u * 620, y: 265 });
+    const r = (6.5 + 3 * Math.abs(Math.sin(t * 4))).toFixed(1);
+    b1.setAttribute('r', r);
+    b2.setAttribute('r', r);
+  }, D);
+}],
+
+['q_part3', 'Questions BEPC · Méthimazole, PTU, Lugol & Grossesse', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('5_Novembre 2018.docx#100'),
+    pebcMcq('14_mai 2014.docx#175'),
+    pebcMcq('10_Mai 2016.docx#325'),
+    pebcMcq('4_Mai 2019.docx#28'),
+    pebcMcq('12_MAI 2015.docx#397'),
+  ], done, 'Questions BEPC · Hyperthyroïdie & Grossesse'),
+}],
+
+// ============================================================================
+// PART 4: INTERACTIVE CLINICAL SIMULATOR, TRIAGE & SUMMARY
+// ============================================================================
+['sim_thyroide', 'Simulateur · Clinique Thyroïdienne & Sécurité', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Simulateur interactif · Décisions cliniques & sécurité thyroïdienne');
+
+  // Top-left: Live TSH & HR Gauges (y=96..392)
+  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  const scenTitle = medFitBoxText(p, 'Scénario : Aîné 72 ans + angine (TSH 18 · T4L basse)', 80, 128, 700, { size: 17, fill: AMBER, weight: 800, minSize: 11, maxLines: 1 });
+
+  T(p, 'TSH sérique estimée (mUI/L)', { x: 112, y: 172, size: 16, weight: 800, fill: MED.chalk });
+  const tshValT = T(p, '18,0 mUI/L', { x: 745, y: 172, size: 20, weight: 800, fill: BLUE, anchor: 'end' });
+  mk('rect', { x: 112, y: 186, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
+  const tshBar = mk('rect', { x: 112, y: 186, width: 540, height: 26, rx: 13, fill: BLUE }, p);
+
+  T(p, 'Fréquence cardiaque / stress myocardique (bpm)', { x: 112, y: 266, size: 16, weight: 800, fill: MED.chalk });
+  const hrValT = T(p, '58 bpm', { x: 745, y: 266, size: 20, weight: 800, fill: GREEN, anchor: 'end' });
+  mk('rect', { x: 112, y: 280, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
+  const hrBar = mk('rect', { x: 112, y: 280, width: 190, height: 26, rx: 13, fill: GREEN }, p);
+
+  const statusLbl = medLabel(p, 'Choisissez la conduite optimale ci-dessous', { x: 430, y: 364, size: 17, fill: GOLD, stroke: GOLD });
+
+  // Top-right: 4 Clinical Safety Meters (y=96..392)
+  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'BILAN D’EFFICACITÉ & SÉCURITÉ CLINIQUE', 810, 128, 710, { size: 17, fill: MED.dim, weight: 800, minSize: 11, maxLines: 1 });
+
+  const meters = [
+    { key: 'euth', name: 'Contrôle thyroïdien', y: 174, col: GREEN },
+    { key: 'card', name: 'Risque cardiaque/FA', y: 229, col: CRIM },
+    { key: 'feta', name: 'Sécurité fœtus/foie', y: 284, col: TEAL },
+    { key: 'trap', name: 'Alerte erreur BEPC',  y: 339, col: GOLD },
+  ];
+  const mUI = meters.map((mt) => {
+    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
+    medFitBoxText(p, mt.name, 836, mt.y + 5, 235, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
+    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
+    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 5, size: 14, weight: 800, fill: MED.dim, anchor: 'middle' });
+    return { ...mt, bar, st };
+  });
+
+  const alertRibbon = medLabel(p, 'Testez les 4 scénarios et observez l’impact sur la TSH, le cœur et la sécurité', {
+    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
+  });
+
+  const SCENS = {
+    aged:       { name: 'Scénario : Aîné 72 ans + angine (TSH 18 · T4L basse)', baseTsh: 18.0, baseHr: 58 },
+    preg_hypo:  { name: 'Scénario : Test grossesse (+) sous L-T4 75 mcg/j',      baseTsh: 3.6,  baseHr: 78 },
+    preg_hyper: { name: 'Scénario : Grossesse 1er T (7 sem) · Basedow sous MMI', baseTsh: 0.02, baseHr: 108 },
+    storm:      { name: 'Scénario : Crise thyrotoxique (39,6 °C · FC 148 bpm)',  baseTsh: 0.01, baseHr: 148 },
+  };
+
+  const sim = S.thySim = {
+    scen: 'aged',
+    act: 'none',
+    render() {
+      const sc = SCENS[this.scen];
+      scenTitle.textContent = sc.name;
+      let tsh = sc.baseTsh, hr = sc.baseHr;
+      let euth = 25, card = 20, feta = 75, trap = 15;
+      let stTxt = 'Sélectionnez une intervention thérapeutique', stCol = GOLD;
+      let ribTxt = 'Choisissez le bon geste clinique pour ce scénario thyroïdien', ribCol = GOLD;
+
+      if (this.scen === 'aged') {
+        if (this.act === 'lt4_low') {
+          tsh = 2.4; hr = 66; euth = 92; card = 15; feta = 95; trap = 10;
+          stTxt = '✓ Euthyroïdie progressive · Cœur protégé'; stCol = GREEN;
+          ribTxt = '✓ PARFAIT : Débuter à 12,5–25 mcg/j chez l’aîné/coronarien, puis TSH à 6–8 sem !'; ribCol = GREEN;
+        } else if (this.act === 'lt4_high') {
+          tsh = 0.08; hr = 118; euth = 30; card = 95; feta = 60; trap = 95;
+          stTxt = '🚨 ANGINE & FIBRILLATION AURICULAIRE !'; stCol = CRIM;
+          ribTxt = '🚨 SURDOSAGE AÎNÉ : 100 mcg/j d’emblée précipite angine, FA et ostéoporose !'; ribCol = CRIM;
+        }
+      } else if (this.scen === 'preg_hypo') {
+        if (this.act === 'plus2') {
+          tsh = 1.6; hr = 80; euth = 95; card = 15; feta = 96; trap = 10;
+          stTxt = '✓ TSH dans la cible 0,5–2,5 mUI/L'; stCol = GREEN;
+          ribTxt = '✓ RÉFLEXE BEPC : +2 comprimés/semaine dès le test (+) · TSH q4sem au 1er T !'; ribCol = GREEN;
+        } else if (this.act === 'lt4_low') {
+          tsh = 6.8; hr = 72; euth = 35; card = 20; feta = 25; trap = 88;
+          stTxt = '⚠ Sous-traitement fœtal !'; stCol = CRIM;
+          ribTxt = '⚠ Les besoins en L-T4 augmentent de 30–50 % dès le début de grossesse !'; ribCol = CRIM;
+        }
+      } else if (this.scen === 'preg_hyper') {
+        if (this.act === 'ptu') {
+          tsh = 0.15; hr = 88; euth = 90; card = 22; feta = 92; trap = 10;
+          stTxt = '✓ Fœtus protégé au 1er trimestre (PTU)'; stCol = GREEN;
+          ribTxt = '✓ EXACT : PTU au 1er trimestre seulement, puis retour au méthimazole au 2e T !'; ribCol = GREEN;
+        } else if (this.act === 'mmi') {
+          tsh = 0.15; hr = 88; euth = 80; card = 22; feta = 18; trap = 95;
+          stTxt = '🚨 RISQUE TÉRATOGÈNE AU 1er TRIMESTRE !'; stCol = CRIM;
+          ribTxt = '🚨 PIÈGE : Le méthimazole au 1er T augmente le risque d’anomalies congénitales !'; ribCol = CRIM;
+        }
+      } else if (this.scen === 'storm') {
+        if (this.act === 'aceta') {
+          tsh = 0.05; hr = 92; euth = 88; card = 30; feta = 90; trap = 10;
+          stTxt = '✓ Fièvre maîtrisée sans déplacer T4/T3'; stCol = GREEN;
+          ribTxt = '✓ VITAL : Acétaminophène + PTU + Propranolol + Hydrocortisone en soins critiques !'; ribCol = GREEN;
+        } else if (this.act === 'aas') {
+          tsh = 0.01; hr = 162; euth = 10; card = 100; feta = 20; trap = 100;
+          stTxt = '🚨 AGGRAVATION MORTELLE DE LA CRISE !'; stCol = CRIM;
+          ribTxt = '🚨 JAMAIS D’AAS NI D’AINS : ils déplacent T4/T3 liées et aggravent la tempête !'; ribCol = CRIM;
+        }
+      }
+
+      tshValT.textContent = `${tsh.toFixed(tsh < 1 ? 2 : 1)} mUI/L`;
+      hrValT.textContent  = `${hr} bpm`;
+      tshBar.setAttribute('width', Math.max(24, Math.min(633, (tsh / 20) * 633)).toFixed(1));
+      tshBar.setAttribute('fill', tsh >= 0.4 && tsh <= 4.0 ? GREEN : tsh > 4 ? BLUE : CRIM);
+      hrBar.setAttribute('width', Math.max(24, Math.min(633, ((hr - 40) / 130) * 633)).toFixed(1));
+      hrBar.setAttribute('fill', hr <= 95 ? GREEN : CRIM);
+
+      const vals = {
+        euth: [euth, euth >= 80 ? 'OPTIMAL ✓' : 'INSUFF.', euth >= 80 ? GREEN : GOLD],
+        card: [card, card >= 70 ? 'DANGER !' : 'SÛR ✓', card >= 70 ? CRIM : GREEN],
+        feta: [feta, feta >= 80 ? 'PROTÉGÉ ✓' : 'RISQUE !', feta >= 80 ? GREEN : CRIM],
+        trap: [trap, trap >= 70 ? 'PIÈGE !' : 'ÉVITÉ ✓', trap >= 70 ? CRIM : GREEN],
+      };
+      mUI.forEach((row) => {
+        const [pct, txt, col] = vals[row.key];
+        row.bar.setAttribute('width', (2.7 * pct).toFixed(1));
+        row.bar.setAttribute('fill', col);
+        row.st.textContent = txt;
+        row.st.setAttribute('fill', col);
+      });
+      statusLbl.setText(stTxt, stCol);
+      alertRibbon.setText(ribTxt, ribCol);
+    },
+    setScen(s) { this.scen = s; this.act = 'none'; this.render(); },
+    setAct(a)  { this.act = a; this.render(); },
+  };
+  sim.render();
+}, {
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+    {
+      id: 'c-60-sim',
+      prompt: ['Testez le simulateur · ', h('b', '', 'Quelle conduite face à une patiente sous méthimazole qui découvre une grossesse (7 sem)'), ' ?'],
+      build(body, api) {
+        const sim = S.thySim;
+        const row1 = h('div', 'sim-controls');
+        const scenList = [
+          ['aged', 'Aîné + angine'],
+          ['preg_hypo', 'Grossesse + L-T4'],
+          ['preg_hyper', '1er T + Basedow'],
+          ['storm', 'Crise 39,6 °C'],
+        ];
+        const sBtns = [];
+        scenList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => {
+            sim.setScen(k);
+            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            syncActs();
+          };
+          sBtns.push([k, b]);
+          row1.appendChild(b);
+        });
+
+        const row2 = h('div', 'sim-controls');
+        const actList = [
+          ['lt4_low', 'L-T4 12,5–25 mcg'],
+          ['lt4_high', 'L-T4 100 mcg'],
+          ['plus2', '+2 comp./sem'],
+          ['ptu', 'Passer au PTU'],
+          ['mmi', 'Garder MMI'],
+          ['aceta', 'Acétaminophène'],
+          ['aas', 'AAS / AINS'],
+        ];
+        const aBtns = [];
+        const syncActs = () => aBtns.forEach(([kk, bb]) => {
+          bb.className = 'sim-btn' + (sim.act === kk ? ' on safe' : '');
+        });
+        actList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn', lbl);
+          b.type = 'button';
+          b.onclick = () => { sim.setAct(k); syncActs(); };
+          aBtns.push([k, b]);
+          row2.appendChild(b);
+        });
+
+        body.append(row1, row2);
+        const qBox = h('div', '');
+        body.appendChild(qBox);
+        return choice(
+          [
+            ['Passer immédiatement au propylthiouracile (PTU) au 1er trimestre, puis envisager un retour au méthimazole au 2e trimestre'],
+            ['Poursuivre le méthimazole à pleine dose durant le 1er trimestre et administrer de l’iode radioactif (I-131)'],
+            ['Cesser tout antithyroïdien et donner de l’AAS si fièvre'],
+          ],
+          0,
+          'Exact ! Le PTU est privilégié au 1er trimestre (moindre tératogénicité), puis on revient au méthimazole après le 1er trimestre et pendant l’allaitement (moindre hépatotoxicité).',
+          [
+            null,
+            'Le méthimazole est tératogène au 1er trimestre et l’iode radioactif (I-131) est formellement contre-indiqué pendant la grossesse.',
+            'Arrêter brutalement l’antithyroïdien expose à une crise thyrotoxique, et l’AAS est contre-indiqué en cas de crise thyrotoxique.',
+          ],
+          () => floatText('PTU au 1er T → Retour MMI au 2e T ✓', 800, 400, GREEN)
+        )(qBox, api);
+      },
+    },
+  ], done, 'Simulateur · Thyroïde'),
+}],
+
+['grid_triage', 'Triage rapide · Choix clinique thyroïdien', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    {
+      id: 'c-60-grid',
+      prompt: ['Associez chaque situation clinique à la mesure prioritaire :'],
+      build: grid(
+        [
+          { parts: ['Hypothyroïdie 72 ans + angine'], ans: ['low'], why: 'Débuter la lévothyroxine à 12,5–25 mcg/jour (« start low, go slow ») pour éviter angine et FA.' },
+          { parts: ['Basedow au 1er trimestre'], ans: ['ptu'], why: 'Passer au propylthiouracile (PTU) au 1er trimestre pour réduire le risque tératogène.' },
+          { parts: ['Basedow adulte / allaitement'], ans: ['mmi'], why: 'Le méthimazole est le 1er choix hors 1er trimestre grâce à sa moindre hépatotoxicité.' },
+          { parts: ['Crise thyrotoxique fébrile'], ans: ['aceta'], why: 'Utiliser l’acétaminophène pour la fièvre ; éviter AAS et AINS qui déplacent T4/T3 liées.' },
+        ],
+        [
+          ['low',   'L-T4 12,5–25 mcg', BLUE, '1'],
+          ['ptu',   'PTU (1er T)', CRIM, '2'],
+          ['mmi',   'Méthimazole', GREEN, '3'],
+          ['aceta', 'Acétaminophène', GOLD, '4'],
+        ],
+        { multi: false, text: true }
+      ),
+    },
+  ], done, 'Triage rapide · Thyroïde'),
+}],
+
+['summary', 'Synthèse réflexe · Chapitre 60 (BEPC)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Chapitre 60 · Synthèse finale');
+
+  const pillars = [
+    ['1. Diagnostic & Labo', 'TSH seule en dépistage · Hypo primaire = TSH ↑ / T4L ↓ · Hyper = TSH ↓ / T4L ↑ · Cesser biotine 48 h avant · Infraclinique : traiter si TSH > 10', BLUE],
+    ['2. Lévothyroxine (L-T4)', '1,6 mcg/kg/j adulte (12,5–25 aîné/coronarien) · TSH à 6–8 sem puis 1×/an · Espacer fer/Ca/antiacides 6 h · Surdosage = FA, diarrhée, ostéoporose', AMBER],
+    ['3. Hyperthyroïdie & Nodules', 'Méthimazole 1er choix (PTU 1er T seulement) · Stop si fièvre/mal de gorge (≤ 90 j) ou ictère (≤ 120 j) · Lugol 1 h après + paille · Nodule froid = 3–15 %', GREEN],
+    ['4. Grossesse & Urgences', 'Grossesse hypo : +2 comp./sem dès test (+) · Coma myxœdémateux : L-T4 IV + Hydrocortisone IV · Crise : Acétaminophène seulement (JAMAIS AAS/AINS)', CRIM],
+  ];
+
+  pillars.forEach(([hd, body, col], i) => {
+    const y = 135 + i * 124;
+    const g = G(p, { o: 0, x: -20 });
+    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, hd, 112, y + 36, 1376, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+    medFitBoxText(g, body, 112, y + 74, 1376, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+  });
+
+  const stats = pebcBankStats();
+  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
+    x: 800, y: 690, size: 23, fill: AMBER, o: 0, stroke: AMBER,
+  }), m('end'));
+}],
+
+['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>
