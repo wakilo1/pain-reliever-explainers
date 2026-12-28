@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="fr" data-system="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1613">
+<title>Chapitre 35 : Méningite bactérienne — Maladies infectieuses (BEPC)</title>
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="stylesheet" href="../lib/book.css">
+<link rel="stylesheet" href="../lib/phone_rails.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/med.js"></script>
+<script src="items.js"></script>
+<script src="../lib/pebc_bank.js"></script>
+<script src="../lib/phone_rails.js"></script>
+<script src="audio/fr/timings.js"></script>
+<script>
+'use strict';
+
+MED.accent = '#70d47e';
+const EMER  = '#70d47e';
+const CRIM  = '#f06565';
+const ROSE  = '#e86b7a';
+const GOLD  = '#f2b84b';
+const BLUE  = '#6ec2f7';
+const GREEN = '#6fd38a';
+const PURP  = '#b08af5';
+const TEAL  = '#4ec9b0';
+
+const CHAPTER = {
+  number: 35,
+  label: 35,
+  title: 'Méningite bactérienne (SCP 2020)',
+  unit: 'Maladies infectieuses · BEPC',
+  minutes: 15,
+  language: 'fr',
+};
+
+const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+/* ---------- Reusable vector primitives for Chapter 35 ---------- */
+
+function glowDot(p, r, fill, o = 1) {
+  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+// Reusable Blood-Brain Barrier + Gram Stain + CSF Profile Stage
+function meningitisBbbStage(w) {
+  const g = G(w);
+
+  // 1. Top-left: Blood-Brain Barrier & Subarachnoid Invasion (x=85..820, y=155..395)
+  mk('rect', { x: 85, y: 155, width: 735, height: 240, rx: 26, fill: 'rgba(240,101,101,0.06)', stroke: CRIM, 'stroke-width': 3 }, g);
+  medFitBoxText(g, 'BARRIÈRE HÉMATO-ENCÉPHALIQUE (BHE) & ESPACE SOUS-ARACHNOÏDIEN', 85, 190, 735, { size: 17, fill: CRIM, weight: 800 });
+
+  // Blood zone (top) vs CSF zone (bottom) separated by endothelial tight junction wall
+  mk('rect', { x: 112, y: 208, width: 681, height: 64, rx: 12, fill: 'rgba(240,101,101,0.14)', stroke: ROSE, 'stroke-width': 1.5 }, g);
+  mk('rect', { x: 112, y: 294, width: 681, height: 82, rx: 12, fill: 'rgba(110,194,247,0.10)', stroke: BLUE, 'stroke-width': 1.5 }, g);
+  T(g, 'SANG (Bactériémie)', { x: 126, y: 229, size: 13, weight: 800, fill: ROSE });
+  T(g, 'LCR (Défenses faibles → urgence ATB !)', { x: 126, y: 316, size: 13, weight: 800, fill: BLUE });
+
+  // Endothelial tight junction bricks with breach gap in center
+  [120, 215, 310, 505, 600, 695].forEach((bx) => {
+    mk('rect', { x: bx, y: 274, width: 84, height: 18, rx: 5, fill: 'rgba(242,184,75,0.45)', stroke: GOLD, 'stroke-width': 1.5 }, g);
+  });
+  medFitBoxText(g, 'Brèche BHE / Implant cochléaire', 392, 288, 120, { size: 12, fill: CRIM, weight: 800, maxLines: 1 });
+
+  // Animated bacteria flowing in blood and crossing into CSF
+  const bugs = Array.from({ length: 10 }, (_, i) => ({
+    el: glowDot(g, 6.5, i % 2 ? GOLD : CRIM, 0.92),
+    phase: i / 10,
+    cross: i % 3 === 0,
+  }));
+  const wbcs = Array.from({ length: 6 }, (_, i) => ({
+    el: mk('circle', { cx: 0, cy: 0, r: 8, fill: 'rgba(112,212,126,0.35)', stroke: EMER, 'stroke-width': 2 }, g),
+    phase: i / 6,
+  }));
+
+  // 2. Bottom-left: 4-Organism Gram Stain Morphology Strip (x=85..820, y=418..620)
+  const grams = [
+    { x: 85,  w: 174, title: 'S. PNEUMONIAE', sub: 'Diplocoques G+', col: PURP },
+    { x: 272, w: 174, title: 'N. MENINGITIDIS', sub: 'Diplocoques G−', col: CRIM },
+    { x: 459, w: 174, title: 'H. INFLUENZAE', sub: 'Coccobacilles G−', col: GOLD },
+    { x: 646, w: 174, title: 'LISTERIA', sub: 'Bacilles G+', col: TEAL },
+  ];
+  grams.forEach((c) => {
+    mk('rect', { x: c.x, y: 418, width: c.w, height: 202, rx: 18, fill: 'rgba(18,28,24,0.88)', stroke: c.col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, c.title, c.x, 448, c.w, { size: 15, fill: c.col, weight: 800, maxLines: 1 });
+    medFitBoxText(g, c.sub, c.x, 600, c.w, { size: 14, fill: MED.chalk, weight: 800, maxLines: 1 });
+  });
+
+  // S. pneumoniae: lancet Gram+ diplococci pairs (purple)
+  const spG = G(g, { x: 172, y: 518 });
+  [[-16, -12], [14, 10]].forEach(([dx, dy]) => {
+    mk('ellipse', { cx: dx - 7, cy: dy, rx: 7, ry: 5, fill: PURP }, spG);
+    mk('ellipse', { cx: dx + 7, cy: dy, rx: 7, ry: 5, fill: PURP }, spG);
+  });
+
+  // N. meningitidis: kidney-bean Gram- diplococci (pink/red)
+  const nmG = G(g, { x: 359, y: 518 });
+  [[-16, -10], [16, 12]].forEach(([dx, dy]) => {
+    mk('circle', { cx: dx - 6, cy: dy, r: 6.5, fill: CRIM }, nmG);
+    mk('circle', { cx: dx + 6, cy: dy, r: 6.5, fill: CRIM }, nmG);
+  });
+
+  // H. influenzae: small Gram- coccobacilli
+  const hiG = G(g, { x: 546, y: 518 });
+  [[-22, -10, 20], [10, -14, -15], [-8, 12, 35], [20, 10, -25]].forEach(([dx, dy, rot]) => {
+    const r = mk('rect', { x: dx - 8, y: dy - 4, width: 16, height: 8, rx: 4, fill: GOLD }, hiG);
+    put(r, { r: rot });
+  });
+
+  // Listeria: Gram+ rods (teal)
+  const lmG = G(g, { x: 733, y: 518 });
+  [[-18, -14, 15], [14, -8, -20], [-10, 14, -10], [16, 16, 25]].forEach(([dx, dy, rot]) => {
+    const r = mk('rect', { x: dx - 12, y: dy - 3.5, width: 24, height: 7, rx: 3.5, fill: TEAL }, lmG);
+    put(r, { r: rot });
+  });
+
+  // 3. Right: Live CSF Profile Comparison (Bactérienne vs Virale) (x=860..1515, y=155..620)
+  mk('rect', { x: 860, y: 155, width: 655, height: 465, rx: 26, fill: 'rgba(110,194,247,0.06)', stroke: BLUE, 'stroke-width': 3 }, g);
+  medFitBoxText(g, 'LIRE LE LCR : BACTÉRIENNE vs VIRALE', 860, 196, 655, { size: 21, fill: BLUE, weight: 800 });
+
+  const csfRows = [
+    ['Leucocytes (GB)', '↑↑ (> 100–1000) · Neutrophiles', '↑ · Lymphocytes', CRIM],
+    ['Glucose LCR/sérum', '↓↓ < 0,4 (< 0,6 si ≤ 2 mois)', 'Normal', GOLD],
+    ['Protéines', '↑↑ (fuite BHE enflammée)', 'Normales ou ↑ légère', TEAL],
+    ['Aspect & Pression', 'Trouble · Pression > 20 cm H₂O', 'Clair · Normale', BLUE],
+  ];
+  csfRows.forEach(([param, bact, vir, col], i) => {
+    const y = 224 + i * 86;
+    mk('rect', { x: 890, y, width: 595, height: 72, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2 }, g);
+    medFitBoxText(g, param, 904, y + 26, 565, { size: 15, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, `Bact : ${bact}  |  Vir : ${vir}`, 904, y + 54, 565, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+  });
+
+  medFitBoxText(g, '★ Coloration de Gram négative ≠ exclusion → JAMAIS retarder les ATB !', 860, 594, 655, { size: 16, fill: CRIM, weight: 800, maxLines: 1 });
+
+  g.tick = (t, { inflame = 0 } = {}) => {
+    for (const b of bugs) {
+      const u = (b.phase + t * 0.18) % 1;
+      const x = 130 + u * 645;
+      let y = 242 + Math.sin(t * 3 + b.phase * 10) * 14;
+      if (b.cross && x > 420 && x < 500) {
+        y = 242 + ((x - 420) / 80) * 95;
+      } else if (b.cross && x >= 500) {
+        y = 336 + Math.sin(t * 2.5 + b.phase * 8) * 18;
+      }
+      put(b.el, { x, y });
+    }
+    for (const w of wbcs) {
+      const u = (w.phase + t * 0.12) % 1;
+      put(w.el, { x: 160 + u * 580, y: 342 + Math.cos(t * 2 + w.phase * 9) * 18, o: 0.25 + 0.7 * inflame });
+    }
+    put(spG, { s: 1 + 0.06 * Math.sin(t * 2.5) });
+    put(nmG, { s: 1 + 0.06 * Math.cos(t * 2.5) });
+    put(hiG, { r: Math.sin(t * 1.8) * 8 });
+    put(lmG, { r: Math.cos(t * 1.8) * 8 });
+  };
+
+  return { g };
+}
+
+/* ---------- BEATS ---------- */
+const BEATS = [
+
+// ============================================================================
+// PART 1: MENTAL MODEL, BBB, GRAM, CSF & GOLDEN HOURS
+// ============================================================================
+['intro', 'Chapitre 35 : Méningite bactérienne (SCP 2020)', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.88 });
+  cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.2);
+  const w = cam.world;
+
+  // Living BHE & CSF flow channel
+  mk('rect', { x: 240, y: 495, width: 1120, height: 118, rx: 59, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, w);
+  path(w, 'M280 554 H1320', { stroke: GOLD, 'stroke-width': 3, 'stroke-dasharray': '16 10', opacity: 0.65 });
+  const cells = Array.from({ length: 14 }, (_, i) => ({
+    el: glowDot(w, i % 3 === 0 ? 7 : 5, i % 2 ? CRIM : EMER, 0.9),
+    phase: i / 14,
+    lane: (i % 2) ? -1 : 1,
+  }));
+  clockRun((t) => {
+    for (const c of cells) {
+      const u = (c.phase + t * 0.18) % 1;
+      put(c.el, { x: 280 + u * 1040, y: 554 + c.lane * 26 + Math.sin(t * 3 + c.phase * 10) * 5 });
+    }
+  }, D);
+
+  const titleG = G(p, { o: 0, y: 20 });
+  T(titleG, 'MALADIES INFECTIEUSES · CHAPITRE 35 · ÉNONCÉ SCP 2020', {
+    x: 800, y: 120, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  });
+  T(titleG, 'La méningite bactérienne', { x: 800, y: 215, size: 70, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(titleG, 'Urgence horaire, LCR, antibiothérapie empirique & contacts', { x: 800, y: 286, size: 38, weight: 800, fill: EMER, anchor: 'middle' });
+  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+  show(medLabel(p, '+30 % de décès ou d’invalidité par heure de retard · Ne JAMAIS attendre l’imagerie ni la PL !', {
+    x: 800, y: 398, size: 23, fill: CRIM, o: 0, stroke: CRIM,
+  }), m('rule1'));
+
+  show(medLabel(p, 'Repères BEPC : Dexaméthasone ≤ 4 h · C3G avant Vancomycine (2 h) · Ampicilline > 60 ans · Prophylaxie < 24 h', {
+    x: 800, y: 705, size: 21, fill: MED.chalk, o: 0, stroke: EMER,
+  }), m('rule2'));
+}],
+
+['bbb_csf_stage', 'Invasion de la BHE, Coloration de Gram & Profil du LCR', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 425, z: 0.94 });
+  const stage = meningitisBbbStage(cam.world);
+
+  medSectionTag(p, 'Partie 1 · Physiopathologie, Gram & LCR');
+  medBadge(p, 'exam', m('csf'));
+
+  cam.to({ x: 460, y: 275, z: 1.22 }, m('invasion', 0.2), 1.2);
+  cam.to({ x: 460, y: 520, z: 1.20 }, m('gram', 0.2), 1.2);
+  cam.to({ x: 1180, y: 385, z: 1.16 }, m('csf', 0.2), 1.2);
+  cam.to({ x: 800, y: 425, z: 0.94 }, m('csf', 6.5), 1.2);
+
+  const cap1 = medLabel(p, 'S. pneumoniae : #1 chez l’adulte · seul germe causant pneumonie/pleurésie + méningite · risque implant cochléaire !', { x: 800, y: 735, size: 20, fill: GOLD, o: 0, stroke: GOLD });
+  const cap2 = medLabel(p, 'Gram : paires G+ = pneumocoque (amas = staph/dérivation) · diplocoques G− = méningocoque · bacilles G+ = Listeria', { x: 800, y: 735, size: 20, fill: PURP, o: 0, stroke: PURP });
+  const cap3 = medLabel(p, 'LCR bactérien = GB ↑↑ (neutrophiles) + Protéines ↑ + Glucose ↓ (< 0,4) · Traiter même si seules hémocultures positives', { x: 800, y: 735, size: 20, fill: BLUE, o: 0, stroke: BLUE });
+
+  show(cap1, m('invasion', 0.2));
+  hide(cap1, m('gram', -0.1), 0.25);
+  show(cap2, m('gram', 0.15));
+  hide(cap2, m('csf', -0.1), 0.25);
+  show(cap3, m('csf', 0.15));
+
+  clockRun((t) => {
+    stage.g.tick(t, { inflame: ramp(t, m('invasion', 1.0), m('csf', 1.0)) });
+  }, D);
+}],
+
+['redflags_timeline', 'Les premières heures, Signaux d’alarme & Imagerie', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 1 · Chronologie d’urgence & Signaux d’alarme');
+  medBadge(p, 'exam', m('clock'));
+
+  // Left: Golden-Hour Sequence (x=85..790, y=135..605)
+  mk('rect', { x: 85, y: 135, width: 705, height: 470, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: EMER, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'CHRONOLOGIE CRITIQUE : CE QUI NE PEUT PAS ATTENDRE', 85, 174, 705, { size: 19, fill: EMER, weight: 800 });
+
+  const steps = [
+    ['1. Hémocultures', 'Prélever immédiatement, puis traiter sans délai (+30 % risque/h)', GOLD],
+    ['2. Dexaméthasone', 'AVANT ou AVEC la 1re dose d’ATB (au plus tard dans les 4 h)', TEAL],
+    ['3. Ordre ATB IV', 'Céphalosporine 3G D’ABORD → Vancomycine 2 heures plus tard', BLUE],
+    ['4. Contacts (< 24 h)', 'Prophylaxie méningocoque/Hib < 24 h · Gouttelettes 24 h', CRIM],
+  ];
+  steps.forEach(([hd, desc, col], i) => {
+    const y = 204 + i * 94;
+    mk('rect', { x: 112, y, width: 650, height: 78, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2.5 }, p);
+    medFitBoxText(p, hd, 126, y + 30, 622, { size: 18, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(p, desc, 126, y + 60, 622, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+  });
+
+  // Right-top: Red Flags -> Ambulance (x=820..1515, y=135..365)
+  const alG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 820, y: 135, width: 695, height: 230, rx: 20, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, alG);
+  const alDot = mk('circle', { cx: 855, cy: 170, r: 9, fill: CRIM }, alG);
+  medFitBoxText(alG, '🚨 APPELER UNE AMBULANCE AU COMPTOIR !', 820, 176, 695, { size: 19, fill: CRIM, weight: 800 });
+  medFitBoxText(alG, '• Fièvre + éruption pétéchiale/purpurique NON BLANCHISSANTE (méningocoque)', 840, 224, 655, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(alG, '• Fièvre + céphalée + raideur nuque / confusion (triade souvent incomplète)', 840, 272, 655, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(alG, '• Nourrisson irritable, boit mal, cri aigu ou fontanelle bombée', 840, 320, 655, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  tw(alG, { o: 1, x: 0 }, m('alarm'), 0.55, out);
+
+  // Right-bottom: CT before LP Rule (x=820..1515, y=388..605)
+  const ctG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 820, y: 388, width: 695, height: 217, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, ctG);
+  medFitBoxText(ctG, 'PONCTION LOMBAIRE (PL) & SCANNER (TDM)', 820, 424, 695, { size: 19, fill: BLUE, weight: 800 });
+  medFitBoxText(ctG, 'Reporter la PL après TDM si suspicion d’HTIC : signes focaux, convulsions nouvelles, conscience altérée ou œdème papillaire', 840, 480, 655, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(ctG, '★ Les antibiotiques passent TOUJOURS en premier (même si la PL suit) !', 840, 558, 655, { size: 17, fill: EMER, weight: 800, anchor: 'start' });
+  tw(ctG, { o: 1, x: 0 }, m('ctpl'), 0.55, out);
+
+  clockRun((t) => {
+    alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
+  }, D);
+}],
+
+['q_part1', 'Questions BEPC · Pathogènes, Implants cochléaires & LCR', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('12_MAI 2015.docx#222'),
+    pebcMcq('13_Novembre 2014.docx#71'),
+    pebcMcq('7_Novembre 2017.docx#10'),
+    pebcMcq('7_Novembre 2017.docx#12'),
+  ], done, 'Questions BEPC · Reconnaissance, Gram & LCR'),
+}],
+
+['blanks_reperes', 'Rappel éclair · 4 repères chiffrés de la méningite', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Vérification active · Repères numériques BEPC');
+  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(112,212,126,0.08)', stroke: EMER, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
+  T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: EMER, anchor: 'middle' });
+  medLabel(p, 'Retard horaire · Fenêtre Dexaméthasone · Rapport glucose LCR · Prophylaxie contacts', { x: 800, y: 440, size: 21, fill: MED.dim });
+  clockRun((t) => put(ring, { r: t * 14 }), D);
+}, {
+  ask: (done) => quiz(BAND_Q, [
+    {
+      id: 'c-35-reperes',
+      prompt: ['Complétez les 4 repères chiffrés incontournables de la méningite :'],
+      build: blanks([
+        { parts: ['Risque accru de décès/invalidité par heure de retard : ~', { box: '30', accept: ['30'] }, ' %'],
+          why: 'Chaque heure de retard d’antibiothérapie augmente d’environ 30 % le risque de décès ou de séquelles.',
+          hint: 'Environ 30 % par heure.' },
+        { parts: ['Dexaméthasone avant/avec dose 1, au plus tard dans les ', { box: '4', accept: ['4'] }, ' heures'],
+          why: 'La dexaméthasone doit être donnée avant ou avec la première dose d’ATB, et au plus tard dans les 4 heures.',
+          hint: 'Fenêtre maximale : 4 heures.' },
+        { parts: ['Glucose LCR/sérum bactérien (> 2 mois) : < ', { box: '0,4', accept: ['0,4', '0.4'] }, ''],
+          why: 'Un rapport glucose LCR/sérum inférieur à 0,4 (ou < 0,6 chez ≤ 2 mois) signe une méningite bactérienne.',
+          hint: 'Inférieur à 0,4.' },
+        { parts: ['Prophylaxie des contacts & précautions gouttelettes : ', { box: '24', accept: ['24'] }, ' heures'],
+          why: 'Repérer et traiter les contacts étroits dans les 24 h ; maintenir les précautions gouttelettes 24 h après le début des ATB.',
+          hint: 'Une journée : 24 heures.' },
+      ]),
+    },
+  ], done, 'Rappel éclair · Repères Méningite'),
+}],
+
+// ============================================================================
+// PART 2: EMPIRIC REGIMENS BY AGE/HOST & INTERACTIVE SIMULATOR
+// ============================================================================
+['empiric_regimens', 'Traitement empirique selon l’âge, le terrain & l’allergie', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 2 · Antibiothérapie empirique IV (hautes doses LCR)');
+  medBadge(p, 'exam', m('listeria'));
+
+  const rows = [
+    ['< 1 mois (Nouveau-né)', 'SGB · E. coli · Listeria', 'Ampicilline + CÉFOTAXIME (+ Gentamicine si précoce) · ✗ JAMAIS Ceftriaxone (bilirubine !)', GOLD, 'neonate'],
+    ['1 mois à 50–60 ans', 'S. pneumoniae · N. meningitidis · Hib', 'Ceftriaxone (ou Céfotaxime) + Vancomycine · Ordre : C3G d’abord, Vanco 2 h après !', BLUE, 'adult'],
+    ['> 50–60 ans · Immunodép. · Grossesse · Alcool', '+ Listeria monocytogenes', 'AJOUTER AMPICILLINE (C3G ne couvre PAS Listeria !) · Si anaphylaxie pénicilline → TMP-SMX !', CRIM, 'listeria'],
+    ['Neurochirurgie · Dérivation · Trauma (terre)', 'Staphylocoques · P. aeruginosa', 'CEFTAZIDIME (antipseudomonale LCR) + Vancomycine (± Amphotéricine B si terre)', PURP, 'neuro'],
+  ];
+
+  rows.forEach(([age, bugs, rx, col, mkName], i) => {
+    const y = 135 + i * 132;
+    const g = G(p, { o: 0, x: -20 });
+    mk('rect', { x: 85, y, width: 1430, height: 112, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, `${age}   —   ${bugs}`, 105, y + 38, 1390, { size: 19, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, rx, 105, y + 82, 1390, { size: 18, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+    tw(g, { o: 1, x: 0 }, m(mkName), 0.5, out);
+  });
+}],
+
+['q_part2', 'Questions BEPC · Schémas empiriques, Listeria & Anaphylaxie', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('15_Novembre 2013.docx#107'),
+    pebcMcq('12_MAI 2015.docx#224'),
+    pebcMcq('Qcms Bedro_.docx#12'),
+    pebcMcq('Qcms Minou.docx#8'),
+  ], done, 'Questions BEPC · Traitement empirique & Listeria'),
+}],
+
+['sim_meningite', 'Simulateur · Constructeur Empirique de Méningite', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Simulateur interactif · Empiric Meningitis Regimen Builder');
+
+  // Top-left: Patient Profile & Key Clinical Clues (compact y=96..392)
+  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  const scenTitle = medFitBoxText(p, 'Scénario : Homme 65 ans + Anaphylaxie pénicilline', 80, 128, 700, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+
+  mk('rect', { x: 112, y: 152, width: 636, height: 74, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, p);
+  const pathoT = medFitBoxText(p, 'Cibles : S. pneumoniae · N. meningitidis · LISTERIA (> 50 ans)', 112, 194, 636, { size: 15, fill: GOLD, weight: 700, maxLines: 1, minSize: 11 });
+
+  mk('rect', { x: 112, y: 242, width: 636, height: 74, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: BLUE, 'stroke-width': 2 }, p);
+  const warnT = medFitBoxText(p, 'Contrainte : CHOC ANAPHYLACTIQUE à la pénicilline !', 112, 284, 636, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1, minSize: 11 });
+
+  const statusLbl = medLabel(p, 'Sélectionnez les agents IV adaptés sans erreur de sécurité', { x: 430, y: 362, size: 17, fill: GOLD, stroke: GOLD });
+
+  // Top-right: 4 Safety & Coverage Meters (compact y=96..392)
+  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'COUVERTURE LCR & SÉCURITÉ CLINIQUE', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
+
+  const meters = [
+    { key: 'base', name: 'Pneumo / BGN LCR',         y: 175, col: BLUE },
+    { key: 'spec', name: 'Listeria / Pseudomonas',   y: 230, col: PURP },
+    { key: 'safe', name: 'Sécurité (Bili / Allerg.)', y: 285, col: CRIM },
+    { key: 'dex',  name: 'Adjuvant Dexaméthasone',   y: 340, col: GREEN },
+  ];
+  const mUI = meters.map((mt) => {
+    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
+    medFitBoxText(p, mt.name, 836, mt.y + 6, 235, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
+    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
+    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    return { ...mt, bar, st };
+  });
+
+  const alertRibbon = medLabel(p, 'Composez le schéma empirique optimal selon le terrain du patient', {
+    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
+  });
+
+  const SCENARIOS = {
+    allergy65: {
+      name: 'Scénario : Homme 65 ans + Anaphylaxie pénicilline',
+      patho: 'Cibles : S. pneumoniae · N. meningitidis · LISTERIA (> 50 ans)',
+      warn: 'Contrainte : CHOC ANAPHYLACTIQUE à la pénicilline !',
+    },
+    neonate: {
+      name: 'Scénario : Nouveau-né de 12 jours (< 1 mois)',
+      patho: 'Cibles : Streptocoque B · E. coli · Listeria',
+      warn: 'Contrainte : Bilirubine élevée · Ceftriaxone CI !',
+    },
+    neuro: {
+      name: 'Scénario : Méningite post-neurochirurgie (Pseudomonas)',
+      patho: 'Cibles : Staphylocoques (SARM) · Pseudomonas aeruginosa',
+      warn: 'Contrainte : C3G antipseudomonale pénétrant le LCR !',
+    },
+    adult30: {
+      name: 'Scénario : Adulte 30 ans immunocompétent (communautaire)',
+      patho: 'Cibles : S. pneumoniae (#1) · N. meningitidis · H. influenzae',
+      warn: 'Contrainte : Dexaméthasone ≤ 4 h · C3G 2 h avant Vanco !',
+    },
+  };
+
+  const sim = S.menSim = {
+    scen: 'allergy65',
+    d: { ceftri: 0, cefotax: 0, ceftaz: 0, vanco: 0, ampi: 0, tmpsmx: 0, dex: 0 },
+    render() {
+      const sc = SCENARIOS[this.scen];
+      const d = this.d;
+      scenTitle.textContent = sc.name;
+      pathoT.textContent = sc.patho;
+      warnT.textContent = sc.warn;
+
+      let base = 10, spec = 10, safe = 10, dexV = d.dex ? 95 : 15;
+      let baseT = 'MANQUE', specT = 'MANQUE', safeT = 'SÛR ✓', dexT = d.dex ? '≤ 4 H ✓' : 'À DONNER';
+      let baseC = CRIM, specC = CRIM, safeC = GREEN, dexC = d.dex ? GREEN : GOLD;
+
+      if (this.scen === 'allergy65') {
+        base = ((d.ceftri || d.cefotax) && d.vanco) ? 95 : (d.ceftri || d.cefotax || d.vanco) ? 55 : 10;
+        baseT = base >= 90 ? 'COUVERT ✓' : 'PARTIEL'; baseC = base >= 90 ? GREEN : GOLD;
+        spec = d.tmpsmx ? 95 : d.ampi ? 80 : 10;
+        specT = d.tmpsmx ? 'TMP-SMX ✓' : d.ampi ? 'ANAPHYL. !' : 'LISTERIA !'; specC = d.tmpsmx ? GREEN : CRIM;
+        safe = d.ampi ? 100 : 10; safeT = d.ampi ? 'CHOC PEN !' : 'SÛR ✓'; safeC = d.ampi ? CRIM : GREEN;
+
+        if (d.ampi) {
+          statusLbl.setText('🚨 AMPICILLINE CI : Choc anaphylactique à la pénicilline !', CRIM);
+          alertRibbon.setText('🚨 Remplacez l’ampicilline par TMP-SMX pour couvrir Listeria chez ce patient allergique !', CRIM);
+        } else if (d.tmpsmx && (d.ceftri || d.cefotax) && d.vanco && d.dex) {
+          statusLbl.setText('✓ Couverture complète + TMP-SMX (Listeria) + Dexaméthasone !', GREEN);
+          alertRibbon.setText('✓ PARFAIT : TMP-SMX couvre Listeria sans risque d’anaphylaxie pénicilline !', GREEN);
+        } else {
+          statusLbl.setText('Pensez à couvrir Listeria SANS pénicilline (+ Dexaméthasone)', GOLD);
+          alertRibbon.setText('Chez > 50–60 ans avec anaphylaxie pénicilline : quel agent cible Listeria ?', GOLD);
+        }
+      } else if (this.scen === 'neonate') {
+        base = d.cefotax ? 95 : d.ceftri ? 70 : 10;
+        baseT = d.cefotax ? 'CÉFOTAX. ✓' : d.ceftri ? 'CI N-NÉ !' : 'MANQUE'; baseC = d.cefotax ? GREEN : CRIM;
+        spec = d.ampi ? 95 : 10;
+        specT = d.ampi ? 'AMPICIL. ✓' : 'SGB/LIST.'; specC = d.ampi ? GREEN : CRIM;
+        safe = d.ceftri ? 100 : 10; safeT = d.ceftri ? 'ICTÈRE !' : 'SÛR ✓'; safeC = d.ceftri ? CRIM : GREEN;
+        dexV = 85; dexT = 'NON IND.'; dexC = MED.dim;
+
+        if (d.ceftri) {
+          statusLbl.setText('🚨 CEFTRIAXONE CONTRE-INDIQUÉE < 1 MOIS (bilirubine / Ca²⁺) !', CRIM);
+          alertRibbon.setText('🚨 Déplacement de la bilirubine → ictère nucléaire ! Remplacez par CÉFOTAXIME + Ampicilline.', CRIM);
+        } else if (d.cefotax && d.ampi) {
+          statusLbl.setText('✓ Ampicilline + Céfotaxime (+ Gentamicine si précoce) !', GREEN);
+          alertRibbon.setText('✓ PARFAIT : Céfotaxime (jamais ceftriaxone) + Ampicilline couvre SGB, E. coli et Listeria !', GREEN);
+        } else {
+          statusLbl.setText('Choisissez la C3G sûre chez le nouveau-né + couverture SGB/Listeria', GOLD);
+          alertRibbon.setText('Nouveau-né < 1 mois : comparez Céfotaxime vs Ceftriaxone + Ampicilline.', GOLD);
+        }
+      } else if (this.scen === 'neuro') {
+        base = d.vanco ? 95 : 15;
+        baseT = d.vanco ? 'SARM OK ✓' : 'VANCO !'; baseC = d.vanco ? GREEN : CRIM;
+        spec = d.ceftaz ? 95 : 10;
+        specT = d.ceftaz ? 'PSEUDO ✓' : 'CEFTAZID. !'; specC = d.ceftaz ? GREEN : CRIM;
+        dexV = 85; dexT = 'NON IND.'; dexC = MED.dim;
+
+        if (d.ceftaz && d.vanco) {
+          statusLbl.setText('✓ Ceftazidime + Vancomycine = couverture nosocomiale LCR !', GREEN);
+          alertRibbon.setText('✓ PARFAIT : Ceftazidime pénètre le LCR et couvre Pseudomonas aeruginosa (+ Vancomycine pour SARM).', GREEN);
+        } else {
+          statusLbl.setText('Post-neurochirurgie : couvrez Pseudomonas ET Staphylocoques', GOLD);
+          alertRibbon.setText('Piège BEPC : Ceftriaxone ne couvre PAS Pseudomonas → choisissez Ceftazidime + Vancomycine !', GOLD);
+        }
+      } else {
+        base = ((d.ceftri || d.cefotax) && d.vanco) ? 95 : 40;
+        baseT = base >= 90 ? 'C3G+VANCO ✓' : 'INCOMPLET'; baseC = base >= 90 ? GREEN : GOLD;
+        spec = 90; specT = 'NON REQ.'; specC = GREEN;
+
+        if ((d.ceftri || d.cefotax) && d.vanco && d.dex && !d.ampi) {
+          statusLbl.setText('✓ Dexaméthasone + Ceftriaxone (puis Vanco 2 h après) !', GREEN);
+          alertRibbon.setText('✓ PARFAIT : C3G + Vancomycine + Dexaméthasone (avant/avec dose 1) chez l’adulte 18–50 ans.', GREEN);
+        } else {
+          statusLbl.setText('Adulte 30 ans : C3G + Vancomycine + Dexaméthasone ≤ 4 h', GOLD);
+          alertRibbon.setText('Sélectionnez Ceftriaxone (ou Céfotaxime) + Vancomycine + Dexaméthasone.', GOLD);
+        }
+      }
+
+      const vals = {
+        base: [base, baseT, baseC],
+        spec: [spec, specT, specC],
+        safe: [safe, safeT, safeC],
+        dex:  [dexV, dexT, dexC],
+      };
+      mUI.forEach((mRow) => {
+        const [pct, txt, col] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
+        mRow.bar.setAttribute('fill', col);
+        mRow.st.textContent = txt;
+        mRow.st.setAttribute('fill', col);
+      });
+    },
+    setScen(sc) {
+      this.scen = sc;
+      this.d = { ceftri: 0, cefotax: 0, ceftaz: 0, vanco: 0, ampi: 0, tmpsmx: 0, dex: 0 };
+      this.render();
+    },
+    toggle(k) { this.d[k] = this.d[k] ? 0 : 1; this.render(); },
+  };
+  sim.render();
+}, {
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+    {
+      id: 'c-35-sim',
+      prompt: ['Testez le simulateur · ', h('b', '', 'Quel agent couvre Listeria monocytogenes chez un patient de 65 ans avec anaphylaxie à la pénicilline'), ' ?'],
+      build(body, api) {
+        const sim = S.menSim;
+        const row1 = h('div', 'sim-controls');
+        const scenList = [
+          ['allergy65', '65 ans · Allergie pén.'],
+          ['neonate',   'Nouveau-né 12 j'],
+          ['neuro',     'Post-neurochirurgie'],
+          ['adult30',   'Adulte 30 ans'],
+        ];
+        const sBtns = [];
+        scenList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => {
+            sim.setScen(k);
+            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            syncDrugs();
+          };
+          sBtns.push([k, b]);
+          row1.appendChild(b);
+        });
+
+        const row2 = h('div', 'sim-controls');
+        const drugList = [
+          ['ceftri',  'Ceftriaxone'],
+          ['cefotax', 'Céfotaxime'],
+          ['ceftaz',  'Ceftazidime'],
+          ['vanco',   'Vancomycine'],
+          ['ampi',    'Ampicilline'],
+          ['tmpsmx',  'TMP-SMX'],
+          ['dex',     'Dexaméthasone'],
+        ];
+        const dBtns = [];
+        const syncDrugs = () => dBtns.forEach(([kk, bb]) => {
+          bb.className = 'sim-btn' + (sim.d[kk] ? ' on safe' : '');
+        });
+        drugList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn', lbl);
+          b.type = 'button';
+          b.onclick = () => { sim.toggle(k); syncDrugs(); };
+          dBtns.push([k, b]);
+          row2.appendChild(b);
+        });
+
+        body.append(row1, row2);
+        const qBox = h('div', '');
+        body.appendChild(qBox);
+        return choice(
+          [
+            ['Triméthoprime/sulfaméthoxazole (TMP-SMX)'],
+            ['Ceftriaxone à double dose'],
+            ['Vancomycine en monothérapie'],
+          ],
+          0,
+          'Exact ! En cas d’allergie grave (anaphylaxie) à la pénicilline, le TMP-SMX est l’agent de choix pour couvrir Listeria monocytogenes dans le LCR.',
+          [
+            null,
+            'Aucune céphalosporine (ceftriaxone, céfotaxime ou ceftazidime) ne possède d’activité contre Listeria.',
+            'La vancomycine ne couvre pas de façon fiable Listeria monocytogenes dans le LCR.',
+          ],
+          () => floatText('Anaphylaxie pén. + Listeria = TMP-SMX ✓', 800, 400, GREEN)
+        )(qBox, api);
+      },
+    },
+  ], done, 'Simulateur · Méningite'),
+}],
+
+['grid_triage', 'Triage rapide · Schéma empirique ou prophylaxie prioritaire', () => {
+  panel(0);
+}, {
+  ask: (done) => quiz(SCREEN, [
+    {
+      id: 'c-35-grid',
+      prompt: ['Associez chaque tableau clinique au schéma empirique prioritaire :'],
+      build: grid(
+        [
+          { parts: ['Nouveau-né de 14 jours suspecté de méningite bactérienne'], ans: ['neo'], why: 'Ampicilline + Céfotaxime (+ Gentamicine si précoce) ; la ceftriaxone est évitée < 1 mois (bilirubine).' },
+          { parts: ['Adulte de 28 ans immunocompétent, méningite communautaire'], ans: ['std'], why: 'Ceftriaxone (ou Céfotaxime) + Vancomycine + Dexaméthasone (avant/avec la 1re dose).' },
+          { parts: ['Femme de 68 ans (ou enceinte / immunodéprimée) avec méningite'], ans: ['list'], why: 'Ajouter l’Ampicilline (ou TMP-SMX si anaphylaxie pénicilline) pour couvrir Listeria.' },
+          { parts: ['Méningite nosocomiale post-neurochirurgie à Pseudomonas aeruginosa'], ans: ['pseudo'], why: 'Ceftazidime (+ Vancomycine) : seule C3G antipseudomonale avec excellente pénétration dans le LCR.' },
+          { parts: ['Contact étroit enceinte d’un cas index de N. meningitidis'], ans: ['proph'], why: 'Ceftriaxone IM en dose unique pendant la grossesse (rifampine et ciprofloxacine évitées).' },
+        ],
+        [
+          ['neo',    'Ampicilline + Céfotaxime', GOLD, '1'],
+          ['std',    'Ceftriaxone + Vancomycine', BLUE, '2'],
+          ['list',   'Ajouter Ampicilline (Listeria)', CRIM, '3'],
+          ['pseudo', 'Ceftazidime (+ Vanco)', PURP, '4'],
+          ['proph',  'Ceftriaxone IM (1 dose)', GREEN, '5'],
+        ],
+        { multi: false, text: true }
+      ),
+    },
+  ], done, 'Triage rapide · Méningite'),
+}],
+
+// ============================================================================
+// PART 3: DRUG NUANCES, DE-ESCALATION & CSF FOLLOW-UP
+// ============================================================================
+['agents_deescalation', 'Pièges C3G, Dexaméthasone, Désescalade & Suivi LCR', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 3 · Pharmacologie LCR & règles d’arrêt à 36–48 h');
+  medBadge(p, 'exam', m('dexa'));
+
+  // 3 columns (x=90, 577, 1065, width=445, y=140..610)
+  const c1 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 90, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, c1);
+  medFitBoxText(c1, '1. PIÈGES CÉPHALOSPORINES', 90, 184, 445, { size: 20, fill: BLUE, weight: 800 });
+  medFitBoxText(c1, '• Ceftriaxone : PSEUDOLITHIASE BILIAIRE (précipités Ca²⁺) & CI < 1 mois', 110, 248, 405, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(c1, '• Ceftazidime : choix LCR pour Pseudomonas (vs pip-tazo / ertapénème !)', 110, 324, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(c1, '• H. influenzae avant antibiogramme : Céfotaxime ou Ceftriaxone (couvre β-lactamase+)', 110, 404, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(c1, '✓ Si souche confirmée sensible (H. infl. / Listeria) → désescalade AMPICILLINE', 110, 502, 405, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
+  tw(c1, { o: 1, y: 0 }, m('ceph'), 0.55, out);
+
+  const c2 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 577, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: EMER, 'stroke-width': 3 }, c2);
+  medFitBoxText(c2, '2. DEXAMÉTHASONE & ARRÊTS', 577, 184, 445, { size: 20, fill: EMER, weight: 800 });
+  medPill(c2, { x: 800, y: 242, label: 'Avant/avec dose 1 (≤ 4 h max)', color: EMER, size: 17 });
+  medFitBoxText(c2, '• Réduit séquelles (surdité, AVC, cécité) en atténuant la lyse bactérienne', 597, 306, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(c2, '• Prouvée : Hib (enfant) & S. pneumoniae (adulte) → CESSER si autre germe !', 597, 382, 405, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  mk('rect', { x: 602, y: 446, width: 395, height: 134, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2 }, c2);
+  medFitBoxText(c2, 'RÈGLE 36–48 H (VANCOMYCINE)', 602, 478, 395, { size: 17, fill: CRIM, weight: 800 });
+  medFitBoxText(c2, 'Cesser Vanco si culture négative ou souche sensible · Si pneumo R + Dexa → + Rifampine', 602, 530, 395, { size: 15, fill: MED.chalk, weight: 600 });
+  tw(c2, { o: 1, y: 0 }, m('dexa'), 0.55, out);
+
+  const c3 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 1065, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, c3);
+  medFitBoxText(c3, '3. SUIVI LCR & CLINIQUES', 1065, 184, 445, { size: 20, fill: PURP, weight: 800 });
+  medFitBoxText(c3, '• La réponse se juge d’abord CLINIQUEMENT (pas de PL de routine)', 1085, 250, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(c3, '• PL de contrôle : ↓ GB & ↓ lactate = amélioration (protéines tardent)', 1085, 326, 405, { size: 15, fill: TEAL, weight: 800, anchor: 'start', maxLines: 2, minSize: 11 });
+  medFitBoxText(c3, '• Pneumonie/pleurésie + méningite = S. pneumoniae', 1085, 424, 405, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
+  medFitBoxText(c3, '• Hémocultures positives seules = traiter la méningite quand même !', 1085, 496, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  tw(c3, { o: 1, y: 0 }, m('follow'), 0.55, out);
+}],
+
+['q_part3', 'Questions BEPC · Pseudomonas, Pseudolithiase, H. influenzae & Pleurésie', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('11_Novembre 2015.docx#147'),
+    pebcMcq('13_Novembre 2014.docx#258'),
+    pebcMcq('7_Novembre 2017.docx#14'),
+    pebcMcq('7_Novembre 2017.docx#198'),
+    pebcMcq('9_Novembre 2016.docx#22'),
+  ], done, 'Questions BEPC · Agents spéciaux & Désescalade'),
+}],
+
+// ============================================================================
+// PART 4: CONTACT PROPHYLAXIS (< 24 H), VACCINATION & SUMMARY
+// ============================================================================
+['prophylaxis_contacts', 'Prophylaxie des contacts (< 24 h), Cas index & Vaccins', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 4 · Protéger les contacts étroits & prévention');
+  medBadge(p, 'exam', m('meningo'));
+
+  // Top-left: Neisseria meningitidis Prophylaxis (x=90..775, y=135..445)
+  const mG = G(p, { o: 0, x: -20 });
+  mk('rect', { x: 90, y: 135, width: 685, height: 310, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, mG);
+  medFitBoxText(mG, 'N. MENINGITIDIS : CONTACTS ÉTROITS (< 24 H)', 90, 174, 685, { size: 19, fill: CRIM, weight: 800 });
+  medFitBoxText(mG, '• Rifampine : 600 mg q12 h × 2 j = 4 DOSES (seul schéma NON dose unique !)', 112, 224, 645, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(mG, '  → Conseils : urine/larmes/lentilles ORANGÉES · contraception d’appoint (CYP)', 112, 266, 645, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start' });
+  medFitBoxText(mG, '• Ceftriaxone IM : 1 dose unique (250 mg adulte) — CHOIX EN GROSSESSE !', 112, 316, 645, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
+  medFitBoxText(mG, '• Ciprofloxacine PO : 500 mg × 1 dose unique (adulte non enceinte)', 112, 366, 645, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
+  medFitBoxText(mG, '✗ Rifampine & Ciprofloxacine évitées pendant la grossesse', 112, 412, 645, { size: 15, fill: CRIM, weight: 700, anchor: 'start' });
+  tw(mG, { o: 1, x: 0 }, m('meningo'), 0.55, out);
+
+  // Top-right: Hib & S. pneumoniae (x=815..1510, y=135..445)
+  const hG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 815, y: 135, width: 695, height: 310, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, hG);
+  medFitBoxText(hG, 'H. INFLUENZAE (Hib) vs S. PNEUMONIAE', 815, 174, 695, { size: 19, fill: BLUE, weight: 800 });
+  medFitBoxText(hG, '• Hib : Rifampine (≥ 1 mois) ou Ceftriaxone (grossesse) pour tout le ménage si :', 835, 224, 655, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(hG, '  enfant < 4 ans non/mal vacciné · < 12 mois incomplet · ou enfant immunodéprimé', 835, 266, 655, { size: 15, fill: GOLD, weight: 700, anchor: 'start' });
+  mk('rect', { x: 840, y: 310, width: 645, height: 112, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: EMER, 'stroke-width': 2.5 }, hG);
+  medFitBoxText(hG, 'S. PNEUMONIAE : AUCUNE PROPHYLAXIE DES CONTACTS !', 840, 350, 645, { size: 18, fill: EMER, weight: 800 });
+  medFitBoxText(hG, 'Offrir le vaccin antipneumococcique au patient guéri (un épisode n’immunise pas)', 840, 394, 645, { size: 15, fill: MED.chalk, weight: 600 });
+  tw(hG, { o: 1, x: 0 }, m('hib_pneumo'), 0.55, out);
+
+  // Bottom: Index Case, Droplet Precautions & Vaccines (x=90..1510, y=475..640)
+  const iG = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 90, y: 475, width: 1420, height: 165, rx: 22, fill: 'rgba(112,212,126,0.09)', stroke: EMER, 'stroke-width': 2.5 }, iG);
+  medFitBoxText(iG, 'CAS INDEX, PRÉCAUTIONS GOUTTELETTES & VACCINATION', 90, 514, 1420, { size: 20, fill: EMER, weight: 800 });
+  medFitBoxText(iG, '• Le cas index requiert aussi une prophylaxie avant congé — SAUF s’il a été traité par Ceftriaxone ou Céfotaxime (éradique déjà le portage)', 90, 562, 1420, { size: 17, fill: MED.chalk, weight: 700 });
+  medFitBoxText(iG, '• Précautions gouttelettes 24 h après début des ATB · Après pneumocoque : rechercher fuite LCR, implant cochléaire ou asplénie + vacciner !', 90, 608, 1420, { size: 17, fill: GOLD, weight: 800 });
+  tw(iG, { o: 1, y: 0 }, m('index_vac'), 0.55, out);
+}],
+
+['q_part4', 'Questions BEPC · Dexaméthasone, Suivi LCR, Rifampine & Épidémiologie', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('12_MAI 2015.docx#225'),
+    pebcMcq('14_mai 2014.docx#165'),
+    pebcMcq('10_Mai 2016.docx#139'),
+    pebcMcq('Qcms Bedro_.docx#11'),
+  ], done, 'Questions BEPC · Adjuvant, Suivi & Prophylaxie'),
+}],
+
+['summary', 'Synthèse réflexe · Chapitre 35 (BEPC)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Chapitre 35 · Synthèse finale');
+
+  const pillars = [
+    ['1. Urgence, Gram & LCR', '+30 % risque/h · Jamais retarder ATB pour TDM/PL · S. pneumoniae (#1, implant cochléaire, pleurésie) · LCR bact. : GB ↑ neutrophiles, protéines ↑, glucose < 0,4', CRIM],
+    ['2. Empirique & Allergie', '< 1 mois : Ampi + Céfotaxime (JAMAIS Ceftriaxone !) · 1 mois–50/60 : C3G + Vanco (2 h après) · > 50–60/grossesse : + Ampicilline (TMP-SMX si anaphylaxie) · Neuro : Ceftazidime', BLUE],
+    ['3. Dexaméthasone & Arrêts', 'Dexaméthasone avant/avec dose 1 (≤ 4 h) · Prouvée Hib & pneumocoque (cesser sinon) · Cesser Vanco à 36–48 h si sensible/négatif · Ceftriaxone = pseudolithiase biliaire', EMER],
+    ['4. Prophylaxie (< 24 h)', 'Méningocoque : Rifampine (4 doses, urines orangées, CYP) / Ceftriaxone IM (grossesse) / Cipro PO (1 dose) · Hib : ménage à risque · Pneumocoque : AUCUNE · Gouttelettes 24 h', GOLD],
+  ];
+
+  pillars.forEach(([hd, body, col], i) => {
+    const y = 135 + i * 124;
+    const g = G(p, { o: 0, x: -20 });
+    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start' });
+    medFitBoxText(g, body, 110, y + 76, 1380, { size: 19, fill: MED.chalk, weight: 600, anchor: 'start' });
+    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+  });
+
+  const stats = pebcBankStats();
+  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
+    x: 800, y: 690, size: 24, fill: EMER, o: 0, stroke: EMER,
+  }), m('end'));
+}],
+
+['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

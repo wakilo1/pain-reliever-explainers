@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="fr" data-system="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1613">
+<title>Chapitre 32 : L'infection urinaire — Maladies infectieuses (BEPC)</title>
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="stylesheet" href="../lib/book.css">
+<link rel="stylesheet" href="../lib/phone_rails.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/med.js"></script>
+<script src="items.js"></script>
+<script src="../lib/pebc_bank.js"></script>
+<script src="../lib/phone_rails.js"></script>
+<script src="audio/fr/timings.js"></script>
+<script>
+'use strict';
+
+MED.accent = '#70d47e';
+const GREEN = '#70d47e';
+const TEAL  = '#4ec9b0';
+const BLUE  = '#6ec2f7';
+const GOLD  = '#f2b84b';
+const CRIM  = '#f06565';
+const PURP  = '#b08af5';
+const ROSE  = '#e86b7a';
+
+const CHAPTER = {
+  number: 32,
+  label: 32,
+  title: "L'infection urinaire (IDSA/AMMI 2025)",
+  unit: 'Maladies infectieuses · BEPC',
+  minutes: 16,
+  language: 'fr',
+};
+
+const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+/* ---------- Reusable vector primitives for Chapter 32 ---------- */
+
+function glowDot(p, r, fill, o = 1) {
+  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+// Reusable Urinary Tract Pathogenesis & Anatomical Localization Stage
+function utiTractStage(w) {
+  const g = G(w);
+
+  // Left: Anatomical Urinary Tract (x=90..760, y=145..640)
+  mk('rect', { x: 90, y: 145, width: 670, height: 495, rx: 28, fill: 'rgba(112,212,126,0.06)', stroke: GREEN, 'stroke-width': 3 }, g);
+  medFitBoxText(g, 'APPAREIL URINAIRE · LOCALISATION DU SYNDROME', 90, 184, 670, { size: 19, fill: GREEN, weight: 800 });
+
+  // Kidney (top-center of left box, cx=425, cy=262)
+  const kidneyG = G(g, { x: 425, y: 262 });
+  path(kidneyG, 'M-68 -24 C-68 -56, 20 -58, 36 -24 C50 6, 48 44, -6 46 C-48 48, -68 20, -68 -24 Z', {
+    fill: 'rgba(240,101,101,0.18)', stroke: CRIM, 'stroke-width': 3,
+  });
+  medFitBoxText(g, 'REIN (Pyélonéphrite)', 505, 250, 230, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(g, 'Fièvre · Flanc · Cylindres GB', 505, 276, 230, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start' });
+
+  // Ureter (vertical tube x=425, y=306..412)
+  path(g, 'M412 306 V412 M438 306 V412', { stroke: BLUE, 'stroke-width': 3.5, fill: 'none' });
+
+  // Bladder (oval cx=425, cy=468)
+  mk('ellipse', { cx: 425, cy: 468, rx: 92, ry: 56, fill: 'rgba(110,194,247,0.14)', stroke: BLUE, 'stroke-width': 3 }, g);
+  medFitBoxText(g, 'VESSIE (Cystite)', 535, 456, 205, { size: 16, fill: BLUE, weight: 800, anchor: 'start' });
+  medFitBoxText(g, 'Dysurie interne · Pollakiurie', 535, 482, 205, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start' });
+
+  // Prostate / Urethra (y=524..595)
+  mk('ellipse', { cx: 425, cy: 552, rx: 36, ry: 20, fill: 'rgba(176,138,245,0.22)', stroke: PURP, 'stroke-width': 2.5 }, g);
+  path(g, 'M418 524 V598 M432 524 V598', { stroke: TEAL, 'stroke-width': 3, fill: 'none' });
+  medFitBoxText(g, 'PROSTATE (4–6 sem)', 480, 558, 255, { size: 15, fill: PURP, weight: 800, anchor: 'start' });
+
+  // Defense shields on left side of tract
+  mk('rect', { x: 112, y: 392, width: 196, height: 156, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: TEAL, 'stroke-width': 2 }, g);
+  medFitBoxText(g, 'DÉFENSES NATURELLES', 112, 424, 196, { size: 14, fill: TEAL, weight: 800 });
+  medFitBoxText(g, '• pH urinaire acide (bas)', 122, 456, 176, { size: 13, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(g, '• Vidange vésicale complète', 122, 486, 176, { size: 13, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(g, '• Flore lactobacilles', 122, 516, 176, { size: 13, fill: MED.chalk, weight: 700, anchor: 'start' });
+
+  // Animated ascending E. coli bacilli + downward urine droplets
+  const bugs = Array.from({ length: 8 }, (_, i) => ({
+    el: glowDot(g, 6, i < 5 ? GOLD : CRIM, 0.95),
+    phase: i / 8,
+    high: i >= 5,
+  }));
+  const drops = Array.from({ length: 6 }, (_, i) => ({
+    el: glowDot(g, 4.5, BLUE, 0.7),
+    phase: i / 6,
+  }));
+
+  // Right: 3 Syndrome Cards (x=800..1510, y=145..640)
+  const s1 = G(g, { o: 0, x: 18 });
+  mk('rect', { x: 800, y: 145, width: 710, height: 148, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, s1);
+  medFitBoxText(s1, '1. CYSTITE NON COMPLIQUÉE (E. coli 80–90 %, S. saprophyticus 5–10 %)', 818, 182, 674, { size: 17, fill: BLUE, weight: 800, anchor: 'start' });
+  medFitBoxText(s1, 'Dysurie interne, pollakiurie, impériosité · Ni fièvre ni douleur au flanc', 818, 222, 674, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(s1, '★ Pertes/irritation vaginale → suspecter VAGINITE (dysurie externe)', 818, 260, 674, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+
+  const s2 = G(g, { o: 0, x: 18 });
+  mk('rect', { x: 800, y: 315, width: 710, height: 148, rx: 20, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 2.5 }, s2);
+  medFitBoxText(s2, '2. PYÉLONÉPHRITE AIGUË (Infection du parenchyme rénal)', 818, 352, 674, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(s2, 'Fièvre, frissons, douleur angle costovertébral (flanc), nausées/vomissements', 818, 392, 674, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(s2, '★ Analyse d’urine : CYLINDRES LEUCOCYTAIRES = preuve d’atteinte rénale !', 818, 430, 674, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+
+  const s3 = G(g, { o: 0, x: 18 });
+  mk('rect', { x: 800, y: 485, width: 710, height: 155, rx: 20, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 2.5 }, s3);
+  medFitBoxText(s3, '3. IVU COMPLIQUÉE & PROSTATITE (IDSA 2025)', 818, 522, 674, { size: 17, fill: PURP, weight: 800, anchor: 'start' });
+  medFitBoxText(s3, 'Compliquée = au-delà de la vessie, signes systémiques, anomalie, obstruction, sonde', 818, 562, 674, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(s3, '★ Le sexe masculin seul ≠ compliquée · Prostatite fébrile = 4–6 semaines', 818, 604, 674, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
+
+  g.tick = (t, { ascend = 0 } = {}) => {
+    for (const d of drops) {
+      const u = (d.phase + t * 0.35) % 1;
+      put(d.el, { x: 425 + Math.sin(u * 12) * 3, y: 310 + u * 270 });
+    }
+    for (const b of bugs) {
+      const u = (b.phase + t * 0.24) % 1;
+      const maxRise = b.high ? 310 * ascend : 140;
+      const y = 590 - u * maxRise;
+      const spread = y < 520 && y > 415 ? 45 * Math.sin(u * 9 + b.phase * 6) : 7 * Math.sin(t * 5 + b.phase * 10);
+      put(b.el, { x: 425 + spread, y });
+    }
+  };
+
+  return { g, s1, s2, s3 };
+}
+
+/* ---------- BEATS ---------- */
+const BEATS = [
+
+// ============================================================================
+// PART 1: MENTAL MODEL, SYNDROMES, DEFENSES & ASYMPTOMATIC BACTERIURIA
+// ============================================================================
+['intro', "Chapitre 32 : L'infection urinaire (IDSA/AMMI 2025)", (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.88 });
+  cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.2);
+  const w = cam.world;
+
+  // Living urinary flow channel at bottom-center
+  mk('rect', { x: 240, y: 500, width: 1120, height: 102, rx: 51, fill: 'rgba(110,194,247,0.09)', stroke: BLUE, 'stroke-width': 2.5 }, w);
+  const flowDots = Array.from({ length: 16 }, (_, i) => ({
+    el: glowDot(w, i % 4 === 0 ? 7 : 5, i % 4 === 0 ? GREEN : BLUE, 0.85),
+    phase: i / 16,
+    lane: (i % 3) - 1,
+  }));
+  clockRun((t) => {
+    for (const d of flowDots) {
+      const u = (d.phase + t * 0.22) % 1;
+      put(d.el, { x: 280 + u * 1040, y: 551 + d.lane * 22 });
+    }
+  }, D);
+
+  const titleG = G(p, { o: 0, y: 20 });
+  T(titleG, 'MALADIES INFECTIEUSES · CHAPITRE 32 · LIGNES DIRECTRICES IDSA/AMMI 2025', {
+    x: 800, y: 120, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  });
+  T(titleG, "L'infection urinaire", { x: 800, y: 218, size: 74, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(titleG, 'Nommer le syndrome, choisir l’agent & maîtriser les pièges', { x: 800, y: 290, size: 38, weight: 800, fill: GREEN, anchor: 'middle' });
+  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+  show(medLabel(p, 'E. coli (80–90 %) · Ne JAMAIS traiter la bactériurie asymptomatique (sauf 2 exceptions)', {
+    x: 800, y: 400, size: 23, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('rule1'));
+
+  show(medLabel(p, 'Repères BEPC : Cystite 5 j / 3 j / 1 dose · Résistance SMX/TMP < 20 % · Nitrofurantoïne ClCr ≥ 30', {
+    x: 800, y: 695, size: 21, fill: MED.chalk, o: 0, stroke: GREEN,
+  }), m('rule2'));
+}],
+
+['tract_syndromes', 'Anatomie, défenses naturelles & syndromes urinaires', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 410, z: 0.95 });
+  const stage = utiTractStage(cam.world);
+
+  medSectionTag(p, 'Partie 1 · Localisation anatomique & diagnostic différentiel');
+  medBadge(p, 'exam', m('pyelo'));
+
+  tw(stage.s1, { o: 1, x: 0 }, m('cyst'), 0.55, out);
+  tw(stage.s2, { o: 1, x: 0 }, m('pyelo'), 0.55, out);
+  tw(stage.s3, { o: 1, x: 0 }, m('comp'), 0.55, out);
+
+  cam.to({ x: 460, y: 460, z: 1.18 }, m('cyst', 0.1), 1.1);
+  cam.to({ x: 460, y: 280, z: 1.22 }, m('pyelo', 0.1), 1.1);
+  cam.to({ x: 800, y: 410, z: 0.95 }, m('comp', 0.1), 1.1);
+
+  const cap = medLabel(p, 'pH urinaire acide, vidange complète et lactobacilles freinent l’ascension d’E. coli', {
+    x: 800, y: 740, size: 21, fill: TEAL, o: 0, stroke: TEAL,
+  });
+  show(cap, m('cyst', 0.4));
+
+  clockRun((t) => {
+    stage.g.tick(t, { ascend: ramp(t, m('pyelo'), m('pyelo', 1.4)) });
+  }, D);
+}],
+
+['asb_culture', 'Bactériurie asymptomatique, culture & rechute vs réinfection', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 1 · Gestion antimicrobienne & indications de culture');
+  medBadge(p, 'exam', m('asb'));
+
+  // Left: Asymptomatic Bacteriuria Rule + 2 Exceptions (x=85..775, y=135..620)
+  const asbG = G(p, { o: 0, x: -18 });
+  mk('rect', { x: 85, y: 135, width: 690, height: 485, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, asbG);
+  medFitBoxText(asbG, 'BACTÉRIURIE ASYMPTOMATIQUE : NE PAS TRAITER', 85, 176, 690, { size: 20, fill: CRIM, weight: 800 });
+  medFitBoxText(asbG, '✗ Femme non enceinte · Personne âgée (CHSLD) · Diabétique · Sonde', 105, 226, 650, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(asbG, '✗ Urine trouble ou malodorante ≠ symptôme d’infection !', 105, 272, 650, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(asbG, '✗ Confusion isolée chez l’aîné : chercher d’abord une autre cause', 105, 318, 650, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(asbG, '★ Toujours demander si le patient a des symptômes cliniques d’abord', 105, 364, 650, { size: 16, fill: TEAL, weight: 800, anchor: 'start' });
+
+  mk('rect', { x: 112, y: 404, width: 636, height: 186, rx: 16, fill: 'rgba(112,212,126,0.12)', stroke: GREEN, 'stroke-width': 2.5 }, asbG);
+  medFitBoxText(asbG, '✓ LES 2 SEULES EXCEPTIONS À TRAITER', 112, 444, 636, { size: 20, fill: GREEN, weight: 800 });
+  medFitBoxText(asbG, '1) GROSSESSE (dépistage T1 → prévient pyélonéphrite & prématurité)', 130, 494, 600, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(asbG, '2) Avant intervention urologique invasive (ex. RTUP, rupture muqueuse)', 130, 544, 600, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  tw(asbG, { o: 1, x: 0 }, m('asb'), 0.55, out);
+
+  // Right-top: When to order urine culture (x=815..1515, y=135..385)
+  const culG = G(p, { o: 0, x: 18 });
+  mk('rect', { x: 815, y: 135, width: 700, height: 250, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, culG);
+  medFitBoxText(culG, 'QUAND DEMANDER UNE CULTURE D’URINE ?', 815, 174, 700, { size: 19, fill: BLUE, weight: 800 });
+  medFitBoxText(culG, '✗ Cystite simple sporadique (femme non enceinte) : inutile', 835, 222, 660, { size: 17, fill: MED.dim, weight: 700, anchor: 'start' });
+  medFitBoxText(culG, '✓ Grossesse · Pyélonéphrite · IVU compliquée · Prostatite', 835, 270, 660, { size: 17, fill: GREEN, weight: 800, anchor: 'start' });
+  medFitBoxText(culG, '✓ Échec empirique · Récidive < 1 mois · IVU récidivante', 835, 318, 660, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(culG, 'Prélèvement TOUJOURS avant la 1re dose d’antibiotique', 835, 360, 660, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  tw(culG, { o: 1, x: 0 }, m('culture'), 0.55, out);
+
+  // Right-bottom: Relapse vs Reinfection (x=815..1515, y=410..620)
+  const relG = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 815, y: 410, width: 700, height: 210, rx: 20, fill: 'rgba(242,184,75,0.09)', stroke: GOLD, 'stroke-width': 2.5 }, relG);
+  medFitBoxText(relG, 'RECHUTE vs RÉINFECTION (PIÈGE D’EXAMEN)', 815, 448, 700, { size: 19, fill: GOLD, weight: 800 });
+  medFitBoxText(relG, '• RECHUTE (< 2–4 sem) : MÊME germe → persistance (rein/prostate) → cultiver !', 835, 502, 660, { size: 17, fill: CRIM, weight: 700, anchor: 'start' });
+  medFitBoxText(relG, '• RÉINFECTION (> 4 sem, ex. 10 sem) : NOUVEAU germe → nouvelle cure courte OK', 835, 560, 660, { size: 17, fill: GREEN, weight: 700, anchor: 'start' });
+  tw(relG, { o: 1, y: 0 }, m('relapse'), 0.55, out);
+}],
+
+['q_part1', 'Questions BEPC · Syndromes, Défenses & Bactériurie asymptomatique', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('15_Novembre 2013.docx#135'),
+    pebcMcq('7_Novembre 2017.docx#75'),
+    pebcMcq('6_Mai 2018.docx#141'),
+    pebcMcq('1_Novembre 2020.docx#156'),
+    pebcMcq('1_Novembre 2020.docx#157'),
+  ], done, 'Questions BEPC · Syndromes & Bactériurie asymptomatique'),
+}],
+
+['blanks_reperes', 'Rappel éclair · 4 seuils chiffrés de l’infection urinaire', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Vérification active · Repères numériques BEPC');
+  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(112,212,126,0.08)', stroke: GREEN, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
+  T(p, '4 seuils', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: GREEN, anchor: 'middle' });
+  medLabel(p, 'Durées cystite · Résistance SMX/TMP · Seuil ClCr nitrofurantoïne', { x: 800, y: 440, size: 22, fill: MED.dim });
+  clockRun((t) => put(ring, { r: t * 14 }), D);
+}, {
+  ask: (done) => quiz(BAND_Q, [
+    {
+      id: 'c-32-reperes',
+      prompt: ['Complétez les 4 seuils clés de l’infection urinaire :'],
+      build: blanks([
+        { parts: ['Nitrofurantoïne (cystite simple) : ', { box: '5', accept: ['5'] }, ' jours'],
+          why: 'La nitrofurantoïne 100 mg BID se donne 5 jours pour une cystite non compliquée.',
+          hint: 'Entre 3 et 7 jours : 5 jours.' },
+        { parts: ['SMX/TMP (cystite simple) : ', { box: '3', accept: ['3'] }, ' jours'],
+          why: 'Une cure courte de 3 jours de SMX/TMP DS BID suffit dans la cystite non compliquée.',
+          hint: 'Cure courte classique : 3 jours.' },
+        { parts: ['SMX/TMP 1re intention si résistance < ', { box: '20', accept: ['20'] }, ' %'],
+          why: 'Au-delà de 20 % de résistance locale d’E. coli, le SMX/TMP n’est plus de 1re intention.',
+          hint: 'Seuil classique de résistance : 20 %.' },
+        { parts: ['Nitrofurantoïne CI si ClCr < ', { box: '30', accept: ['30'] }, ' mL/min'],
+          why: 'Sous 30 mL/min, la nitrofurantoïne ne se concentre plus assez dans l’urine et devient toxique.',
+          hint: 'Seuil rénal IDSA/Beers : 30 mL/min.' },
+      ]),
+    },
+  ], done, 'Rappel éclair · Seuils IVU'),
+}],
+
+// ============================================================================
+// PART 2: FIRST-LINE PROTOCOLS, STEP-DOWN, PHENAZOPYRIDINE & SIMULATOR
+// ============================================================================
+['treatment_ladder', 'Choix par syndrome : Cystite, Pyélonéphrite & Phénazopyridine', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 2 · Protocoles de 1re intention & thérapie de relais');
+  medBadge(p, 'exam', m('pyelo_tx'));
+
+  // Left: Cystitis (Bladder-only agents) (x=85..540, y=135..615)
+  const c1 = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 85, y: 135, width: 455, height: 480, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: GREEN, 'stroke-width': 3 }, c1);
+  medFitBoxText(c1, '1. CYSTITE NON COMPLIQUÉE', 85, 178, 455, { size: 20, fill: GREEN, weight: 800 });
+  medPill(c1, { x: 312, y: 232, label: 'Cures courtes (même > 65 ans)', color: GREEN, size: 16 });
+  medFitBoxText(c1, '• Nitrofurantoïne 100 mg BID × 5 j', 105, 298, 415, { size: 17, fill: MED.chalk, weight: 800, anchor: 'start' });
+  medFitBoxText(c1, '• SMX/TMP DS BID × 3 j (si rés. < 20 %)', 105, 348, 415, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(c1, '• Fosfomycine 3 g × 1 dose unique', 105, 398, 415, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(c1, '2e int. : Céphalexine 7 j · FQ 3 j (réserver)', 105, 456, 415, { size: 16, fill: MED.dim, weight: 600, anchor: 'start' });
+  mk('rect', { x: 108, y: 500, width: 409, height: 88, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, c1);
+  medFitBoxText(c1, '★ Échec 1re cure → changer de classe', 108, 534, 409, { size: 16, fill: GOLD, weight: 800 });
+  medFitBoxText(c1, '(Nitrofurantoïne reste utilisable : peu de rés. croisée)', 108, 568, 409, { size: 14, fill: MED.chalk, weight: 600 });
+  tw(c1, { o: 1, y: 0 }, m('cyst_tx'), 0.55, out);
+
+  // Center: Pyelonephritis & IV-to-PO Step-Down (x=572..1038, y=135..615)
+  const c2 = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 572, y: 135, width: 466, height: 480, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, c2);
+  medFitBoxText(c2, '2. PYÉLONÉPHRITE & RELAIS PO', 572, 178, 466, { size: 20, fill: CRIM, weight: 800 });
+  medFitBoxText(c2, '• Légère/modérée PO : Cipro/Lévo 5–7 j ou SMX/TMP 7 j', 592, 240, 426, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(c2, '• Sévère IV : Ceftriaxone ou Pip-Tazo (Carbapénème si BLSE)', 592, 298, 426, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(c2, '✓ RELAIS IV → PO après 48–72 h si apyrétique & tolérance PO (total 7 j)', 592, 362, 426, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
+  mk('rect', { x: 595, y: 432, width: 420, height: 156, rx: 16, fill: 'rgba(240,101,101,0.14)', stroke: CRIM, 'stroke-width': 2.5 }, c2);
+  medFitBoxText(c2, '✗ JAMAIS EN PYÉLONÉPHRITE NI RELAIS :', 595, 472, 420, { size: 17, fill: CRIM, weight: 800 });
+  medFitBoxText(c2, 'Nitrofurantoïne · Fosfomycine · Moxifloxacine', 595, 514, 420, { size: 17, fill: GOLD, weight: 800 });
+  medFitBoxText(c2, '(Aucune pénétration parenchymateuse rénale !)', 595, 556, 420, { size: 15, fill: MED.chalk, weight: 600 });
+  tw(c2, { o: 1, y: 0 }, m('pyelo_tx'), 0.55, out);
+
+  // Right: Phenazopyridine Counseling (x=1070..1515, y=135..615)
+  const c3 = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 1070, y: 135, width: 445, height: 480, rx: 22, fill: 'rgba(242,184,75,0.09)', stroke: GOLD, 'stroke-width': 3 }, c3);
+  medFitBoxText(c3, '3. PHÉNAZOPYRIDINE', 1070, 178, 445, { size: 20, fill: GOLD, weight: 800 });
+  medPill(c3, { x: 1292, y: 232, label: 'Analgésique muqueux ≠ Antibiotique', color: GOLD, size: 16 });
+  medFitBoxText(c3, '• Toujours AVEC un antibiotique · MAX 2 jours', 1090, 298, 405, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(c3, '• Colore urine & selles en ROUGE-ORANGE (inoffensif)', 1090, 354, 405, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(c3, '• Tache définitivement les lentilles souples !', 1090, 412, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(c3, '• Masque la bandelette → prélever AVANT la 1re dose', 1090, 468, 405, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
+  medFitBoxText(c3, '• Éviter si IRC (hémolyse / méthémoglobinémie)', 1090, 526, 405, { size: 16, fill: MED.dim, weight: 600, anchor: 'start' });
+  tw(c3, { o: 1, y: 0 }, m('phenazo'), 0.55, out);
+}],
+
+['sim_uti', 'Simulateur · Sélecteur d’Antibiotique Urinaire & Sécurité', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Simulateur interactif · Choix empirique selon le site, ClCr & grossesse');
+
+  // Top-left: Penetration & Renal Gauge (y=96..392)
+  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  const scenTitle = medFitBoxText(p, 'Scénario : Cystite simple · ClCr 24 mL/min · Rés. SMX/TMP 25 %', 80, 128, 700, { size: 17, fill: GREEN, weight: 800, maxLines: 1 });
+
+  // Bladder concentration bar
+  T(p, 'Concentration vésicale (urine)', { x: 112, y: 174, size: 16, weight: 800, fill: MED.chalk });
+  const urValT = T(p, '—', { x: 745, y: 174, size: 18, weight: 800, fill: BLUE, anchor: 'end' });
+  mk('rect', { x: 112, y: 188, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
+  const urBar = mk('rect', { x: 112, y: 188, width: 60, height: 26, rx: 13, fill: BLUE }, p);
+
+  // Renal/Prostate tissue penetration bar
+  T(p, 'Pénétration tissulaire (rein / prostate)', { x: 112, y: 264, size: 16, weight: 800, fill: MED.chalk });
+  const tisValT = T(p, '—', { x: 745, y: 264, size: 18, weight: 800, fill: TEAL, anchor: 'end' });
+  mk('rect', { x: 112, y: 278, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
+  const tisBar = mk('rect', { x: 112, y: 278, width: 60, height: 26, rx: 13, fill: TEAL }, p);
+
+  const statusLbl = medLabel(p, 'Choisissez un antibiotique ci-dessous pour évaluer le profil', { x: 430, y: 356, size: 16, fill: GOLD, stroke: GOLD });
+
+  // Top-right: 4 Clinical Safety & Efficacy Meters (y=96..392)
+  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'ÉVALUATION CLINIQUE & SÉCURITÉ BEPC', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
+
+  const meters = [
+    { key: 'site', name: 'Couverture du site',    y: 175, col: GREEN },
+    { key: 'ren',  name: 'Sécurité rénale/terme', y: 230, col: BLUE },
+    { key: 'res',  name: 'Sensibilité locale',    y: 285, col: GOLD },
+    { key: 'dur',  name: 'Durée adaptée',         y: 340, col: PURP },
+  ];
+  const mUI = meters.map((mt) => {
+    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
+    medFitBoxText(p, mt.name, 836, mt.y + 6, 235, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
+    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
+    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    return { ...mt, bar, st };
+  });
+
+  const alertRibbon = medLabel(p, 'Testez chaque scénario et sélectionnez l’agent de 1re intention sécuritaire', {
+    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
+  });
+
+  const SCENARIOS = {
+    cyst_irc: { name: 'Scénario : Cystite simple · ClCr 24 mL/min · Rés. SMX/TMP 25 %' },
+    pyelo:    { name: 'Scénario : Pyélonéphrite aiguë (39 °C, flanc) · Relais PO à 48 h' },
+    preg36:   { name: 'Scénario : Grossesse 36 sem · Cystite + Allergie pénicilline' },
+    prost:    { name: 'Scénario : Homme 58 ans · Prostatite bactérienne aiguë' },
+  };
+
+  const DRUGS = {
+    nitro: { ur: 92, tis: 8  },
+    smx:   { ur: 86, tis: 84 },
+    fosfo: { ur: 90, tis: 12 },
+    cipro: { ur: 94, tis: 95 },
+    ceftr: { ur: 95, tis: 96 },
+  };
+
+  const sim = S.utiSim = {
+    scen: 'cyst_irc',
+    drug: 'nitro',
+    render() {
+      scenTitle.textContent = SCENARIOS[this.scen].name;
+      const dr = DRUGS[this.drug];
+      const urEff = (this.scen === 'cyst_irc' && this.drug === 'nitro') ? 22 : dr.ur;
+      urBar.setAttribute('width', (6.33 * urEff).toFixed(1));
+      urBar.setAttribute('fill', urEff < 40 ? CRIM : BLUE);
+      urValT.textContent = urEff < 40 ? 'INSUFFISANTE' : `${urEff} %`;
+
+      tisBar.setAttribute('width', (6.33 * dr.tis).toFixed(1));
+      tisBar.setAttribute('fill', dr.tis < 30 ? GOLD : TEAL);
+      tisValT.textContent = dr.tis < 30 ? 'NULLE (vessie)' : `${dr.tis} %`;
+
+      let site = [85, 'ADAPTÉ ✓', GREEN], ren = [90, 'SÛR ✓', GREEN], res = [88, 'BONNE ✓', GREEN], dur = [85, 'ADAPTÉE ✓', GREEN];
+      let stTxt = 'Évaluation en cours', stCol = GOLD, ribTxt = '', ribCol = GOLD;
+
+      if (this.scen === 'cyst_irc') {
+        if (this.drug === 'nitro') {
+          ren = [10, 'CI < 30 !', CRIM]; site = [25, 'ÉCHEC', CRIM];
+          stTxt = '✗ Nitrofurantoïne CI si ClCr < 30 mL/min !'; stCol = CRIM;
+          ribTxt = '🚨 CONTRE-INDICATION : ClCr 24 mL/min → la nitrofurantoïne n’atteint pas l’urine (risque toxique).'; ribCol = CRIM;
+        } else if (this.drug === 'smx') {
+          res = [20, 'RÉS. 25 % !', CRIM]; ren = [45, 'K+ ↑', GOLD];
+          stTxt = '⚠ Résistance locale ≥ 20 % → pas de 1re intention !'; stCol = CRIM;
+          ribTxt = '⚠ SMX/TMP écarté car résistance locale ≥ 20 % (et risque hyperkaliémie en IRC).'; ribCol = CRIM;
+        } else if (this.drug === 'fosfo') {
+          stTxt = '✓ Fosfomycine 3 g × 1 : 1re intention sûre !'; stCol = GREEN;
+          ribTxt = '✓ OPTIMAL : Fosfomycine 3 g dose unique (sûre en IRC, active malgré résistance SMX/TMP).'; ribCol = GREEN;
+        } else if (this.drug === 'cipro') {
+          res = [60, '2e INT.', GOLD];
+          stTxt = '⚠ Fluoroquinolone = 2e intention dans la cystite simple'; stCol = GOLD;
+          ribTxt = '⚠ Réserver les FQ (risques tendons/aorte/dysglycémie) : privilégier la fosfomycine 3 g !'; ribCol = GOLD;
+        } else {
+          site = [50, 'EXAGÉRÉ', GOLD];
+          stTxt = '⚠ Agent IV inutile pour une cystite simple'; stCol = GOLD;
+          ribTxt = '⚠ Ceftriaxone IV est réservée à la pyélonéphrite sévère ou grossesse fébrile.'; ribCol = GOLD;
+        }
+      } else if (this.scen === 'pyelo') {
+        if (this.drug === 'nitro' || this.drug === 'fosfo') {
+          site = [8, 'NULLE !', CRIM];
+          stTxt = '🚨 ZÉRO pénétration rénale → ÉCHEC PYÉLONÉPHRITE !'; stCol = CRIM;
+          ribTxt = '🚨 INTERDIT : Nitrofurantoïne et fosfomycine restent dans la vessie, jamais en pyélonéphrite ni relais !'; ribCol = CRIM;
+        } else if (this.drug === 'cipro') {
+          stTxt = '✓ Ciprofloxacine PO (5–7 j) : excellent relais rénal !'; stCol = GREEN;
+          ribTxt = '✓ OPTIMAL : Excellente pénétration parenchymateuse rénale pour relais PO (5–7 j total).'; ribCol = GREEN;
+        } else if (this.drug === 'smx') {
+          stTxt = '✓ SMX/TMP PO (7 j) : bon relais si souche sensible !'; stCol = GREEN;
+          ribTxt = '✓ VALIDE : SMX/TMP PO × 7 j fonctionne très bien en relais si l’antibiogramme confirme la sensibilité.'; ribCol = GREEN;
+        } else {
+          stTxt = '✓ Ceftriaxone IV : traitement initial de choix si sévère'; stCol = BLUE;
+          ribTxt = '✓ Traitement IV initial de choix ; relayer PO (cipro ou SMX/TMP) dès 48–72 h d’apyrexie.'; ribCol = BLUE;
+        }
+      } else if (this.scen === 'preg36') {
+        if (this.drug === 'nitro') {
+          ren = [15, 'TERME !', CRIM];
+          stTxt = '⚠ Éviter la nitrofurantoïne à l’approche du terme (hémolyse) !'; stCol = CRIM;
+          ribTxt = '⚠ À 36–38+ sem : éviter la nitrofurantoïne (risque d’anémie hémolytique néonatale / G6PD).'; ribCol = CRIM;
+        } else if (this.drug === 'smx') {
+          ren = [12, 'ICTÈRE !', CRIM];
+          stTxt = '✗ Éviter SMX/TMP dans les 6 dernières semaines !'; stCol = CRIM;
+          ribTxt = '🚨 Éviter le sulfaméthoxazole en fin de grossesse (risque d’hyperbilirubinémie néonatale).'; ribCol = CRIM;
+        } else if (this.drug === 'cipro') {
+          ren = [10, 'ÉVITER !', CRIM];
+          stTxt = '✗ Fluoroquinolones à éviter pendant la grossesse'; stCol = CRIM;
+          ribTxt = '🚨 Fluoroquinolones évitées en grossesse (atteinte cartilagineuse animale).'; ribCol = CRIM;
+        } else if (this.drug === 'fosfo') {
+          stTxt = '✓ Fosfomycine 3 g × 1 : choix sûr à 36 sem + allergie péni !'; stCol = GREEN;
+          ribTxt = '✓ OPTIMAL : Sûre à 36 semaines en cas d’allergie anaphylactique à la pénicilline (culture à 1–2 sem).'; ribCol = GREEN;
+        } else {
+          ren = [35, 'ALLERGIE', GOLD];
+          stTxt = '⚠ Allergie anaphylactique pénicilline & IV non requis'; stCol = GOLD;
+          ribTxt = '⚠ Réservée à la pyélonéphrite gravidique (et évaluer la réactivité croisée si anaphylaxie).'; ribCol = GOLD;
+        }
+      } else if (this.scen === 'prost') {
+        if (this.drug === 'nitro' || this.drug === 'fosfo') {
+          site = [10, 'NULLE !', CRIM]; dur = [15, 'TROP COURT', CRIM];
+          stTxt = '✗ Aucune pénétration prostatique !'; stCol = CRIM;
+          ribTxt = '🚨 ÉCHEC : La prostatite exige une pénétration tissulaire prostatique pendant 4 semaines !'; ribCol = CRIM;
+        } else if (this.drug === 'cipro' || this.drug === 'smx') {
+          stTxt = '✓ Excellent agent prostatique : durée 4 semaines (4–6 si chronique) !'; stCol = GREEN;
+          ribTxt = '✓ OPTIMAL : Ciprofloxacine ou SMX/TMP pendant 4 semaines (ajuster si IRC).'; ribCol = GREEN;
+        } else {
+          dur = [45, 'IV INITIAL', BLUE];
+          stTxt = 'Initial IV si prostatite sévère, puis relais PO 4 sem'; stCol = BLUE;
+          ribTxt = 'Relais obligatoire par Ciprofloxacine ou SMX/TMP PO pour compléter 4 semaines.'; ribCol = BLUE;
+        }
+      }
+
+      const vals = { site, ren, res, dur };
+      mUI.forEach((mRow) => {
+        const [pct, txt, col] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
+        mRow.bar.setAttribute('fill', col);
+        mRow.st.textContent = txt;
+        mRow.st.setAttribute('fill', col);
+      });
+      statusLbl.setText(stTxt, stCol);
+      alertRibbon.setText(ribTxt, ribCol);
+    },
+    setScen(sc) { this.scen = sc; this.render(); },
+    setDrug(dr) { this.drug = dr; this.render(); },
+  };
+  sim.render();
+}, {
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+    {
+      id: 'c-32-sim',
+      prompt: ['Testez le simulateur · ', h('b', '', 'Quel est le 1er choix sûr pour une cystite simple avec ClCr 24 mL/min et résistance SMX/TMP à 25 %'), ' ?'],
+      build(body, api) {
+        const sim = S.utiSim;
+        const row1 = h('div', 'sim-controls');
+        const scenList = [
+          ['cyst_irc', 'Cystite + ClCr 24'],
+          ['pyelo',    'Pyélonéphrite (relais)'],
+          ['preg36',   'Grossesse 36 sem'],
+          ['prost',    'Prostatite aiguë'],
+        ];
+        const sBtns = [];
+        scenList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => {
+            sim.setScen(k);
+            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+          };
+          sBtns.push([k, b]);
+          row1.appendChild(b);
+        });
+
+        const row2 = h('div', 'sim-controls');
+        const drugList = [
+          ['nitro', 'Nitrofurantoïne'],
+          ['smx',   'SMX/TMP'],
+          ['fosfo', 'Fosfomycine 3 g'],
+          ['cipro', 'Ciprofloxacine'],
+          ['ceftr', 'Ceftriaxone IV'],
+        ];
+        const dBtns = [];
+        const syncDrugs = () => dBtns.forEach(([kk, bb]) => {
+          bb.className = 'sim-btn' + (sim.drug === kk ? ' on safe' : '');
+        });
+        drugList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.drug === k ? ' on safe' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => { sim.setDrug(k); syncDrugs(); };
+          dBtns.push([k, b]);
+          row2.appendChild(b);
+        });
+
+        body.append(row1, row2);
+        const qBox = h('div', '');
+        body.appendChild(qBox);
+        return choice(
+          [
+            ['Fosfomycine trométhamine 3 g en dose unique'],
+            ['Nitrofurantoïne 100 mg PO BID × 5 jours'],
+            ['SMX/TMP DS PO BID × 3 jours'],
+          ],
+          0,
+          'Exact ! La nitrofurantoïne est contre-indiquée sous ClCr 30 mL/min et le SMX/TMP est écarté dès 20 % de résistance locale : la fosfomycine 3 g est le 1er choix sûr.',
+          [
+            null,
+            'Contre-indiquée sous ClCr 30 mL/min : elle ne se concentre plus assez dans l’urine et expose à des toxicités.',
+            'Écarté en 1re intention lorsque la résistance locale d’E. coli atteint ou dépasse 20 % (et risque hyperkaliémie en IRC).',
+          ],
+          () => floatText('Fosfomycine 3 g = Choix sûr ✓', 800, 400, GREEN)
+        )(qBox, api);
+      },
+    },
+  ], done, 'Simulateur · Antibiothérapie IVU'),
+}],
+
+['q_part2', 'Questions BEPC · 1re intention, Réinfection, Phénazopyridine & Relais', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('9_Novembre 2016.docx#93'),
+    pebcMcq('11_Novembre 2015.docx#128'),
+    pebcMcq('9_Novembre 2016.docx#280'),
+    pebcMcq('10_Mai 2016.docx#62'),
+    pebcMcq('10_Mai 2016.docx#63'),
+  ], done, 'Questions BEPC · Protocoles & Relais'),
+}],
+
+['grid_triage', 'Triage rapide · Choix immédiat au comptoir', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    {
+      id: 'c-32-grid',
+      prompt: ['Associez chaque situation clinique à la conduite prioritaire :'],
+      build: grid(
+        [
+          { parts: ['Femme 81 ans en CHSLD, urine malodorante, culture E. coli, sans dysurie ni fièvre'], ans: ['none'], why: 'Bactériurie asymptomatique : aucun antibiotique n’est requis.' },
+          { parts: ['Femme 30 ans, cystite simple, ClCr normale, allergie sévère aux sulfamides'], ans: ['nitro'], why: 'Nitrofurantoïne 100 mg BID × 5 j : aucun groupement sulfamide, 1re intention.' },
+          { parts: ['Femme enceinte 36 sem, cystite simple, allergie anaphylactique pénicilline'], ans: ['fosfo'], why: 'Fosfomycine 3 g dose unique (éviter nitrofurantoïne à l’approche du terme).' },
+          { parts: ['Homme 55 ans, fièvre 39 °C, douleur périnéale, prostate enflée et douloureuse'], ans: ['cipro'], why: 'Prostatite bactérienne aiguë : Ciprofloxacine (ou SMX/TMP) pendant 4 semaines.' },
+          { parts: ['Femme enceinte 22 sem, fièvre 39,2 °C, douleur au flanc et vomissements'], ans: ['ceftr'], why: 'Pyélonéphrite pendant la grossesse : hospitalisation et Ceftriaxone IV.' },
+        ],
+        [
+          ['none',  'Aucun antibiotique', GOLD, '1'],
+          ['nitro', 'Nitrofurantoïne 5 j', GREEN, '2'],
+          ['fosfo', 'Fosfomycine 3 g', TEAL, '3'],
+          ['cipro', 'Ciprofloxacine 4 sem', BLUE, '4'],
+          ['ceftr', 'Ceftriaxone IV', CRIM, '5'],
+        ],
+        { multi: false, text: true }
+      ),
+    },
+  ], done, 'Triage rapide · Infections urinaires'),
+}],
+
+// ============================================================================
+// PART 3: DRUG-BY-DRUG PK/PD, INTERACTIONS & EXAM TRAPS
+// ============================================================================
+['agents_pkpd', 'Agents un à un : Absorption, Interactions & Pièges BEPC', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 3 · Pharmacocinétique, sécurité & pièges classiques');
+  medBadge(p, 'exam', m('fq'));
+
+  // 3 columns (x=90, 577, 1065, width=445, y=135..625)
+  const c1 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 90, y: 135, width: 445, height: 490, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: GREEN, 'stroke-width': 3 }, c1);
+  medFitBoxText(c1, '1. NITROFURANTOÏNE', 90, 178, 445, { size: 21, fill: GREEN, weight: 800 });
+  medPill(c1, { x: 312, y: 232, label: 'Prendre AVEC NOURRITURE (+40 %)', color: GREEN, size: 16 });
+  medFitBoxText(c1, '• ↑ biodisponibilité +40 % & ↓ nausées', 110, 294, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(c1, '• AUCUN groupe sulfamide → sûr si allergie sulfa', 110, 344, 405, { size: 17, fill: TEAL, weight: 800, anchor: 'start' });
+  medFitBoxText(c1, '• Urine brune inoffensive · Vertiges/somnolence', 110, 396, 405, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start' });
+  medFitBoxText(c1, '• Usage prolongé : toxicité pulmonaire / hépatique', 110, 448, 405, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
+  mk('rect', { x: 112, y: 496, width: 401, height: 102, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2 }, c1);
+  medFitBoxText(c1, '✗ CI si ClCr < 30 mL/min', 112, 534, 401, { size: 18, fill: CRIM, weight: 800 });
+  medFitBoxText(c1, '✗ JAMAIS en pyélonéphrite (vessie seule)', 112, 572, 401, { size: 16, fill: MED.chalk, weight: 700 });
+  tw(c1, { o: 1, y: 0 }, m('nitro'), 0.55, out);
+
+  const c2 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 577, y: 135, width: 445, height: 490, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, c2);
+  medFitBoxText(c2, '2. SMX/TMP & FOSFOMYCINE', 577, 178, 445, { size: 21, fill: GOLD, weight: 800 });
+  medFitBoxText(c2, 'SMX/TMP :', 597, 232, 405, { size: 18, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(c2, '• ↑ Potassium (IECA/ARA, IRC, aînés)', 597, 270, 405, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(c2, '• ↑ INR (warfarine) · Hypoglycémie · Photosens.', 597, 314, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(c2, '• Allergie sulfa → Triméthoprime seul OK !', 597, 360, 405, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
+  mk('rect', { x: 599, y: 406, width: 401, height: 192, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2 }, c2);
+  medFitBoxText(c2, 'FOSFOMYCINE 3 g (1 sachet eau)', 599, 444, 401, { size: 17, fill: TEAL, weight: 800 });
+  medFitBoxText(c2, '• Soulagement en 48–72 h (prévenir !)', 615, 488, 370, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(c2, '• Métoclopramide ↓ son absorption', 615, 530, 370, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
+  medFitBoxText(c2, '• Vessie seulement (pas de pyélonéphrite)', 615, 570, 370, { size: 15, fill: CRIM, weight: 700, anchor: 'start' });
+  tw(c2, { o: 1, y: 0 }, m('smx'), 0.55, out);
+
+  const c3 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 1065, y: 135, width: 445, height: 490, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, c3);
+  medFitBoxText(c3, '3. FLUOROQUINOLONES (PIÈGES)', 1065, 178, 445, { size: 20, fill: CRIM, weight: 800 });
+  medPill(c3, { x: 1287, y: 232, label: '✗ MOXIFLOXACINE ≠ IVU (respiratoire)', color: CRIM, size: 16 });
+  medFitBoxText(c3, '• Chélation cations (Ca²⁺, Fe²⁺, Mg²⁺, Al³⁺, lait)', 1085, 294, 405, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(c3, '• Norfloxacine à jeun (2 h avant/après repas)', 1085, 340, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(c3, '• Cipro inhibe CYP1A2 → ↑ Caféine / Théophylline', 1085, 386, 405, { size: 16, fill: BLUE, weight: 700, anchor: 'start' });
+  medFitBoxText(c3, '• Ajuster si ClCr < 50 (Lévo) / < 30 (Cipro)', 1085, 432, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  mk('rect', { x: 1087, y: 472, width: 401, height: 126, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2 }, c3);
+  medFitBoxText(c3, 'BOÎTES NOIRES SANTÉ CANADA', 1087, 506, 401, { size: 16, fill: CRIM, weight: 800 });
+  medFitBoxText(c3, 'Tendons · Aorte · Neuropathie · QT', 1087, 542, 401, { size: 16, fill: MED.chalk, weight: 700 });
+  medFitBoxText(c3, 'Dysglycémie (diabète !) · Phototoxicité', 1087, 576, 401, { size: 16, fill: GOLD, weight: 800 });
+  tw(c3, { o: 1, y: 0 }, m('fq'), 0.55, out);
+}],
+
+['q_part3', 'Questions BEPC · Nitrofurantoïne, Sulfa, Moxifloxacine & FQ', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('13_Novembre 2014.docx#144'),
+    pebcMcq('12_MAI 2015.docx#130'),
+    pebcMcq('2_Août 2020.docx#23'),
+    pebcMcq('11_Novembre 2015.docx#190'),
+    pebcMcq('13_Novembre 2014.docx#194'),
+  ], done, 'Questions BEPC · Agents & Pièges PK/PD'),
+}],
+
+// ============================================================================
+// PART 4: PREGNANCY, PROSTATITIS, RECURRENT UTI & SUMMARY
+// ============================================================================
+['special_preg_rec', 'Grossesse, Prostatite & Infection urinaire récidivante', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 4 · Situations particulières & prophylaxie');
+  medBadge(p, 'exam', m('preg'));
+
+  // Left: Pregnancy Timeline & Drug Safety (x=85..775, y=135..635)
+  const prG = G(p, { o: 0, x: -20 });
+  mk('rect', { x: 85, y: 135, width: 690, height: 500, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, prG);
+  medFitBoxText(prG, 'GROSSESSE : DÉPISTAGE, CHOIX & SUIVI', 85, 176, 690, { size: 20, fill: BLUE, weight: 800 });
+  medFitBoxText(prG, '• Dépister & traiter TOUTE bactériurie asymptomatique au T1', 108, 224, 645, { size: 17, fill: GREEN, weight: 800, anchor: 'start' });
+  medFitBoxText(prG, '• Culture de contrôle 1–2 sem post-traitement, puis MENSUELLE', 108, 268, 645, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(prG, '• Pyélonéphrite enceinte → Hospitalisation + CEFTRIAXONE IV', 108, 312, 645, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
+
+  // Trimester safety strip inside card
+  mk('rect', { x: 110, y: 348, width: 640, height: 64, rx: 12, fill: 'rgba(112,212,126,0.14)', stroke: GREEN, 'stroke-width': 2 }, prG);
+  medFitBoxText(prG, '✓ SÛRS : Bêta-lactamines (Amox/clav, Céphalexine, Ceftriaxone) · Fosfomycine', 110, 386, 640, { size: 16, fill: GREEN, weight: 800 });
+
+  mk('rect', { x: 110, y: 426, width: 640, height: 74, rx: 12, fill: 'rgba(242,184,75,0.12)', stroke: GOLD, 'stroke-width': 2 }, prG);
+  medFitBoxText(prG, '⚠ PRUDENCE : Nitrofurantoïne OK T1–T2, ÉVITER à terme (G6PD)', 110, 454, 640, { size: 15, fill: GOLD, weight: 800, maxLines: 1, minSize: 11 });
+  medFitBoxText(prG, '⚠ SMX/TMP : ÉVITER T1 (antifolate) & 6 dern. sem. (ictère)', 110, 482, 640, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1, minSize: 11 });
+
+  mk('rect', { x: 110, y: 514, width: 640, height: 92, rx: 12, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2 }, prG);
+  medFitBoxText(prG, '✗ ÉVITER : Fluoroquinolones (cartilage fœtal)', 110, 550, 640, { size: 17, fill: CRIM, weight: 800 });
+  medFitBoxText(prG, 'Allaitement : Nitrofurantoïne, SMX/TMP, FQ & bêta-lactamines compatibles', 110, 586, 640, { size: 15, fill: TEAL, weight: 700 });
+  tw(prG, { o: 1, x: 0 }, m('preg'), 0.55, out);
+
+  // Right-top: Prostatitis (x=815..1515, y=135..330)
+  const poG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 815, y: 135, width: 700, height: 195, rx: 20, fill: 'rgba(176,138,245,0.09)', stroke: PURP, 'stroke-width': 2.5 }, poG);
+  medFitBoxText(poG, 'PROSTATITE BACTÉRIENNE : SEMAINES, PAS JOURS', 815, 174, 700, { size: 19, fill: PURP, weight: 800 });
+  medFitBoxText(poG, '• Aiguë : Cipro/Lévo ou SMX/TMP pendant 4 SEMAINES (ajuster si IRC)', 835, 224, 660, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(poG, '• Chronique : Cipro/Lévo ou SMX/TMP pendant 4 à 6 SEMAINES', 835, 274, 660, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
+  tw(poG, { o: 1, x: 0 }, m('prost'), 0.55, out);
+
+  // Right-bottom: Recurrent UTI Ladder (x=815..1515, y=355..635)
+  const recG = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 815, y: 355, width: 700, height: 280, rx: 20, fill: 'rgba(112,212,126,0.08)', stroke: GREEN, 'stroke-width': 2.5 }, recG);
+  medFitBoxText(recG, 'IVU RÉCIDIVANTE (≥ 2 ÉPISODES / 6 MOIS) : ÉCHELLE', 815, 394, 700, { size: 19, fill: GREEN, weight: 800 });
+  medFitBoxText(recG, '1) Comportement : cesser spermicide/diaphragme · eau ≥ 1,5 L/j', 835, 444, 660, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(recG, '2) Non-ATB : Œstrogène vaginal (ménopause) · Canneberge normalisée', 835, 492, 660, { size: 17, fill: TEAL, weight: 800, anchor: 'start' });
+  medFitBoxText(recG, '   (D-mannose seul & probiotiques : données insuffisantes)', 835, 530, 660, { size: 15, fill: MED.dim, weight: 600, anchor: 'start' });
+  medFitBoxText(recG, '3) ATB si échec : Autotraitement · Post-coïtale · Continue 6–12 mois', 835, 578, 660, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
+  tw(recG, { o: 1, y: 0 }, m('rec'), 0.55, out);
+}],
+
+['q_part4', 'Questions BEPC · Prostatite & Grossesse (14 sem, 36 sem, Suivi)', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('4_Mai 2019.docx#140'),
+    pebcMcq('1_Novembre 2020.docx#160'),
+    pebcMcq('12_MAI 2015.docx#2'),
+    pebcMcq('2_Août 2020.docx#24'),
+    pebcMcq('2_Août 2020.docx#85'),
+  ], done, 'Questions BEPC · Prostatite & Grossesse'),
+}],
+
+['summary', 'Synthèse réflexe · Chapitre 32 (BEPC)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Chapitre 32 · Synthèse finale');
+
+  const pillars = [
+    ['1. Syndrome & Bactériurie', 'Cystite (dysurie interne) vs Pyélonéphrite (fièvre, flanc, cylindres GB) · Bactériurie asymptomatique : NE PAS traiter (sauf grossesse & geste urologique)', GREEN],
+    ['2. Cystite 1re intention', 'Nitrofurantoïne 5 j (avec nourriture, CI ClCr < 30, OK si allergie sulfa) · SMX/TMP 3 j (si rés. < 20 %, ↑ K+/INR/hypoG) · Fosfomycine 3 g × 1 (48–72 h)', BLUE],
+    ['3. Pyélonéphrite & FQ', 'Relais IV→PO dès 48–72 h (total 7 j) · JAMAIS nitrofurantoïne, fosfomycine ni moxifloxacine · Norflo à jeun · Cipro CYP1A2 · Boîtes noires FQ (dysglycémie, tendons)', GOLD],
+    ['4. Prostatite & Grossesse', 'Prostatite = 4–6 sem (Cipro ou SMX/TMP) · Grossesse : dépistage T1 + culture 1–2 sem puis mensuelle · Éviter TMP T1, Nitro à terme, FQ · Pyélo enceinte = Ceftriaxone IV', CRIM],
+  ];
+
+  pillars.forEach(([hd, body, col], i) => {
+    const y = 135 + i * 124;
+    const g = G(p, { o: 0, x: -20 });
+    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, hd, 110, y + 36, 1380, { size: 22, fill: col, weight: 800, anchor: 'start' });
+    medFitBoxText(g, body, 110, y + 74, 1380, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start' });
+    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+  });
+
+  const stats = pebcBankStats();
+  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
+    x: 800, y: 690, size: 24, fill: GREEN, o: 0, stroke: GREEN,
+  }), m('end'));
+}],
+
+['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

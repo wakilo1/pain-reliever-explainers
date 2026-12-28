@@ -1,0 +1,757 @@
+<!doctype html>
+<html lang="fr" data-system="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1613">
+<title>Chapitre 38 : Maladie de Lyme — Maladies infectieuses (BEPC)</title>
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="stylesheet" href="../lib/book.css">
+<link rel="stylesheet" href="../lib/phone_rails.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/med.js"></script>
+<script src="items.js"></script>
+<script src="../lib/pebc_bank.js"></script>
+<script src="../lib/phone_rails.js"></script>
+<script src="audio/fr/timings.js"></script>
+<script>
+'use strict';
+
+MED.accent = '#70d47e';
+const EMER  = '#70d47e';
+const CRIM  = '#f06565';
+const ROSE  = '#e86b7a';
+const GOLD  = '#f2b84b';
+const BLUE  = '#6ec2f7';
+const GREEN = '#6fd38a';
+const PURP  = '#b08af5';
+const TEAL  = '#4ec9b0';
+
+const CHAPTER = {
+  number: 38,
+  label: 38,
+  title: 'Maladie de Lyme (ASPC 2026)',
+  unit: 'Maladies infectieuses · BEPC',
+  minutes: 14,
+  language: 'fr',
+};
+
+const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+/* ---------- Reusable vector primitives for Chapter 38 ---------- */
+
+function spirochete(p, color = EMER) {
+  return path(p, 'M-22 0 Q-16 -8 -11 0 T0 0 T11 0 T22 0', {
+    stroke: color, 'stroke-width': 3.2, fill: 'none', 'stroke-linecap': 'round',
+  });
+}
+
+// Living Tick Attachment & Borrelia Migration + Erythema Migrans Stage
+function lymeTransmissionStage(w) {
+  const g = G(w);
+
+  // 1. Top-left: Ixodes Tick Midgut -> Salivary Glands Migration (x=85..855, y=145..410)
+  mk('rect', { x: 85, y: 145, width: 770, height: 265, rx: 26, fill: 'rgba(112,212,126,0.07)', stroke: EMER, 'stroke-width': 3 }, g);
+  medFitBoxText(g, 'MIGRATION DE BORRELIA BURGDORFERI (IXODES)', 85, 182, 770, { size: 19, fill: EMER, weight: 800, maxLines: 1 });
+
+  // Midgut chamber
+  mk('rect', { x: 120, y: 214, width: 205, height: 118, rx: 18, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2.5 }, g);
+  medFitBoxText(g, 'Intestin moyen', 120, 250, 205, { size: 17, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(g, 'Repos (0 h)', 120, 286, 205, { size: 15, fill: MED.dim, weight: 600, maxLines: 1 });
+
+  // Migration duct
+  path(g, 'M335 273 H468', { stroke: EMER, 'stroke-width': 5, 'stroke-dasharray': '10 8' });
+  path(g, 'M458 263 L472 273 L458 283', { stroke: EMER, 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round' });
+
+  // Salivary glands
+  mk('rect', { x: 480, y: 214, width: 175, height: 118, rx: 18, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2.5 }, g);
+  medFitBoxText(g, 'Glandes', 480, 248, 175, { size: 17, fill: TEAL, weight: 800, maxLines: 1 });
+  medFitBoxText(g, 'salivaires', 480, 274, 175, { size: 17, fill: TEAL, weight: 800, maxLines: 1 });
+  medFitBoxText(g, '≥ 24–36 h', 480, 306, 175, { size: 15, fill: CRIM, weight: 800, maxLines: 1 });
+
+  // Skin entry arrow
+  path(g, 'M662 273 H705', { stroke: CRIM, 'stroke-width': 5 });
+  mk('rect', { x: 712, y: 214, width: 116, height: 118, rx: 18, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2.5 }, g);
+  medFitBoxText(g, 'Peau', 712, 260, 116, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(g, 'hôte', 712, 288, 116, { size: 16, fill: MED.chalk, weight: 700, maxLines: 1 });
+
+  // Animated spirochetes traveling across
+  const spiros = Array.from({ length: 6 }, (_, i) => ({
+    el: spirochete(g, i % 2 === 0 ? EMER : GOLD),
+    phase: i / 6,
+    lane: (i % 3) - 1,
+  }));
+
+  const feedBarBg = mk('rect', { x: 120, y: 356, width: 708, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, g);
+  const feedBar = mk('rect', { x: 120, y: 356, width: 90, height: 24, rx: 12, fill: EMER }, g);
+  const feedLbl = T(g, 'Fixation : 4 h (risque quasi nul)', { x: 474, y: 398, size: 16, weight: 800, fill: EMER, anchor: 'middle' });
+
+  // 2. Right: Expanding Erythema Migrans vs Local Hypersensitivity (x=895..1515, y=145..615)
+  mk('rect', { x: 895, y: 145, width: 620, height: 470, rx: 26, fill: 'rgba(240,101,101,0.06)', stroke: CRIM, 'stroke-width': 3 }, g);
+  medFitBoxText(g, 'ÉRYTHÈME MIGRANT vs RÉACTION LOCALE', 895, 184, 620, { size: 20, fill: CRIM, weight: 800, maxLines: 1 });
+
+  // Expanding Bull's-eye EM rings (left half of right panel)
+  const emOuter = mk('circle', { cx: 1080, cy: 330, r: 34, fill: 'rgba(240,101,101,0.28)', stroke: CRIM, 'stroke-width': 4 }, g);
+  const emClear = mk('circle', { cx: 1080, cy: 330, r: 18, fill: 'rgba(15,22,19,0.72)' }, g);
+  mk('circle', { cx: 1080, cy: 330, r: 7, fill: CRIM }, g);
+  medFitBoxText(g, 'Érythème migrant', 930, 446, 300, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(g, '7–10 j (3–32 j) · S’étend', 930, 476, 300, { size: 16, fill: MED.chalk, weight: 700, maxLines: 1 });
+  medFitBoxText(g, 'Cible OU rouge uniforme', 930, 504, 300, { size: 15, fill: GOLD, weight: 700, maxLines: 1 });
+
+  // Static small pruritic local bite reaction (right half of right panel)
+  mk('circle', { cx: 1365, cy: 330, r: 19, fill: 'rgba(242,184,75,0.34)', stroke: GOLD, 'stroke-width': 2.5 }, g);
+  mk('circle', { cx: 1365, cy: 330, r: 4, fill: GOLD }, g);
+  medFitBoxText(g, 'Réaction locale', 1235, 446, 260, { size: 18, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(g, 'Heures · Petite · Prurit', 1235, 476, 260, { size: 16, fill: MED.chalk, weight: 700, maxLines: 1 });
+  medFitBoxText(g, 'Corticoïde topique (0 ATB)', 1235, 504, 260, { size: 15, fill: TEAL, weight: 700, maxLines: 1 });
+
+  const emRule = medLabel(g, 'Diagnostic CLINIQUE : traiter sans attendre la sérologie', {
+    x: 1205, y: 568, size: 17, fill: EMER, stroke: EMER,
+  });
+
+  // 3. Bottom-left: Key Field Pearls (x=85..855, y=435..615)
+  mk('rect', { x: 85, y: 435, width: 372, height: 180, rx: 20, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.5 }, g);
+  medFitBoxText(g, '30–50 % SANS SOUVENIR', 85, 474, 372, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(g, 'L’absence de piqûre connue n’exclut JAMAIS Lyme !', 100, 526, 342, { size: 16, fill: MED.chalk, weight: 700 });
+  medFitBoxText(g, 'Jardins et herbes hautes suffisent', 100, 578, 342, { size: 15, fill: MED.dim, weight: 600, maxLines: 1 });
+
+  mk('rect', { x: 483, y: 435, width: 372, height: 180, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, g);
+  medFitBoxText(g, 'TAILLE & ENGORGEMENT', 483, 474, 372, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
+  medFitBoxText(g, 'Nymphe à jeun = graine de pavot · Adulte = sésame', 498, 526, 342, { size: 16, fill: MED.chalk, weight: 700 });
+  medFitBoxText(g, 'Engorgement estime la durée ≥ 36 h', 498, 578, 342, { size: 15, fill: TEAL, weight: 700, maxLines: 1 });
+
+  let lastState = -1;
+  g.tick = (t, { hours = 0, emGrow = 0 } = {}) => {
+    const h = Math.round(4 + 40 * hours);
+    const barW = 70 + 638 * clamp01(h / 44);
+    feedBar.setAttribute('width', barW.toFixed(1));
+    feedBar.setAttribute('fill', h >= 36 ? CRIM : h >= 24 ? GOLD : EMER);
+
+    const speed = 0.14 + 0.22 * hours;
+    for (const s of spiros) {
+      const u = (s.phase + t * speed) % 1;
+      const maxReach = 300 + 440 * hours;
+      const x = 155 + u * maxReach;
+      const y = 273 + s.lane * 18 + Math.sin(t * 5 + s.phase * 10) * 4;
+      put(s.el, { x, y, r: Math.sin(t * 4 + s.phase * 8) * 10 });
+    }
+
+    const rOuter = 30 + 56 * emGrow + 3 * Math.sin(t * 3);
+    emOuter.setAttribute('r', rOuter.toFixed(1));
+    emClear.setAttribute('r', Math.max(12, rOuter * 0.56).toFixed(1));
+
+    const st = h >= 36 ? 2 : h >= 24 ? 1 : 0;
+    if (st !== lastState) {
+      lastState = st;
+      if (st === 0) {
+        feedLbl.textContent = 'Fixation < 24 h : transmission très improbable';
+        feedLbl.setAttribute('fill', EMER);
+      } else if (st === 1) {
+        feedLbl.textContent = 'Fixation ≥ 24 h : migration salivaire amorcée !';
+        feedLbl.setAttribute('fill', GOLD);
+      } else {
+        feedLbl.textContent = 'Fixation ≥ 36 h (engorgée) : seuil prophylaxie atteint !';
+        feedLbl.setAttribute('fill', CRIM);
+      }
+    }
+  };
+
+  return { g };
+}
+
+/* ---------- BEATS ---------- */
+const BEATS = [
+
+// ============================================================================
+// PART 1: MENTAL MODEL, TICK BIOLOGY, PREVENTION & REMOVAL
+// ============================================================================
+['intro', 'Chapitre 38 : Maladie de Lyme (ASPC 2026)', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.88 });
+  cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.2);
+  const w = cam.world;
+
+  // Animated background spirochete wave + expanding bull's-eye
+  const ring1 = mk('circle', { cx: 800, cy: 550, r: 58, fill: 'none', stroke: 'rgba(112,212,126,0.28)', 'stroke-width': 3 }, w);
+  const ring2 = mk('circle', { cx: 800, cy: 550, r: 105, fill: 'none', stroke: 'rgba(240,101,101,0.22)', 'stroke-width': 3 }, w);
+  const spList = Array.from({ length: 8 }, (_, i) => ({
+    el: spirochete(w, i % 2 === 0 ? EMER : GOLD),
+    phase: i / 8,
+    yOff: ((i % 3) - 1) * 34,
+  }));
+  clockRun((t) => {
+    ring1.setAttribute('r', (55 + 18 * Math.sin(t * 2.1)).toFixed(1));
+    ring2.setAttribute('r', (105 + 24 * Math.sin(t * 1.5)).toFixed(1));
+    for (const s of spList) {
+      const u = (s.phase + t * 0.16) % 1;
+      put(s.el, { x: 240 + u * 1120, y: 550 + s.yOff + Math.sin(t * 4 + s.phase * 12) * 8 });
+    }
+  }, D);
+
+  const titleG = G(p, { o: 0, y: 20 });
+  T(titleG, 'MALADIES INFECTIEUSES · CHAPITRE 38 · ASPC 2026', {
+    x: 800, y: 122, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  });
+  T(titleG, 'La maladie de Lyme', { x: 800, y: 220, size: 72, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(titleG, 'Prévention, prophylaxie 3 critères & antibiothérapie', { x: 800, y: 292, size: 40, weight: 800, fill: EMER, anchor: 'middle' });
+  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+  show(medLabel(p, 'Transmission ≥ 24 h · Prophylaxie = 3 critères + ≤ 72 h · Érythème migrant = clinique', {
+    x: 800, y: 405, size: 23, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('rule1'));
+
+  show(medLabel(p, 'Repères BEPC : ≥ 36 h fixation · ≤ 72 h retrait · Doxy 200 mg × 1 (PEP) · Doxy 10 j (EM)', {
+    x: 800, y: 710, size: 22, fill: MED.chalk, o: 0, stroke: EMER,
+  }), m('rule2'));
+}],
+
+['tick_biology', 'Transmission par Ixodes, durée de fixation & érythème migrant', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 410, z: 0.94 });
+  const stage = lymeTransmissionStage(cam.world);
+
+  medSectionTag(p, 'Partie 1 · Biologie de la tique & reconnaissance précoce');
+  medBadge(p, 'exam', m('em'));
+
+  cam.to({ x: 470, y: 280, z: 1.22 }, m('migrate', 0.2), 1.3);
+  cam.to({ x: 1200, y: 380, z: 1.18 }, m('em', 0.2), 1.3);
+  cam.to({ x: 800, y: 410, z: 0.94 }, m('memory', 0.1), 1.2);
+
+  const cap1 = medLabel(p, 'Borrelia migre de l’intestin vers les glandes salivaires : ≥ 24 h (seuil PEP ≥ 36 h)', { x: 800, y: 740, size: 22, fill: GOLD, o: 0, stroke: GOLD });
+  const cap2 = medLabel(p, 'Érythème migrant (7–10 j) s’étend · Réaction locale (heures) démange et ne s’étend pas', { x: 800, y: 740, size: 22, fill: CRIM, o: 0, stroke: CRIM });
+  const cap3 = medLabel(p, '30–50 % ne se souviennent d’aucune piqûre · Tique rampante sans morsure = risque nul !', { x: 800, y: 740, size: 22, fill: EMER, o: 0, stroke: EMER });
+
+  show(cap1, m('migrate', 0.2));
+  hide(cap1, m('em', -0.1), 0.25);
+  show(cap2, m('em', 0.15));
+  hide(cap2, m('memory', -0.1), 0.25);
+  show(cap3, m('memory', 0.15));
+
+  clockRun((t) => {
+    stage.g.tick(t, {
+      hours: ramp(t, m('migrate'), m('migrate', 2.8)),
+      emGrow: ramp(t, m('em'), m('em', 2.2)),
+    });
+  }, D);
+}],
+
+['prevention_removal', 'Prévention (Icaridine vs DEET) & retrait correct de la tique', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 1 · Insectifuges par âge & technique de retrait');
+  medBadge(p, 'exam', m('repel'));
+
+  // Left: Age-based Repellent Table (x=85..805, y=135..605)
+  mk('rect', { x: 85, y: 135, width: 720, height: 470, rx: 22, fill: 'rgba(112,212,126,0.07)', stroke: EMER, 'stroke-width': 3 }, p);
+  medFitBoxText(p, 'INSECTIFUGES HOMOLOGUÉS SELON L’ÂGE (SANTÉ CANADA)', 85, 174, 720, { size: 19, fill: EMER, weight: 800, maxLines: 1 });
+
+  const ageRows = [
+    ['< 6 mois', 'NI DEET NI ICARIDINE · Vêtements longs & poussette couverte', CRIM],
+    ['6 mois – 12 ans', 'Icaridine 20 % = PRÉFÉRÉE (8–10 h) · DEET 10 % : 1×/j (< 2 ans), ≤ 3×/j (2–12 ans)', EMER],
+    ['> 12 ans & adultes', 'DEET jusqu’à 30 % (max 33 %) OU Icaridine 20 %', BLUE],
+  ];
+  ageRows.forEach(([age, txt, col], i) => {
+    const y = 206 + i * 102;
+    mk('rect', { x: 112, y, width: 666, height: 86, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2.5 }, p);
+    medFitBoxText(p, `${age} : ${txt}`, 128, y + 48, 634, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  });
+
+  medFitBoxText(p, '★ Icaridine : efficace tiques + moustiques, n’abîme pas plastiques/tissus · Loin yeux/bouche !', 100, 560, 690, { size: 16, fill: GOLD, weight: 800 });
+
+  // Right: Proper Tick Removal & Post-Outing Routine (x=835..1515, y=135..605)
+  const remG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 835, y: 135, width: 680, height: 265, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 3 }, remG);
+  medFitBoxText(remG, 'RETRAIT D’UNE TIQUE FIXÉE', 835, 174, 680, { size: 20, fill: TEAL, weight: 800, maxLines: 1 });
+  medFitBoxText(remG, '1) Pince à pointes fines le plus près possible de la peau', 860, 224, 630, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(remG, '2) Tirer DROIT VERS LE HAUT, pression constante (sans tourner !)', 860, 268, 630, { size: 17, fill: EMER, weight: 800, anchor: 'start' });
+  medFitBoxText(remG, '3) ✗ JAMAIS gelée de pétrole, vernis à ongles ni allumette chaude', 860, 314, 630, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(remG, '4) Nettoyer site/mains · Noter la date · Photographier la tique', 860, 360, 630, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
+  tw(remG, { o: 1, x: 0 }, m('remove'), 0.55, out);
+
+  const chkG = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 835, y: 422, width: 680, height: 183, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, chkG);
+  medFitBoxText(chkG, 'ROUTINES APRÈS SORTIE (LE JOUR MÊME)', 835, 460, 680, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
+  medFitBoxText(chkG, '• Vêtements pâles, pantalons dans chaussettes · Douche ≤ 2 h + sécheuse chaude', 855, 508, 640, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(chkG, '• Inspecter : cuir chevelu, derrière oreilles, aisselles, aine, creux des genoux', 855, 558, 640, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
+  tw(chkG, { o: 1, y: 0 }, m('check'), 0.55, out);
+}],
+
+['q_part1', 'Questions BEPC · Icaridine pédiatrique & Tique sans morsure', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('5_Novembre 2018.docx#61'),
+    pebcMcq('5_Novembre 2018.docx#62'),
+  ], done, 'Questions BEPC · Prévention & Counseling'),
+}],
+
+['blanks_reperes', 'Rappel éclair · 4 repères chiffrés de la maladie de Lyme', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Vérification active · Repères numériques BEPC');
+  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(112,212,126,0.08)', stroke: EMER, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
+  T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: EMER, anchor: 'middle' });
+  medLabel(p, 'Fixation PEP · Fenêtre post-retrait · Dose PEP · Durée Érythème migrant', { x: 800, y: 440, size: 22, fill: MED.dim });
+  clockRun((t) => put(ring, { r: t * 14 }), D);
+}, {
+  ask: (done) => quiz(BAND_Q, [
+    {
+      id: 'c-38-reperes',
+      prompt: ['Complétez les 4 repères chiffrés essentiels de la maladie de Lyme :'],
+      build: blanks([
+        { parts: ['Durée de fixation minimale pour la PEP : ', { box: '36', accept: ['36'] }, ' heures'],
+          why: 'La prophylaxie post-exposition exige une fixation d’au moins 36 heures (estimée par l’engorgement si incertaine).',
+          hint: 'Entre 24 et 48 heures : 36 h.' },
+        { parts: ['Fenêtre maximale après le retrait : ', { box: '72', accept: ['72'] }, ' heures'],
+          why: 'La dose unique doit être administrée dans les 72 heures suivant le retrait de la tique ; au-delà, on surveille.',
+          hint: 'Trois jours : 72 h.' },
+        { parts: ['Dose unique adulte de doxycycline (PEP) : ', { box: '200', accept: ['200'] }, ' mg'],
+          why: 'Une dose unique de doxycycline 200 mg PO (ou 4 mg/kg si < 45 kg) est offerte en décision partagée.',
+          hint: '200 mg en prise unique.' },
+        { parts: ['Durée de doxycycline pour érythème migrant : ', { box: '10', accept: ['10'] }, ' jours'],
+          why: 'La doxycycline 100 mg BID pendant 10 jours est le traitement de 1re intention de l’érythème migrant.',
+          hint: '10 jours (vs 14 jours pour amoxicilline/céfuroxime).' },
+      ]),
+    },
+  ], done, 'Rappel éclair · Repères Lyme'),
+}],
+
+// ============================================================================
+// PART 2: PROPHYLAXIS 3 CRITERIA, SEROLOGY ALGORITHM & INTERACTIVE SIMULATOR
+// ============================================================================
+['prophylaxis_em', 'Prophylaxie post-exposition (3 critères) & Sérologie en 2 étapes', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 2 · Règle stricte de prophylaxie & diagnostic de laboratoire');
+  medBadge(p, 'exam', m('serol'));
+
+  // Left: 3 Criteria Checklist for PEP (x=85..775, y=135..605)
+  mk('rect', { x: 85, y: 135, width: 690, height: 470, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: EMER, 'stroke-width': 3 }, p);
+  medFitBoxText(p, 'PROPHYLAXIE : LES 3 CRITÈRES OBLIGATOIRES', 85, 174, 690, { size: 20, fill: EMER, weight: 800, maxLines: 1 });
+
+  const crits = [
+    ['Critère 1', 'Taux local d’infection des tiques > 20 % (carte santé publique à jour)', GOLD],
+    ['Critère 2', 'Tique identifiée : tique à pattes noires (Ixodes scapularis / pacificus)', BLUE],
+    ['Critère 3', 'Durée de fixation ≥ 36 heures (ou tique visiblement engorgée)', CRIM],
+  ];
+  crits.forEach(([k, txt, col], i) => {
+    const y = 204 + i * 86;
+    mk('rect', { x: 112, y, width: 636, height: 70, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2.5 }, p);
+    medFitBoxText(p, `${k} : ${txt}`, 128, y + 40, 604, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  });
+
+  mk('rect', { x: 112, y: 468, width: 636, height: 112, rx: 16, fill: 'rgba(242,184,75,0.12)', stroke: GOLD, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, '+ FENÊTRE ≤ 72 H APRÈS LE RETRAIT → Doxy 200 mg × 1', 112, 504, 636, { size: 18, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(p, '4 mg/kg si < 45 kg · Décision partagée · Surveiller 30 jours même si PEP donnée !', 112, 548, 636, { size: 16, fill: MED.chalk, weight: 700 });
+
+  // Right: Clinical EM vs Two-Tier Serology (x=815..1515, y=135..605)
+  const serG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 815, y: 135, width: 700, height: 470, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, serG);
+  medFitBoxText(serG, 'QUAND FAIRE LA SÉROLOGIE EN 2 ÉTAPES ?', 815, 174, 700, { size: 20, fill: BLUE, weight: 800, maxLines: 1 });
+
+  mk('rect', { x: 845, y: 206, width: 640, height: 120, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2.5 }, serG);
+  medFitBoxText(serG, '✗ PAS DE SÉROLOGIE POUR L’ÉRYTHÈME MIGRANT !', 845, 244, 640, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(serG, 'Anticorps souvent négatifs les 1res semaines · Traiter cliniquement sans délai', 845, 290, 640, { size: 16, fill: MED.chalk, weight: 700 });
+
+  mk('rect', { x: 845, y: 348, width: 640, height: 152, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2.5 }, serG);
+  medFitBoxText(serG, '✓ ALGORITHME EN 2 ÉTAPES (STADES DISSÉMINÉS / TARDIFS)', 845, 384, 640, { size: 17, fill: TEAL, weight: 800, maxLines: 1 });
+  medFitBoxText(serG, 'Étape 1 : Test immuno-enzymatique (EIA) sensible de dépistage', 865, 428, 600, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(serG, 'Étape 2 : Immunoblot (Western blot) spécifique si EIA positif ou équivoque', 865, 470, 600, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
+
+  medFitBoxText(serG, '★ Ponction lombaire : jamais de routine (neuroborréliose ciblée seulement)', 815, 558, 700, { size: 16, fill: MED.dim, weight: 700 });
+  tw(serG, { o: 1, x: 0 }, m('serol'), 0.55, out);
+}],
+
+['sim_lyme', 'Simulateur · Décision Prophylaxie & Traitement Lyme', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Simulateur interactif · Prophylaxie PEP & Traitement précoce');
+
+  // Top-left: Attachment & Window Meters (compact y=96..392)
+  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  const scenTitle = medFitBoxText(p, 'Scénario : Ixodes engorgée 40 h · Zone > 20 % · Retirée 24 h', 80, 128, 700, { size: 17, fill: EMER, weight: 800, maxLines: 1 });
+
+  // Attachment hours bar (scale 0..60 h, threshold 36 h)
+  T(p, 'Durée de fixation de la tique (h)', { x: 112, y: 174, size: 17, weight: 800, fill: MED.chalk });
+  const attValT = T(p, '40 h', { x: 745, y: 174, size: 22, weight: 800, fill: CRIM, anchor: 'end' });
+  mk('rect', { x: 112, y: 188, width: 633, height: 28, rx: 14, fill: 'rgba(255,255,255,0.08)' }, p);
+  const attBar = mk('rect', { x: 112, y: 188, width: 422, height: 28, rx: 14, fill: CRIM }, p);
+  const x36 = 112 + (36 / 60) * 633;
+  path(p, `M${x36.toFixed(1)} 182 V222`, { stroke: GOLD, 'stroke-width': 2.5, 'stroke-dasharray': '4 3' });
+  T(p, 'Seuil 36 h', { x: x36, y: 240, size: 14, weight: 700, fill: GOLD, anchor: 'middle' });
+
+  // Post-removal window bar (scale 0..96 h, threshold 72 h)
+  T(p, 'Délai depuis le retrait de la tique (h)', { x: 112, y: 274, size: 17, weight: 800, fill: MED.chalk });
+  const winValT = T(p, '24 h', { x: 745, y: 274, size: 22, weight: 800, fill: EMER, anchor: 'end' });
+  mk('rect', { x: 112, y: 286, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
+  const winBar = mk('rect', { x: 112, y: 286, width: 158, height: 26, rx: 13, fill: EMER }, p);
+  const x72 = 112 + (72 / 96) * 633;
+  path(p, `M${x72.toFixed(1)} 280 V318`, { stroke: CRIM, 'stroke-width': 2.5, 'stroke-dasharray': '5 4' });
+  T(p, 'Limite 72 h', { x: x72, y: 336, size: 14, weight: 700, fill: CRIM, anchor: 'middle' });
+
+  const statusLbl = medLabel(p, '3/3 critères réunis + ≤ 72 h → PEP envisageable !', { x: 430, y: 372, size: 17, fill: EMER, stroke: EMER });
+
+  // Top-right: 4 Decision Meters (compact y=96..392)
+  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'CONFORMITÉ CLINIQUE & SÉCURITÉ', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
+
+  const meters = [
+    { key: 'pep',  name: 'Critères PEP (3/3)',  y: 175, col: EMER },
+    { key: 'eff',  name: 'Couverture Borrelia', y: 230, col: BLUE },
+    { key: 'preg', name: 'Sécurité Grossesse',  y: 285, col: TEAL },
+    { key: 'stev', name: 'Bon usage ATB',       y: 340, col: GOLD },
+  ];
+  const mUI = meters.map((mt) => {
+    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
+    medFitBoxText(p, mt.name, 836, mt.y + 6, 235, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
+    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
+    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    return { ...mt, bar, st };
+  });
+
+  const alertRibbon = medLabel(p, 'Testez les 4 scénarios et sélectionnez la conduite optimale', {
+    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
+  });
+
+  const SCENARIOS = {
+    proph_ok: { name: 'Scénario : Ixodes engorgée 40 h · Zone > 20 % · Retirée 24 h', att: 40, win: 24, em: false, preg: false, best: 'pep' },
+    short_ok: { name: 'Scénario : Ixodes retirée après 8 h (non engorgée) · Zone > 20 %', att: 8,  win: 6,  em: false, preg: false, best: 'watch' },
+    em_adult: { name: 'Scénario : Érythème migrant de 9 cm à J9 · Adulte sain',        att: 48, win: 96, em: true,  preg: false, best: 'doxy10' },
+    em_preg:  { name: 'Scénario : Érythème migrant à 24 semaines de grossesse',       att: 48, win: 96, em: true,  preg: true,  best: 'amox14' },
+  };
+
+  const sim = S.lymeSim = {
+    scen: 'proph_ok',
+    act: 'pep',
+    render() {
+      const sc = SCENARIOS[this.scen];
+      scenTitle.textContent = sc.name;
+
+      attValT.textContent = sc.em ? 'EM présent' : `${sc.att} h`;
+      winValT.textContent = sc.em ? 'J+9 (clinique)' : `${sc.win} h`;
+      attBar.setAttribute('width', (Math.min(60, sc.att) / 60 * 633).toFixed(1));
+      attBar.setAttribute('fill', sc.att >= 36 ? CRIM : EMER);
+      attValT.setAttribute('fill', sc.att >= 36 ? CRIM : EMER);
+
+      winBar.setAttribute('width', (Math.min(96, sc.win) / 96 * 633).toFixed(1));
+      winBar.setAttribute('fill', sc.win <= 72 ? EMER : CRIM);
+      winValT.setAttribute('fill', sc.win <= 72 ? EMER : CRIM);
+
+      const pepMet = !sc.em && sc.att >= 36 && sc.win <= 72;
+      const right = this.act === sc.best;
+
+      let eff = 20, pregSafe = 100, stev = 40;
+      if (this.scen === 'proph_ok') {
+        eff = this.act === 'pep' ? 96 : this.act === 'watch' ? 40 : 90;
+        stev = this.act === 'pep' ? 98 : this.act === 'watch' ? 65 : 20;
+      } else if (this.scen === 'short_ok') {
+        eff = this.act === 'watch' ? 95 : 85;
+        stev = this.act === 'watch' ? 100 : 15;
+      } else if (this.scen === 'em_adult') {
+        eff = this.act === 'doxy10' ? 98 : this.act === 'amox14' ? 92 : 18;
+        stev = this.act === 'doxy10' ? 98 : this.act === 'amox14' ? 85 : 15;
+      } else if (this.scen === 'em_preg') {
+        eff = this.act === 'amox14' ? 96 : this.act === 'doxy10' ? 92 : 18;
+        pregSafe = this.act === 'doxy10' ? 12 : this.act === 'pep' ? 55 : 100;
+        stev = this.act === 'amox14' ? 98 : 15;
+      }
+
+      const vals = {
+        pep:  [pepMet ? 100 : 20, pepMet ? '3/3 OUI ✓' : 'NON PEP', pepMet ? EMER : GOLD],
+        eff:  [eff, eff >= 90 ? 'OPTIMAL ✓' : eff >= 50 ? 'PARTIEL' : 'INSUFFISANT', eff >= 90 ? EMER : eff >= 50 ? GOLD : CRIM],
+        preg: [pregSafe, pregSafe >= 90 ? 'SÛR ✓' : pregSafe >= 50 ? 'PRUDENCE' : 'ÉVITER !', pregSafe >= 90 ? TEAL : pregSafe >= 50 ? GOLD : CRIM],
+        stev: [stev, stev >= 90 ? 'ADÉQUAT ✓' : stev >= 60 ? 'DISCUTABLE' : 'ERREUR !', stev >= 90 ? EMER : stev >= 60 ? GOLD : CRIM],
+      };
+      mUI.forEach((row) => {
+        const [pct, txt, col] = vals[row.key];
+        row.bar.setAttribute('width', (2.7 * pct).toFixed(1));
+        row.bar.setAttribute('fill', col);
+        row.st.textContent = txt;
+        row.st.setAttribute('fill', col);
+      });
+
+      if (this.scen === 'em_preg' && this.act === 'doxy10') {
+        statusLbl.setText('⚠ CURE DE DOXYCYCLINE À ÉVITER EN GROSSESSE !', CRIM);
+        alertRibbon.setText('⚠ GROSSESSE + ÉRYTHÈME MIGRANT : Amoxicilline ou Céfuroxime axétil 14 jours !', CRIM);
+      } else if (this.scen === 'short_ok' && this.act !== 'watch') {
+        statusLbl.setText('⚠ Fixation 8 h (< 36 h) : PAS de prophylaxie !', GOLD);
+        alertRibbon.setText('⚠ Fixation < 36 h : ne pas donner d’antibiotique · Surveiller 30 jours !', CRIM);
+      } else if (sc.em && (this.act === 'pep' || this.act === 'watch')) {
+        statusLbl.setText('🚨 Érythème migrant déjà présent = CURE COMPLÈTE !', CRIM);
+        alertRibbon.setText('🚨 Une dose unique (PEP) ne traite JAMAIS un érythème migrant établi !', CRIM);
+      } else if (right) {
+        const okMsg = {
+          proph_ok: '✓ PARFAIT : 3 critères + ≤ 72 h → Doxycycline 200 mg dose unique + surveillance 30 j !',
+          short_ok: '✓ PARFAIT : Fixation 8 h (< 36 h) → Zéro antibiotique, surveillance 30 jours !',
+          em_adult: '✓ PARFAIT : Érythème migrant = diagnostic clinique → Doxycycline PO 10 jours (sans sérologie) !',
+          em_preg:  '✓ PARFAIT : Grossesse + Érythème migrant → Amoxicilline ou Céfuroxime axétil PO 14 jours !',
+        };
+        statusLbl.setText('✓ Conduite conforme aux lignes directrices ASPC 2026', EMER);
+        alertRibbon.setText(okMsg[this.scen], EMER);
+      } else {
+        statusLbl.setText('Option sous-optimale pour ce scénario', GOLD);
+        alertRibbon.setText('Comparez les 4 conduites ci-dessous selon la fixation, la fenêtre et la grossesse', GOLD);
+      }
+    },
+    setScen(sc) {
+      this.scen = sc;
+      this.render();
+    },
+    setAct(a) {
+      this.act = a;
+      this.render();
+    },
+  };
+  sim.render();
+}, {
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+    {
+      id: 'c-38-sim',
+      prompt: ['Testez le simulateur · ', h('b', '', 'Tique Ixodes retirée après 8 h en zone > 20 % : quelle est la conduite appropriée'), ' ?'],
+      build(body, api) {
+        const sim = S.lymeSim;
+        const row1 = h('div', 'sim-controls');
+        const scenList = [
+          ['proph_ok', 'Ixodes 40 h (PEP)'],
+          ['short_ok', 'Ixodes 8 h (< 36 h)'],
+          ['em_adult', 'EM adulte (J9)'],
+          ['em_preg',  'EM grossesse (24 SA)'],
+        ];
+        const sBtns = [];
+        scenList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => {
+            sim.setScen(k);
+            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+          };
+          sBtns.push([k, b]);
+          row1.appendChild(b);
+        });
+
+        const row2 = h('div', 'sim-controls');
+        const actList = [
+          ['pep',    'Doxy 200 mg × 1'],
+          ['watch',  'Surveillance 30 j'],
+          ['doxy10', 'Doxy PO 10 j'],
+          ['amox14', 'Amox / Céfuroxime 14 j'],
+        ];
+        const aBtns = [];
+        actList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.act === k ? ' on safe' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => {
+            sim.setAct(k);
+            aBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.act === kk ? ' on safe' : ''));
+          };
+          aBtns.push([k, b]);
+          row2.appendChild(b);
+        });
+
+        body.append(row1, row2);
+        const qBox = h('div', '');
+        body.appendChild(qBox);
+        return choice(
+          [
+            ['Aucune prophylaxie antibiotique : surveiller 30 jours l’apparition d’une éruption ou d’un syndrome grippal'],
+            ['Offrir une dose unique de doxycycline 200 mg car la région dépasse 20 % d’infection'],
+            ['Demander une sérologie de Lyme immédiatement pour exclure l’infection'],
+          ],
+          0,
+          'Exact ! Les trois critères sont obligatoires. Une fixation de 8 h (< 36 h) exclut à elle seule la prophylaxie : on rassure et on surveille 30 jours.',
+          [
+            null,
+            'Non : le taux local > 20 % ne suffit pas. Il faut aussi une tique Ixodes ET une fixation ≥ 36 h (dans les 72 h du retrait).',
+            'Non : la sérologie précoce est inutile et faussement négative car les anticorps mettent des semaines à apparaître.',
+          ],
+          () => floatText('Fixation < 36 h → Surveillance 30 j ✓', 800, 400, EMER)
+        )(qBox, api);
+      },
+    },
+  ], done, 'Simulateur · Maladie de Lyme'),
+}],
+
+['q_part2', 'Questions BEPC · Sérologie en deux étapes', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('6_Mai 2018.docx#249'),
+  ], done, 'Questions BEPC · Diagnostic sérologique'),
+}],
+
+['grid_triage', 'Triage rapide · Choisir le schéma exact selon le tableau', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    {
+      id: 'c-38-grid',
+      prompt: ['Associez chaque situation clinique à la conduite de première intention :'],
+      build: grid(
+        [
+          { parts: ['Ixodes engorgée 42 h · Zone > 20 % · Retirée il y a 36 h'], ans: ['pep'], why: 'Les 3 critères sont réunis dans la fenêtre ≤ 72 h : doxycycline 200 mg dose unique en décision partagée.' },
+          { parts: ['Érythème migrant de 7 cm chez un adulte sain (J8)'], ans: ['doxy10'], why: 'Diagnostic clinique (sans sérologie) : doxycycline PO 10 jours en 1re intention.' },
+          { parts: ['Érythème migrant chez une patiente enceinte (20 SA)'], ans: ['beta'], why: 'Éviter la cure de doxycycline pendant la grossesse : amoxicilline ou céfuroxime axétil PO 14 jours.' },
+          { parts: ['Monoarthrite du genou tardive confirmée (Lyme)'], ans: ['arth'], why: 'Arthrite de Lyme : doxycycline, amoxicilline ou céfuroxime axétil PO pendant 28 jours.' },
+          { parts: ['Cardite de Lyme avec bloc AV de haut degré / encéphalomyélite'], ans: ['iv'], why: 'Maladie sévère : ceftriaxone IV (14–21 j au total, relais oral une fois amélioré).' },
+        ],
+        [
+          ['pep',    'Doxy 200 mg × 1', GOLD, '1'],
+          ['doxy10', 'Doxy PO 10 j', EMER, '2'],
+          ['beta',   'Amox/Céfur. 14 j', BLUE, '3'],
+          ['arth',   'PO 28 jours', PURP, '4'],
+          ['iv',     'Ceftriaxone IV', CRIM, '5'],
+        ],
+        { multi: false, text: true }
+      ),
+    },
+  ], done, 'Triage rapide · Maladie de Lyme'),
+}],
+
+// ============================================================================
+// PART 3: TREATMENT BY PRESENTATION & DOXYCYCLINE NUANCES
+// ============================================================================
+['treatment_stages', 'Antibiothérapie par présentation : agents, durées & pièges', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 3 · Schémas thérapeutiques selon le stade');
+  medBadge(p, 'exam', m('facial'));
+
+  const rows = [
+    ['Érythème migrant (unique / multiple)', 'Doxycycline PO · 10 jours', 'Alt. : Amoxicilline ou Céfuroxime 14 j · Azithro 5–10 j = 2e int. (~80 % vs > 90 %)', EMER],
+    ['Paralysie faciale (parfois bilatérale)', 'Doxycycline PO · 14–21 jours', 'Prévient la maladie tardive · Corticostéroïdes = AUCUN bénéfice démontré !', GOLD],
+    ['Arthrite de Lyme (classiquement genou)', 'Doxy / Amox / Céfuroxime PO · 28 jours', 'Les 3 options orales sont équivalentes en 1re intention', BLUE],
+    ['Méningite / neuropathie / radiculopathie', 'Doxycycline PO OU Ceftriaxone IV · 14–21 j', 'Sans atteinte cerveau/moelle : choix de voie individualisé', PURP],
+    ['Maladie sévère (bloc AV avancé, encéphalo.)', 'Ceftriaxone IV · 14–21 jours au total', 'Alt. : Pénicilline G IV 14 j · Relais doxy PO une fois amélioration documentée', CRIM],
+  ];
+
+  rows.forEach(([stage, first, note, col], i) => {
+    const y = 128 + i * 108;
+    const g = G(p, { o: 0, x: -18 });
+    mk('rect', { x: 85, y, width: 1430, height: 92, rx: 16, fill: 'rgba(255,255,255,0.035)', stroke: col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, stage, 108, y + 36, 480, { size: 18, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, first, 600, y + 36, 895, { size: 19, fill: MED.chalk, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, note, 108, y + 72, 1385, { size: 16, fill: MED.dim, weight: 600, anchor: 'start', maxLines: 1 });
+    tw(g, { o: 1, x: 0 }, m(i < 2 ? 'em_tx' : i === 2 ? 'facial' : 'severe', (i % 2) * 0.4), 0.5, out);
+  });
+}],
+
+['doxy_nuances', 'Doxycycline : règle pédiatrique < 8 ans & conseils essentiels', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 3 · Pharmacologie de la doxycycline & mise à jour pédiatrique');
+  medBadge(p, 'exam', m('peds'));
+
+  // Left: Pediatric Update Card (x=90..775, y=145..595)
+  const pedG = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 90, y: 145, width: 685, height: 450, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: EMER, 'stroke-width': 3 }, pedG);
+  medFitBoxText(pedG, 'MISE À JOUR CLÉ : ENFANT < 8 ANS', 90, 190, 685, { size: 22, fill: EMER, weight: 800, maxLines: 1 });
+  medPill(pedG, { x: 432, y: 252, label: '✓ Doxycycline ACCEPTABLE si cure ≤ 21 jours !', color: EMER, size: 18 });
+  medFitBoxText(pedG, 'L’ancienne interdiction générale avant 8 ans NE S’APPLIQUE PLUS pour les cures courtes (≤ 21 jours) !', 115, 336, 635, { size: 18, fill: MED.chalk, weight: 700 });
+  mk('rect', { x: 120, y: 405, width: 625, height: 155, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: BLUE, 'stroke-width': 2.5 }, pedG);
+  medFitBoxText(pedG, 'AUTRES AVANTAGES DE LA DOXYCYCLINE', 120, 444, 625, { size: 18, fill: BLUE, weight: 800, maxLines: 1 });
+  medFitBoxText(pedG, '• Couvre aussi les co-infections du même vecteur (ex. Anaplasma)', 140, 492, 585, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(pedG, '• Cure courte de 10 j (EM) vs 14 j pour amoxicilline / céfuroxime', 140, 534, 585, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
+  tw(pedG, { o: 1, y: 0 }, m('peds'), 0.55, out);
+
+  // Right: Doxycycline Counseling & Side Effects (x=815..1510, y=145..595)
+  const cnsG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 815, y: 145, width: 695, height: 450, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, cnsG);
+  medFitBoxText(cnsG, 'CONSEILS OFFICINAUX DOXYCYCLINE', 815, 190, 695, { size: 22, fill: GOLD, weight: 800, maxLines: 1 });
+
+  const tips = [
+    ['Œsophagite', 'Grand verre d’eau + rester assis droit 30 min (ne pas s’allonger)', CRIM],
+    ['Photosensibilité', 'Protection solaire stricte indispensable (saison chaude des tiques !)', GOLD],
+    ['Tolérance & mycose', 'Troubles GI (prendre avec repas si besoin) · Vaginite à Candida', BLUE],
+    ['Cations divalents', 'Espacer calcium, fer, magnésium, antiacides et bismuth de ≥ 2 h', PURP],
+  ];
+  tips.forEach(([hd, desc, col], i) => {
+    const y = 224 + i * 86;
+    mk('rect', { x: 842, y, width: 641, height: 72, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2 }, cnsG);
+    medFitBoxText(cnsG, `${hd} : ${desc}`, 858, y + 42, 609, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  });
+  tw(cnsG, { o: 1, x: 0 }, m('counsel'), 0.55, out);
+}],
+
+// ============================================================================
+// PART 4: PREGNANCY (DOSE VS DRUG), RED FLAGS & SUMMARY
+// ============================================================================
+['pregnancy_redflags', 'Grossesse (la dose sépare le permis de l’évité) & Signaux d’alarme', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 4 · Grossesse, allaitement & urgences d’orientation');
+  medBadge(p, 'exam', m('preg'));
+
+  // Left: Pregnancy Dose-vs-Drug Matrix (x=85..805, y=135..610)
+  mk('rect', { x: 85, y: 135, width: 720, height: 475, rx: 22, fill: 'rgba(112,212,126,0.07)', stroke: EMER, 'stroke-width': 3 }, p);
+  medFitBoxText(p, 'GROSSESSE : C’EST LA DOSE QUI SÉPARE !', 85, 174, 720, { size: 20, fill: EMER, weight: 800, maxLines: 1 });
+
+  const pRows = [
+    ['Amoxicilline · Céfuroxime', 'SÉCURITAIRE', '1re intention pour maladie localisée / légère', EMER],
+    ['Ceftriaxone IV', 'SÉCURITAIRE', 'Agent de choix pour maladie sévère, neuro ou cardite', TEAL],
+    ['DEET · Icaridine', 'SÉCURITAIRE', 'Prévention inchangée pendant grossesse & allaitement', BLUE],
+    ['Doxycycline 200 mg × 1 (PEP)', 'PRUDENCE', 'Peut être envisagée après discussion risques/bénéfices', GOLD],
+    ['Doxycycline en CURE (10–28 j)', 'À ÉVITER', 'Non recommandée : privilégier bêta-lactamine', CRIM],
+  ];
+  pRows.forEach(([drug, tag, desc, col], i) => {
+    const y = 204 + i * 76;
+    mk('rect', { x: 110, y, width: 670, height: 64, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2 }, p);
+    medFitBoxText(p, `${drug} [${tag}]`, 126, y + 26, 638, { size: 16, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(p, desc, 126, y + 50, 638, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+  });
+
+  // Right: Red Flags -> Urgent Referral (x=835..1515, y=135..610)
+  const alG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 835, y: 135, width: 680, height: 475, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, alG);
+  const alDot = mk('circle', { cx: 872, cy: 172, r: 9, fill: CRIM }, alG);
+  medFitBoxText(alG, '🚨 SIGNAUX D’ALARME : ORIENTER SANS DÉLAI', 835, 178, 680, { size: 20, fill: CRIM, weight: 800, maxLines: 1 });
+
+  const flags = [
+    ['Cardite de Lyme (URGENCE)', 'Palpitations, syncope, douleur thoracique ou dyspnée (bloc AV)'],
+    ['Atteinte neurologique', 'Paralysie faciale (parfois bilatérale), céphalée + nuque raide, faiblesse'],
+    ['Co-infections tiques', 'Fièvre élevée persistante après exposition aux tiques (Anaplasma, Babesia)'],
+    ['Grossesse + éruption', 'Érythème migrant ou éruption qui s’étend chez une femme enceinte'],
+    ['Échec thérapeutique', 'Symptômes qui progressent malgré une antibiothérapie appropriée'],
+  ];
+  flags.forEach(([hd, desc], i) => {
+    const y = 210 + i * 76;
+    mk('rect', { x: 862, y, width: 626, height: 64, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: ROSE, 'stroke-width': 2 }, alG);
+    medFitBoxText(alG, `${hd} : ${desc}`, 878, y + 36, 594, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+  });
+  tw(alG, { o: 1, x: 0 }, m('alarm'), 0.55, out);
+
+  clockRun((t) => {
+    alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
+  }, D);
+}],
+
+['summary', 'Synthèse réflexe · Chapitre 38 (BEPC)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Chapitre 38 · Synthèse finale');
+
+  const pillars = [
+    ['1. Prévention & Retrait', 'Icaridine 20 % préférée 6 mois–12 ans (< 6 mois : aucun) · Pince fine droit vers le haut (0 adjuvant) · Tique rampante sans morsure = risque nul', EMER],
+    ['2. Prophylaxie (3 critères + ≤ 72 h)', 'Zone > 20 % + Ixodes + fixation ≥ 36 h + ≤ 72 h après retrait → Doxy 200 mg × 1 (4 mg/kg < 45 kg) · Surveiller 30 jours dans tous les cas', GOLD],
+    ['3. Diagnostic & Antibiothérapie', 'Érythème migrant = clinique (0 sérologie) → Doxy 10 j (Amox/Céfuroxime 14 j) · Sérologie 2 étapes (EIA → Western blot) pour stades tardifs · Doxy OK < 8 ans si ≤ 21 j', BLUE],
+    ['4. Tardif, Grossesse & Alarmes', 'Paralysie faciale : Doxy 14–21 j (0 corticoïde) · Arthrite : PO 28 j · Cardite/sévère : Ceftriaxone IV · Grossesse : cure Doxy évitée (PEP × 1 discutable)', CRIM],
+  ];
+
+  pillars.forEach(([hd, body, col], i) => {
+    const y = 135 + i * 124;
+    const g = G(p, { o: 0, x: -20 });
+    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, body, 110, y + 76, 1380, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start' });
+    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+  });
+
+  const stats = pebcBankStats();
+  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
+    x: 800, y: 690, size: 24, fill: EMER, o: 0, stroke: EMER,
+  }), m('end'));
+}],
+
+['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>
