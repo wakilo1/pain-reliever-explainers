@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="fr" data-system="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1613">
+<title>Chapitre 42 : VIH : traitement antirétroviral — Maladies infectieuses (BEPC)</title>
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="stylesheet" href="../lib/book.css">
+<link rel="stylesheet" href="../lib/phone_rails.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/med.js"></script>
+<script src="items.js"></script>
+<script src="../lib/pebc_bank.js"></script>
+<script src="../lib/phone_rails.js"></script>
+<script src="audio/fr/timings.js"></script>
+<script>
+'use strict';
+
+MED.accent = '#70d47e';
+const EMER  = '#70d47e';
+const TEAL  = '#4ec9b0';
+const BLUE  = '#6ec2f7';
+const GOLD  = '#f2b84b';
+const CRIM  = '#f06565';
+const PURP  = '#b08af5';
+const ROSE  = '#e86b7a';
+
+const CHAPTER = {
+  number: 42,
+  label: 42,
+  title: 'VIH : traitement antirétroviral',
+  unit: 'Maladies infectieuses · BEPC',
+  minutes: 16,
+  language: 'fr',
+};
+
+const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+/* ---------- Reusable vector primitives for Chapter 42 ---------- */
+
+function glowDot(p, r, fill, o = 1) {
+  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+// Reusable Viral Suppression & Baseline Workup Stage
+function hivSuppressionStage(w) {
+  const g = G(w);
+
+  // Left: Viral Load & CD4 Trajectory Card (x=85..820, y=150..600)
+  mk('rect', { x: 85, y: 150, width: 735, height: 450, rx: 24, fill: 'rgba(112,212,126,0.06)', stroke: EMER, 'stroke-width': 3 }, g);
+  medFitBoxText(g, 'TRAJECTOIRE SOUS TAR : SUPPRESSION & IMMUNITÉ', 85, 190, 735, { size: 19, fill: EMER, weight: 800 });
+
+  // Axes
+  path(g, 'M150 230 V480 H775', { stroke: MED.dim, 'stroke-width': 2.5, fill: 'none' });
+  T(g, 'Charge virale', { x: 155, y: 246, size: 15, weight: 700, fill: CRIM });
+  T(g, 'CD4 ↑', { x: 765, y: 246, size: 15, weight: 700, fill: EMER, anchor: 'end' });
+  T(g, 'Départ', { x: 170, y: 504, size: 14, weight: 700, fill: MED.dim, anchor: 'middle' });
+  T(g, '2–4 sem', { x: 325, y: 504, size: 14, weight: 700, fill: MED.dim, anchor: 'middle' });
+  T(g, '12–24 sem', { x: 520, y: 504, size: 14, weight: 700, fill: MED.dim, anchor: 'middle' });
+  T(g, 'Suivi 3–6 mois', { x: 705, y: 504, size: 14, weight: 700, fill: MED.dim, anchor: 'middle' });
+
+  // Threshold dashed lines
+  path(g, 'M150 438 H775', { stroke: EMER, 'stroke-width': 2, 'stroke-dasharray': '6 4' });
+  T(g, 'Cible < 40 copies/mL', { x: 768, y: 430, size: 14, weight: 800, fill: EMER, anchor: 'end' });
+  path(g, 'M150 370 H775', { stroke: GOLD, 'stroke-width': 1.8, 'stroke-dasharray': '5 5' });
+  T(g, 'Rebond > 200', { x: 768, y: 362, size: 14, weight: 700, fill: GOLD, anchor: 'end' });
+
+  // Curves
+  path(g, 'M165 268 Q290 365 440 435 T755 452', { stroke: CRIM, 'stroke-width': 4.5, fill: 'none', 'stroke-linecap': 'round' });
+  path(g, 'M165 446 Q350 415 510 340 T755 274', { stroke: EMER, 'stroke-width': 4.5, fill: 'none', 'stroke-linecap': 'round' });
+
+  const vlDot = glowDot(g, 9, CRIM, 1);
+  const cd4Dot = glowDot(g, 9, EMER, 1);
+  const uuBadge = medLabel(g, 'Indétectable (< 40) = Intransmissible (U=U) · Traitement à vie', {
+    x: 452, y: 556, size: 17, fill: EMER, stroke: EMER,
+  });
+
+  // Right: Baseline Workup Checklist (x=860..1515, y=150..600)
+  mk('rect', { x: 860, y: 150, width: 655, height: 450, rx: 24, fill: 'rgba(110,194,247,0.06)', stroke: BLUE, 'stroke-width': 3 }, g);
+  medFitBoxText(g, 'BILAN OBLIGATOIRE AVANT L’AMORCE', 860, 190, 655, { size: 19, fill: BLUE, weight: 800 });
+
+  const items = [
+    ['Charge virale + CD4', 'Référence · Amorce urgente si CD4 < 500', EMER],
+    ['Test de résistance (génotypage)', 'Au diagnostic + à chaque rebond > 200', GOLD],
+    ['HLA-B*5701 (avant abacavir)', 'Positif = CI À VIE (hypersensibilité mortelle)', CRIM],
+    ['Sérologies VHB et VHC (TOUS)', 'VHB dicte le choix (TDF/TAF + 3TC/FTC)', BLUE],
+    ['Rein, foie, lipides & grossesse', 'Toxicités de base + contraception / grossesse', PURP],
+  ];
+  items.forEach(([hd, sub, col], i) => {
+    const y = 216 + i * 74;
+    mk('rect', { x: 886, y, width: 603, height: 62, rx: 12, fill: 'rgba(16,26,22,0.88)', stroke: col, 'stroke-width': 2 }, g);
+    medFitBoxText(g, hd, 902, y + 25, 570, { size: 16, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, sub, 902, y + 48, 570, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+  });
+
+  g.tick = (t, { progress = 0 } = {}) => {
+    const u = Math.max(0.02, Math.min(1, progress));
+    const x = 165 + u * 590;
+    const vlY = 268 + 184 * (1 - Math.exp(-3.4 * u));
+    const cd4Y = 446 - 172 * u;
+    put(vlDot, { x, y: vlY });
+    put(cd4Dot, { x, y: cd4Y });
+  };
+
+  return { g, uuBadge };
+}
+
+/* ---------- BEATS ---------- */
+const BEATS = [
+
+// ============================================================================
+// PART 1: MENTAL MODEL, TREAT ALL, U=U & BASELINE WORKUP
+// ============================================================================
+['intro', 'Chapitre 42 : VIH — traitement antirétroviral (BC-CfE 2024)', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.90 });
+  cam.to({ x: 800, y: 450, z: 0.96 }, 0.15, 2.0);
+  const w = cam.world;
+
+  // Living viral suppression strip in open background
+  const vessel = medVessel(w, { x: 240, y: 545, w: 1120, h: 98, rbcCount: 14, o: 0.8 });
+  const shield = mk('circle', { cx: 800, cy: 545, r: 44, fill: 'rgba(112,212,126,0.16)', stroke: EMER, 'stroke-width': 3.5 }, w);
+  T(w, 'U=U', { x: 800, y: 553, size: 22, weight: 800, fill: EMER, anchor: 'middle' });
+  clockRun((t) => {
+    vessel.tick(t, 0.22);
+    put(shield, { s: 1 + 0.07 * Math.sin(t * 3.2) });
+  }, D);
+
+  const titleG = G(p, { o: 0, y: 20 });
+  T(titleG, 'MALADIES INFECTIEUSES · CHAPITRE 42 · LIGNES DIRECTRICES BC-CfE 2024', {
+    x: 800, y: 118, size: 19, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  });
+  T(titleG, 'VIH : traitement antirétroviral', { x: 800, y: 214, size: 68, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(titleG, 'Formule 2 + 1, bilan initial, interactions & observance', { x: 800, y: 282, size: 36, weight: 800, fill: EMER, anchor: 'middle' });
+  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+  show(medLabel(p, 'Traiter TOUT le monde peu importe les CD4 · Indétectable (< 40) = Intransmissible', {
+    x: 800, y: 392, size: 23, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('rule1'));
+
+  show(medLabel(p, 'Repères BEPC : 2 IN[t]TI + INI · HLA-B*5701 avant abacavir · Cations vs INI · IPP CI rilpivirine', {
+    x: 800, y: 706, size: 21, fill: MED.chalk, o: 0, stroke: EMER,
+  }), m('rule2'));
+}],
+
+['treat_all_bilan', 'Traiter tout le monde, U=U & bilan initial obligatoire', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
+  const stage = hivSuppressionStage(cam.world);
+
+  medSectionTag(p, 'Partie 1 · Objectifs, suppression virale & bilan avant l’amorce');
+  medBadge(p, 'exam', m('hla'));
+
+  cam.to({ x: 452, y: 375, z: 1.18 }, m('treat', 0.2), 1.3);
+  cam.to({ x: 1185, y: 375, z: 1.18 }, m('bilan', 0.2), 1.3);
+  cam.to({ x: 800, y: 450, z: 0.96 }, m('hla', 0.1), 1.2);
+
+  const cap1 = medLabel(p, 'Traiter TOUT le monde (peu importe CD4) · Plus urgent si grossesse, CD4 < 500, VHB/VHC ou néphropathie', { x: 800, y: 742, size: 19, fill: EMER, o: 0, stroke: EMER });
+  const cap2 = medLabel(p, 'Bilan initial : CV + CD4, génotypage de résistance, VHB & VHC chez TOUS, fonction rénale/hépatique', { x: 800, y: 742, size: 19, fill: BLUE, o: 0, stroke: BLUE });
+  const cap3 = medLabel(p, 'HLA-B*5701 OBLIGATOIRE avant abacavir : positif = CI À VIE (hypersensibilité potentiellement mortelle)', { x: 800, y: 742, size: 19, fill: CRIM, o: 0, stroke: CRIM });
+
+  show(cap1, m('treat', 0.2));
+  hide(cap1, m('bilan', -0.1), 0.25);
+  show(cap2, m('bilan', 0.15));
+  hide(cap2, m('hla', -0.1), 0.25);
+  show(cap3, m('hla', 0.15));
+
+  clockRun((t) => {
+    stage.g.tick(t, { progress: ramp(t, m('treat', 0.4), m('bilan', 2.0)) });
+  }, D);
+}],
+
+['q_part1', 'Questions BEPC · Traitement universel, génotypage, VHC & HLA-B*5701', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('11_Novembre 2015.docx#76'),
+    pebcMcq('9_Novembre 2016.docx#19'),
+    pebcMcq('8_Mai 2017.docx#78'),
+    pebcMcq('10_Mai 2016.docx#111'),
+  ], done, 'Questions BEPC · Bilan initial & Amorce'),
+}],
+
+['blanks_reperes', 'Rappel éclair · 4 seuils numériques du TAR', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Vérification active · Repères chiffrés BEPC');
+  const ring = mk('circle', { cx: 800, cy: 280, r: 94, fill: 'rgba(112,212,126,0.08)', stroke: EMER, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
+  T(p, '4 seuils', { x: 800, y: 274, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(p, 'incontournables VIH', { x: 800, y: 308, size: 19, weight: 700, fill: EMER, anchor: 'middle' });
+  medLabel(p, 'Cible CV · Rebond confirmé · Amorce urgente CD4 · Espacement cations', { x: 800, y: 432, size: 21, fill: MED.dim });
+  clockRun((t) => put(ring, { r: t * 14 }), D);
+}, {
+  ask: (done) => quiz(BAND_Q, [
+    {
+      id: 'c-42-reperes',
+      prompt: ['Complétez les 4 repères chiffrés clés du traitement du VIH :'],
+      build: blanks([
+        { parts: ['Cible de charge virale : < ', { box: '40', accept: ['40'] }, ' copies/mL'],
+          why: 'L’objectif est une suppression virale soutenue sous le seuil de détection (< 40 copies/mL).',
+          hint: 'Quarante copies par millilitre.' },
+        { parts: ['Rebond virologique confirmé : > ', { box: '200', accept: ['200'] }, ' copies/mL'],
+          why: 'Au-dessus de 200 copies/mL confirmé : évaluer observance et interactions, puis demander un génotypage.',
+          hint: 'Deux cents copies par millilitre.' },
+        { parts: ['Amorce plus urgente si CD4 < ', { box: '500', accept: ['500'] }, ' cell./mcL'],
+          why: 'On traite tout le monde, et plus urgemment si CD4 < 500, grossesse, VHB/VHC ou infection symptomatique.',
+          hint: 'Cinq cents cellules par microlitre.' },
+        { parts: ['Cations après un INI : attendre ', { box: '6', accept: ['6'] }, ' heures'],
+          why: 'Les cations polyvalents (antiacides, Ca, Mg, Fe, Zn) chélatent les INI : donner l’INI 2 h avant ou 6 h après.',
+          hint: 'Deux heures avant ou six heures après.' },
+      ]),
+    },
+  ], done, 'Rappel éclair · Seuils TAR'),
+}],
+
+// ============================================================================
+// PART 2: THE 2+1 FORMULA, NRTI BACKBONE TOXICITIES & PROHIBITED COMBOS
+// ============================================================================
+['formule_ossature', 'La formule 2 IN[t]TI + 1 troisième agent & toxicités d’ossature', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 2 · Formule 2 + 1, bithérapie DTG/3TC & pièges IN[t]TI');
+  medBadge(p, 'exam', m('tox'));
+
+  // Top-left: Formula 2+1 (x=85..775, y=132..370)
+  const fG = G(p, { o: 0, y: 14 });
+  mk('rect', { x: 85, y: 132, width: 690, height: 238, rx: 20, fill: 'rgba(112,212,126,0.08)', stroke: EMER, 'stroke-width': 3 }, fG);
+  medFitBoxText(fG, 'FORMULE 1re INTENTION : 2 IN[t]TI + 1 TROISIÈME AGENT', 85, 168, 690, { size: 19, fill: EMER, weight: 800 });
+  medPill(fG, { x: 430, y: 218, label: 'Ossature : TDF ou TAF + FTC ou 3TC  |  ABC + 3TC (HLA−)', color: TEAL, size: 16 });
+  medFitBoxText(fG, '3e agent privilégié : INI (Bictégravir ou Dolutégravir) en 1 comprimé/j', 85, 274, 690, { size: 17, fill: MED.chalk, weight: 700 });
+  medFitBoxText(fG, 'Options rechange : IP potentialisé (darunavir, atazanavir) ou INNTI', 85, 314, 690, { size: 16, fill: GOLD, weight: 700 });
+  medFitBoxText(fG, 'DTG/3TC (2 agents) : seulement si CV < 500k, CD4 > 200, pas VHB, pas rés., pas grossesse', 85, 348, 690, { size: 14, fill: MED.dim, weight: 600 });
+  tw(fG, { o: 1, y: 0 }, m('formule'), 0.55, out);
+
+  // Bottom-left: Prohibited combos (x=85..775, y=395..615)
+  const badG = G(p, { o: 0, y: 14 });
+  mk('rect', { x: 85, y: 395, width: 690, height: 220, rx: 20, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, badG);
+  medFitBoxText(badG, '✗ COMBINAISONS FORMELLEMENT PROSCRITES (BEPC)', 85, 434, 690, { size: 19, fill: CRIM, weight: 800 });
+  medFitBoxText(badG, '• TDF + Didanosine (ddI) : ↑ toxicité mitochondriale (pancréatite) + échec virologique', 108, 482, 645, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(badG, '• Lamivudine (3TC) + Emtricitabine (FTC) : profils identiques, zéro gain', 108, 530, 645, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
+  medFitBoxText(badG, '• Stavudine (d4T) + Didanosine (ddI) : neuropathie, pancréatite, acidose lactique', 108, 578, 645, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  tw(badG, { o: 1, y: 0 }, m('proscrit'), 0.55, out);
+
+  // Right: Backbone toxicity table (x=810..1515, y=132..615)
+  const toxG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 810, y: 132, width: 705, height: 483, rx: 20, fill: 'rgba(255,255,255,0.035)', stroke: GOLD, 'stroke-width': 2.5 }, toxG);
+  medFitBoxText(toxG, 'TOXICITÉS DISTINCTIVES DES IN[t]TI', 810, 170, 705, { size: 19, fill: GOLD, weight: 800 });
+
+  const rows = [
+    ['Ténofovir DF (TDF)', 'Néphrotoxicité (Fanconi) + ↓ DMO → Calcium & Vitamine D + suivi rénal', GOLD],
+    ['Ténofovir AF (TAF)', 'Moins de toxicité rénale et osseuse → privilégier si risque rein/os', EMER],
+    ['Abacavir (ABC)', 'Hypersensibilité HLA-B*5701 (CI à vie) · Prudence si risque CV élevé (IM)', CRIM],
+    ['Zidovudine (AZT)', 'Myélosuppression (anémie macrocytaire, neutropénie) → surveiller FSC !', PURP],
+    ['TDF/TAF + 3TC/FTC', 'Actifs contre le VHB → l’arrêt en co-infection provoque une poussée VHB !', BLUE],
+  ];
+  rows.forEach(([ag, desc, col], i) => {
+    const y = 198 + i * 80;
+    mk('rect', { x: 836, y, width: 653, height: 68, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2 }, toxG);
+    medFitBoxText(toxG, ag, 852, y + 26, 620, { size: 16, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(toxG, desc, 852, y + 51, 620, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+  });
+  tw(toxG, { o: 1, x: 0 }, m('tox'), 0.55, out);
+
+  show(medLabel(p, 'Inhibiteurs de fusion/entrée : réservés aux patients déjà traités (résistance ou intolérance)', {
+    x: 800, y: 694, size: 19, fill: MED.dim, o: 0, stroke: TEAL,
+  }), m('proscrit', 1.2));
+}],
+
+['q_part2', 'Questions BEPC · Ossature IN[t]TI, TDF, AZT & Combinaisons proscrites', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('8_Mai 2017.docx#76'),
+    pebcMcq('8_Mai 2017.docx#79'),
+    pebcMcq('8_Mai 2017.docx#260'),
+    pebcMcq('10_Mai 2016.docx#281'),
+    pebcMcq('9_Novembre 2016.docx#17'),
+  ], done, 'Questions BEPC · Ossature & Toxicités IN[t]TI'),
+}],
+
+// ============================================================================
+// PART 3: THIRD AGENTS (INI, BOOSTED PI, NNRTI) & MAJOR DRUG INTERACTIONS
+// ============================================================================
+['classes_interactions', '3e agent (INI, IP potentialisés, INNTI) & interactions majeures', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 3 · Rôle central du pharmacien : chélation, CYP3A4 & pH gastrique');
+  medBadge(p, 'exam', m('innti'));
+
+  // 3 columns (x=85, 575, 1065, width=450, y=138..620)
+  const c1 = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 85, y: 138, width: 450, height: 482, rx: 20, fill: 'rgba(112,212,126,0.08)', stroke: EMER, 'stroke-width': 3 }, c1);
+  medFitBoxText(c1, '1. INI (PRÉFÉRÉS)', 85, 178, 450, { size: 21, fill: EMER, weight: 800 });
+  medPill(c1, { x: 310, y: 226, label: 'Bictégravir · Dolutégravir', color: EMER, size: 17 });
+  medFitBoxText(c1, 'Rapides · Haute barrière · Bien tolérés (gain de poids, céphalées, insomnie)', 105, 286, 410, { size: 16, fill: MED.chalk, weight: 600 });
+  mk('rect', { x: 108, y: 356, width: 404, height: 236, rx: 14, fill: 'rgba(240,101,101,0.11)', stroke: CRIM, 'stroke-width': 2.5 }, c1);
+  medFitBoxText(c1, '⚠ CATIONS POLYVALENTS', 108, 394, 404, { size: 19, fill: CRIM, weight: 800 });
+  medFitBoxText(c1, 'Antiacides, Ca, Mg, Fe, Zn, multivitamines → chélatent les INI = ÉCHEC !', 120, 454, 380, { size: 16, fill: MED.chalk, weight: 700 });
+  medFitBoxText(c1, '✓ Espacer : INI 2 h AVANT ou 6 h APRÈS', 120, 524, 380, { size: 17, fill: GOLD, weight: 800 });
+  medFitBoxText(c1, 'Révisez MVL & produits naturels à chaque visite !', 120, 566, 380, { size: 14, fill: MED.dim, weight: 600 });
+  tw(c1, { o: 1, y: 0 }, m('ini'), 0.55, out);
+
+  const c2 = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 575, y: 138, width: 450, height: 482, rx: 20, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, c2);
+  medFitBoxText(c2, '2. IP POTENTIALISÉS', 575, 178, 450, { size: 21, fill: PURP, weight: 800 });
+  medPill(c2, { x: 800, y: 226, label: 'Darunavir · Atazanavir + RTV/COBI', color: PURP, size: 16 });
+  medFitBoxText(c2, '• Barrière élevée (observance incertaine)', 595, 278, 410, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(c2, '• EI métaboliques : ↑ TG/lipides (lopinavir/r) & hyperglycémie', 595, 326, 410, { size: 15, fill: GOLD, weight: 700, anchor: 'start' });
+  medFitBoxText(c2, '• Atazanavir : ictère bénin (↑ bili NC) + IPP CI', 595, 374, 410, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(c2, '• Saquinavir/r : allongement QT & PR → ECG !', 595, 422, 410, { size: 15, fill: ROSE, weight: 800, anchor: 'start' });
+  mk('rect', { x: 598, y: 462, width: 404, height: 130, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2 }, c2);
+  medFitBoxText(c2, 'RTV / COBI = PUISSANTS INHIB. CYP3A4', 598, 496, 404, { size: 16, fill: CRIM, weight: 800 });
+  medFitBoxText(c2, 'Éviter simvastatine/lovastatine, fluticasone (Cushing), ergots, PDE-5 non ajustés', 610, 546, 380, { size: 14, fill: MED.chalk, weight: 600 });
+  tw(c2, { o: 1, y: 0 }, m('ip'), 0.55, out);
+
+  const c3 = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 1065, y: 138, width: 450, height: 482, rx: 20, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, c3);
+  medFitBoxText(c3, '3. INNTI & INDUCTEURS', 1065, 178, 450, { size: 21, fill: GOLD, weight: 800 });
+  medPill(c3, { x: 1290, y: 226, label: 'Rilpivirine · Éfavirenz · Doravirine', color: GOLD, size: 16 });
+  medFitBoxText(c3, '• Rilpivirine : CV < 100k, CD4 > 200, repas complet · IPP = CI ABSOLUE !', 1085, 286, 410, { size: 15, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(c3, '• Éfavirenz (Atripla) : SNC (rêves) → au coucher À JEUN (pas repas gras !)', 1085, 352, 410, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(c3, '• Éfavirenz = inducteur CYP3A4/2B6 :', 1085, 416, 410, { size: 15, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(c3, '  ↓ Méthadone (risque sevrage opioïdes !)', 1085, 452, 410, { size: 15, fill: CRIM, weight: 700, anchor: 'start' });
+  medFitBoxText(c3, '  ↓ Atorvastatine & amlodipine → surveiller/ajuster', 1085, 488, 410, { size: 15, fill: TEAL, weight: 700, anchor: 'start' });
+  mk('rect', { x: 1088, y: 526, width: 404, height: 66, rx: 12, fill: 'rgba(240,101,101,0.14)', stroke: CRIM, 'stroke-width': 2 }, c3);
+  medFitBoxText(c3, '✗ Millepertuis CI · Rifampine = inducteur majeur', 1088, 565, 404, { size: 15, fill: CRIM, weight: 800, maxLines: 1 });
+  tw(c3, { o: 1, y: 0 }, m('innti'), 0.55, out);
+}],
+
+['q_part3', 'Questions BEPC · IP, Saquinavir, IPP/Rilpivirine & Éfavirenz', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('15_Novembre 2013.docx#8'),
+    pebcMcq('6_Mai 2018.docx#182'),
+    pebcMcq('10_Mai 2016.docx#190'),
+    pebcMcq('13_Novembre 2014.docx#229'),
+    pebcMcq('5_Novembre 2018.docx#277'),
+    pebcMcq('9_Novembre 2016.docx#18'),
+  ], done, 'Questions BEPC · Classes & Interactions'),
+}],
+
+// ============================================================================
+// PART 4: ADHERENCE, PREGNANCY, SIMULATOR, TRIAGE & SUMMARY
+// ============================================================================
+['observance_grossesse', 'Observance, dose oubliée, suivi & grossesse', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 4 · Observance (déterminant critique) & Grossesse');
+  medBadge(p, 'exam', m('grossesse'));
+
+  // Left: Adherence & Missed Dose (x=85..775, y=138..605)
+  const obG = G(p, { o: 0, x: -18 });
+  mk('rect', { x: 85, y: 138, width: 690, height: 467, rx: 22, fill: 'rgba(112,212,126,0.07)', stroke: EMER, 'stroke-width': 3 }, obG);
+  medFitBoxText(obG, 'OBSERVANCE : LE DÉTERMINANT CRITIQUE', 85, 178, 690, { size: 20, fill: EMER, weight: 800 });
+
+  medFitBoxText(obG, '• Prendre les ARV ENSEMBLE (idéalement 1 comprimé/j) — jamais les séparer !', 108, 232, 645, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(obG, '• Ne JAMAIS cesser ou réduire un seul médicament du schéma (résistance)', 108, 286, 645, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(obG, '• Pas de congé thérapeutique (essai SMART : ↑ infections & décès)', 108, 340, 645, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+
+  mk('rect', { x: 112, y: 386, width: 636, height: 192, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2.5 }, obG);
+  medFitBoxText(obG, 'RÈGLE DE LA DOSE OUBLIÉE & SUIVI', 112, 422, 636, { size: 18, fill: GOLD, weight: 800 });
+  medFitBoxText(obG, '✓ Prendre dès que possible ; si proche de la suivante → omettre, jamais doubler !', 128, 468, 604, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(obG, '✓ Charge virale q3–4 mois (puis q6 mois si < 40 & stable > 1 an)', 128, 514, 604, { size: 15, fill: TEAL, weight: 700, anchor: 'start' });
+  medFitBoxText(obG, '✓ Rebond > 200 : Observance → Interactions → Test de résistance', 128, 554, 604, { size: 15, fill: GOLD, weight: 800, anchor: 'start' });
+  tw(obG, { o: 1, x: 0 }, m('obs'), 0.55, out);
+
+  // Right: Pregnancy (x=815..1515, y=138..605)
+  const grG = G(p, { o: 0, x: 18 });
+  mk('rect', { x: 815, y: 138, width: 700, height: 467, rx: 22, fill: 'rgba(232,107,122,0.08)', stroke: ROSE, 'stroke-width': 3 }, grG);
+  medFitBoxText(grG, 'GROSSESSE : URGENCE & ADAPTATIONS', 815, 178, 700, { size: 20, fill: ROSE, weight: 800 });
+
+  medPill(grG, { x: 1165, y: 234, label: 'Amorce URGENTE → prévenir la transmission verticale', color: ROSE, size: 17 });
+  medFitBoxText(grG, '• Indiquée même si CD4 ≥ 500 et faible charge virale !', 840, 294, 650, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(grG, '• ✗ ÉVITER le COBICISTAT : exposition à l’ARV réduite pendant la grossesse', 840, 348, 650, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(grG, '• ✗ Ne PAS amorcer DTG/3TC ni CAB/RPV injectable pendant la grossesse', 840, 404, 650, { size: 17, fill: GOLD, weight: 700, anchor: 'start' });
+  medFitBoxText(grG, '• ✓ Un schéma DTG déjà établi et efficace est généralement poursuivi', 840, 458, 650, { size: 17, fill: EMER, weight: 700, anchor: 'start' });
+  medFitBoxText(grG, '• Poursuivre durant grossesse, accouchement et post-partum + suivi spécialiste', 840, 514, 650, { size: 16, fill: MED.dim, weight: 600, anchor: 'start' });
+  tw(grG, { o: 1, x: 0 }, m('grossesse'), 0.55, out);
+}],
+
+['sim_vih', 'Simulateur · Constructeur TAR & Détecteur d’Interactions VIH', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Simulateur interactif · Choix du schéma TAR & Sécurité pharmacothérapeutique');
+
+  // Top-left: Scenario & Clinical Status Panel (y=96..392)
+  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  const scenTitle = medFitBoxText(p, 'Scénario : Naïf · HLA-B*5701 POSITIF + VHB chronique', 80, 128, 700, { size: 18, fill: EMER, weight: 800, maxLines: 1 });
+
+  T(p, 'Charge virale projetée', { x: 112, y: 174, size: 17, weight: 800, fill: MED.chalk });
+  const vlValT = T(p, '85 000 c/mL', { x: 745, y: 174, size: 20, weight: 800, fill: CRIM, anchor: 'end' });
+  mk('rect', { x: 112, y: 188, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
+  const vlBar = mk('rect', { x: 112, y: 188, width: 520, height: 26, rx: 13, fill: CRIM }, p);
+
+  T(p, 'Score de sécurité pharmacologique', { x: 112, y: 264, size: 17, weight: 800, fill: MED.chalk });
+  const safeValT = T(p, '50 %', { x: 745, y: 264, size: 20, weight: 800, fill: GOLD, anchor: 'end' });
+  mk('rect', { x: 112, y: 278, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
+  const safeBar = mk('rect', { x: 112, y: 278, width: 316, height: 26, rx: 13, fill: GOLD }, p);
+
+  const statusLbl = medLabel(p, 'Sélectionnez le schéma ou l’intervention adaptée', { x: 430, y: 364, size: 17, fill: GOLD, stroke: GOLD });
+
+  // Top-right: 4 Clinical Safety Meters (y=96..392)
+  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'CONTRÔLE VIROLOGIQUE & ALERTES CRITIQUES', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
+
+  const meters = [
+    { key: 'supp', name: 'Suppression VIH (<40)', y: 175, col: EMER },
+    { key: 'hla',  name: 'Risque HLA / VHB',      y: 230, col: CRIM },
+    { key: 'ddi',  name: 'Interaction / pH',      y: 285, col: GOLD },
+    { key: 'preg', name: 'Sécurité grossesse',    y: 340, col: ROSE },
+  ];
+  const mUI = meters.map((mt) => {
+    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
+    medFitBoxText(p, mt.name, 836, mt.y + 6, 235, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
+    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
+    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    return { ...mt, bar, st };
+  });
+
+  const alertRibbon = medLabel(p, 'Explorez les 4 scénarios et choisissez l’intervention sûre sans interaction', {
+    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
+  });
+
+  const SCENARIOS = {
+    hla_vhb: { name: 'Scénario : Naïf · HLA-B*5701 POSITIF + Hépatite B chronique' },
+    cations: { name: 'Scénario : Sous Bictégravir/FTC/TAF · Antiacide Ca/Mg pris ensemble' },
+    rpv_ipp: { name: 'Scénario : Sous Rilpivirine · RGO traité par pantoprazole (IPP)' },
+    preg:    { name: 'Scénario : Enceinte 12 sem · CD4 500 · Charge virale 1 200 c/mL' },
+  };
+
+  const sim = S.vihSim = {
+    scen: 'hla_vhb',
+    act: { bic: 0, abc: 0, cobi: 0, space: 0, stopIpp: 0 },
+    render() {
+      const sc = SCENARIOS[this.scen];
+      const a = this.act;
+      scenTitle.textContent = sc.name;
+
+      let supp = 20, hlaRisk = 10, ddiRisk = 10, pregSafe = 90;
+      let vlTxt = 'Non supprimée', safePct = 50;
+
+      if (this.scen === 'hla_vhb') {
+        if (a.abc) { supp = 60; hlaRisk = 100; safePct = 10; vlTxt = 'CI FATALE !'; }
+        else if (a.bic) { supp = 98; hlaRisk = 8; safePct = 98; vlTxt = '< 40 c/mL ✓'; }
+        else if (a.cobi) { supp = 80; hlaRisk = 20; ddiRisk = 70; safePct = 60; vlTxt = '< 40 (CYP↑)'; }
+      } else if (this.scen === 'cations') {
+        if (a.space) { supp = 98; ddiRisk = 8; safePct = 98; vlTxt = '< 40 c/mL ✓'; }
+        else { supp = 28; ddiRisk = 95; safePct = 20; vlTxt = 'Rebond > 200 !'; }
+      } else if (this.scen === 'rpv_ipp') {
+        if (a.stopIpp) { supp = 96; ddiRisk = 10; safePct = 96; vlTxt = '< 40 c/mL ✓'; }
+        else { supp = 22; ddiRisk = 100; safePct = 12; vlTxt = 'Échec (pH↑) !'; }
+      } else if (this.scen === 'preg') {
+        if (a.cobi) { supp = 40; pregSafe = 15; safePct = 18; vlTxt = 'Exposition ↓ !'; }
+        else if (a.bic) { supp = 95; pregSafe = 95; safePct = 96; vlTxt = '< 40 c/mL ✓'; }
+        else { supp = 25; pregSafe = 30; safePct = 25; vlTxt = 'Risque vertical !'; }
+      }
+
+      vlValT.textContent = vlTxt;
+      const vlGood = supp >= 90 && hlaRisk < 30 && ddiRisk < 30 && pregSafe >= 80;
+      vlBar.setAttribute('width', (vlGood ? 60 : 510).toFixed(1));
+      vlBar.setAttribute('fill', vlGood ? EMER : CRIM);
+      vlValT.setAttribute('fill', vlGood ? EMER : CRIM);
+
+      safeValT.textContent = `${safePct} %`;
+      safeBar.setAttribute('width', (6.33 * safePct).toFixed(1));
+      safeBar.setAttribute('fill', safePct >= 90 ? EMER : safePct >= 50 ? GOLD : CRIM);
+      safeValT.setAttribute('fill', safePct >= 90 ? EMER : safePct >= 50 ? GOLD : CRIM);
+
+      const vals = {
+        supp: [supp, supp >= 90 ? 'CIBLE ✓' : 'INSUFF.', supp >= 90 ? EMER : GOLD],
+        hla:  [hlaRisk, hlaRisk >= 80 ? 'CI À VIE !' : 'SÛR ✓', hlaRisk >= 80 ? CRIM : EMER],
+        ddi:  [ddiRisk, ddiRisk >= 80 ? 'ÉCHEC !' : ddiRisk >= 50 ? 'CYP3A4' : 'SÛR ✓', ddiRisk >= 80 ? CRIM : ddiRisk >= 50 ? GOLD : EMER],
+        preg: [pregSafe, pregSafe >= 80 ? 'SÛR ✓' : 'DANGER !', pregSafe >= 80 ? EMER : CRIM],
+      };
+      mUI.forEach((mRow) => {
+        const [pct, txt, col] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
+        mRow.bar.setAttribute('fill', col);
+        mRow.st.textContent = txt;
+        mRow.st.setAttribute('fill', col);
+      });
+
+      if (this.scen === 'hla_vhb' && a.abc) {
+        statusLbl.setText('🚨 ABACAVIR CONTRE-INDIQUÉ À VIE (HLA-B*5701 +)', CRIM);
+        alertRibbon.setText('🚨 DANGER MORTEL : Abacavir interdit si HLA-B*5701 + (et ne couvre pas le VHB) → Choisir BIC/FTC/TAF !', CRIM);
+      } else if (this.scen === 'hla_vhb' && a.bic) {
+        statusLbl.setText('✓ BIC/FTC/TAF : sûr HLA+ & actif contre le VHB !', EMER);
+        alertRibbon.setText('✓ OPTIMAL : BIC/FTC/TAF évite l’abacavir ET traite simultanément le VIH et l’hépatite B !', EMER);
+      } else if (this.scen === 'cations' && a.space) {
+        statusLbl.setText('✓ Espacement 2 h avant / 6 h après : absorption intacte', EMER);
+        alertRibbon.setText('✓ PARFAIT : Espacer les cations polyvalents (Ca/Mg/Fe/Zn) prévient la chélation et l’échec de l’INI !', EMER);
+      } else if (this.scen === 'cations') {
+        statusLbl.setText('⚠ CHÉLATION DE L’INI PAR LES CATIONS Ca/Mg !', CRIM);
+        alertRibbon.setText('⚠ Les antiacides chélatent les INI → activez l’espacement (2 h avant ou 6 h après) !', CRIM);
+      } else if (this.scen === 'rpv_ipp' && a.stopIpp) {
+        statusLbl.setText('✓ IPP arrêté · Absorption acide restaurée', EMER);
+        alertRibbon.setText('✓ PARFAIT : Les IPP sont CI absolue avec la rilpivirine (pH acide + repas complet requis) !', EMER);
+      } else if (this.scen === 'rpv_ipp') {
+        statusLbl.setText('🚨 IPP + RILPIVIRINE = CONTRE-INDICATION ABSOLUE !', CRIM);
+        alertRibbon.setText('🚨 Le pantoprazole bloque l’absorption de la rilpivirine → Arrêter l’IPP immédiatement !', CRIM);
+      } else if (this.scen === 'preg' && a.cobi) {
+        statusLbl.setText('⚠ COBICISTAT DÉCONSEILLÉ EN GROSSESSE !', CRIM);
+        alertRibbon.setText('⚠ Le cobicistat réduit l’exposition à l’ARV en grossesse → Privilégier un schéma sans cobicistat !', CRIM);
+      } else if (this.scen === 'preg' && a.bic) {
+        statusLbl.setText('✓ TAR amorcé sans délai · Transmission verticale prévenue', EMER);
+        alertRibbon.setText('✓ OPTIMAL : Amorce urgente en grossesse (sans cobicistat) pour supprimer la charge virale !', EMER);
+      } else {
+        statusLbl.setText('Testez les interventions ci-dessous', GOLD);
+        alertRibbon.setText('Activez un schéma ou une action pour observer son impact virologique et sécuritaire', GOLD);
+      }
+    },
+    setScen(sc) {
+      this.scen = sc;
+      this.act = { bic: 0, abc: 0, cobi: 0, space: 0, stopIpp: 0 };
+      this.render();
+    },
+    toggle(k) {
+      if (['bic', 'abc', 'cobi'].includes(k)) {
+        const next = !this.act[k];
+        this.act.bic = 0; this.act.abc = 0; this.act.cobi = 0;
+        this.act[k] = next ? 1 : 0;
+      } else {
+        this.act[k] = this.act[k] ? 0 : 1;
+      }
+      this.render();
+    },
+  };
+  sim.render();
+}, {
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+    {
+      id: 'c-42-sim',
+      prompt: ['Testez le simulateur · ', h('b', '', 'Quel schéma choisir pour un patient naïf HLA-B*5701 POSITIF et co-infecté par le VHB'), ' ?'],
+      build(body, api) {
+        const sim = S.vihSim;
+        const row1 = h('div', 'sim-controls');
+        const scenList = [
+          ['hla_vhb', 'HLA+ & VHB'],
+          ['cations', 'INI + Antiacide'],
+          ['rpv_ipp', 'RPV + IPP'],
+          ['preg', 'Grossesse'],
+        ];
+        const sBtns = [];
+        scenList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => {
+            sim.setScen(k);
+            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            syncActs();
+          };
+          sBtns.push([k, b]);
+          row1.appendChild(b);
+        });
+
+        const row2 = h('div', 'sim-controls');
+        const actList = [
+          ['bic', 'BIC / FTC / TAF'],
+          ['abc', 'ABC / 3TC / DTG'],
+          ['cobi', 'DRV / cobicistat'],
+          ['space', 'Espacer cations 2h/6h'],
+          ['stopIpp', 'Arrêter IPP'],
+        ];
+        const aBtns = [];
+        const syncActs = () => aBtns.forEach(([kk, bb]) => {
+          bb.className = 'sim-btn' + (sim.act[kk] ? ' on safe' : '');
+        });
+        actList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.act[k] ? ' on safe' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => { sim.toggle(k); syncActs(); };
+          aBtns.push([k, b]);
+          row2.appendChild(b);
+        });
+
+        body.append(row1, row2);
+        const qBox = h('div', '');
+        body.appendChild(qBox);
+        return choice(
+          [
+            ['Bictégravir / emtricitabine / ténofovir AF (BIC/FTC/TAF)'],
+            ['Abacavir / lamivudine / dolutégravir (ABC/3TC/DTG)'],
+            ['Dolutégravir / lamivudine (bithérapie 2 agents)'],
+          ],
+          0,
+          'Exact ! BIC/FTC/TAF évite l’abacavir (CI à vie si HLA-B*5701+) et couvre simultanément le VIH et l’hépatite B grâce au TAF + FTC.',
+          [
+            null,
+            'Un test HLA-B*5701 positif est une contre-indication à vie à l’abacavir (réaction d’hypersensibilité mortelle).',
+            'La bithérapie DTG/3TC est exclue en présence d’une hépatite B chronique (risque de résistance/poussée du VHB).',
+          ],
+          () => floatText('BIC/FTC/TAF = Sûr HLA+ & Actif VHB ✓', 800, 400, EMER)
+        )(qBox, api);
+      },
+    },
+  ], done, 'Simulateur · Traitement TAR'),
+}],
+
+['grid_triage', 'Triage rapide · Réflexe pharmacien VIH', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    {
+      id: 'c-42-grid',
+      prompt: ['Associez chaque situation VIH à la conduite prioritaire :'],
+      build: grid(
+        [
+          { parts: ['HLA-B*5701 positif au bilan'], ans: ['ci_abc'], why: 'Allèle HLA-B*5701 positif = contre-indication permanente à l’abacavir (hypersensibilité mortelle).' },
+          { parts: ['Rilpivirine + pantoprazole'], ans: ['ci_ipp'], why: 'Les IPP sont formellement contre-indiqués avec la rilpivirine et l’atazanavir (pH acide requis).' },
+          { parts: ['Bictégravir + antiacide Ca/Mg'], ans: ['space'], why: 'Les cations polyvalents chélatent les INI : espacer l’INI 2 h avant ou 6 h après.' },
+          { parts: ['Zidovudine (AZT) au suivi'], ans: ['fsc'], why: 'Myélotoxicité dose-limitante de l’AZT (anémie macrocytaire, neutropénie) → surveiller la FSC.' },
+        ],
+        [
+          ['ci_abc', 'CI abacavir à vie', CRIM, '1'],
+          ['ci_ipp', 'Arrêter IPP (pH)', GOLD, '2'],
+          ['space',  'Espacer 2 h / 6 h', TEAL, '3'],
+          ['fsc',    'Surveiller FSC', PURP, '4'],
+        ],
+        { multi: false, text: true }
+      ),
+    },
+  ], done, 'Triage rapide · VIH'),
+}],
+
+['q_part4', 'Questions BEPC · Observance, Dose oubliée & Grossesse', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('15_Novembre 2013.docx#76'),
+    pebcMcq('15_Novembre 2013.docx#194'),
+    pebcMcq('5_Novembre 2018.docx#208'),
+  ], done, 'Questions BEPC · Observance & Grossesse'),
+}],
+
+['summary', 'Synthèse réflexe · Chapitre 42 (BEPC)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Chapitre 42 · Synthèse finale');
+
+  const pillars = [
+    ['1. Traiter tous · Cible < 40 · U=U', 'TAR universel peu importe CD4 · Bilan : CV/CD4, génotypage, VHB/VHC (tous), HLA-B*5701 avant abacavir (CI à vie si +)', EMER],
+    ['2. Formule 2 + 1 & Toxicités IN[t]TI', '2 IN[t]TI (TDF/TAF + FTC/3TC) + INI (BIC ou DTG) · TDF → Ca + Vit D · AZT → FSC · Proscrits : TDF+ddI, 3TC+FTC, d4T+ddI', BLUE],
+    ['3. Interactions critiques (Pharmacien)', 'Cations polyvalents chélatent INI (2 h avant / 6 h après) · IPP CI rilpivirine/atazanavir · RTV/COBI inhib. CYP3A4 · EFV inducteur (↓ méthadone) & à jeun au coucher', GOLD],
+    ['4. Observance, Rebond & Grossesse', '1 cp/j ensemble · Jamais congé thérapeutique · Rebond > 200 : observance/DDI/génotypage · Grossesse = urgence (éviter cobicistat)', ROSE],
+  ];
+
+  pillars.forEach(([hd, body, col], i) => {
+    const y = 135 + i * 124;
+    const g = G(p, { o: 0, x: -20 });
+    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start' });
+    medFitBoxText(g, body, 110, y + 76, 1380, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start' });
+    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+  });
+
+  const stats = pebcBankStats();
+  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
+    x: 800, y: 690, size: 24, fill: EMER, o: 0, stroke: EMER,
+  }), m('end'));
+}],
+
+['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang="fr" data-system="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1613">
+<title>Chapitre 44 : VIH : infections opportunistes — Maladies infectieuses (BEPC)</title>
+<link rel="stylesheet" href="../lib/engine.css">
+<link rel="stylesheet" href="../lib/book.css">
+<link rel="stylesheet" href="../lib/phone_rails.css">
+<link rel="expect" href="#bar" blocking="render">
+</head>
+<body>
+<script src="../lib/engine.js"></script>
+<script src="../lib/med.js"></script>
+<script src="items.js"></script>
+<script src="../lib/pebc_bank.js"></script>
+<script src="../lib/phone_rails.js"></script>
+<script src="audio/fr/timings.js"></script>
+<script>
+'use strict';
+
+MED.accent = '#70d47e';
+const GREEN = '#70d47e';
+const TEAL  = '#4ec9b0';
+const BLUE  = '#6ec2f7';
+const GOLD  = '#f2b84b';
+const CRIM  = '#f06565';
+const PURP  = '#b08af5';
+const ROSE  = '#e86b7a';
+
+const CHAPTER = {
+  number: 44,
+  label: 44,
+  title: 'VIH : infections opportunistes',
+  unit: 'Maladies infectieuses · BEPC',
+  minutes: 16,
+  language: 'fr',
+};
+
+const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+function glowDot(p, r, fill, o = 1) {
+  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+/* ---------- Reusable CD4 Threshold Descent & Reconstitution Stage ---------- */
+function cd4ThresholdStage(w) {
+  const g = G(w);
+
+  // Left: Baseline Workup Checklist (x=80..540, y=145..615)
+  mk('rect', { x: 80, y: 145, width: 460, height: 470, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, g);
+  medFitBoxText(g, 'BILAN INITIAL AVANT PROPHYLAXIE', 80, 186, 460, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
+
+  const checks = [
+    ['1. CD4 (nombre & %)', 'Cytométrie en flux — guide tout', GREEN],
+    ['2. IgG anti-Toxoplasma', 'Prophylaxie Toxo SI séropositif', GOLD],
+    ['3. Déficit en G6PD', 'OBLIGATOIRE avant dapsone/primaquine', CRIM],
+    ['4. Antigène cryptocoque', 'Envisager si CD4 < 50 asymptomatique', PURP],
+    ['5. Sérologies VHA & VHB', 'Oriente la vaccination & titre anti-HBs', TEAL],
+  ];
+  checks.forEach(([hd, sub, col], i) => {
+    const y = 216 + i * 74;
+    mk('rect', { x: 102, y, width: 416, height: 62, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, g);
+    medFitBoxText(g, hd, 116, y + 25, 388, { size: 16, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+    medFitBoxText(g, sub, 116, y + 48, 388, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
+  });
+
+  // Right: Animated CD4 Gauge & 4 Threshold Tiers (x=580..1520, y=145..615)
+  mk('rect', { x: 580, y: 145, width: 940, height: 470, rx: 22, fill: 'rgba(112,212,126,0.06)', stroke: GREEN, 'stroke-width': 2.5 }, g);
+  medFitBoxText(g, 'ÉCHELLE DES SEUILS DE CD4 (cellules/mcL)', 580, 186, 940, { size: 20, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
+
+  // Vertical CD4 gauge bar (x=615..665, y=220..560)
+  mk('rect', { x: 615, y: 220, width: 44, height: 340, rx: 14, fill: 'rgba(255,255,255,0.08)' }, g);
+  const cd4Fill = mk('rect', { x: 615, y: 240, width: 44, height: 320, rx: 14, fill: GREEN }, g);
+  const cd4Readout = T(g, '320', { x: 637, y: 592, size: 20, weight: 800, fill: GREEN, anchor: 'middle' });
+
+  const tiers = [
+    { key: 't200p', label: '≥ 200', desc: 'Aucune prophylaxie systématique · TAR suppressif · RRO & varicelle permis', col: GREEN, y: 220 },
+    { key: 't200',  label: '< 200', desc: 'Pneumonie à Pneumocystis (PCP) → SMX/TMP privilégié', col: GOLD, y: 310 },
+    { key: 't100',  label: '< 100', desc: 'Encéphalite à Toxoplasma (si IgG +) → SMX/TMP couvre PCP + Toxo !', col: ROSE, y: 400 },
+    { key: 't50',   label: '< 50',  desc: 'MAC & CMV possibles → Pas de prophylaxie systématique si TAR rapide', col: CRIM, y: 490 },
+  ];
+  const tierRects = tiers.map((tr) => {
+    const r = mk('rect', { x: 688, y: tr.y, width: 804, height: 72, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: tr.col, 'stroke-width': 2 }, g);
+    mk('rect', { x: 702, y: tr.y + 14, width: 92, height: 44, rx: 10, fill: 'rgba(255,255,255,0.07)', stroke: tr.col, 'stroke-width': 2 }, g);
+    medFitBoxText(g, tr.label, 702, tr.y + 42, 92, { size: 17, fill: tr.col, weight: 800, minSize: 11, maxLines: 1 });
+    medFitBoxText(g, tr.desc, 808, tr.y + 42, 672, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+    return { ...tr, r };
+  });
+
+  const pulseDot = glowDot(g, 8, GREEN, 0.95);
+
+  g.tick = (t, { level = 320 } = {}) => {
+    const clamped = Math.max(20, Math.min(350, level));
+    const frac = clamped / 350;
+    const h = Math.max(24, frac * 340);
+    const yTop = 560 - h;
+    const col = clamped >= 200 ? GREEN : clamped >= 100 ? GOLD : clamped >= 50 ? ROSE : CRIM;
+    cd4Fill.setAttribute('y', yTop.toFixed(1));
+    cd4Fill.setAttribute('height', h.toFixed(1));
+    cd4Fill.setAttribute('fill', col);
+    cd4Readout.textContent = `${Math.round(clamped)}`;
+    cd4Readout.setAttribute('fill', col);
+    put(pulseDot, { x: 637, y: yTop + 6 });
+    pulseDot.setAttribute('fill', col);
+
+    tierRects.forEach((tr) => {
+      const active =
+        (tr.key === 't200p' && clamped >= 200) ||
+        (tr.key === 't200' && clamped < 200) ||
+        (tr.key === 't100' && clamped < 100) ||
+        (tr.key === 't50' && clamped < 50);
+      tr.r.setAttribute('stroke-width', active ? '3.5' : '1.5');
+      tr.r.setAttribute('opacity', active ? '1' : '0.45');
+    });
+  };
+
+  return { g };
+}
+
+/* ---------- BEATS ---------- */
+const BEATS = [
+
+// ============================================================================
+// PART 1: MENTAL MODEL, CD4 THRESHOLDS & PROPHYLAXIS
+// ============================================================================
+['intro', 'Chapitre 44 : VIH : infections opportunistes', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.9 });
+  cam.to({ x: 800, y: 450, z: 0.96 }, 0.15, 2.0);
+  const w = cam.world;
+
+  // Animated CD4 immune cells floating across a subtle immune track
+  mk('rect', { x: 200, y: 505, width: 1200, height: 112, rx: 56, fill: 'rgba(112,212,126,0.06)', stroke: GREEN, 'stroke-width': 2.5 }, w);
+  const cells = Array.from({ length: 14 }, (_, i) => ({
+    el: glowDot(w, 10, i % 3 === 0 ? TEAL : GREEN, 0.85),
+    phase: i / 14,
+    lane: (i % 3) - 1,
+  }));
+  clockRun((t) => {
+    for (const c of cells) {
+      const u = (c.phase + t * 0.14) % 1;
+      put(c.el, { x: 235 + u * 1130, y: 561 + c.lane * 24 + Math.sin(t * 2.5 + c.phase * 10) * 5 });
+    }
+  }, D);
+
+  const titleG = G(p, { o: 0, y: 20 });
+  T(titleG, 'MALADIES INFECTIEUSES · CHAPITRE 44 · CCNI 2025 & GUIDE 2026', {
+    x: 800, y: 122, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  });
+  T(titleG, 'VIH : infections opportunistes', { x: 800, y: 218, size: 68, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(titleG, 'Seuils de CD4, SMX/TMP, vaccination, moment du TAR & IRIS', { x: 800, y: 290, size: 36, weight: 800, fill: GREEN, anchor: 'middle' });
+  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
+
+  show(medLabel(p, 'Les seuils de CD4 dictent la prophylaxie — le SMX/TMP couvre PCP (< 200) et toxoplasmose (< 100)', {
+    x: 800, y: 400, size: 23, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('rule1'));
+
+  show(medLabel(p, 'Vaccins vivants RRO/varicelle : CD4 ≥ 200 · TAR ≤ 2 sem (différé si cryptocoque) · IRIS ≠ échec', {
+    x: 800, y: 700, size: 21, fill: MED.chalk, o: 0, stroke: GREEN,
+  }), m('rule2'));
+}],
+
+['cd4_ladder', 'Bilan initial, seuils de CD4 (200 / 100 / 50) & arrêt', (m, D) => {
+  const p = panel(0);
+  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
+  const stage = cd4ThresholdStage(cam.world);
+
+  medSectionTag(p, 'Partie 1 · Bilan initial & échelle des seuils de CD4');
+  medBadge(p, 'exam', m('thresholds'));
+
+  cam.to({ x: 340, y: 380, z: 1.18 }, m('workup', 0.15), 1.2);
+  cam.to({ x: 1050, y: 390, z: 1.15 }, m('thresholds', 0.15), 1.2);
+  cam.to({ x: 800, y: 450, z: 0.96 }, m('stop', 0.1), 1.2);
+
+  const cap1 = medLabel(p, 'Bilan initial : CD4, IgG anti-Toxoplasma, G6PD (avant dapsone/primaquine), VHA/VHB, Ag crypto (< 50)', { x: 800, y: 720, size: 19, fill: BLUE, o: 0, stroke: BLUE });
+  const cap2 = medLabel(p, 'Chute des CD4 : < 200 = PCP · < 100 (+ IgG) = Toxoplasme · < 50 = MAC et CMV', { x: 800, y: 720, size: 22, fill: GOLD, o: 0, stroke: GOLD });
+  const cap3 = medLabel(p, 'La prophylaxie n’est PAS à vie : on la cesse une fois les CD4 rétablis (> seuil ≥ 3 mois) sous TAR suppressif !', { x: 800, y: 720, size: 20, fill: GREEN, o: 0, stroke: GREEN });
+
+  show(cap1, m('workup', 0.2));
+  hide(cap1, m('thresholds', -0.1), 0.25);
+  show(cap2, m('thresholds', 0.15));
+  hide(cap2, m('stop', -0.1), 0.25);
+  show(cap3, m('stop', 0.15));
+
+  clockRun((t) => {
+    const drop = ramp(t, m('thresholds'), m('thresholds', 5.5));
+    const rebound = ramp(t, m('stop', 0.3), m('stop', 3.5));
+    const level = 320 - 285 * drop + 240 * rebound;
+    stage.g.tick(t, { level });
+  }, D);
+}],
+
+['prophylaxis_agents', 'Choisir l’agent prophylactique : SMX/TMP, G6PD & MAC', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 1 · Prophylaxie primaire & pièges G6PD / MAC');
+  medBadge(p, 'exam', m('g6pd'));
+
+  // 3 cards (x=80, 575, 1070, width=450, y=135..595)
+  const c1 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 80, y: 135, width: 450, height: 460, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: GREEN, 'stroke-width': 3 }, c1);
+  medFitBoxText(c1, '1. SMX/TMP : LE PIVOT', 80, 178, 450, { size: 21, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
+  medPill(c1, { x: 305, y: 236, label: '1 agent = 2 indications', color: GREEN, size: 18 });
+  medFitBoxText(c1, '• CD4 < 200 (ou < 14 %) : PCP (1re int.)', 102, 304, 406, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(c1, '• CD4 < 100 + IgG + : Toxoplasme', 102, 362, 406, { size: 17, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(c1, '• Nourrissons exposés : dès 4–6 sem', 102, 420, 406, { size: 16, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  mk('rect', { x: 102, y: 468, width: 406, height: 100, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, c1);
+  medFitBoxText(c1, 'Si IgG anti-Toxoplasma NÉGATIVE :', 102, 502, 406, { size: 16, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(c1, 'Aucune prophylaxie Toxo requise !', 102, 540, 406, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
+  tw(c1, { o: 1, y: 0 }, m('smx'), 0.55, out);
+
+  const c2 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 575, y: 135, width: 450, height: 460, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, c2);
+  medFitBoxText(c2, '2. ALLERGIE SULFA & G6PD', 575, 178, 450, { size: 21, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  medPill(c2, { x: 800, y: 236, label: 'Vérifier G6PD avant oxydants !', color: CRIM, size: 17 });
+  medFitBoxText(c2, '• Dapsone PO : alt. PCP (hémolyse si G6PD !)', 597, 304, 406, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(c2, '• Pentamidine inhalée 1×/mois : alt. PCP', 597, 362, 406, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  mk('rect', { x: 597, y: 418, width: 406, height: 150, rx: 14, fill: 'rgba(18,28,24,0.92)', stroke: GREEN, 'stroke-width': 2.5 }, c2);
+  medFitBoxText(c2, '★ ATOVAQUONE ORALE', 597, 454, 406, { size: 19, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(c2, 'NON oxydant → choix PO si déficit G6PD ou allergie sévère sulfa ! Couvre aussi Toxo.', 597, 504, 406, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  tw(c2, { o: 1, y: 0 }, m('g6pd'), 0.55, out);
+
+  const c3 = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 1070, y: 135, width: 450, height: 460, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, c3);
+  medFitBoxText(c3, '3. CD4 < 50 : MAC & CMV', 1070, 178, 450, { size: 21, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
+  medPill(c3, { x: 1295, y: 236, label: 'Ce qui a changé (TAR rapide)', color: PURP, size: 17 });
+  medFitBoxText(c3, '• MAC : NON systématique si TAR amorcé rapidement !', 1092, 304, 406, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(c3, '• Si TAR non suppressif (MAC exclu) : Azithromycine 1200 mg 1×/sem ou Clarithromycine BID (alt. rifabutine)', 1092, 382, 406, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(c3, '• CMV : pas de prophylaxie primaire → TAR + suivi ophtalmo', 1092, 468, 406, { size: 16, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(c3, '• Fluconazole : PAS de prophylaxie primaire de routine', 1092, 536, 406, { size: 15, fill: MED.dim, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+  tw(c3, { o: 1, y: 0 }, m('mac'), 0.55, out);
+
+  show(medLabel(p, 'Piège BEPC : Pneumocystis jirovecii est un champignon atypique → insensible au fluconazole et aux bêta-lactamines !', {
+    x: 800, y: 690, size: 20, fill: GOLD, o: 0, stroke: GOLD,
+  }), m('mac', 1.2));
+}],
+
+['q_part1', 'Questions BEPC · Seuils CD4 & Prophylaxie PCP', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('10_Mai 2016.docx#231'),
+    pebcMcq('5_Novembre 2018.docx#205'),
+    pebcMcq('11_Novembre 2015.docx#75'),
+    pebcMcq('12_MAI 2015.docx#246'),
+  ], done, 'Questions BEPC · Seuils CD4 & Prophylaxie PCP'),
+}],
+
+['blanks_cd4', 'Rappel éclair · 4 chiffres clés des IO du VIH', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Vérification active · Seuils & durée BEPC');
+  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(112,212,126,0.08)', stroke: GREEN, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
+  T(p, '4 chiffres', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  T(p, 'incontournables BEPC', { x: 800, y: 312, size: 18, weight: 700, fill: GREEN, anchor: 'middle' });
+  medLabel(p, 'CD4 PCP · CD4 Toxoplasmose · CD4 MAC/CMV · Durée PCP', { x: 800, y: 440, size: 22, fill: MED.dim });
+  clockRun((t) => put(ring, { r: t * 14 }), D);
+}, {
+  ask: (done) => quiz(BAND_Q, [
+    {
+      id: 'c-44-reperes',
+      prompt: ['Complétez les 4 repères chiffrés essentiels du chapitre 44 :'],
+      build: blanks([
+        { parts: ['Prophylaxie PCP initiée si CD4 < ', { box: '200', accept: ['200'] }, ' cellules/mcL'],
+          why: 'La prophylaxie primaire de la pneumonie à Pneumocystis jirovecii débute sous 200 CD4/mcL.',
+          hint: 'Premier grand seuil immunitaire : 200.' },
+        { parts: ['Prophylaxie toxoplasmose (IgG +) si CD4 < ', { box: '100', accept: ['100'] }, ''],
+          why: 'Sous 100 CD4/mcL avec sérologie IgG positive, le SMX/TMP protège contre la toxoplasmose et la PCP.',
+          hint: 'La moitié du seuil PCP : 100.' },
+        { parts: ['Risque de MAC et de CMV si CD4 < ', { box: '50', accept: ['50'] }, ' cellules/mcL'],
+          why: 'Le complexe Mycobacterium avium et le CMV surviennent surtout sous 50 CD4/mcL.',
+          hint: 'Seuil d’immunosuppression profonde : 50.' },
+        { parts: ['Durée du traitement aigu de la PCP : ', { box: '21', accept: ['21'] }, ' jours'],
+          why: 'Le traitement curatif de la PCP par SMX/TMP à forte dose dure 21 jours.',
+          hint: 'Trois semaines complètes : 21 jours.' },
+      ]),
+    },
+  ], done, 'Rappel éclair · Repères VIH'),
+}],
+
+// ============================================================================
+// PART 2: TREATING PCP, TOXOPLASMOSIS & ESOPHAGEAL CANDIDIASIS
+// ============================================================================
+['pcp_treatment', 'Traiter la pneumonie à Pneumocystis (PCP)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 2 · Traitement aigu de la PCP & corticostéroïdes');
+  medBadge(p, 'exam', m('steroid'));
+
+  // Left: Clinical picture + 1st-line + Prednisone (x=80..780, y=135..605)
+  mk('rect', { x: 80, y: 135, width: 700, height: 470, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: GREEN, 'stroke-width': 3 }, p);
+  medFitBoxText(p, 'PCP AIGUË : TABLEAU & 1re INTENTION', 80, 178, 700, { size: 21, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(p, '• Fièvre persistante + toux sèche + dyspnée progressive (CD4 < 200)', 105, 228, 650, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(p, '• Infiltrats diffus (Rx pulmonaire parfois normale au début !)', 105, 282, 650, { size: 16, fill: MED.dim, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
+  medPill(p, { x: 430, y: 344, label: '1re intention : SMX/TMP forte dose × 21 jours (IV ou PO)', color: GREEN, size: 18 });
+
+  const stG = G(p, { o: 0, y: 14 });
+  mk('rect', { x: 108, y: 400, width: 644, height: 178, rx: 16, fill: 'rgba(242,184,75,0.12)', stroke: GOLD, 'stroke-width': 2.5 }, stG);
+  medFitBoxText(stG, '★ CORTICOSTÉROÏDE D’APPOINT : PREDNISONE', 108, 438, 644, { size: 20, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(stG, 'Indiquée si hypoxémie importante (PaO₂ < 70 mmHg ou gradient A-a ≥ 35)', 108, 486, 644, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(stG, 'Amorcée EN MÊME TEMPS ou AVANT l’antimicrobien (≤ 72 h) → ↓ mortalité !', 108, 540, 644, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
+  tw(stG, { o: 1, y: 0 }, m('steroid'), 0.55, out);
+
+  // Right: Alternatives if Sulfa Allergy (x=820..1520, y=135..605)
+  const altG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 820, y: 135, width: 700, height: 470, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, altG);
+  medFitBoxText(altG, 'SI ALLERGIE AUX SULFAMIDES (TRAITEMENT PCP)', 820, 178, 700, { size: 20, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+
+  mk('rect', { x: 848, y: 214, width: 644, height: 150, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2.5 }, altG);
+  medFitBoxText(altG, 'Forme LÉGÈRE À MODÉRÉE (voie orale)', 848, 250, 644, { size: 18, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(altG, '✓ Atovaquone PO (suspension orale — mieux tolérée, sûre en G6PD)', 868, 294, 604, { size: 16, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(altG, '✓ Dapsone + Triméthoprime PO (vérifier G6PD ! Jamais TMP ou dapsone seul)', 868, 340, 604, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
+
+  mk('rect', { x: 848, y: 386, width: 644, height: 192, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2.5 }, altG);
+  medFitBoxText(altG, 'Forme MODÉRÉE À GRAVE (hypoxémie / hospitalisation)', 848, 422, 644, { size: 18, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(altG, '• Pentamidine IV : toxique (hypo/hyperglycémie, ↑ créatinine, pancréatite)', 868, 468, 604, { size: 16, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(altG, '• Clindamycine + Primaquine (jamais clinda seule ! Vérifier G6PD !)', 868, 530, 604, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  tw(altG, { o: 1, x: 0 }, m('alt'), 0.55, out);
+}],
+
+['toxo_candida', 'Toxoplasmose (Canada), Candidose œsophagienne & Allergie sulfa', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 2 · Encéphalite à toxoplasme, Œsophagite & Comptoir');
+  medBadge(p, 'exam', m('candida'));
+
+  // Top-left: Toxoplasmosis (x=80..780, y=135..455)
+  const txG = G(p, { o: 0, x: -20 });
+  mk('rect', { x: 80, y: 135, width: 700, height: 320, rx: 22, fill: 'rgba(232,107,122,0.08)', stroke: ROSE, 'stroke-width': 3 }, txG);
+  medFitBoxText(txG, 'ENCÉPHALITE À TOXOPLASME (CD4 < 100)', 80, 174, 700, { size: 20, fill: ROSE, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(txG, '• Fièvre + signes neuro focaux + lésions rehaussées → traiter empiriquement', 104, 224, 652, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(txG, '• 1re intention AU CANADA : SMX/TMP forte dose (PO ou IV)', 104, 280, 652, { size: 17, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(txG, '• Rechange : Atovaquone · Dexaméthasone si œdème périlésionnel', 104, 324, 652, { size: 16, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(txG, '✗ Pyriméthamine NON commercialisée au Canada (sulfadiazine = PAS)', 104, 384, 652, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(txG, '★ Réponse clinique en 1 semaine confirme le diagnostic présomptif', 104, 432, 652, { size: 15, fill: MED.dim, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
+  tw(txG, { o: 1, x: 0 }, m('toxo'), 0.55, out);
+
+  // Top-right: Esophageal Candidiasis (x=820..1520, y=135..455)
+  const caG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 820, y: 135, width: 700, height: 320, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, caG);
+  medFitBoxText(caG, 'CANDIDOSE BUCCALE vs ŒSOPHAGIENNE', 820, 174, 700, { size: 20, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(caG, '• Muguet buccal + ODYNOPHAGIE / DYSPHAGIE = œsophagite empirique !', 844, 224, 652, { size: 17, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(caG, '✓ 1re intention : Fluconazole systémique (PO/IV) × 14–21 jours', 844, 286, 652, { size: 17, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(caG, '✗ Nystatine / clotrimazole topiques : bouche seule, INEFFICACES sur l’œsophage', 844, 336, 652, { size: 16, fill: CRIM, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(caG, '• Endoscopie + culture seulement si échec après 1 semaine (résistance azolés)', 844, 404, 652, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+  tw(caG, { o: 1, x: 0 }, m('candida'), 0.55, out);
+
+  // Bottom: Sulfa Allergy Pharmacist Action Banner (x=80..1520, y=485..655)
+  const rxG = G(p, { o: 0, y: 18 });
+  mk('rect', { x: 80, y: 485, width: 1440, height: 170, rx: 22, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 2.5 }, rxG);
+  medFitBoxText(rxG, '🚨 COMPTOIR BEPC : ORDONNANCE DE SMX/TMP + ALLERGIE AUX SULFAMIDES DOCUMENTÉE', 80, 526, 1440, { size: 20, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(rxG, '✓ Conduite correcte : caractériser la réaction antérieure puis CONTACTER LE PRESCRIPTEUR pour une alternative', 80, 574, 1440, { size: 18, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(rxG, '✗ INTERDIT : servir avec avertissement · prémédiquer par antihistaminique · substituer sans accord · désensibiliser seul', 80, 620, 1440, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
+  tw(rxG, { o: 1, y: 0 }, m('rx'), 0.55, out);
+}],
+
+['q_part2', 'Questions BEPC · Traitement PCP & Allergie sulfamides', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('10_Mai 2016.docx#109'),
+    pebcMcq('5_Novembre 2018.docx#206'),
+    pebcMcq('10_Mai 2016.docx#232'),
+    pebcMcq('13_Novembre 2014.docx#164'),
+  ], done, 'Questions BEPC · Traitement PCP'),
+}],
+
+// ============================================================================
+// PART 3: INTERACTIVE SIMULATOR & RAPID TRIAGE
+// ============================================================================
+['sim_vih', 'Simulateur · Choix Prophylaxie, G6PD & IO du VIH', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Simulateur interactif · HIV OI Prophylaxis & G6PD Safety');
+
+  // Top-left: Patient Profile & CD4 Meter (x=80..780, y=96..392)
+  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  const scenTitle = medFitBoxText(p, 'Scénario : CD4 140 · Déficit grave en G6PD · Prophylaxie PCP', 80, 128, 700, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
+
+  T(p, 'Numération des lymphocytes CD4 (cellules/mcL)', { x: 112, y: 174, size: 16, weight: 800, fill: MED.chalk });
+  const cd4ValT = T(p, '140 /mcL', { x: 745, y: 174, size: 22, weight: 800, fill: GOLD, anchor: 'end' });
+  mk('rect', { x: 112, y: 188, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
+  const cd4Bar = mk('rect', { x: 112, y: 188, width: 295, height: 26, rx: 13, fill: GOLD }, p);
+  const x50 = 112 + (50 / 300) * 633;
+  const x100 = 112 + (100 / 300) * 633;
+  const x200 = 112 + (200 / 300) * 633;
+  path(p, `M${x50.toFixed(1)} 182 V220 M${x100.toFixed(1)} 182 V220 M${x200.toFixed(1)} 182 V220`, { stroke: MED.dim, 'stroke-width': 2, 'stroke-dasharray': '4 3' });
+  T(p, '50', { x: x50, y: 238, size: 13, weight: 700, fill: CRIM, anchor: 'middle' });
+  T(p, '100', { x: x100, y: 238, size: 13, weight: 700, fill: ROSE, anchor: 'middle' });
+  T(p, '200', { x: x200, y: 238, size: 13, weight: 700, fill: GREEN, anchor: 'middle' });
+
+  const flagsT = medFitBoxText(p, 'G6PD : DÉFICIT GRAVE · IgG Toxo : Nég · Allergie sulfa : Non', 112, 286, 633, { size: 16, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  const statusLbl = medLabel(p, 'Éviter tout médicament oxydant (SMX/TMP, dapsone) !', { x: 430, y: 362, size: 16, fill: CRIM, stroke: CRIM });
+
+  // Top-right: 4 Live Clinical Meters (x=810..1520, y=96..392)
+  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  medFitBoxText(p, 'EFFICACITÉ & SÉCURITÉ DU SCHÉMA', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, minSize: 11, maxLines: 1 });
+
+  const meters = [
+    { key: 'pcp',  name: 'Couverture PCP / Toxo', y: 175, col: GREEN },
+    { key: 'hem',  name: 'Risque hémolyse G6PD',  y: 230, col: CRIM },
+    { key: 'mac',  name: 'Couverture MAC (< 50)', y: 285, col: PURP },
+    { key: 'cand', name: 'Couverture Œsophagite', y: 340, col: BLUE },
+  ];
+  const mUI = meters.map((mt) => {
+    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
+    medFitBoxText(p, mt.name, 836, mt.y + 6, 235, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
+    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 40, height: 20, rx: 10, fill: mt.col }, p);
+    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    return { ...mt, bar, st };
+  });
+
+  const alertRibbon = medLabel(p, 'Sélectionnez le médicament adapté au profil CD4 et aux contre-indications', {
+    x: 800, y: 424, size: 18, fill: GOLD, stroke: GOLD,
+  });
+
+  const SCENARIOS = {
+    g6pd:  { name: 'Scénario : CD4 140 · Déficit grave en G6PD · Prophylaxie PCP', cd4: 140, flags: 'G6PD : DÉFICIT GRAVE · IgG Toxo : Nég · Voie orale souhaitée', g6pd: true,  toxo: false, mac: false, esoph: false },
+    toxo:  { name: 'Scénario : CD4 75 · IgG anti-Toxoplasma + · Sans allergie',    cd4: 75,  flags: 'G6PD : Normal · IgG Toxo : POSITIVE · Allergie sulfa : Non',   g6pd: false, toxo: true,  mac: false, esoph: false },
+    mac:   { name: 'Scénario : CD4 35 · TAR non suppressif · MAC actif exclu',    cd4: 35,  flags: 'G6PD : Normal · TAR non suppressif · Risque MAC élevé',        g6pd: false, toxo: false, mac: true,  esoph: false },
+    esoph: { name: 'Scénario : CD4 110 · Muguet buccal + odynophagie',            cd4: 110, flags: 'Douleur à la déglutition · Atteinte œsophagienne présumée',    g6pd: false, toxo: false, mac: false, esoph: true  },
+  };
+
+  const sim = S.vihSim = {
+    scen: 'g6pd',
+    drug: 'none',
+    render() {
+      const sc = SCENARIOS[this.scen];
+      const dr = this.drug;
+      scenTitle.textContent = sc.name;
+      flagsT.textContent = sc.flags;
+
+      cd4ValT.textContent = `${sc.cd4} /mcL`;
+      const barW = Math.max(24, (sc.cd4 / 300) * 633);
+      const col = sc.cd4 >= 200 ? GREEN : sc.cd4 >= 100 ? GOLD : sc.cd4 >= 50 ? ROSE : CRIM;
+      cd4Bar.setAttribute('width', barW.toFixed(1));
+      cd4Bar.setAttribute('fill', col);
+      cd4ValT.setAttribute('fill', col);
+
+      const pcpCov = dr === 'smx' ? 98 : dr === 'atovaq' ? 88 : dr === 'dapsone' ? 82 : 8;
+      const hemRisk = sc.g6pd && (dr === 'smx' || dr === 'dapsone') ? 96 : 10;
+      const macCov = dr === 'azithro' ? 95 : 8;
+      const candCov = dr === 'fluco' ? 96 : 8;
+
+      const vals = {
+        pcp:  [pcpCov, pcpCov >= 80 ? 'COUVERT ✓' : 'AUCUNE', pcpCov >= 80 ? GREEN : MED.dim],
+        hem:  [hemRisk, hemRisk >= 80 ? 'HÉMOLYSE !' : 'SÛR ✓', hemRisk >= 80 ? CRIM : GREEN],
+        mac:  [macCov, macCov >= 80 ? 'COUVERT ✓' : 'NON', macCov >= 80 ? PURP : MED.dim],
+        cand: [candCov, candCov >= 80 ? 'SYSTÉMIQUE ✓' : 'NON', candCov >= 80 ? BLUE : MED.dim],
+      };
+      mUI.forEach((mRow) => {
+        const [pct, txt, c] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
+        mRow.bar.setAttribute('fill', c);
+        mRow.st.textContent = txt;
+        mRow.st.setAttribute('fill', c);
+      });
+
+      if (sc.g6pd && (dr === 'smx' || dr === 'dapsone')) {
+        statusLbl.setText('🚨 DANGER : Hémolyse aiguë sur déficit G6PD !', CRIM);
+        alertRibbon.setText('🚨 SMX/TMP et Dapsone sont oxydants → Choisir ATOVAQUONE ORALE (non oxydant) !', CRIM);
+      } else if (sc.g6pd && dr === 'atovaq') {
+        statusLbl.setText('✓ Prophylaxie PCP orale sûre en déficit G6PD !', GREEN);
+        alertRibbon.setText('✓ PARFAIT : L’atovaquone PO protège contre la PCP sans déclencher d’hémolyse !', GREEN);
+      } else if (sc.toxo && dr === 'smx') {
+        statusLbl.setText('✓ Un seul agent couvre PCP + Toxoplasmose !', GREEN);
+        alertRibbon.setText('✓ GOLD STANDARD : Le SMX/TMP couvre simultanément la PCP (< 200) et la toxoplasmose (< 100, IgG +) !', GREEN);
+      } else if (sc.mac && dr === 'azithro') {
+        statusLbl.setText('✓ Azithromycine 1200 mg 1×/semaine (MAC)', GREEN);
+        alertRibbon.setText('✓ EXACT : Si CD4 < 50 et TAR non suppressif (MAC exclu), azithromycine hebdomadaire ou clarithromycine BID !', GREEN);
+      } else if (sc.esoph && dr === 'fluco') {
+        statusLbl.setText('✓ Fluconazole systémique × 14–21 jours', GREEN);
+        alertRibbon.setText('✓ EXACT : Muguet + odynophagie = candidose œsophagienne → Fluconazole PO/IV (jamais nystatine seule) !', GREEN);
+      } else if (dr === 'none') {
+        statusLbl.setText('Choisissez un agent ci-dessous pour évaluer la sécurité', GOLD);
+        alertRibbon.setText('Explorez les 4 scénarios cliniques et testez chaque médicament !', GOLD);
+      } else {
+        statusLbl.setText('⚠ Agent inadapté à cette indication précise', GOLD);
+        alertRibbon.setText('⚠ Vérifiez le seuil de CD4 et l’indication ciblée par ce scénario.', GOLD);
+      }
+    },
+    setScen(sc) { this.scen = sc; this.drug = 'none'; this.render(); },
+    setDrug(dr) { this.drug = this.drug === dr ? 'none' : dr; this.render(); },
+  };
+  sim.render();
+}, {
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+    {
+      id: 'c-44-sim',
+      prompt: ['Testez le simulateur · ', h('b', '', 'Quel agent PO choisir si CD4 = 140 et déficit grave en G6PD'), ' ?'],
+      build(body, api) {
+        const sim = S.vihSim;
+        const row1 = h('div', 'sim-controls');
+        const scenList = [
+          ['g6pd', 'CD4 140 + G6PD'],
+          ['toxo', 'CD4 75 + IgG Toxo +'],
+          ['mac', 'CD4 35 (TAR non supp.)'],
+          ['esoph', 'Muguet + odynophagie'],
+        ];
+        const sBtns = [];
+        scenList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => {
+            sim.setScen(k);
+            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            syncDrugs();
+          };
+          sBtns.push([k, b]);
+          row1.appendChild(b);
+        });
+
+        const row2 = h('div', 'sim-controls');
+        const drugList = [
+          ['smx', 'SMX/TMP'],
+          ['atovaq', 'Atovaquone PO'],
+          ['dapsone', 'Dapsone PO'],
+          ['azithro', 'Azithromycine/sem'],
+          ['fluco', 'Fluconazole PO'],
+        ];
+        const dBtns = [];
+        const syncDrugs = () => dBtns.forEach(([kk, bb]) => {
+          bb.className = 'sim-btn' + (sim.drug === kk ? ' on safe' : '');
+        });
+        drugList.forEach(([k, lbl]) => {
+          const b = h('button', 'sim-btn' + (sim.drug === k ? ' on safe' : ''), lbl);
+          b.type = 'button';
+          b.onclick = () => { sim.setDrug(k); syncDrugs(); };
+          dBtns.push([k, b]);
+          row2.appendChild(b);
+        });
+
+        body.append(row1, row2);
+        const qBox = h('div', '');
+        body.appendChild(qBox);
+        return choice(
+          [
+            ['Atovaquone par voie orale (non oxydant)'],
+            ['Dapsone par voie orale'],
+            ['Azithromycine 1200 mg une fois par semaine'],
+          ],
+          0,
+          'Exact ! L’atovaquone orale n’est pas un médicament oxydant : elle évite l’anémie hémolytique liée au déficit en G6PD tout en protégeant efficacement contre la PCP.',
+          [
+            null,
+            'La dapsone est une sulfone fortement oxydante : elle est contre-indiquée en cas de déficit en G6PD (risque d’hémolyse sévère).',
+            'L’azithromycine vise le MAC (CD4 < 50 si TAR non suppressif), pas la PCP.',
+          ],
+          () => floatText('Atovaquone PO = Sûre en déficit G6PD ✓', 800, 400, GREEN)
+        )(qBox, api);
+      },
+    },
+  ], done, 'Simulateur · VIH & IO'),
+}],
+
+['grid_vih', 'Triage rapide · Associer tableau & agent', () => { panel(0); }, {
+  ask: (done) => quiz(SCREEN, [
+    {
+      id: 'c-44-grid',
+      prompt: ['Associez chaque tableau clinique VIH à son agent de choix :'],
+      build: grid(
+        [
+          { parts: ['CD4 80 + IgG Toxo + (sans CI)'], ans: ['smx'], why: 'Le SMX/TMP couvre en même temps la PCP (< 200) et la toxoplasmose (< 100 avec IgG positives).' },
+          { parts: ['CD4 150 + déficit G6PD (voie PO)'], ans: ['atovaq'], why: 'L’atovaquone orale est non oxydante : alternative sûre lorsque SMX/TMP et dapsone sont écartés.' },
+          { parts: ['CD4 35 + TAR non suppressif'], ans: ['azithro'], why: 'Lorsque le TAR n’est pas pleinement suppressif (MAC exclu), azithromycine hebdomadaire ou clarithromycine BID.' },
+          { parts: ['Muguet buccal + odynophagie'], ans: ['fluco'], why: 'Un muguet avec odynophagie signe une candidose œsophagienne exigeant du fluconazole systémique 14–21 j.' },
+        ],
+        [
+          ['smx',     'SMX/TMP', GREEN, '1'],
+          ['atovaq',  'Atovaquone PO', TEAL, '2'],
+          ['azithro', 'Azithromycine', PURP, '3'],
+          ['fluco',   'Fluconazole PO', BLUE, '4'],
+        ],
+        { multi: false, text: true }
+      ),
+    },
+  ], done, 'Triage rapide · IO du VIH'),
+}],
+
+['q_part3', 'Questions BEPC · G6PD, MAC & Candidose œsophagienne', () => { panel(0); }, {
+  dur: 0.4,
+  ask: (done) => quiz(SCREEN, [
+    pebcMcq('9_Novembre 2016.docx#123'),
+    pebcMcq('10_Mai 2016.docx#233'),
+    pebcMcq('10_Mai 2016.docx#110'),
+    pebcMcq('6_Mai 2018.docx#85'),
+  ], done, 'Questions BEPC · G6PD, MAC & Œsophagite'),
+}],
+
+// ============================================================================
+// PART 4: VACCINATION (CCNI 2025), ART TIMING, IRIS & LAB MONITORING
+// ============================================================================
+['vaccins_tar_iris', 'Vaccination (CCNI 2025), Moment du TAR, IRIS & Labos', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Partie 4 · Vaccination selon CD4, Moment du TAR & IRIS');
+  medBadge(p, 'exam', m('iris'));
+
+  // Left: Vaccination according to CD4 (x=80..775, y=135..635)
+  const vG = G(p, { o: 0, x: -20 });
+  mk('rect', { x: 80, y: 135, width: 695, height: 500, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: GREEN, 'stroke-width': 3 }, vG);
+  medFitBoxText(vG, 'VACCINATION DANS LE VIH (CCNI 2025)', 80, 174, 695, { size: 20, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
+
+  const vRows = [
+    ['Non vivants (grippe, VHA, COVID)', 'SÛRS quel que soit le CD4 (COVID : 2 doses/an)', GREEN],
+    ['Zona recombinant (Shingrix)', '2 doses dès 18 ANS (non vivant, tout CD4 !)', TEAL],
+    ['Imvamune (variole simienne)', 'Non réplicatif → SÛR si critères de risque', BLUE],
+    ['Hépatite B (VHB)', 'Dose plus élevée + anti-HBs 1–2 mois (revacc. si ≤ 10 U/L)', GOLD],
+    ['RRO & Varicelle (vivants)', 'PERMIS si CD4 ≥ 200 (Fièvre jaune : > 200 + spécialiste)', ROSE],
+  ];
+  vRows.forEach(([hd, desc, col], i) => {
+    const y = 204 + i * 82;
+    mk('rect', { x: 104, y, width: 647, height: 70, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2 }, vG);
+    medFitBoxText(vG, hd, 118, y + 26, 619, { size: 16, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+    medFitBoxText(vG, desc, 118, y + 52, 619, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
+  });
+  tw(vG, { o: 1, x: 0 }, m('vacc'), 0.55, out);
+
+  // Right-top: ART Timing (x=815..1520, y=135..365)
+  const tarG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 815, y: 135, width: 705, height: 230, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, tarG);
+  medFitBoxText(tarG, 'QUAND AMORCER LE TAR APRÈS UNE IO ?', 815, 174, 705, { size: 20, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(tarG, '• Plupart des IO (dont PCP) & TB avec CD4 < 50 : dans les 2 SEMAINES', 838, 224, 659, { size: 17, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(tarG, '• Tuberculose avec CD4 ≥ 50 : dans les 8 SEMAINES', 838, 276, 659, { size: 17, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(tarG, '• Méningite à cryptocoque : DIFFÉRÉ (éviter IRIS cérébral mortel !)', 838, 326, 659, { size: 17, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  tw(tarG, { o: 1, x: 0 }, m('tar'), 0.55, out);
+
+  // Right-bottom: IRIS & Lab Effects (x=815..1520, y=395..635)
+  const irG = G(p, { o: 0, x: 20 });
+  mk('rect', { x: 815, y: 395, width: 705, height: 240, rx: 22, fill: 'rgba(242,184,75,0.09)', stroke: GOLD, 'stroke-width': 3 }, irG);
+  medFitBoxText(irG, 'IRIS (NON UN ÉCHEC !) & VALEURS DE LABO', 815, 434, 705, { size: 20, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(irG, '• IRIS : aggravation paradoxale (CD4 bas + chute virale rapide) → POURSUIVRE le TAR !', 838, 482, 659, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(irG, '• SMX/TMP : ↑ K⁺, éruption cutanée (fréquente), cytopénies', 838, 536, 659, { size: 16, fill: ROSE, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(irG, '• Dapsone / Primaquine : ↓ Hgb (G6PD) · Pentamidine : ↑ Créat, glycémie, pancréatite', 838, 586, 659, { size: 15, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  tw(irG, { o: 1, x: 0 }, m('iris'), 0.55, out);
+}],
+
+['summary', 'Synthèse réflexe · Chapitre 44 (BEPC)', (m, D) => {
+  const p = panel(0);
+  medSectionTag(p, 'Chapitre 44 · Synthèse finale');
+
+  const pillars = [
+    ['1. Seuils CD4 & Prophylaxie', '< 200 = PCP (SMX/TMP) · < 100 + IgG = Toxo (même SMX/TMP) · < 50 = MAC/CMV (pas systématique si TAR rapide) · Cesser quand CD4 rétablis', GREEN],
+    ['2. PCP, Toxo & Œsophagite', 'PCP = SMX/TMP × 21 j (+ prednisone si hypoxémie) · Toxo (Canada) = SMX/TMP forte dose (pyriméthamine absente) · Odynophagie = Fluconazole PO', GOLD],
+    ['3. Allergie sulfa & G6PD', 'Vérifier G6PD avant dapsone/primaquine · Atovaquone PO = non oxydant (sûre en G6PD) · Allergie sulfa au comptoir = appeler prescripteur', CRIM],
+    ['4. Vaccins, TAR & IRIS', 'RRO/Varicelle si CD4 ≥ 200 · Zona recombinant ≥ 18 ans (tout CD4) · VHB haute dose + titre · TAR ≤ 2 sem (différé si cryptocoque) · IRIS : poursuivre TAR', BLUE],
+  ];
+
+  pillars.forEach(([hd, body, col], i) => {
+    const y = 135 + i * 124;
+    const g = G(p, { o: 0, x: -20 });
+    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    medFitBoxText(g, hd, 112, y + 38, 1376, { size: 22, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+    medFitBoxText(g, body, 112, y + 76, 1376, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+  });
+
+  const stats = pebcBankStats();
+  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
+    x: 800, y: 690, size: 24, fill: GREEN, o: 0, stroke: GREEN,
+  }), m('end'));
+}],
+
+['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
+].map(([id, title, run, extra]) => ({ id, title, run, ...extra }));
+
+boot();
+</script>
+</body>
+</html>
