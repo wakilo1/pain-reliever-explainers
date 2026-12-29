@@ -23,13 +23,6 @@
 'use strict';
 
 MED.accent = '#f0b45a';
-const AMBER = '#f0b45a';
-const CRIM  = '#f06565';
-const BLUE  = '#6ec2f7';
-const GREEN = '#6fd38a';
-const PURP  = '#b08af5';
-const TEAL  = '#4ec9b0';
-
 const CHAPTER = {
   number: 59,
   label: 59,
@@ -40,72 +33,60 @@ const CHAPTER = {
 };
 
 const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
-const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
-const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
-function v3Card(parent, x, y, w, h, accent, { r = 20, strip = 'top' } = {}) {
-  mk('rect', { x, y, width: w, height: h, rx: r, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, parent);
-  if (strip === 'left') {
-    mk('rect', { x: x + 1, y: y + 14, width: 4, height: Math.max(12, h - 28), rx: 2, fill: accent }, parent);
-  } else {
-    mk('rect', { x: x + 16, y: y + 1, width: Math.max(16, w - 32), height: 4, rx: 2, fill: accent }, parent);
-  }
-}
 
-function glowDot(p, r, fill, o = 1) {
-  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
-}
-
-/* ---------- Reusable Insulin PK & Glycemia Stage ---------- */
+/* ---------- Bespoke Insulin PK Curves Stage ---------- */
 function insulinPkStage(w) {
   const g = G(w);
 
-  // Main PK graph card (x=95..1505, y=135..595)
-  mk('rect', { x: 95, y: 135, width: 1410, height: 460, rx: 24, fill: 'rgba(240,180,90,0.05)', stroke: AMBER, 'stroke-width': 2.5 }, g);
-  medFitBoxText(g, 'COURBES PHARMACOCINÉTIQUES DES INSULINES (0 → 42 H)', 115, 174, 1370, { size: 20, fill: AMBER, weight: 800, minSize: 13, maxLines: 1 });
+  AT.fitText(g, 'Courbes pharmacocinétiques des insulines (0 → 42 h)', 86, 168, 1100, { size: 19, weight: 600, cls: 'at-ink at-display', maxLines: 1 });
 
-  // Axes
-  const x0 = 170, x1 = 1440, y0 = 515, yTop = 225;
-  path(g, `M${x0} ${yTop} V${y0} H${x1}`, { stroke: MED.dim, 'stroke-width': 2.5, fill: 'none' });
-  T(g, 'Action', { x: 170, y: 220, size: 15, weight: 700, fill: MED.dim, anchor: 'middle' });
+  const x0 = 150, x1 = 1480, y0 = 516, yTop = 224;
+  path(g, `M${x0} ${yTop} V${y0} H${x1}`, { class: 'at-hairline', 'stroke-width': 2.2, fill: 'none' });
+  AT.text(g, 'Action', { x: x0, y: yTop - 10, 'font-size': 14, 'font-weight': 600, 'text-anchor': 'middle', cls: 'at-ink2 at-sans' });
 
-  // Time ticks (0, 2, 6, 12, 18, 24, 36, 42 h)
   const ticks = [0, 2, 6, 12, 18, 24, 36, 42];
   const tx = (h) => x0 + (h / 42) * (x1 - x0);
   ticks.forEach((h) => {
     const x = tx(h);
-    path(g, `M${x.toFixed(1)} ${y0} V${y0 + 8}`, { stroke: MED.dim, 'stroke-width': 2 });
-    T(g, `${h} h`, { x, y: y0 + 28, size: 15, weight: 700, fill: MED.dim, anchor: 'middle' });
+    path(g, `M${x.toFixed(1)} ${y0} V${y0 + 8}`, { class: 'at-hairline', 'stroke-width': 1.8 });
+    AT.text(g, `${h} h`, { x, y: y0 + 28, 'font-size': 14, 'font-weight': 600, 'text-anchor': 'middle', cls: 'at-ink2 at-sans' });
   });
 
-  // 1. Rapid analogue (onset 10-15m, peak 1-1.5h, dur 4-5h)
-  const rapidPath = `M${tx(0.2)} ${y0} Q${tx(1.2)} ${yTop + 18} ${tx(2.2)} ${yTop + 85} T${tx(5)} ${y0}`;
-  const cRapid = path(g, rapidPath, { stroke: CRIM, 'stroke-width': 4.5, fill: 'rgba(240,101,101,0.12)' });
+  // 1. Rapid analogue
+  const cRapid = path(g, `M${tx(0.2)} ${y0} Q${tx(1.2)} ${yTop + 18} ${tx(2.2)} ${yTop + 85} T${tx(5)} ${y0}`, {
+    class: 'at-bad-stroke', 'stroke-width': 4, fill: 'rgba(240,101,101,0.10)',
+  });
+  // 2. Short / Regular
+  const cReg = path(g, `M${tx(0.6)} ${y0} Q${tx(3)} ${yTop + 55} ${tx(5)} ${yTop + 145} T${tx(8.5)} ${y0}`, {
+    class: 'at-warn-stroke', 'stroke-width': 3.6, fill: 'rgba(240,180,90,0.08)',
+  });
+  // 3. Intermediate NPH
+  const cNph = path(g, `M${tx(1.5)} ${y0} Q${tx(6.5)} ${yTop + 85} ${tx(11)} ${yTop + 185} T${tx(18)} ${y0}`, {
+    stroke: '#b08af5', 'stroke-width': 3.6, fill: 'rgba(176,138,245,0.08)', 'stroke-dasharray': '9 5',
+  });
+  // 4. Glargine U100 (24h flat) & Degludec (42h flat)
+  const cGlar = path(g, `M${tx(2)} ${y0} L${tx(4)} ${yTop + 195} H${tx(23)} L${tx(25)} ${y0}`, {
+    class: 'at-good-stroke', 'stroke-width': 3.6, fill: 'rgba(78,201,176,0.07)',
+  });
+  const cDeg = path(g, `M${tx(1)} ${y0} L${tx(3)} ${yTop + 230} H${tx(40.5)} L${tx(42)} ${y0}`, {
+    class: 'at-accent-stroke', 'stroke-width': 4, fill: 'rgba(240,180,90,0.06)',
+  });
 
-  // 2. Short / Regular (onset 30-60m, peak 2-4h, dur 5-8h)
-  const regPath = `M${tx(0.6)} ${y0} Q${tx(3)} ${yTop + 55} ${tx(5)} ${yTop + 145} T${tx(8.5)} ${y0}`;
-  const cReg = path(g, regPath, { stroke: AMBER, 'stroke-width': 4, fill: 'rgba(240,180,90,0.10)' });
+  // Clean horizontal legend strip
+  const legend = [
+    ['Rapide : 10–15 min · Pic 1 h · 4–5 h', 'at-bad'],
+    ['Régulière : 30 min avant · IV en ACD', 'at-warn'],
+    ['NPH (trouble) : Pic 5–8 h · 14–18 h', 'at-ink'],
+    ['Glargine 24 h / Dégludec 42 h', 'at-good'],
+  ];
+  legend.forEach(([txt, cls], i) => {
+    const lx = 150 + i * 336;
+    mk('rect', { x: lx, y: 186, width: 320, height: 32, rx: 8, class: 'at-surface', 'stroke-width': 1 }, g);
+    AT.fitText(g, txt, lx + 14, 207, 292, { size: 13.5, weight: 600, cls: cls + ' at-sans', maxLines: 1 });
+  });
 
-  // 3. Intermediate NPH (onset 1-2h, peak 5-8h, dur 14-18h)
-  const nphPath = `M${tx(1.5)} ${y0} Q${tx(6.5)} ${yTop + 85} ${tx(11)} ${yTop + 185} T${tx(18)} ${y0}`;
-  const cNph = path(g, nphPath, { stroke: PURP, 'stroke-width': 4, fill: 'rgba(176,138,245,0.10)', 'stroke-dasharray': '10 6' });
-
-  // 4. Long-acting Glargine U100 (24h flat) & Degludec (42h flat)
-  const glarPath = `M${tx(2)} ${y0} L${tx(4)} ${yTop + 195} H${tx(23)} L${tx(25)} ${y0}`;
-  const cGlar = path(g, glarPath, { stroke: TEAL, 'stroke-width': 4, fill: 'rgba(78,201,176,0.08)' });
-
-  const degPath = `M${tx(1)} ${y0} L${tx(3)} ${yTop + 230} H${tx(40.5)} L${tx(42)} ${y0}`;
-  const cDeg = path(g, degPath, { stroke: BLUE, 'stroke-width': 4.5, fill: 'rgba(110,194,247,0.08)' });
-
-  // Legend pills
-  medPill(g, { x: 280, y: 222, label: 'Rapide : 10–15 min · Pic 1 h · 4–5 h', color: CRIM, size: 14 });
-  medPill(g, { x: 640, y: 222, label: 'Régulière : 30 min avant · IV en ACD', color: AMBER, size: 14 });
-  medPill(g, { x: 990, y: 222, label: 'NPH (trouble) : Pic 5–8 h · 14–18 h', color: PURP, size: 14 });
-  medPill(g, { x: 1320, y: 222, label: 'Glargine 24 h / Dégludec 42 h', color: BLUE, size: 14 });
-
-  // Animated scanning time line
-  const scanLine = path(g, `M${x0} ${yTop + 20} V${y0}`, { stroke: '#ffffff', 'stroke-width': 2, opacity: 0.45, 'stroke-dasharray': '6 5' });
-  const scanDot = glowDot(g, 7, AMBER, 0.95);
+  const scanLine = path(g, `M${x0} ${yTop + 20} V${y0}`, { class: 'at-hairline', 'stroke-width': 1.8, opacity: 0.55, 'stroke-dasharray': '5 5' });
+  const scanDot = mk('circle', { cx: x0, cy: yTop + 230, r: 6.5, class: 'at-accent-fill' }, g);
 
   g.tick = (t) => {
     const u = (t * 0.14) % 1;
@@ -120,119 +101,97 @@ function insulinPkStage(w) {
 /* ---------- BEATS ---------- */
 const BEATS = [
 
-// ============================================================================
-// PART 1: HYPOGLYCEMIA LEVELS, RULE OF 15, GLUCAGON, ALCOHOL & UNAWARENESS
-// ============================================================================
 ['intro', 'Chapitre 59 : Insuline, hypoglycémie et acidocétose', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.90 });
-  cam.to({ x: 800, y: 450, z: 0.96 }, 0.15, 2.0);
-  const w = cam.world;
-
-  // Animated glucose wave ribbon at bottom of intro
-  const wavePts = [];
-  for (let i = 0; i <= 40; i++) wavePts.push([220 + i * 29, 550]);
-  const waveEl = path(w, 'M220 550 H1380', { stroke: AMBER, 'stroke-width': 4.5, fill: 'none', opacity: 0.7 });
-  const pulseDot = glowDot(w, 9, CRIM, 0.95);
-  if (!REDUCED_MOTION) {
-    clockRun((t) => {
-      const d = wavePts.map(([x], i) => {
-        const y = 550 + Math.sin(i * 0.35 - t * 2.4) * 26;
-        return `${i === 0 ? 'M' : 'L'}${x} ${y.toFixed(1)}`;
-      }).join(' ');
-      waveEl.setAttribute('d', d);
-      const u = (t * 0.14) % 1;
-      const pt = waveEl.getPointAtLength(u * waveEl.getTotalLength());
-      put(pulseDot, { x: pt.x, y: pt.y });
-    }, D);
-  } else {
-    const d = wavePts.map(([x], i) => {
-      const y = 550 + Math.sin(i * 0.35) * 26;
-      return `${i === 0 ? 'M' : 'L'}${x} ${y.toFixed(1)}`;
-    }).join(' ');
-    waveEl.setAttribute('d', d);
-    const pt = waveEl.getPointAtLength(waveEl.getTotalLength() * 0.5);
-    put(pulseDot, { x: pt.x, y: pt.y });
-  }
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'ENDOCRINOLOGIE · CHAPITRE 59 · DIABÈTE CANADA 2025', {
-    x: 800, y: 122, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  AT.intro(p, D, {
+    tag: 'Chapitre 59 · Endocrinologie · Diabète Canada 2025',
+    title: 'Insuline et urgences',
+    subtitle: 'Hypoglycémie, courbes PK, erreurs de dose et protocole ACD',
+    rule1: '15 g de glucose (+2 mmol/L) · 0,5 U/kg en DT1 mince · 28 jours à température ambiante.',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['15 g', 'glucose oral (règle des 15)'],
+      ['28 jours', 'insuline ouverte t° amb.'],
+      ['K⁺ < 3,3', 'retenir insuline en ACD'],
+      ['2 heures', 'chevauchement IV / SC'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  T(titleG, 'Insuline, hypoglycémie & acidocétose', { x: 800, y: 218, size: 62, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'Courbes PK, règle des 15, erreurs de dose & protocole ACD', { x: 800, y: 288, size: 34, weight: 800, fill: AMBER, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, '15 g de glucose (+2 mmol/L) · 0,5 U/kg en DT1 mince · 28 jours à temp. ambiante', {
-    x: 800, y: 400, size: 23, fill: AMBER, o: 0, stroke: AMBER,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Règle vitale ACD : Soluté → Diurèse → Potassium (< 3,3 = retenir insuline) → Jamais arrêter l’insuline !', {
-    x: 800, y: 690, size: 21, fill: MED.chalk, o: 0, stroke: CRIM,
-  }), m('rule2'));
+  AT.mood('neutral', 'Chapitre 59 · Insuline & ACD');
 }],
 
 ['hypo_levels', 'Les 3 niveaux d’hypoglycémie, règle des 15 & glucagon', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 1 · Gradation de l’hypoglycémie & traitement d’urgence');
-  medBadge(p, 'exam', m('lvl3'));
+  AT.header(p, 'Gradation de l’hypoglycémie', 'Règle des 15, glucagon et pièges cliniques (alcool & non-perception)');
 
-  // 3 level cards side by side (x=90, 577, 1065, w=445, y=135..510)
-  const c1 = G(p, { o: 0, y: 16 });
-  v3Card(c1, 90, 135, 445, 375, AMBER, { r: 22, strip: 'top' });
-  medFitBoxText(c1, 'NIVEAU 1 (3,0–3,9 mmol/L)', 106, 178, 413, { size: 21, fill: AMBER, weight: 800, minSize: 13, maxLines: 1 });
-  medPill(c1, { x: 312, y: 236, label: 'Symptômes ADRÉNERGIQUES', color: AMBER, size: 16 });
-  medFitBoxText(c1, 'Sueurs, tremblements, faim, tachycardie', 106, 296, 413, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
-  medFitBoxText(c1, '✓ 15 g glucose oral → +2 mmol/L en 20 min', 106, 362, 413, { size: 17, fill: GREEN, weight: 800, minSize: 12, maxLines: 2 });
-  medFitBoxText(c1, 'Revérifier à 15 min · Collation si repas > 1 h', 106, 428, 413, { size: 16, fill: MED.dim, weight: 600, minSize: 12, maxLines: 2 });
-  medFitBoxText(c1, '✗ Gel de glucose : trop lent (non privilégié)', 106, 476, 413, { size: 15, fill: CRIM, weight: 700, minSize: 11, maxLines: 1 });
-  tw(c1, { o: 1, y: 0 }, m('lvl1'), 0.55, out);
+  const c1 = G(p, { o: 0, y: 14 });
+  AT.icon(c1, 'spark', 98, 174, 'at-warn-stroke');
+  AT.fitText(c1, 'Niveau 1 · 3,0–3,9 mmol/L', 124, 180, 390, { size: 18.5, weight: 700, cls: 'at-warn at-display', maxLines: 1 });
+  AT.fitText(c1, 'Symptômes adrénergiques', 86, 222, 430, { size: 14.5, weight: 600, cls: 'at-ink2 at-sans', maxLines: 1 });
+  AT.fitText(c1, 'Sueurs, tremblements, faim, tachycardie', 86, 266, 430, { size: 15, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.icon(c1, 'check', 98, 314, 'at-good-stroke');
+  AT.fitText(c1, '15 g glucose oral → +2 mmol/L en 20 min', 122, 319, 394, { size: 14.5, weight: 700, cls: 'at-good at-sans', maxLines: 1 });
+  AT.fitText(c1, 'Revérifier à 15 min · Collation si repas > 1 h', 86, 366, 430, { size: 14, cls: 'at-ink2 at-sans', maxLines: 1 });
+  AT.icon(c1, 'ban', 98, 412, 'at-bad-stroke');
+  AT.fitText(c1, 'Gel de glucose : trop lent (non privilégié)', 122, 417, 394, { size: 14, weight: 600, cls: 'at-bad at-sans', maxLines: 1 });
+  tw(c1, { o: 1, y: 0 }, m('lvl1'), 0.5, out);
 
-  const c2 = G(p, { o: 0, y: 16 });
-  v3Card(c2, 577, 135, 445, 375, PURP, { r: 22, strip: 'top' });
-  medFitBoxText(c2, 'NIVEAU 2 (< 3,0 mmol/L)', 593, 178, 413, { size: 21, fill: PURP, weight: 800, minSize: 13, maxLines: 1 });
-  medPill(c2, { x: 800, y: 236, label: 'Symptômes NEUROGLYCOPENIQUES', color: PURP, size: 15 });
-  medFitBoxText(c2, 'Confusion, somnolence, trouble parole', 593, 296, 413, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
-  medFitBoxText(c2, '✓ Autotraitement oral (15 g de dextrose)', 593, 362, 413, { size: 17, fill: GREEN, weight: 800, minSize: 12, maxLines: 2 });
-  medFitBoxText(c2, '3–4 comprimés de dextrose ou 175 mL jus', 593, 428, 413, { size: 16, fill: MED.dim, weight: 600, minSize: 12, maxLines: 2 });
+  AT.rule(p, 548, 152, 548, 450, 1);
+
+  const c2 = G(p, { o: 0, y: 14 });
+  AT.icon(c2, 'alert', 590, 174, 'at-accent-stroke');
+  AT.fitText(c2, 'Niveau 2 · < 3,0 mmol/L', 616, 180, 390, { size: 18.5, weight: 700, cls: 'at-ink at-display', maxLines: 1 });
+  AT.fitText(c2, 'Symptômes neuroglycopéniques', 578, 222, 430, { size: 14.5, weight: 600, cls: 'at-ink2 at-sans', maxLines: 1 });
+  AT.fitText(c2, 'Confusion, somnolence, trouble parole', 578, 266, 430, { size: 15, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.icon(c2, 'check', 590, 314, 'at-good-stroke');
+  AT.fitText(c2, 'Autotraitement oral (15 g de dextrose)', 614, 319, 394, { size: 14.5, weight: 700, cls: 'at-good at-sans', maxLines: 1 });
+  AT.fitText(c2, '3–4 comprimés de dextrose ou 175 mL jus', 578, 366, 430, { size: 14, cls: 'at-ink2 at-sans', maxLines: 1 });
   tw(c1, { o: 0.36 }, m('lvl2'), 0.4, out);
-  tw(c2, { o: 1, y: 0 }, m('lvl2'), 0.55, out);
+  tw(c2, { o: 1, y: 0 }, m('lvl2'), 0.5, out);
 
-  const c3 = G(p, { o: 0, y: 16 });
-  v3Card(c3, 1065, 135, 445, 375, CRIM, { r: 22, strip: 'top' });
-  const urgDot = mk('circle', { cx: 1096, cy: 170, r: 8, fill: CRIM }, c3);
-  medFitBoxText(c3, 'NIVEAU 3 (AIDE REQUISE)', 1085, 178, 410, { size: 21, fill: CRIM, weight: 800, minSize: 13, maxLines: 1 });
-  medPill(c3, { x: 1287, y: 236, label: 'Perte de conscience / incapacité', color: CRIM, size: 15 });
-  medFitBoxText(c3, 'Conscient : 20 g glucose oral', 1081, 296, 413, { size: 17, fill: AMBER, weight: 700, minSize: 12, maxLines: 1 });
-  medFitBoxText(c3, 'Inconscient : GLUCAGON + 911 !', 1081, 352, 413, { size: 18, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(c3, '1 mg IM/SC ou 3 mg intranasal (≥ 4 ans)', 1081, 410, 413, { size: 17, fill: GREEN, weight: 700, minSize: 12, maxLines: 2 });
-  medFitBoxText(c3, '↑ Glycémie en 15–30 min · Former l’entourage', 1081, 468, 413, { size: 15, fill: MED.dim, weight: 600, minSize: 11, maxLines: 1 });
+  AT.rule(p, 1040, 152, 1040, 450, 1);
+
+  const c3 = G(p, { o: 0, y: 14 });
+  const urgDot = mk('circle', { cx: 1082, cy: 174, r: 7.5, class: 'at-bad-fill' }, c3);
+  AT.fitText(c3, 'Niveau 3 · Aide requise', 1104, 180, 400, { size: 18.5, weight: 700, cls: 'at-bad at-display', maxLines: 1 });
+  AT.fitText(c3, 'Perte de conscience ou incapacité', 1070, 222, 430, { size: 14.5, weight: 600, cls: 'at-ink2 at-sans', maxLines: 1 });
+  AT.fitText(c3, 'Conscient : 20 g de glucose oral', 1070, 266, 430, { size: 15, weight: 600, cls: 'at-warn at-sans', maxLines: 1 });
+  AT.fitText(c3, 'Inconscient : glucagon + 911', 1070, 319, 430, { size: 16, weight: 700, cls: 'at-bad at-sans', maxLines: 1 });
+  AT.fitText(c3, '1 mg IM/SC ou 3 mg intranasal (≥ 4 ans)', 1070, 366, 430, { size: 14.5, weight: 600, cls: 'at-good at-sans', maxLines: 1 });
+  AT.fitText(c3, '↑ glycémie en 15–30 min · Former l’entourage', 1070, 416, 430, { size: 14, cls: 'at-ink2 at-sans', maxLines: 1 });
   tw(c2, { o: 0.36 }, m('lvl3'), 0.4, out);
-  tw(c3, { o: 1, y: 0 }, m('lvl3'), 0.55, out);
+  tw(c3, { o: 1, y: 0 }, m('lvl3'), 0.5, out);
 
-  // Bottom bar: Alcohol & Unawareness
   const botG = G(p, { o: 0, y: 14 });
-  v3Card(botG, 90, 540, 1420, 145, BLUE, { r: 20, strip: 'left' });
-  medFitBoxText(botG, '⚠ ALCOOL & NON-PERCEPTION DE L’HYPOGLYCÉMIE (PIÈGES BEPC)', 118, 578, 1364, { size: 19, fill: BLUE, weight: 800, minSize: 13, maxLines: 1 });
-  medFitBoxText(botG, '• Alcool : bloque néoglucogenèse hépatique → hypoglycémie RETARDÉE nocturne (ne JAMAIS boire à jeun !)', 118, 622, 1364, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 12, maxLines: 1 });
-  medFitBoxText(botG, '• Non-perception : assouplir les cibles jusqu’à 3 mois (ne PAS resserrer !) · Bêtabloquants masquent les signes adrénergiques', 118, 660, 1364, { size: 17, fill: AMBER, weight: 700, anchor: 'start', minSize: 12, maxLines: 1 });
-  tw(botG, { o: 1, y: 0 }, m('alcohol'), 0.55, out);
+  mk('rect', { x: 86, y: 486, width: 1428, height: 128, rx: 14, class: 'at-warn-box', 'stroke-width': 1.2 }, botG);
+  AT.icon(botG, 'alert', 116, 524, 'at-warn-stroke');
+  AT.fitText(botG, 'Alcool et non-perception de l’hypoglycémie (pièges BEPC)', 142, 530, 1340, { size: 17.5, weight: 700, cls: 'at-warn at-display', maxLines: 1 });
+  AT.fitText(botG, '• Alcool : bloque néoglucogenèse hépatique → hypoglycémie retardée nocturne (ne jamais boire à jeun).', 116, 566, 1370, { size: 15, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(botG, '• Non-perception : assouplir les cibles jusqu’à 3 mois · Bêtabloquants masquent les signes adrénergiques.', 116, 596, 1370, { size: 14.5, weight: 500, cls: 'at-ink2 at-sans', maxLines: 1 });
+  tw(botG, { o: 1, y: 0 }, m('alcohol'), 0.5, out);
 
-  if (!REDUCED_MOTION) {
+  AT.moodTrack(D, [
+    [0,            'nuance', 'Hypoglycémie · Niveau 1 (règle des 15)'],
+    [m('lvl2'),    'nuance', 'Niveau 2 · Neuroglycopénie'],
+    [m('lvl3'),    'alert',  'Urgence · Niveau 3 & glucagon'],
+    [m('alcohol'), 'nuance', 'Pièges · Alcool & non-perception'],
+  ]);
+
+  if (!AT.REDUCED_MOTION) {
     clockRun((t) => {
-      urgDot.setAttribute('r', (6.5 + 3.5 * Math.abs(Math.sin(t * 4.2))).toFixed(1));
+      urgDot.setAttribute('r', (6 + 2.8 * Math.abs(Math.sin(t * 4.2))).toFixed(1));
     }, D);
   }
 }],
 
 ['blanks_reperes', 'Rappel éclair · 4 repères chiffrés de l’insuline', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Repères numériques BEPC');
-  const ring = mk('circle', { cx: 800, cy: 275, r: 92, fill: 'rgba(240,180,90,0.08)', stroke: AMBER, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 repères', { x: 800, y: 268, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'incontournables', { x: 800, y: 304, size: 19, weight: 700, fill: AMBER, anchor: 'middle' });
-  medLabel(p, 'Règle des 15 · Stabilité ouverte · Seuil K+ en ACD · Chevauchement IV/SC', { x: 800, y: 425, size: 21, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Quatre repères chiffrés à maîtriser',
+    subtitle: 'Complétez les seuils de sécurité avant les courbes PK et l’ACD',
+    bigLabel: '4 repères',
+    subLabel: 'Glucose · Stabilité · K⁺ · IV/SC',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -266,77 +225,69 @@ const BEATS = [
   ], done, 'Questions BEPC · Hypoglycémie & Glucagon'),
 }],
 
-// ============================================================================
-// PART 2: INSULIN PK CURVES, REGIMENS, DAWN VS SOMOGYI & HONEYMOON
-// ============================================================================
 ['pk_curves', 'Profils pharmacocinétiques : Rapide, Régulière, NPH & Prolongées', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const stage = insulinPkStage(cam.world);
+  AT.header(p, 'Profils pharmacocinétiques', 'Début d’action, pic et durée de chaque famille d’insuline');
+  const stage = insulinPkStage(p);
 
-  medSectionTag(p, 'Partie 2 · Pharmacocinétique des insulines (début, pic, durée)');
-  medBadge(p, 'exam', m('basal'));
-
-  cam.to({ x: 460, y: 360, z: 1.24 }, m('rapid', 0.15), 1.2);
-  cam.to({ x: 760, y: 375, z: 1.18 }, m('nph', 0.15), 1.2);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('basal', 0.1), 1.2);
-
-  const cap1 = medLabel(p, 'Rapides (asparte, lispro, glulisine) : 0–15 min avant repas · Fiasp : 5 min · Régulière : 30 min avant', { x: 800, y: 695, size: 20, fill: CRIM, o: 0, stroke: CRIM });
-  const cap2 = medLabel(p, 'NPH (seule basale TROUBLE) : pic 5–8 h (hypoglycémie nocturne) · Prémélanges aussi troubles', { x: 800, y: 695, size: 20, fill: PURP, o: 0, stroke: PURP });
-  const cap3 = medLabel(p, 'Prolongées plates : Glargine U100 (24 h), U300 (36 h), Dégludec (42 h = idéal quarts rotatifs !), Icodec (7 j, non préféré en DT1)', { x: 800, y: 695, size: 19, fill: BLUE, o: 0, stroke: BLUE });
-
+  const cap1 = AT.caption(p, 'Rapides (asparte, lispro, glulisine) : 0–15 min avant repas · Fiasp : 5 min · Régulière : 30 min avant.', 'at-bad');
+  const cap2 = AT.caption(p, 'NPH (seule basale trouble) : pic 5–8 h (hypoglycémie nocturne) · Prémélanges aussi troubles.', 'at-ink');
+  const cap3 = AT.caption(p, 'Glargine U100 (24 h), U300 (36 h), Dégludec (42 h, quarts rotatifs), Icodec (7 j, non préféré DT1).', 'at-good');
   show(cap1, m('rapid', 0.2));
   hide(cap1, m('nph', -0.1), 0.25);
   show(cap2, m('nph', 0.15));
   hide(cap2, m('basal', -0.1), 0.25);
   show(cap3, m('basal', 0.15));
 
-  if (!REDUCED_MOTION) clockRun((t) => stage.g.tick(t), D);
+  AT.moodTrack(D, [
+    [0,          'neutral', 'Pharmacocinétique · Rapides & régulière'],
+    [m('nph'),   'nuance',  'Pic nocturne · Insuline NPH trouble'],
+    [m('basal'), 'action',  'Profil plat · Analogues basaux prolongés'],
+  ]);
+
+  if (!AT.REDUCED_MOTION) clockRun((t) => stage.g.tick(t), D);
 }],
 
 ['regimens_dawn', 'Schémas posologiques, Aube vs Somogyi & Lune de miel', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Initiation DT1/DT2, Hyperglycémie matinale & Lune de miel');
-  medBadge(p, 'exam', m('dawn'));
-
-  // Left: DT1 & DT2 Starting Doses (x=90..775, y=135..615)
-  const regG = G(p, { o: 0, x: -16 });
-  v3Card(regG, 90, 135, 685, 480, BLUE, { r: 22, strip: 'top' });
-  medFitBoxText(regG, 'SCHÉMAS & POSOLOGIE (DIABÈTE CANADA 2025)', 110, 174, 645, { size: 20, fill: BLUE, weight: 800, minSize: 13, maxLines: 1 });
-
-  v3Card(regG, 118, 204, 629, 122, AMBER, { r: 14, strip: 'left' });
-  medFitBoxText(regG, 'DT1 mince : 0,5 U/kg/j (40 % basale · 60 % bolus)', 136, 240, 593, { size: 18, fill: AMBER, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(regG, 'AAI (pompe automatisée) en 1er choix, sinon basal-bolus · Ajuster q2–3 j', 136, 286, 593, { size: 16, fill: MED.chalk, weight: 600, minSize: 12, maxLines: 2 });
-
-  v3Card(regG, 118, 344, 629, 122, GREEN, { r: 14, strip: 'left' });
-  medFitBoxText(regG, 'DT2 basale : 0,1–0,2 U/kg ou 5–10 U au coucher', 136, 380, 593, { size: 18, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(regG, 'Garder metformine · GLP-1/SGLT2 avant basal-bolus · Cesser SU & TZD si bolus', 136, 426, 593, { size: 16, fill: MED.chalk, weight: 600, minSize: 12, maxLines: 2 });
-
-  v3Card(regG, 118, 484, 629, 106, PURP, { r: 14, strip: 'left' });
-  medFitBoxText(regG, '★ PHASE DE LUNE DE MIEL (DT1 RÉCENT)', 136, 520, 593, { size: 18, fill: PURP, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(regG, 'Récupération temporaire β → RÉDUIRE la dose (ne pas arrêter ni douter du Dx)', 136, 560, 593, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  tw(regG, { o: 1, x: 0 }, m('start'), 0.55, out);
-
-  // Right: Dawn vs Somogyi (x=815..1510, y=135..615)
-  const dsG = G(p, { o: 0, x: 16 });
-  v3Card(dsG, 815, 135, 695, 480, AMBER, { r: 22, strip: 'top' });
-  medFitBoxText(dsG, 'HYPERGLYCÉMIE MATINALE : MESURE À 3 H DU MATIN !', 835, 174, 655, { size: 19, fill: AMBER, weight: 800, minSize: 13, maxLines: 1 });
-
-  v3Card(dsG, 845, 210, 635, 170, TEAL, { r: 16, strip: 'left' });
-  medFitBoxText(dsG, '1. PHÉNOMÈNE DE L’AUBE (DAWN)', 868, 248, 588, { size: 20, fill: TEAL, weight: 800, minSize: 13, maxLines: 1 });
-  medFitBoxText(dsG, 'Glycémie à 3 h : NORMALE ou ÉLEVÉE (pas d’hypoglycémie)', 868, 294, 588, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 1 });
-  medFitBoxText(dsG, '✓ Conduite : AUGMENTER la basale du soir (ou décaler NPH au coucher)', 868, 344, 588, { size: 17, fill: GREEN, weight: 800, minSize: 12, maxLines: 2 });
-
-  v3Card(dsG, 845, 405, 635, 185, CRIM, { r: 16, strip: 'left' });
-  medFitBoxText(dsG, '2. EFFET SOMOGYI (REBOND)', 868, 443, 588, { size: 20, fill: CRIM, weight: 800, minSize: 13, maxLines: 1 });
-  medFitBoxText(dsG, 'Glycémie à 3 h : BASSE (hypoglycémie nocturne → contre-régulation)', 868, 490, 588, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
-  medFitBoxText(dsG, '✓ Conduite : DIMINUER la dose basale (NPH) du coucher !', 868, 550, 588, { size: 18, fill: AMBER, weight: 800, minSize: 12, maxLines: 1 });
-  tw(regG, { o: 0.36 }, m('dawn'), 0.4, out);
-  tw(dsG, { o: 1, x: 0 }, m('dawn'), 0.55, out);
-
-  show(medLabel(p, 'Un patient DT1 sous pompe n’a AUCUNE basale de réserve : un blocage de tubulure déclenche une ACD en quelques heures !', {
-    x: 800, y: 692, size: 19, fill: MED.chalk, o: 0, stroke: CRIM,
-  }), m('pump'));
+  AT.header(p, 'Schémas posologiques et hyperglycémie matinale', 'Initiation DT1/DT2, lune de miel et mesure décisive à 3 h du matin');
+  AT.twoCol(p, {
+    leftMark: m('start'),
+    splitMark: m('dawn'),
+    left: {
+      header: { icon: 'pill', title: 'Initiation (Diabète Canada 2025)', cls: 'at-ink' },
+      rows: [
+        { title: 'DT1 mince : 0,5 U/kg/j (40 % basale · 60 % bolus)', desc: 'AAI (pompe automatisée) en 1er choix, sinon basal-bolus · Ajuster q2–3 j.' },
+        { title: 'DT2 basale : 0,1–0,2 U/kg ou 5–10 U au coucher', desc: 'Garder metformine · GLP-1/SGLT2 avant basal-bolus · Cesser SU/TZD si bolus.' },
+      ],
+      callout: {
+        tone: 'warn', icon: 'spark', title: 'Phase de lune de miel (DT1 récent)', y: 422, h: 156,
+        lines: [
+          { text: 'Récupération temporaire des cellules β → réduire la dose.', cls: 'at-ink', weight: 600 },
+          { text: 'Ne pas arrêter complètement l’insuline ni douter du diagnostic.', cls: 'at-ink2' },
+        ],
+      },
+    },
+    right: {
+      header: { icon: 'clock', title: 'Hyperglycémie matinale : mesurer à 3 h', cls: 'at-accent' },
+      rows: [
+        { icon: 'check', iconCls: 'at-good-stroke', cls: 'at-good', title: '1. Phénomène de l’aube (Dawn)', desc: 'Glycémie à 3 h normale ou élevée → augmenter la basale du soir.' },
+        { icon: 'alert', iconCls: 'at-bad-stroke', cls: 'at-bad', title: '2. Effet Somogyi (rebond)', desc: 'Glycémie à 3 h basse (hypo nocturne) → diminuer la basale du coucher.' },
+      ],
+      callout: {
+        tone: 'bad', icon: 'alert', title: 'Patient DT1 sous pompe à insuline', mark: m('pump'), y: 422, h: 156,
+        lines: [
+          { text: 'Aucune réserve d’insuline basale sous la peau.', cls: 'at-ink', weight: 600 },
+          { text: 'Un blocage de tubulure déclenche une ACD en quelques heures.', cls: 'at-bad', weight: 600 },
+        ],
+      },
+    },
+  });
+  AT.moodTrack(D, [
+    [0,         'action', 'Initiation · Schémas DT1 & DT2'],
+    [m('dawn'), 'nuance', 'Nuance BEPC · Aube vs Somogyi (3 h)'],
+    [m('pump'), 'alert',  'Vigilance · Pompe & risque ACD'],
+  ]);
 }],
 
 ['grid_triage', 'Triage rapide · Choix & ajustement d’insuline', () => { panel(0); }, {
@@ -374,55 +325,64 @@ const BEATS = [
   ], done, 'Questions BEPC · Profils PK & Ajustements'),
 }],
 
-// ============================================================================
-// PART 3: MIXING, STORAGE, PEN TECHNIQUE, DOSE ERRORS & CONVERSIONS
-// ============================================================================
 ['mixing_storage', 'Mélange, conservation, stylos & conversions d’insuline', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 3 · Manipulation, erreurs de dose & conversions BEPC');
-  medBadge(p, 'exam', m('error'));
+  AT.header(p, 'Manipulation, erreurs et conversions', 'Sécurité des mélanges, technique de stylo et équivalences basales');
 
-  // 3 columns (x=90, 577, 1065, w=445, y=135..605)
-  const c1 = G(p, { o: 0, y: 16 });
-  v3Card(c1, 90, 135, 445, 470, TEAL, { r: 22, strip: 'top' });
-  medFitBoxText(c1, '1. MÉLANGE & CONSERVATION', 106, 178, 413, { size: 20, fill: TEAL, weight: 800, minSize: 13, maxLines: 1 });
-  medPill(c1, { x: 312, y: 238, label: 'LIMPIDE AVANT TROUBLE !', color: AMBER, size: 17 });
-  medFitBoxText(c1, 'Régulière (limpide) d’abord, puis NPH (trouble) dans la seringue', 106, 302, 413, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
-  medFitBoxText(c1, '✗ JAMAIS mélanger Glargine, Détémir ou Dégludec !', 106, 376, 413, { size: 17, fill: CRIM, weight: 800, minSize: 12, maxLines: 2 });
-  v3Card(c1, 114, 442, 397, 136, TEAL, { r: 14, strip: 'left' });
-  medFitBoxText(c1, 'Conservation : 28 jours (4 sem.)', 132, 482, 361, { size: 19, fill: GREEN, weight: 800, minSize: 13, maxLines: 1 });
-  medFitBoxText(c1, 'À temp. ambiante une fois ouverte · Réserves non entamées au frigo', 132, 534, 361, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  tw(c1, { o: 1, y: 0 }, m('mix'), 0.55, out);
+  const c1 = G(p, { o: 0, y: 14 });
+  AT.icon(c1, 'pill', 98, 174, 'at-good-stroke');
+  AT.fitText(c1, '1. Mélange & conservation', 124, 180, 390, { size: 18.5, weight: 700, cls: 'at-ink at-display', maxLines: 1 });
+  AT.fitText(c1, 'Limpide avant trouble', 86, 224, 430, { size: 15, weight: 700, cls: 'at-warn at-sans', maxLines: 1 });
+  AT.fitText(c1, 'Régulière (limpide) puis NPH (trouble)', 86, 268, 430, { size: 14.5, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.icon(c1, 'ban', 98, 320, 'at-bad-stroke');
+  AT.fitText(c1, 'Jamais mélanger glargine/détémir/dégludec', 122, 325, 394, { size: 14, weight: 700, cls: 'at-bad at-sans', maxLines: 1 });
+  mk('rect', { x: 86, y: 388, width: 430, height: 156, rx: 12, class: 'at-good-box', 'stroke-width': 1.1 }, c1);
+  AT.fitText(c1, 'Conservation : 28 jours (4 sem.)', 108, 432, 386, { size: 17, weight: 700, cls: 'at-good at-sans', maxLines: 1 });
+  AT.fitText(c1, 'À température ambiante une fois ouverte.', 108, 474, 386, { size: 14.5, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(c1, 'Réserves non entamées au réfrigérateur.', 108, 506, 386, { size: 14, cls: 'at-ink2 at-sans', maxLines: 1 });
+  tw(c1, { o: 1, y: 0 }, m('mix'), 0.5, out);
 
-  const c2 = G(p, { o: 0, y: 16 });
-  v3Card(c2, 577, 135, 445, 470, BLUE, { r: 22, strip: 'top' });
-  medFitBoxText(c2, '2. STYLO & SITES D’INJECTION', 593, 178, 413, { size: 20, fill: BLUE, weight: 800, minSize: 13, maxLines: 1 });
-  medPill(c2, { x: 800, y: 238, label: 'Purger 2 U avant CHAQUE injection', color: BLUE, size: 16 });
-  medFitBoxText(c2, 'Chasse l’air mort et vérifie la perméabilité de l’aiguille', 593, 302, 413, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
-  medFitBoxText(c2, '✗ JAMAIS partager un stylo (reflux de sang dans la cartouche !)', 593, 376, 413, { size: 17, fill: CRIM, weight: 800, minSize: 12, maxLines: 2 });
-  v3Card(c2, 601, 442, 397, 136, AMBER, { r: 14, strip: 'left' });
-  medFitBoxText(c2, 'Rotation systématique des sites', 619, 482, 361, { size: 19, fill: AMBER, weight: 800, minSize: 13, maxLines: 1 });
-  medFitBoxText(c2, 'Prévient la lipohypertrophie (absorption erratique & perte de contrôle)', 619, 534, 361, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  AT.rule(p, 548, 152, 548, 580, 1);
+
+  const c2 = G(p, { o: 0, y: 14 });
+  AT.icon(c2, 'check', 590, 174, 'at-accent-stroke');
+  AT.fitText(c2, '2. Stylo & sites d’injection', 616, 180, 390, { size: 18.5, weight: 700, cls: 'at-ink at-display', maxLines: 1 });
+  AT.fitText(c2, 'Purger 2 U avant chaque injection', 578, 224, 430, { size: 15, weight: 700, cls: 'at-accent at-sans', maxLines: 1 });
+  AT.fitText(c2, 'Chasse l’air et vérifie l’aiguille.', 578, 268, 430, { size: 14.5, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.icon(c2, 'ban', 590, 320, 'at-bad-stroke');
+  AT.fitText(c2, 'Jamais partager un stylo (reflux sang)', 614, 325, 394, { size: 14.5, weight: 700, cls: 'at-bad at-sans', maxLines: 1 });
+  mk('rect', { x: 578, y: 388, width: 430, height: 156, rx: 12, class: 'at-warn-box', 'stroke-width': 1.1 }, c2);
+  AT.fitText(c2, 'Rotation systématique des sites', 600, 432, 386, { size: 17, weight: 700, cls: 'at-warn at-sans', maxLines: 1 });
+  AT.fitText(c2, 'Prévient la lipohypertrophie', 600, 474, 386, { size: 14.5, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(c2, '(absorption erratique & perte de contrôle).', 600, 506, 386, { size: 14, cls: 'at-ink2 at-sans', maxLines: 1 });
   tw(c1, { o: 0.36 }, m('pen'), 0.4, out);
-  tw(c2, { o: 1, y: 0 }, m('pen'), 0.55, out);
+  tw(c2, { o: 1, y: 0 }, m('pen'), 0.5, out);
 
-  const c3 = G(p, { o: 0, y: 16 });
-  v3Card(c3, 1065, 135, 445, 470, AMBER, { r: 22, strip: 'top' });
-  medFitBoxText(c3, '3. ERREURS & CONVERSIONS', 1081, 178, 413, { size: 20, fill: AMBER, weight: 800, minSize: 13, maxLines: 1 });
-  v3Card(c3, 1089, 214, 397, 170, CRIM, { r: 14, strip: 'left' });
-  medFitBoxText(c3, 'NPH injectée au repas par erreur :', 1107, 250, 361, { size: 18, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(c3, '1) Donner la RAPIDE maintenant (repas)', 1107, 292, 361, { size: 16, fill: GREEN, weight: 700, minSize: 12, maxLines: 1 });
-  medFitBoxText(c3, '2) SAUTER la NPH du soir (déjà donnée !)', 1107, 330, 361, { size: 16, fill: AMBER, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(c3, '3) Vérifier glycémie coucher + nuit', 1107, 366, 361, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 1 });
+  AT.rule(p, 1040, 152, 1040, 580, 1);
 
-  v3Card(c3, 1089, 404, 397, 174, GREEN, { r: 14, strip: 'left' });
-  medFitBoxText(c3, 'Conversions basales BEPC :', 1107, 440, 361, { size: 18, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(c3, '• Lantus U100 → Toujeo U300 : 1 : 1', 1107, 480, 361, { size: 16, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 1 });
-  medFitBoxText(c3, '• NPH BID → Glargine OD : −20 %', 1107, 516, 361, { size: 16, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 1 });
-  medFitBoxText(c3, '• Prémélange 30/70 = 30 % rapide / 70 % NPH', 1107, 552, 361, { size: 15, fill: AMBER, weight: 700, minSize: 11, maxLines: 1 });
+  const c3 = G(p, { o: 0, y: 14 });
+  AT.icon(c3, 'alert', 1082, 174, 'at-bad-stroke');
+  AT.fitText(c3, '3. Erreurs & conversions', 1108, 180, 390, { size: 18.5, weight: 700, cls: 'at-warn at-display', maxLines: 1 });
+  mk('rect', { x: 1070, y: 206, width: 438, height: 164, rx: 12, class: 'at-bad-box', 'stroke-width': 1.1 }, c3);
+  AT.fitText(c3, 'NPH injectée au repas par erreur :', 1092, 240, 394, { size: 15.5, weight: 700, cls: 'at-bad at-sans', maxLines: 1 });
+  AT.fitText(c3, '1) Donner la rapide maintenant (repas)', 1092, 276, 394, { size: 14.5, cls: 'at-good at-sans', maxLines: 1 });
+  AT.fitText(c3, '2) Sauter la NPH du soir (déjà donnée)', 1092, 308, 394, { size: 14.5, weight: 700, cls: 'at-warn at-sans', maxLines: 1 });
+  AT.fitText(c3, '3) Vérifier glycémie coucher + nuit', 1092, 340, 394, { size: 14, cls: 'at-ink2 at-sans', maxLines: 1 });
+
+  mk('rect', { x: 1070, y: 388, width: 438, height: 156, rx: 12, class: 'at-good-box', 'stroke-width': 1.1 }, c3);
+  AT.fitText(c3, 'Conversions basales BEPC :', 1092, 424, 394, { size: 15.5, weight: 700, cls: 'at-good at-sans', maxLines: 1 });
+  AT.fitText(c3, '• Lantus U100 → Toujeo U300 : 1 : 1', 1092, 458, 394, { size: 14.5, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(c3, '• NPH BID → Glargine OD : −20 %', 1092, 490, 394, { size: 14.5, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(c3, '• Prémélange 30/70 = 30 % rapide / 70 % NPH', 1092, 522, 394, { size: 14, cls: 'at-warn at-sans', maxLines: 1 });
   tw(c2, { o: 0.36 }, m('error'), 0.4, out);
-  tw(c3, { o: 1, y: 0 }, m('error'), 0.55, out);
-}],
+  tw(c3, { o: 1, y: 0 }, m('error'), 0.5, out);
+
+  AT.moodTrack(D, [
+    [0,          'action', 'Technique · Mélange & conservation'],
+    [m('pen'),   'action', 'Conseil · Stylo & rotation des sites'],
+    [m('error'), 'alert',  'Sécurité · Erreurs & conversions'],
+  ]);
+}, { lead: false }],
 
 ['q_part3', 'Questions BEPC · Mélange, Stylo, Conservation, Erreur & Conversion', () => { panel(0); }, {
   dur: 0.4,
@@ -435,113 +395,100 @@ const BEATS = [
   ], done, 'Questions BEPC · Manipulation & Conversions'),
 }],
 
-// ============================================================================
-// PART 4: DKA PROTOCOL, SGLT2i EUGLYCEMIC DKA, SICK DAYS & SIMULATOR
-// ============================================================================
 ['dka_protocol', 'Acidocétose diabétique (ACD) : Séquence vitale & pièges', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 4 · Protocole ACD, pièges cliniques & jours de maladie');
-  medBadge(p, 'exam', m('krule'));
+  AT.header(p, 'Protocole ACD : l’ordre ne se négocie pas', 'Soluté → Diurèse → Potassium → Insuline IV → Chevauchement 2 h');
 
-  // Left: 5-step DKA Protocol (x=90..855, y=135..615)
-  mk('rect', { x: 90, y: 135, width: 765, height: 480, rx: 22, fill: 'rgba(240,101,101,0.07)', stroke: CRIM, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'PROTOCOLE ACD : L’ORDRE NE SE NÉGOCIE PAS', 110, 174, 725, { size: 20, fill: CRIM, weight: 800, minSize: 13, maxLines: 1 });
-
-  const steps = [
-    ['1. LIQUIDES', 'NS 500 mL/h × 4 h puis 250 mL/h · Vérifier la diurèse !', BLUE],
-    ['2. POTASSIUM', 'Si K+ < 3,3 : RETENIR L’INSULINE · KCl ≤ 40 mmol/h (si diurèse)', AMBER],
-    ['3. INSULINE IV', 'Régulière 0,1 U/kg/h (2e voie) · NE JAMAIS SUSPENDRE !', CRIM],
-    ['4. DEXTROSE', 'Glycémie < 14 mmol/L → passer au D5½NS (viser 12–14)', TEAL],
-    ['5. TRANSITION', 'Trou anionique fermé + mange → chevaucher IV & SC 2 h', GREEN],
-  ];
-  steps.forEach(([hd, desc, col], i) => {
-    const y = 204 + i * 78;
-    const g = G(p, { o: 0, x: -12 });
-    mk('rect', { x: 116, y, width: 713, height: 64, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2 }, g);
-    medFitBoxText(g, `${hd} : ${desc}`, 130, y + 38, 685, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 12, maxLines: 1 });
-    tw(g, { o: 1, x: 0 }, m(i < 2 ? 'krule' : 'iv', i * 0.25), 0.45, out);
+  const stepsG = AT.steps(p, {
+    y: 196,
+    title: 'Les 5 étapes séquentielles de l’acidocétose diabétique',
+    items: [
+      { num: 1, title: 'Liquides', desc: 'NS 500 mL/h × 4 h puis 250 mL/h · diurèse' },
+      { num: 2, title: 'Potassium', desc: 'K⁺ < 3,3 : retenir insuline · KCl ≤ 40 mmol/h' },
+      { num: 3, title: 'Insuline IV', desc: 'Régulière 0,1 U/kg/h · ne jamais suspendre' },
+      { num: 4, title: 'Dextrose', desc: 'Glyc. < 14 → D5½NS (cible 12–14 mmol/L)' },
+      { num: 5, title: 'Transition', desc: 'TA fermé + mange → chevaucher IV/SC 2 h' },
+    ],
+    note: 'K⁺ sérique souvent élevé à l’arrivée malgré une déplétion totale · Pseudohyponatrémie liée à l’hyperglycémie.',
   });
+  tw(stepsG, { o: 1 }, m('krule'), 0.4, out);
 
-  // Right: Traps & Red Flags (x=885..1510, y=135..615)
-  const trapG = G(p, { o: 0, x: 16 });
-  mk('rect', { x: 885, y: 135, width: 625, height: 480, rx: 22, fill: 'rgba(240,180,90,0.07)', stroke: AMBER, 'stroke-width': 2.5 }, trapG);
-  medFitBoxText(trapG, 'PIÈGES CLASSIQUES & SIGNAUX D’ALARME', 905, 174, 585, { size: 19, fill: AMBER, weight: 800, minSize: 13, maxLines: 1 });
+  AT.rule(p, 86, 404, 1514, 404, 1);
 
+  const trapG = G(p, { o: 0, y: 14 });
+  AT.icon(trapG, 'alert', 98, 444, 'at-bad-stroke');
+  AT.fitText(trapG, 'Pièges classiques et signaux d’alarme ACD', 124, 450, 900, { size: 19, weight: 700, cls: 'at-ink at-display', maxLines: 1 });
   const traps = [
-    ['Ketostix négatif ≠ pas d’ACD', 'Manque le β-hydroxybutyrate (> 1,5 mmol/L au chevet)', CRIM],
-    ['Inhibiteur SGLT2 (empagliflozine)', 'Nausées/vomissements + glycémie NORMALE = ACD euglycémique !', PURP],
-    ['Jours de maladie (Sick Days)', 'NE JAMAIS arrêter l’insuline · Ajuster & hydrater', GREEN],
-    ['Pédiatrie & Bicarbonate', 'Enfant = risque d’œdème cérébral · Bicarb rare (pH < 7,0)', BLUE],
+    ['Ketostix négatif ≠ pas d’ACD', 'Manque le β-hydroxybutyrate (> 1,5 mmol/L au chevet)', 'at-bad-box', 'at-bad'],
+    ['Inhibiteur SGLT2 (empagliflozine)', 'Nausées + glycémie normale = ACD euglycémique', 'at-warn-box', 'at-warn'],
+    ['Jours de maladie (Sick Days)', 'Ne jamais arrêter l’insuline · Ajuster et hydrater', 'at-good-box', 'at-good'],
+    ['Pédiatrie et bicarbonate', 'Enfant : risque d’œdème cérébral · Bicarb si pH < 7,0', 'at-surface', 'at-ink'],
   ];
-  traps.forEach(([hd, desc, col], i) => {
-    const y = 208 + i * 96;
-    mk('rect', { x: 910, y, width: 575, height: 80, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2 }, trapG);
-    medFitBoxText(trapG, hd, 926, y + 32, 543, { size: 17, fill: col, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
-    medFitBoxText(trapG, desc, 926, y + 62, 543, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
+  traps.forEach(([hd, desc, boxCls, txtCls], i) => {
+    const col = i % 2;
+    const row = Math.floor(i / 2);
+    const bx = 86 + col * 726;
+    const by = 478 + row * 82;
+    mk('rect', { x: bx, y: by, width: 702, height: 68, rx: 12, class: boxCls, 'stroke-width': 1.1 }, trapG);
+    AT.fitText(trapG, hd, bx + 20, by + 27, 662, { size: 15.5, weight: 700, cls: txtCls + ' at-sans', maxLines: 1 });
+    AT.fitText(trapG, desc, bx + 20, by + 51, 662, { size: 14, weight: 500, cls: 'at-ink2 at-sans', maxLines: 1 });
   });
-  tw(trapG, { o: 1, x: 0 }, m('traps'), 0.55, out);
+  tw(trapG, { o: 1, y: 0 }, m('traps'), 0.5, out);
 
-  show(medLabel(p, 'K+ sérique souvent élevé à l’arrivée malgré une déplétion totale · Pseudohyponatrémie liée à l’hyperglycémie', {
-    x: 800, y: 692, size: 19, fill: MED.chalk, o: 0, stroke: AMBER,
-  }), m('traps', 1.2));
+  AT.moodTrack(D, [
+    [0,          'alert',  'Urgence · Séquence vitale ACD'],
+    [m('iv'),    'action', 'Perfusion · Insuline IV & D5½NS'],
+    [m('traps'), 'nuance', 'Pièges · SGLT2i euglycémique & cétones'],
+  ]);
 }],
 
 ['sim_dka', 'Simulateur · Protocole ACD & Décision K+ / Insuline', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Console d’urgence ACD (Liquides · K+ · Insuline IV)');
+  AT.header(p, 'Console d’urgence ACD', 'Activez les interventions dans le bon ordre pour stabiliser le patient');
 
-  // Top-left: Live K+ & Glycemia Meters (y=96..392)
-  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  const scenTitle = medFitBoxText(p, 'Scénario : ACD à l’arrivée (K+ 2,9 · Glycémie 26 · Anurie)', 96, 128, 668, { size: 17, fill: AMBER, weight: 800, minSize: 12, maxLines: 1 });
+  const scenTitle = AT.fitText(p, 'ACD arrivée (K+ 2,9 · Glycémie 26 · Diurèse OK)', 86, 162, 660, { size: 18, weight: 700, cls: 'at-accent at-display', maxLines: 1 });
 
-  // K+ bar (scale 2.0..6.5 mmol/L, danger < 3.3)
-  T(p, 'Potassium sérique K+ (mmol/L)', { x: 112, y: 174, size: 16, weight: 800, fill: MED.chalk });
-  const kValT = T(p, '2,9 mmol/L', { x: 745, y: 174, size: 21, weight: 800, fill: CRIM, anchor: 'end' });
-  mk('rect', { x: 112, y: 188, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const kBar = mk('rect', { x: 112, y: 188, width: 126, height: 26, rx: 13, fill: CRIM }, p);
-  const xK33 = 112 + ((3.3 - 2.0) / 4.5) * 633;
-  path(p, `M${xK33.toFixed(1)} 182 V220`, { stroke: AMBER, 'stroke-width': 2.5, 'stroke-dasharray': '4 3' });
-  T(p, 'Seuil 3,3', { x: xK33, y: 238, size: 13, weight: 700, fill: AMBER, anchor: 'middle' });
+  AT.text(p, 'Potassium sérique K+ (mmol/L)', { x: 86, y: 214, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const kValT = AT.text(p, '2,9 mmol/L', { x: 736, y: 214, 'font-size': 18, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-bad at-sans' });
+  mk('rect', { x: 86, y: 228, width: 650, height: 14, rx: 7, class: 'at-surface2' }, p);
+  const kBar = mk('rect', { x: 86, y: 228, width: 126, height: 14, rx: 7, class: 'at-bad-fill' }, p);
+  const xK33 = 86 + ((3.3 - 2.0) / 4.5) * 650;
+  path(p, `M${xK33.toFixed(1)} 222 V248`, { class: 'at-warn-stroke', 'stroke-width': 2.2, 'stroke-dasharray': '4 3' });
+  AT.text(p, 'Seuil 3,3', { x: xK33, y: 263, 'font-size': 12.5, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-warn at-sans' });
 
-  // BG bar (scale 4..32 mmol/L, threshold 14)
-  T(p, 'Glycémie capillaire (mmol/L)', { x: 112, y: 274, size: 16, weight: 800, fill: MED.chalk });
-  const bgValT = T(p, '26,0 mmol/L', { x: 745, y: 274, size: 21, weight: 800, fill: AMBER, anchor: 'end' });
-  mk('rect', { x: 112, y: 286, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const bgBar = mk('rect', { x: 112, y: 286, width: 497, height: 26, rx: 13, fill: AMBER }, p);
-  const xBg14 = 112 + ((14 - 4) / 28) * 633;
-  path(p, `M${xBg14.toFixed(1)} 280 V318`, { stroke: TEAL, 'stroke-width': 2.5, 'stroke-dasharray': '5 4' });
-  T(p, 'D5½NS < 14', { x: xBg14, y: 336, size: 13, weight: 700, fill: TEAL, anchor: 'middle' });
+  AT.text(p, 'Glycémie capillaire (mmol/L)', { x: 86, y: 288, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const bgValT = AT.text(p, '26,0 mmol/L', { x: 736, y: 288, 'font-size': 18, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-warn at-sans' });
+  mk('rect', { x: 86, y: 302, width: 650, height: 14, rx: 7, class: 'at-surface2' }, p);
+  const bgBar = mk('rect', { x: 86, y: 302, width: 497, height: 14, rx: 7, class: 'at-warn-fill' }, p);
+  const xBg14 = 86 + ((14 - 4) / 28) * 650;
+  path(p, `M${xBg14.toFixed(1)} 296 V322`, { class: 'at-good-stroke', 'stroke-width': 2.2, 'stroke-dasharray': '5 4' });
+  AT.text(p, 'D5½NS < 14', { x: xBg14, y: 337, 'font-size': 12.5, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-good at-sans' });
 
-  const statusLbl = medLabel(p, 'K+ < 3,3 mmol/L → Retenir l’insuline !', { x: 430, y: 372, size: 16, fill: CRIM, stroke: CRIM });
+  const statusLbl = AT.text(p, '', { x: 86, y: 374, 'font-size': 16.5, 'font-weight': 700, cls: 'at-bad at-sans' });
+  const alertRibbon = AT.text(p, '', { x: 86, y: 404, 'font-size': 14.5, 'font-weight': 500, cls: 'at-ink2 at-sans' });
 
-  // Top-right: 4 Clinical Status Meters (y=96..392)
-  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'MONITORAGE ACD & SÉCURITÉ VITALE', 826, 128, 678, { size: 17, fill: MED.dim, weight: 800, minSize: 12, maxLines: 1 });
+  AT.rule(p, 784, 150, 784, 412, 1);
 
+  AT.text(p, 'Monitorage ACD et sécurité vitale', { x: 824, y: 162, 'font-size': 18, 'font-weight': 700, cls: 'at-ink at-display' });
   const meters = [
-    { key: 'vol',  name: 'Volémie / Diurèse',    y: 175, col: BLUE },
-    { key: 'ag',   name: 'Fermeture trou anion.', y: 230, col: TEAL },
-    { key: 'arr',  name: 'Risque arythmie K+',    y: 285, col: CRIM },
-    { key: 'rec',  name: 'Risque récidive ACD',   y: 340, col: PURP },
+    { key: 'vol', name: 'Volémie / Diurèse',     y: 214 },
+    { key: 'ag',  name: 'Fermeture trou anion.', y: 266 },
+    { key: 'arr', name: 'Risque arythmie K+',    y: 318 },
+    { key: 'rec', name: 'Risque récidive ACD',   y: 370 },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 844, mt.y + 6, 219, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
-    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 14, weight: 800, fill: MED.dim, anchor: 'middle' });
+    AT.text(p, mt.name, { x: 824, y: mt.y, 'font-size': 14.5, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+    mk('rect', { x: 1054, y: mt.y - 10, width: 320, height: 10, rx: 5, class: 'at-surface2' }, p);
+    const bar = mk('rect', { x: 1054, y: mt.y - 10, width: 60, height: 10, rx: 5, class: 'at-good-fill' }, p);
+    const st  = AT.text(p, 'Base', { x: 1514, y: mt.y, 'font-size': 14, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-ink2 at-sans' });
     return { ...mt, bar, st };
   });
 
-  const alertRibbon = medLabel(p, 'Activez les interventions dans le bon ordre pour stabiliser l’ACD', {
-    x: 800, y: 424, size: 18, fill: AMBER, stroke: AMBER,
-  });
-
   const SCENARIOS = {
-    lowK:  { name: 'Scénario : ACD arrivée (K+ 2,9 · Glycémie 26 · Diurèse OK)', baseK: 2.9, baseBg: 26, agOpen: true, eating: false },
-    std:   { name: 'Scénario : ACD arrivée (K+ 4,4 · Glycémie 28 · Diurèse OK)', baseK: 4.4, baseBg: 28, agOpen: true, eating: false },
-    bg12:  { name: 'Scénario : Sous perfusion IV · Glycémie 11,8 · Trou anionique OUVERT', baseK: 4.1, baseBg: 11.8, agOpen: true, eating: false },
-    close: { name: 'Scénario : Trou anionique FERMÉ · Patient mange sans nausées', baseK: 4.2, baseBg: 10.5, agOpen: false, eating: true },
+    lowK:  { name: 'ACD arrivée (K+ 2,9 · Glycémie 26 · Diurèse OK)', baseK: 2.9, baseBg: 26, agOpen: true, eating: false },
+    std:   { name: 'ACD arrivée (K+ 4,4 · Glycémie 28 · Diurèse OK)', baseK: 4.4, baseBg: 28, agOpen: true, eating: false },
+    bg12:  { name: 'Perfusion IV · Glycémie 11,8 · Trou anionique ouvert', baseK: 4.1, baseBg: 11.8, agOpen: true, eating: false },
+    close: { name: 'Trou anionique fermé · Patient mange sans nausées', baseK: 4.2, baseBg: 10.5, agOpen: false, eating: true },
   };
 
   const sim = S.dkaSim = {
@@ -564,15 +511,15 @@ const BEATS = [
       kValT.textContent = `${k.toFixed(1).replace('.', ',')} mmol/L`;
       bgValT.textContent = `${bg.toFixed(1).replace('.', ',')} mmol/L`;
 
-      const kW = Math.min(633, Math.max(24, ((k - 2.0) / 4.5) * 633));
-      const bgW = Math.min(633, Math.max(24, ((bg - 4) / 28) * 633));
+      const kW = Math.min(650, Math.max(24, ((k - 2.0) / 4.5) * 650));
+      const bgW = Math.min(650, Math.max(24, ((bg - 4) / 28) * 650));
       kBar.setAttribute('width', kW.toFixed(1));
-      kBar.setAttribute('fill', k < 3.3 ? CRIM : k <= 5.2 ? GREEN : AMBER);
-      kValT.setAttribute('fill', k < 3.3 ? CRIM : k <= 5.2 ? GREEN : AMBER);
+      kBar.setAttribute('class', k < 3.3 ? 'at-bad-fill' : k <= 5.2 ? 'at-good-fill' : 'at-warn-fill');
+      kValT.setAttribute('class', (k < 3.3 ? 'at-bad' : k <= 5.2 ? 'at-good' : 'at-warn') + ' at-sans');
 
       bgBar.setAttribute('width', bgW.toFixed(1));
-      bgBar.setAttribute('fill', bg < 7 ? CRIM : bg <= 15 ? GREEN : AMBER);
-      bgValT.setAttribute('fill', bg < 7 ? CRIM : bg <= 15 ? GREEN : AMBER);
+      bgBar.setAttribute('class', bg < 7 ? 'at-bad-fill' : bg <= 15 ? 'at-good-fill' : 'at-warn-fill');
+      bgValT.setAttribute('class', (bg < 7 ? 'at-bad' : bg <= 15 ? 'at-good' : 'at-warn') + ' at-sans');
 
       const fatalK = (this.scen === 'lowK' && a.ivIns && !a.kcl);
       const stopEarly = (this.scen === 'bg12' && !a.ivIns);
@@ -584,42 +531,55 @@ const BEATS = [
       const recPct = (stopEarly || noOverlap) ? 94 : 14;
 
       const vals = {
-        vol: [volPct, volPct >= 75 ? 'OK ✓' : 'BASSE', volPct >= 75 ? GREEN : AMBER],
-        ag:  [agPct,  agPct >= 75 ? 'EN COURS ✓' : 'OUVERT', agPct >= 75 ? GREEN : AMBER],
-        arr: [arrPct, arrPct >= 70 ? 'DANGER !' : 'SÛR ✓', arrPct >= 70 ? CRIM : GREEN],
-        rec: [recPct, recPct >= 70 ? 'RÉCIDIVE !' : 'FAIBLE ✓', recPct >= 70 ? CRIM : GREEN],
+        vol: [volPct, volPct >= 75 ? 'OK' : 'Basse', volPct >= 75 ? 'at-good-fill' : 'at-warn-fill', volPct >= 75 ? 'at-good' : 'at-warn'],
+        ag:  [agPct,  agPct >= 75 ? 'En cours' : 'Ouvert', agPct >= 75 ? 'at-good-fill' : 'at-warn-fill', agPct >= 75 ? 'at-good' : 'at-warn'],
+        arr: [arrPct, arrPct >= 70 ? 'Danger' : 'Sûr', arrPct >= 70 ? 'at-bad-fill' : 'at-good-fill', arrPct >= 70 ? 'at-bad' : 'at-good'],
+        rec: [recPct, recPct >= 70 ? 'Récidive' : 'Faible', recPct >= 70 ? 'at-bad-fill' : 'at-good-fill', recPct >= 70 ? 'at-bad' : 'at-good'],
       };
       mUI.forEach((mRow) => {
-        const [pct, txt, col] = vals[mRow.key];
-        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
-        mRow.bar.setAttribute('fill', col);
+        const [pct, txt, fillCls, txtCls] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (3.2 * pct).toFixed(1));
+        mRow.bar.setAttribute('class', fillCls);
         mRow.st.textContent = txt;
-        mRow.st.setAttribute('fill', col);
+        mRow.st.setAttribute('class', txtCls + ' at-sans');
       });
 
+      let msg = '', rib = '', mood = 'exam', msgCls = 'at-warn';
       if (fatalK) {
-        statusLbl.setText('🚨 HYPOKALIÉMIE FATALE : Insuline donnée avec K+ < 3,3 !', CRIM);
-        alertRibbon.setText('🚨 RÈGLE VITALE : Si K+ < 3,3 mmol/L, RETENIR L’INSULINE et perfuser KCl ≤ 40 mmol/h d’abord !', CRIM);
+        msg = 'Hypokaliémie fatale : insuline donnée avec K+ < 3,3';
+        rib = 'Retenir l’insuline et perfuser KCl ≤ 40 mmol/h d’abord.';
+        mood = 'alert'; msgCls = 'at-bad';
       } else if (stopEarly) {
-        statusLbl.setText('⚠ INSULINE ARRÊTÉE TROU ANIONIQUE OUVERT !', CRIM);
-        alertRibbon.setText('⚠ NE JAMAIS ARRÊTER L’INSULINE en ACD ! Ajouter D5½NS pour maintenir glycémie 12–14 mmol/L.', CRIM);
+        msg = 'Insuline arrêtée alors que le trou anionique est ouvert';
+        rib = 'Ne jamais arrêter l’insuline : ajouter D5½NS pour maintenir 12–14 mmol/L.';
+        mood = 'alert'; msgCls = 'at-bad';
       } else if (this.scen === 'lowK' && a.ns && a.kcl && !a.ivIns) {
-        statusLbl.setText('✓ Parfait : NS + KCl d’abord, insuline retenue jusqu’à K+ ≥ 3,3 !', GREEN);
-        alertRibbon.setText('✓ SÉQUENCE OPTIMALE : Soluté + remplacement potassique avant toute insuline !', GREEN);
+        msg = 'Parfait : NS + KCl d’abord, insuline retenue jusqu’à K+ ≥ 3,3';
+        rib = 'Soluté et remplacement potassique avant toute insuline.';
+        mood = 'action'; msgCls = 'at-good';
       } else if (this.scen === 'std' && a.ns && a.ivIns) {
-        statusLbl.setText('✓ K+ ≥ 3,3 : NS + Insuline régulière IV 0,1 U/kg/h lancés !', GREEN);
-        alertRibbon.setText('✓ PARFAIT : Perfusion d’insuline régulière IV démarrée sur une 2e voie + surveillance horaire !', GREEN);
+        msg = 'K+ ≥ 3,3 : NS + insuline régulière IV 0,1 U/kg/h lancés';
+        rib = 'Perfusion d’insuline régulière IV sur 2e voie + surveillance horaire.';
+        mood = 'action'; msgCls = 'at-good';
       } else if (this.scen === 'bg12' && a.ivIns && a.d5) {
-        statusLbl.setText('✓ Insuline IV poursuivie + D5½NS ajouté (cible 12–14) !', GREEN);
-        alertRibbon.setText('✓ PARFAIT : On poursuit l’insuline pour fermer le trou anionique tout en ajoutant du dextrose !', GREEN);
+        msg = 'Insuline IV poursuivie + D5½NS ajouté (cible 12–14)';
+        rib = 'Poursuivre l’insuline pour fermer le trou anionique tout en ajoutant du dextrose.';
+        mood = 'action'; msgCls = 'at-good';
       } else if (this.scen === 'close' && a.sc2h) {
-        statusLbl.setText('✓ Chevauchement IV/SC 2 heures respecté !', GREEN);
-        alertRibbon.setText('✓ TRANSITION SÛRE : Chevauchement de 2 heures entre l’insuline IV et l’insuline SC !', GREEN);
+        msg = 'Chevauchement IV/SC de 2 heures respecté';
+        rib = 'Transition sûre vers l’insuline sous-cutanée sans récidive.';
+        mood = 'action'; msgCls = 'at-good';
       } else {
-        statusLbl.setText('Ajustez les interventions selon le tableau clinique', AMBER);
-        alertRibbon.setText('Testez les 4 scénarios d’ACD ci-dessous pour maîtriser chaque règle BEPC', AMBER);
+        msg = 'Ajustez les interventions selon le tableau clinique';
+        rib = 'Testez les 4 scénarios d’ACD ci-dessous.';
+        mood = 'exam'; msgCls = 'at-warn';
       }
-      if (this.liveEl) this.liveEl.textContent = `${sc.name}. Potassium ${k.toFixed(1).replace('.', ',')} mmol/L, glycémie ${bg.toFixed(1).replace('.', ',')} mmol/L. ${statusLbl.textContent}.`;
+
+      AT.mood(mood, mood === 'alert' ? 'Alerte clinique' : mood === 'action' ? 'Conduite optimale' : 'Simulateur ACD');
+      statusLbl.textContent = msg;
+      statusLbl.setAttribute('class', msgCls + ' at-sans');
+      alertRibbon.textContent = rib;
+      if (this.liveEl) this.liveEl.textContent = `${sc.name}. Potassium ${k.toFixed(1).replace('.', ',')} mmol/L, glycémie ${bg.toFixed(1).replace('.', ',')} mmol/L. ${msg}.`;
     },
     setScen(sc) {
       this.scen = sc;
@@ -635,7 +595,7 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band sim-band', maxH: 418 }, [
+  ask: (done) => quiz({ x: 80, y: 454, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-59-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'En ACD avec K+ à 2,9 mmol/L et diurèse présente, quelle est la priorité'), ' ?'],
@@ -712,7 +672,7 @@ const BEATS = [
             'Amorcer l’insuline avec un K+ < 3,3 mmol/L précipite une hypokaliémie sévère et un risque d’arythmie fatale.',
             'Le bicarbonate n’est pas un traitement de première intention (envisagé seulement si acidose sévère pH < 7,0).',
           ],
-          () => floatText('K+ < 3,3 → KCl AVANT Insuline ✓', 800, 400, GREEN)
+          () => floatText('K+ < 3,3 → KCl AVANT Insuline ✓', 800, 400, '#6fd38a')
         )(qBox, api);
       },
     },
@@ -731,28 +691,18 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 59 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 59 · Synthèse finale');
-
-  const pillars = [
-    ['1. Hypoglycémie & Glucagon', 'Niv. 1 (3,0–3,9 adrénergique) / Niv. 2 (< 3,0 neuro) : 15 g glucose, vérifier à 15 min · Niv. 3 : 20 g ou glucagon 1 mg IM/SC / 3 mg nasal · Alcool à jeun = hypo retardée', AMBER],
-    ['2. Profils PK & Aube/Somogyi', 'Rapide 0–15 min · Régulière 30 min · NPH (trouble) pic 5–8 h · Dégludec 42 h (quarts rotatifs) · Mesure 3 h : Aube (↑ basale) vs Somogyi (↓ basale) · Lune de miel = ↓ dose', BLUE],
-    ['3. Technique & Conversions', 'Limpide avant trouble · Jamais mélanger analogues prolongés · Purger stylo 2 U · 28 j temp. ambiante · Alterner sites (lipohypertrophie) · Lantus → Toujeo 1 : 1', TEAL],
-    ['4. Protocole ACD & Alarmes', 'NS 500 mL/h → Diurèse → K+ < 3,3 = retenir insuline → Régulière IV 0,1 U/kg/h → Jamais arrêter (D5½NS < 14) → Chevauchement 2 h · SGLT2i = ACD euglycémique', CRIM],
-  ];
-
-  pillars.forEach(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    v3Card(g, 95, y, 1410, 102, col, { r: 18, strip: 'left' });
-    medFitBoxText(g, hd, 118, y + 36, 1364, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 13, maxLines: 1 });
-    medFitBoxText(g, body, 118, y + 74, 1364, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 12, maxLines: 2 });
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe — Insuline et ACD',
+    subtitle: 'Quatre automatismes essentiels pour l’examen BEPC',
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['Hypoglycémie & glucagon', 'Niv. 1–2 : 15 g glucose oral, revérifier à 15 min · Niv. 3 : 20 g ou glucagon.', '1 mg IM/SC ou 3 mg nasal · Alcool à jeun = hypoglycémie retardée.'],
+      ['Profils PK & Aube/Somogyi', 'Rapide 0–15 min · Régulière 30 min · NPH (trouble) pic 5–8 h · Dégludec 42 h.', 'Mesure 3 h : Aube (↑ basale) vs Somogyi (↓ basale) · Lune de miel = ↓ dose.'],
+      ['Technique & conversions', 'Limpide avant trouble · Jamais mélanger prolongées · Purger stylo 2 U.', '28 j t° ambiante · Alterner sites (lipohypertrophie) · Lantus → Toujeo 1 : 1.'],
+      ['Protocole ACD & alarmes', 'NS 500 mL/h → diurèse → K+ < 3,3 = retenir insuline → régulière IV 0,1 U/kg/h.', 'Jamais arrêter (D5½NS < 14) · Chevauchement 2 h · SGLT2i = ACD euglycémique.'],
+    ],
   });
-
-  const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 23, fill: AMBER, o: 0, stroke: AMBER,
-  }), m('end'));
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

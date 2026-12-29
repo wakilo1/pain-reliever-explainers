@@ -23,40 +23,6 @@
 'use strict';
 
 MED.accent = '#94a3b8';
-const ACCENT = '#94a3b8';
-const TEAL  = '#4ec9b0';
-const BLUE  = '#6ec2f7';
-const GREEN = '#6fd38a';
-const GOLD  = '#f2b84b';
-const CRIM  = '#f06565';
-const ROSE  = '#e86b7a';
-const PURP  = '#b08af5';
-
-const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const V3_GLASS = 'rgba(15,24,21,0.92)';
-const V3_BORDER = 'rgba(255,255,255,0.1)';
-
-function v3Card(parent, x, y, w, h, col, rx = 20, strip = 'top') {
-  mk('rect', { x, y, width: w, height: h, rx, fill: V3_GLASS, stroke: V3_BORDER, 'stroke-width': 1.5 }, parent);
-  if (strip === 'left') mk('rect', { x, y: y + 12, width: 5, height: Math.max(20, h - 24), rx: 2.5, fill: col }, parent);
-  else mk('rect', { x: x + 16, y, width: Math.max(24, w - 32), height: 4, rx: 2, fill: col }, parent);
-}
-
-function spotlight(groups, times, dur = 0.45) {
-  times.forEach((t, idx) => {
-    groups.forEach((g, i) => tw(g, { o: i === idx ? 1 : 0.36 }, t, dur, out));
-  });
-}
-
-function makeSrLive(parent) {
-  const el = h('div', 'sr-only');
-  el.setAttribute('aria-live', 'polite');
-  el.setAttribute('role', 'status');
-  el.style.cssText = 'position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;';
-  parent.appendChild(el);
-  return el;
-}
-
 const CHAPTER = {
   number: 119,
   label: 119,
@@ -67,183 +33,145 @@ const CHAPTER = {
 };
 
 const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
-const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
-function glowDot(p, r, fill, o = 1) {
-  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+function makeSrLive(parent) {
+  const el = h('div', 'sr-only');
+  el.setAttribute('aria-live', 'polite');
+  el.setAttribute('role', 'status');
+  el.style.cssText = 'position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;';
+  parent.appendChild(el);
+  return el;
 }
 
 /* ---------- BEATS ---------- */
 const BEATS = [
 
-// ============================================================================
-// PART 1: LOI SUR LES ALIMENTS ET DROGUES, ANNEXES A-D & LDO
-// ============================================================================
 ['intro', 'Chapitre 119 : Loi sur les aliments et drogues & Annexes', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.90 });
-  cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.0);
-  const w = cam.world;
-
-  // Living 3-node regulatory bridge (y=465..595)
-  mk('rect', { x: 110, y: 465, width: 350, height: 130, rx: 22, fill: 'rgba(78,201,176,0.10)', stroke: TEAL, 'stroke-width': 3 }, w);
-  medFitBoxText(w, 'LOI FÉDÉRALE : A à D', 124, 510, 322, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(w, 'Lettres · Maladies, pureté, radio, bio', 124, 554, 322, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-
-  mk('rect', { x: 625, y: 465, width: 350, height: 130, rx: 22, fill: 'rgba(110,194,247,0.10)', stroke: BLUE, 'stroke-width': 3 }, w);
-  medFitBoxText(w, 'LDO (ex-Annexe F)', 639, 510, 322, { size: 20, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(w, 'Liste administrative · Ordonnance', 639, 554, 322, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-
-  mk('rect', { x: 1140, y: 465, width: 350, height: 130, rx: 22, fill: 'rgba(242,184,75,0.10)', stroke: GOLD, 'stroke-width': 3 }, w);
-  medFitBoxText(w, 'NAPRA : I, II, III, Non annexé', 1154, 510, 322, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(w, 'Chiffres romains · Où vendre & accès', 1154, 554, 322, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-
-  const bridgeL = path(w, 'M464 530 H620', { stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '10 8' });
-  const bridgeR = path(w, 'M979 530 H1135', { stroke: GOLD, 'stroke-width': 4, 'stroke-dasharray': '10 8' });
-
-  const flowDots = Array.from({ length: 10 }, (_, i) => ({
-    el: glowDot(w, 6, i % 2 ? TEAL : GOLD, 0.9),
-    phase: i / 10,
-    lane: i < 5 ? 0 : 1,
-  }));
-
-  if (!REDUCED_MOTION) {
-    clockRun((t) => {
-      for (const d of flowDots) {
-        const u = (d.phase + t * 0.35) % 1;
-        const pEl = d.lane === 0 ? bridgeL : bridgeR;
-        const pt = pEl.getPointAtLength(u * pEl.getTotalLength());
-        put(d.el, { x: pt.x, y: pt.y });
-      }
-    }, D);
-  } else {
-    for (const d of flowDots) {
-      const pEl = d.lane === 0 ? bridgeL : bridgeR;
-      const pt = pEl.getPointAtLength(d.phase * pEl.getTotalLength());
-      put(d.el, { x: pt.x, y: pt.y });
-    }
-  }
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'DROIT PHARMACEUTIQUE · CHAPITRE 119 · BEPC', {
-    x: 800, y: 110, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  AT.intro(p, D, {
+    tag: 'Chapitre 119 · Droit pharmaceutique · BEPC',
+    title: 'Loi sur les aliments et drogues',
+    subtitle: 'Annexes A à D, LDO et annexes nationales NAPRA (I à III)',
+    rule1: 'Deux systèmes distincts qui ne partagent que le mot « annexe » : lettres (fédéral) ≠ chiffres romains (NAPRA).',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['4 catégories', 'aliments, drogues, cosm., instr.'],
+      ['≥ 2 ans', 'conservation registres'],
+      ['± 10 %', 'écart permis de teneur'],
+      ['8 normes', 'pharmacopées Annexe B'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  T(titleG, 'Loi sur les aliments et drogues', { x: 800, y: 198, size: 64, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'Annexes A à D, LDO & Annexes nationales NAPRA (I à III)', { x: 800, y: 266, size: 32, weight: 800, fill: TEAL, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, 'Deux systèmes distincts qui ne partagent que le mot « annexe » : Lettres ≠ Chiffres romains !', {
-    x: 800, y: 374, size: 22, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Règle d’or BEPC : NAPRA recommande, la PROVINCE décide — l’annexe provinciale fait loi au comptoir !', {
-    x: 800, y: 688, size: 21, fill: MED.chalk, o: 0, stroke: TEAL,
-  }), m('rule2'));
+  AT.mood('neutral', 'Chapitre 119 · Loi & Annexes');
 }],
 
 ['loi_annexes', 'La Loi, ses 4 catégories, Annexes A à D & Titres C, D, E', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 1 · Loi sur les aliments et drogues (Fédéral)');
-  medBadge(p, 'exam', m('annexe_a1'));
+  AT.header(p, 'Loi sur les aliments et drogues (fédéral)', 'Architecture réglementaire et annexes A.1, B, C et D');
 
-  // Left: Structure of the Act + Regulations (x=75..645, y=130..625)
-  const actG = G(p, { o: 0, x: -20 });
-  v3Card(actG, 75, 130, 570, 495, TEAL, 22, 'top');
-  medFitBoxText(actG, 'ARCHITECTURE DE LA LOI & RÈGLEMENT', 89, 170, 542, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-
-  mk('rect', { x: 100, y: 202, width: 520, height: 112, rx: 14, fill: 'rgba(78,201,176,0.09)', stroke: TEAL, 'stroke-width': 2 }, actG);
-  medFitBoxText(actG, '4 CATÉGORIES RÉGLEMENTÉES (COMPTE TESTÉ)', 114, 236, 492, { size: 17, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(actG, 'Aliments · Drogues · Cosmétiques · Instruments médicaux', 114, 282, 492, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-
-  mk('rect', { x: 100, y: 332, width: 520, height: 96, rx: 14, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2 }, actG);
-  medFitBoxText(actG, '2 PARTIES (Annexes jointes à la Loi)', 114, 362, 492, { size: 17, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(actG, 'Partie I : fabrication, emballage, étiquetage · Partie II : application', 114, 402, 492, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-
-  mk('rect', { x: 100, y: 446, width: 520, height: 156, rx: 14, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2 }, actG);
-  medFitBoxText(actG, 'RÈGLEMENT : TITRES C, D, E (≠ LRCDAS)', 114, 478, 492, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(actG, 'Titre C : drogues, BPF, ordonnances, protège-enfants', 114, 518, 492, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  medFitBoxText(actG, 'Titre D : vitamines/minéraux · Titre E : saccharine & cyclamate', 114, 558, 492, { size: 15, fill: MED.dim, weight: 600, minSize: 11, maxLines: 2 });
-  tw(actG, { o: 1, x: 0 }, m('structure'), 0.55, out);
-
-  // Right: 4 Schedules A.1, B, C, D (x=680..1525, y=130..625)
-  const scheds = [
-    { y: 130, h: 148, col: CRIM, hd: 'ANNEXE A.1 · Publicité interdite (traitement / remède)',
-      txt: 'Art. 3 interdit la pub au public (prévention permise art. A.01.067) · Pièges : dépendance SAUF nicotine, nausées/vomissements de grossesse, diabète, HTA, cancer, asthme', t: m('annexe_a1') },
-    { y: 292, h: 100, col: BLUE, hd: 'ANNEXE B · 8 normes reconnues de pureté',
-      txt: 'Pharmacopées admises : USP, BP, européenne, française, Internationalis, Formulaire canadien, Formulaire national, Pharmaceutical Codex', t: m('annexes_bcd') },
-    { y: 406, h: 86,  col: PURP, hd: 'ANNEXE C · Produits radiopharmaceutiques',
-      txt: 'Médicaments contenant des radionucléides (ex. traceurs diagnostiques & thérapeutiques)', t: m('annexes_bcd', 0.6) },
-    { y: 506, h: 119, col: GREEN, hd: 'ANNEXE D · Produits biologiques',
-      txt: 'Vaccins/agents immunisants, insuline, glucagon, anticorps monoclonaux, produits sanguins, ADN recombinant, allergènes, interféron', t: m('annexes_bcd', 1.2) },
+  const actG = G(p, { o: 0, x: -14 });
+  AT.fitText(actG, 'Architecture de la Loi et du Règlement', 86, 172, 540, { size: 19, weight: 700, cls: 'at-accent at-display', maxLines: 1 });
+  const leftBoxes = [
+    ['4 catégories réglementées (compte testé)', 'Aliments · Drogues · Cosmétiques · Instruments médicaux', 'at-surface'],
+    ['2 parties (annexes jointes à la Loi)', 'Partie I : fabrication, emballage, étiquetage · Partie II : application', 'at-surface'],
+    ['Règlement : Titres C, D, E (≠ LRCDAS)', 'Titre C : drogues, BPF, Rx · Titre D : vitamines · Titre E : édulcorants', 'at-warn-box'],
   ];
+  leftBoxes.forEach(([hd, body, boxCls], i) => {
+    const y = 204 + i * 134;
+    mk('rect', { x: 86, y, width: 540, height: 112, rx: 12, class: boxCls, 'stroke-width': 1.1 }, actG);
+    AT.fitText(actG, hd, 108, y + 40, 496, { size: 16, weight: 700, cls: 'at-ink at-sans', maxLines: 1 });
+    AT.fitText(actG, body, 108, y + 76, 496, { size: 14.5, weight: 500, cls: 'at-ink2 at-sans', maxLines: 2 });
+  });
+  tw(actG, { o: 1, x: 0 }, m('structure'), 0.5, out);
 
-  const schedGroups = scheds.map((sc) => {
-    const g = G(p, { o: 0, x: 22 });
-    v3Card(g, 680, sc.y, 845, sc.h, sc.col, 18, 'left');
-    medFitBoxText(g, sc.hd, 700, sc.y + 34, 808, { size: 18, fill: sc.col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-    medFitBoxText(g, sc.txt, 700, sc.y + (sc.h > 110 ? 92 : 66), 808, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 3 });
-    tw(g, { o: 1, x: 0 }, sc.t, 0.5, out);
+  AT.rule(p, 658, 152, 658, 608, 1);
+
+  const scheds = [
+    { y: 158, h: 122, box: 'at-bad-box',  cls: 'at-bad',  hd: 'Annexe A.1 · Publicité interdite (traitement / remède)',
+      txt: 'Art. 3 interdit la pub au public (prévention permise art. A.01.067) · Pièges : dépendance sauf nicotine, nausées de grossesse, diabète, HTA, cancer, asthme.', t: m('annexe_a1') },
+    { y: 296, h: 92,  box: 'at-surface',  cls: 'at-ink',  hd: 'Annexe B · 8 normes reconnues de pureté',
+      txt: 'USP, BP, européenne, française, Internationalis, Formulaire canadien, Formulaire national, Pharmaceutical Codex.', t: m('annexes_bcd') },
+    { y: 404, h: 86,  box: 'at-surface',  cls: 'at-accent', hd: 'Annexe C · Produits radiopharmaceutiques',
+      txt: 'Médicaments contenant des radionucléides (traceurs diagnostiques et thérapeutiques).', t: m('annexes_bcd', 0.6) },
+    { y: 506, h: 102, box: 'at-good-box', cls: 'at-good', hd: 'Annexe D · Produits biologiques',
+      txt: 'Vaccins, insuline, glucagon, anticorps monoclonaux, produits sanguins, ADN recombinant, allergènes, interféron.', t: m('annexes_bcd', 1.2) },
+  ];
+  const sGroups = scheds.map((sc) => {
+    const g = G(p, { o: 0, x: 14 });
+    mk('rect', { x: 690, y: sc.y, width: 824, height: sc.h, rx: 12, class: sc.box, 'stroke-width': 1.1 }, g);
+    AT.fitText(g, sc.hd, 712, sc.y + 32, 780, { size: 16.5, weight: 700, cls: sc.cls + ' at-sans', maxLines: 1 });
+    AT.fitText(g, sc.txt, 712, sc.y + (sc.h > 105 ? 74 : 62), 780, { size: 14, weight: 500, cls: 'at-ink2 at-sans', maxLines: 2 });
+    tw(g, { o: 1, x: 0 }, sc.t, 0.45, out);
     return g;
   });
-  tw(actG, { o: 0.36 }, m('annexe_a1'), 0.45, out);
-  spotlight(schedGroups, [m('annexe_a1'), m('annexes_bcd'), m('annexes_bcd', 0.6), m('annexes_bcd', 1.2)]);
 
-  show(medLabel(p, 'Piège BEPC : L’Annexe A.1 interdit la PUBLICITÉ grand public, jamais le traitement ni le conseil du pharmacien !', {
-    x: 800, y: 695, size: 20, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('annexe_a1', 1.6));
+  tw(actG, { o: 0.36 }, m('annexe_a1'), 0.4, out);
+  tw(sGroups[0], { o: 0.36 }, m('annexes_bcd'), 0.4, out);
+  const cap = AT.caption(p, 'Piège BEPC : l’Annexe A.1 interdit la publicité grand public, jamais le traitement ni le conseil du pharmacien.', 'at-warn');
+  show(cap, m('annexe_a1', 1.6));
+
+  AT.moodTrack(D, [
+    [0,               'neutral', 'Fédéral · Architecture de la Loi'],
+    [m('annexe_a1'),  'alert',   'Piège BEPC · Annexe A.1 (publicité)'],
+    [m('annexes_bcd'),'action',  'Annexes B, C et D · Pureté, radio, bio'],
+  ]);
 }],
 
 ['ldo_registres', 'Liste des drogues sur ordonnance (LDO), Registres & Étranger', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 1 · LDO (ex-Annexe F), Prescripteurs & Tolérances');
-  medBadge(p, 'exam', m('ldo'));
+  AT.header(p, 'LDO, praticiens canadiens et registres', 'Ordonnances étrangères, conservation ≥ 2 ans et tolérance de teneur ± 10 %');
 
-  // Top-left: LDO & False-controlled traps (x=75..775, y=130..385)
-  const ldoG = G(p, { o: 0, y: 16 });
-  v3Card(ldoG, 75, 130, 700, 255, TEAL, 20, 'top');
-  medFitBoxText(ldoG, 'LISTE DES DROGUES SUR ORDONNANCE (LDO)', 89, 168, 672, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  mk('rect', { x: 100, y: 196, width: 650, height: 76, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: BLUE, 'stroke-width': 2 }, ldoG);
-  medFitBoxText(ldoG, 'Ex-Annexe F · Liste administrative · Écrite, verbale ou électronique · 0 plafond fédéral de renouvellement', 114, 234, 622, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  mk('rect', { x: 100, y: 286, width: 650, height: 80, rx: 12, fill: 'rgba(242,184,75,0.10)', stroke: GOLD, 'stroke-width': 2 }, ldoG);
-  medFitBoxText(ldoG, '⚠ PIÈGES LDO ORDINAIRES : Modafinil (Alertec) & Prégabaline', 114, 314, 622, { size: 16, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(ldoG, 'PAS des substances désignées au Canada → Annexe I ordinaire, verbal + renouvellements permis !', 114, 346, 622, { size: 14, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  tw(ldoG, { o: 1, y: 0 }, m('ldo'), 0.55, out);
+  const ldoG = G(p, { o: 0, y: 12 });
+  AT.icon(ldoG, 'pill', 98, 174, 'at-accent-stroke');
+  AT.fitText(ldoG, 'Liste des drogues sur ordonnance (LDO)', 124, 180, 610, { size: 18, weight: 700, cls: 'at-ink at-display', maxLines: 1 });
+  AT.fitText(ldoG, 'Ex-Annexe F · Écrite, verbale ou électronique · 0 plafond fédéral de renouv.', 86, 224, 656, { size: 14.5, cls: 'at-ink2 at-sans', maxLines: 1 });
+  mk('rect', { x: 86, y: 248, width: 656, height: 112, rx: 12, class: 'at-warn-box', 'stroke-width': 1.1 }, ldoG);
+  AT.icon(ldoG, 'spark', 114, 286, 'at-warn-stroke');
+  AT.fitText(ldoG, 'Pièges LDO ordinaires : modafinil (Alertec) & prégabaline', 138, 291, 584, { size: 15.5, weight: 700, cls: 'at-warn at-sans', maxLines: 1 });
+  AT.fitText(ldoG, 'Pas des substances désignées → verbal et renouvellements permis.', 138, 328, 584, { size: 14.5, cls: 'at-ink at-sans', maxLines: 1 });
+  tw(ldoG, { o: 1, y: 0 }, m('ldo'), 0.5, out);
 
-  // Top-right: Foreign prescriptions & Canadian practitioners (x=805..1525, y=130..385)
-  const prescG = G(p, { o: 0, y: 16 });
-  v3Card(prescG, 805, 130, 720, 255, CRIM, 20, 'top');
-  medFitBoxText(prescG, 'PRATICIENS CANADIENS vs ORDONNANCE ÉTRANGÈRE', 819, 168, 692, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  mk('rect', { x: 830, y: 196, width: 670, height: 78, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: GREEN, 'stroke-width': 2 }, prescG);
-  medFitBoxText(prescG, 'Praticien = autorisé dans un RESSORT CANADIEN (MD, dentiste, IP, vétérinaire, optométriste, podiatre, sage-femme, pharmacien)', 844, 235, 642, { size: 14, fill: GREEN, weight: 700, minSize: 11, maxLines: 2 });
-  mk('rect', { x: 830, y: 288, width: 670, height: 78, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: CRIM, 'stroke-width': 2 }, prescG);
-  medFitBoxText(prescG, '✗ Ordonnance étrangère = NON VALIDE (papier ou électronique) sauf si le prescripteur détient aussi un permis canadien !', 844, 327, 642, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  tw(prescG, { o: 1, y: 0 }, m('etranger'), 0.55, out);
+  AT.rule(p, 780, 152, 780, 380, 1);
 
-  // Bottom: Records (2 years) & +/- 10% Tolerance (x=75..1525, y=412..620)
-  const tolG = G(p, { o: 0, y: 18 });
-  v3Card(tolG, 75, 412, 700, 205, BLUE, 20, 'left');
-  medFitBoxText(tolG, 'CONSERVATION DES REGISTRES : ≥ 2 ANS', 95, 454, 660, { size: 20, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(tolG, 'Registres d’achat, ordonnances et exécution : minimum 2 ans (si la province exige plus, la durée la plus longue prévaut)', 95, 524, 660, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
+  const prescG = G(p, { o: 0, y: 12 });
+  AT.icon(prescG, 'alert', 828, 174, 'at-bad-stroke');
+  AT.fitText(prescG, 'Praticiens canadiens vs ordonnance étrangère', 854, 180, 640, { size: 18, weight: 700, cls: 'at-bad at-display', maxLines: 1 });
+  AT.fitText(prescG, 'Praticien = autorisé au Canada (MD, dentiste, IP, vét., opto., podiatre, sage-femme, pharm.).', 816, 224, 694, { size: 14, cls: 'at-good at-sans', maxLines: 1 });
+  mk('rect', { x: 816, y: 248, width: 694, height: 112, rx: 12, class: 'at-bad-box', 'stroke-width': 1.1 }, prescG);
+  AT.icon(prescG, 'ban', 844, 286, 'at-bad-stroke');
+  AT.fitText(prescG, 'Ordonnance étrangère non valide (papier ou électronique)', 868, 291, 622, { size: 15.5, weight: 700, cls: 'at-bad at-sans', maxLines: 1 });
+  AT.fitText(prescG, 'Sauf si le prescripteur détient aussi un permis canadien actif.', 868, 328, 622, { size: 14.5, cls: 'at-ink at-sans', maxLines: 1 });
+  tw(ldoG, { o: 0.36 }, m('etranger'), 0.4, out);
+  tw(prescG, { o: 1, y: 0 }, m('etranger'), 0.5, out);
 
-  v3Card(tolG, 805, 412, 720, 205, PURP, 20, 'left');
-  medFitBoxText(tolG, 'ÉCART PERMIS DE TENEUR : ± 10 %', 825, 454, 680, { size: 20, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
-  // Animated tolerance bar (90% .. 100% .. 110%)
-  mk('rect', { x: 865, y: 500, width: 600, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, tolG);
-  mk('rect', { x: 1015, y: 500, width: 300, height: 26, rx: 13, fill: 'rgba(78,201,176,0.35)', stroke: TEAL, 'stroke-width': 2 }, tolG);
-  const needle = mk('circle', { cx: 1165, cy: 513, r: 10, fill: GOLD }, tolG);
-  medFitBoxText(tolG, '90 %  ←  100 % étiquette  →  110 % (plus serré pour certaines drogues)', 825, 566, 680, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  tw(tolG, { o: 1, y: 0 }, m('registres'), 0.55, out);
-  spotlight([ldoG, prescG, tolG], [m('ldo'), m('etranger'), m('registres')]);
+  AT.rule(p, 86, 398, 1514, 398, 1);
 
-  show(medLabel(p, 'Les stupéfiants, drogues contrôlées et substances ciblées relèvent de la LRCDAS (DORS/2025-242), pas du Règlement F&D !', {
-    x: 800, y: 695, size: 19, fill: TEAL, o: 0, stroke: TEAL,
-  }), m('registres', 1.4));
+  const tolG = G(p, { o: 0, y: 14 });
+  mk('rect', { x: 86, y: 424, width: 656, height: 162, rx: 12, class: 'at-surface', 'stroke-width': 1.1 }, tolG);
+  AT.fitText(tolG, 'Conservation des registres : ≥ 2 ans', 112, 466, 604, { size: 19, weight: 700, cls: 'at-ink at-display', maxLines: 1 });
+  AT.fitText(tolG, 'Registres d’achat, ordonnances et exécution : minimum 2 ans au fédéral (la durée provinciale la plus longue prévaut).', 112, 520, 604, { size: 14.5, cls: 'at-ink2 at-sans', maxLines: 2 });
 
-  if (!REDUCED_MOTION) {
+  mk('rect', { x: 816, y: 424, width: 694, height: 162, rx: 12, class: 'at-surface', 'stroke-width': 1.1 }, tolG);
+  AT.fitText(tolG, 'Écart permis de teneur : ± 10 %', 842, 466, 642, { size: 19, weight: 700, cls: 'at-accent at-display', maxLines: 1 });
+  mk('rect', { x: 860, y: 500, width: 606, height: 22, rx: 11, class: 'at-surface2' }, tolG);
+  mk('rect', { x: 1012, y: 500, width: 302, height: 22, rx: 11, class: 'at-good-box', 'stroke-width': 1.2 }, tolG);
+  const needle = mk('circle', { cx: 1163, cy: 511, r: 9, class: 'at-warn-fill' }, tolG);
+  AT.text(tolG, '90 %   ←   100 % étiquette   →   110 %', { x: 1163, y: 556, 'font-size': 14.5, 'font-weight': 600, 'text-anchor': 'middle', cls: 'at-ink2 at-sans' });
+  tw(prescG, { o: 0.36 }, m('registres'), 0.4, out);
+  tw(tolG, { o: 1, y: 0 }, m('registres'), 0.5, out);
+
+  const cap = AT.caption(p, 'Les stupéfiants, drogues contrôlées et substances ciblées relèvent de la LRCDAS (DORS/2025-242).', 'at-ink');
+  show(cap, m('registres', 1.4));
+
+  AT.moodTrack(D, [
+    [0,              'nuance',  'LDO · Modafinil & prégabaline ordinaires'],
+    [m('etranger'),  'alert',   'Interdit · Ordonnances étrangères'],
+    [m('registres'), 'neutral', 'Conformité · 2 ans & tolérance ± 10 %'],
+  ]);
+
+  if (!AT.REDUCED_MOTION) {
     clockRun((t) => {
-      const cx = 1165 + Math.sin(t * 2.2) * 135;
-      needle.setAttribute('cx', cx.toFixed(1));
+      needle.setAttribute('cx', (1163 + Math.sin(t * 2.2) * 135).toFixed(1));
     }, D);
   }
 }],
@@ -258,67 +186,60 @@ const BEATS = [
   ], done, 'Questions BEPC · LDO & Annexe I'),
 }],
 
-// ============================================================================
-// PART 2: NAPRA & LE GRADIENT D'ACCÈS (I, II, III, NON ANNEXÉ)
-// ============================================================================
 ['napra_gradient', 'NAPRA : Les 4 annexes nationales & le gradient d’accès', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Annexes nationales NAPRA (I à III & Non annexé)');
-  medBadge(p, 'exam', m('annexe2'));
+  AT.header(p, 'Gradient d’accès national NAPRA', 'NAPRA recommande, la province décide (ne couvre pas les PSN)');
 
-  // Top banner: NAPRA role (x=70..1530, y=118..188)
-  const topG = G(p, { o: 0, y: -12 });
-  mk('rect', { x: 70, y: 118, width: 1460, height: 70, rx: 16, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 2 }, topG);
-  medFitBoxText(topG, 'NAPRA (sans but lucratif · 0 pouvoir légal) : recommande les annexes, rédige les Normes modèles & compétences · Les PROVINCES adoptent · Ne couvre PAS les PSN !', 84, 154, 1432, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  tw(topG, { o: 1, y: 0 }, m('napra'), 0.5, out);
-
-  // 4 Columns Gradient (x=70, 442, 814, 1186, w=344, y=208..620)
   const cols = [
-    { x: 70, col: CRIM, tag: 'ANNEXE I', sub: 'Ordonnance requise',
-      l1: 'Désignation fédérale (LDO / LRCDAS) · 0 autosélection · Pharm. requis',
-      l2: 'Pièges : acide fusidique topique, terbinafine crème, dimenhydrinate IV, sels de K+ IV',
-      t: m('annexe1') },
-    { x: 442, col: GOLD, tag: 'ANNEXE II', sub: 'Derrière le comptoir',
-      l1: 'Sans Rx · 0 accès public · Intervention OBLIGATOIRE du pharmacien au point de vente',
-      l2: 'Ex. : Tylenol #1 (pharmacien seul !), nitroglycérine SL, fer >30 mg',
-      t: m('annexe2') },
-    { x: 814, col: BLUE, tag: 'ANNEXE III', sub: 'Aire professionnelle',
-      l1: 'Sans Rx · Autosélection permise en pharmacie · Pharmacien DISPONIBLE',
-      l2: 'Ex. : lactulose, fluticasone nasal adulte (≤360 vap., >360 = Annexe II), hydrocortisone 0,5 %',
-      t: m('annexe3') },
-    { x: 1186, col: GREEN, tag: 'NON ANNEXÉ', sub: 'Tout commerce',
-      l1: 'Sans Rx · Autosélection libre · 0 intervention professionnelle',
-      l2: 'Seule catégorie vendue hors pharmacie (épicerie, dépanneur) · Étiquette suffisante',
-      t: m('annexe3', 0.8) },
+    { x: 86,  box: 'at-bad-box',  cls: 'at-bad',  tag: 'Annexe I', sub: 'Ordonnance requise',
+      l1: 'Désignation fédérale (LDO / LRCDAS) · 0 autosélection · Pharm. requis.',
+      l2: 'Pièges : acide fusidique topique, terbinafine crème, dimenhydrinate IV, K+ IV.', t: m('annexe1') },
+    { x: 446, box: 'at-warn-box', cls: 'at-warn', tag: 'Annexe II', sub: 'Derrière le comptoir',
+      l1: 'Sans Rx · 0 accès public · Intervention obligatoire du pharmacien.',
+      l2: 'Ex. : Tylenol #1 (pharmacien seul), nitroglycérine SL, fer > 30 mg.', t: m('annexe2') },
+    { x: 806, box: 'at-surface',  cls: 'at-accent', tag: 'Annexe III', sub: 'Aire professionnelle',
+      l1: 'Sans Rx · Autosélection en pharmacie · Pharmacien disponible.',
+      l2: 'Ex. : lactulose, fluticasone nasal (≤ 360 vap.), hydrocortisone 0,5 %.', t: m('annexe3') },
+    { x: 1166, box: 'at-good-box', cls: 'at-good', tag: 'Non annexé', sub: 'Tout commerce',
+      l1: 'Sans Rx · Autosélection libre · 0 intervention professionnelle.',
+      l2: 'Seule catégorie vendue hors pharmacie (épicerie, dépanneur).', t: m('annexe3', 0.8) },
   ];
 
-  const colGroups = cols.map((c) => {
-    const g = G(p, { o: 0, y: 20 });
-    v3Card(g, c.x, 208, 344, 412, c.col, 20, 'top');
-    medFitBoxText(g, c.tag, c.x + 14, 248, 316, { size: 22, fill: c.col, weight: 800, minSize: 11, maxLines: 1 });
-    medPill(g, { x: c.x + 172, y: 294, label: c.sub, color: c.col, size: 15 });
-    mk('rect', { x: c.x + 16, y: 334, width: 312, height: 118, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: c.col, 'stroke-width': 1.5 }, g);
-    medFitBoxText(g, c.l1, c.x + 26, 392, 292, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
-    mk('rect', { x: c.x + 16, y: 468, width: 312, height: 134, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: V3_BORDER, 'stroke-width': 1.5 }, g);
-    medFitBoxText(g, c.l2, c.x + 26, 535, 292, { size: 13, fill: MED.dim, weight: 600, minSize: 11, maxLines: 4 });
+  const colG = cols.map((c) => {
+    const g = G(p, { o: 0, y: 14 });
+    mk('rect', { x: c.x, y: 178, width: 344, height: 396, rx: 14, class: c.box, 'stroke-width': 1.2 }, g);
+    AT.fitText(g, c.tag, c.x + 20, 224, 304, { size: 22, weight: 700, cls: c.cls + ' at-display', maxLines: 1 });
+    AT.fitText(g, c.sub, c.x + 20, 260, 304, { size: 14.5, weight: 700, cls: 'at-ink2 at-sans', maxLines: 1 });
+    AT.rule(g, c.x + 20, 286, c.x + 324, 286, 1);
+    AT.fitText(g, c.l1, c.x + 20, 344, 304, { size: 14.5, weight: 600, cls: 'at-ink at-sans', maxLines: 3 });
+    AT.fitText(g, c.l2, c.x + 20, 466, 304, { size: 13.5, weight: 500, cls: 'at-ink2 at-sans', maxLines: 4 });
     tw(g, { o: 1, y: 0 }, c.t, 0.5, out);
     return g;
   });
-  spotlight(colGroups, [m('annexe1'), m('annexe2'), m('annexe3'), m('annexe3', 0.8)]);
 
-  show(medLabel(p, 'Le gradient NAPRA mesure le RISQUE D’ACCÈS SANS SUPERVISION (où & qui vend), pas seulement la toxicité !', {
-    x: 800, y: 695, size: 20, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('annexe2', 1.4));
+  tw(colG[0], { o: 0.36 }, m('annexe2'), 0.4, out);
+  tw(colG[1], { o: 0.36 }, m('annexe3'), 0.4, out);
+  tw(colG[2], { o: 0.36 }, m('annexe3', 0.8), 0.4, out);
+
+  const cap = AT.caption(p, 'Le gradient NAPRA mesure le risque d’accès sans supervision (où et qui vend), pas seulement la toxicité.', 'at-warn');
+  show(cap, m('annexe2', 1.4));
+
+  AT.moodTrack(D, [
+    [0,             'neutral', 'NAPRA · Gradient d’accès national'],
+    [m('annexe1'),  'alert',   'Annexe I · Ordonnance obligatoire'],
+    [m('annexe2'),  'nuance',  'Annexe II · Derrière le comptoir'],
+    [m('annexe3'),  'action',  'Annexe III & Non annexé'],
+  ]);
 }],
 
 ['blanks_fad', 'Rappel éclair · 4 chiffres clés du chapitre 119', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Repères chiffrés');
-  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'Loi & Annexes', { x: 800, y: 312, size: 19, weight: 700, fill: TEAL, anchor: 'middle' });
-  medLabel(p, 'Catégories · Registres · Tolérance d’ingrédient actif · Pharmacopées Annexe B', { x: 800, y: 440, size: 22, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Quatre repères chiffrés de la Loi',
+    subtitle: 'Catégories · Registres · Tolérance · Pharmacopées',
+    bigLabel: '4 repères',
+    subLabel: 'Loi et annexes',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -352,94 +273,75 @@ const BEATS = [
   ], done, 'Questions BEPC · Annexes I & II'),
 }],
 
-// ============================================================================
-// PART 3: DIVERGENCES FÉDÉRAL/NAPRA, VIGILANCE OFFICINALE & SIMULATEUR
-// ============================================================================
 ['annexe3_divergences', 'Divergences Fédéral vs NAPRA & Vigilance au comptoir', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 3 · Quand le fédéral et NAPRA divergent + Sécurité comptoir');
-  medBadge(p, 'exam', m('mupirocine'));
-
-  // Top-left: Mupirocine & Mométasone (x=75..780, y=130..395)
-  const divG = G(p, { o: 0, x: -20 });
-  v3Card(divG, 75, 130, 705, 265, CRIM, 20, 'top');
-  medFitBoxText(divG, 'DIVERGENCES FÉDÉRAL vs NAPRA (PIÈGE #1)', 89, 168, 677, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-
-  mk('rect', { x: 100, y: 198, width: 655, height: 84, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 2 }, divG);
-  medFitBoxText(divG, 'MUPIROCINE 2 % : Vente libre au fédéral (hors LDO) → mais ANNEXE I NAPRA (ordonnance requise pour prévenir la résistance antimicrobienne !)', 114, 240, 627, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
-
-  mk('rect', { x: 100, y: 296, width: 655, height: 82, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: PURP, 'stroke-width': 2 }, divG);
-  medFitBoxText(divG, 'MOMÉTASONE NASAL : Retiré de la LDO en 2015, mais NON révisé par NAPRA → demeure ANNEXE I par défaut (ordonnance requise !)', 114, 337, 627, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
-  tw(divG, { o: 1, x: 0 }, m('mupirocine'), 0.55, out);
-
-  // Top-right: Aire professionnelle & Annexe III (x=810..1525, y=130..395)
-  const a3G = G(p, { o: 0, x: 20 });
-  v3Card(a3G, 810, 130, 715, 265, BLUE, 20, 'top');
-  medFitBoxText(a3G, 'AIRE DES PRODUITS PROFESSIONNELS (ANNEXE III)', 824, 168, 687, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
-
-  mk('rect', { x: 835, y: 198, width: 665, height: 84, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: TEAL, 'stroke-width': 2 }, a3G);
-  medFitBoxText(a3G, 'Emplacement distinct en pharmacie : autosélection permise, pharmacien disponible à proximité (vente en aire de services professionnels)', 849, 240, 637, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
-
-  mk('rect', { x: 835, y: 296, width: 665, height: 82, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: GREEN, 'stroke-width': 2 }, a3G);
-  medFitBoxText(a3G, 'Exemples BEPC : Lactulose (déménagement interprovincial sans Rx), Fluticasone nasal (Flonase ≤360 vap.), Hydrocortisone topique 0,5 % seule', 849, 337, 637, { size: 14, fill: GREEN, weight: 700, minSize: 11, maxLines: 3 });
-  tw(a3G, { o: 1, x: 0 }, m('aire_pro'), 0.55, out);
-
-  // Bottom: Vigilance officinale — Pseudoéphédrine & Sirop d'ipéca (x=75..1525, y=422..628)
-  const vigG = G(p, { o: 0, y: 18 });
-  v3Card(vigG, 75, 422, 1450, 206, GOLD, 20, 'left');
-  medFitBoxText(vigG, 'VIGILANCE AU COMPTOIR : PRÉCURSEURS & DÉPLACEMENT DERRIÈRE LE COMPTOIR (ANNEXE II)', 89, 458, 1422, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-
-  mk('rect', { x: 100, y: 488, width: 675, height: 120, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2 }, vigG);
-  medFitBoxText(vigG, 'PSEUDOÉPHÉDRINE = PRÉCURSEUR AMPHÉTAMINE / MÉTHAMPHÉTAMINE', 114, 520, 647, { size: 15, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(vigG, 'Refuser achats massifs (ex. 1500 comp.) · Surveiller achats multiples (loratadine + pseudoéphédrine) · Placer derrière le comptoir pour protéger patients HTA', 114, 570, 647, { size: 14, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
-
-  mk('rect', { x: 805, y: 488, width: 695, height: 120, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2 }, vigG);
-  medFitBoxText(vigG, 'SIROP D’IPÉCA & PRODUITS À RISQUE D’ABUS', 819, 520, 667, { size: 16, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(vigG, 'Hausse inhabituelle chez adolescents (troubles alimentaires) → Transférer derrière le comptoir (Annexe II) pour exiger une consultation obligatoire !', 819, 570, 667, { size: 14, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
-  tw(vigG, { o: 1, y: 0 }, m('vigilance'), 0.55, out);
-  spotlight([divG, a3G, vigG], [m('mupirocine'), m('aire_pro'), m('vigilance')]);
-
-  show(medLabel(p, 'En cas de doute : le statut fédéral seul ne suffit JAMAIS — vérifiez toujours NAPRA puis la province !', {
-    x: 800, y: 695, size: 20, fill: TEAL, o: 0, stroke: TEAL,
-  }), m('vigilance', 1.4));
+  AT.header(p, 'Divergences Fédéral vs NAPRA et vigilance', 'Le statut fédéral seul ne suffit jamais : vérifier NAPRA puis la province');
+  AT.twoCol(p, {
+    leftMark: m('mupirocine'),
+    splitMark: m('aire_pro'),
+    left: {
+      header: { icon: 'alert', title: 'Divergences Fédéral vs NAPRA', cls: 'at-bad' },
+      rows: [
+        { title: 'Mupirocine 2 % crème', desc: 'Hors LDO au fédéral → Annexe I NAPRA (ordonnance requise pour prévenir la résistance).' },
+        { title: 'Mométasone nasal', desc: 'Retiré de la LDO en 2015, non révisé par NAPRA → demeure Annexe I par défaut.' },
+      ],
+      callout: {
+        tone: 'warn', icon: 'spark', title: 'Vigilance · Pseudoéphédrine (précurseur)', mark: m('vigilance'), y: 424, h: 156,
+        lines: [
+          { text: 'Précurseur amphétamine / méthamphétamine → refuser achats massifs.', cls: 'at-ink', weight: 600 },
+          { text: 'Surveiller achats multiples et protéger les patients HTA.', cls: 'at-ink2' },
+        ],
+      },
+    },
+    right: {
+      header: { icon: 'check', title: 'Aire professionnelle (Annexe III)', cls: 'at-good' },
+      rows: [
+        { title: 'Autosélection encadrée en pharmacie', desc: 'Emplacement distinct · Pharmacien disponible à proximité.' },
+        { title: 'Exemples BEPC classiques', desc: 'Lactulose, fluticasone nasal (≤ 360 vap.), hydrocortisone 0,5 % seule.' },
+      ],
+      callout: {
+        tone: 'surface', icon: 'alert', title: 'Sirop d’ipéca & risque d’abus', mark: m('vigilance'), y: 424, h: 156,
+        lines: [
+          { text: 'Hausse inhabituelle chez adolescents (troubles alimentaires).', cls: 'at-ink', weight: 600 },
+          { text: 'Déplacer derrière le comptoir (Annexe II) pour consultation obligatoire.', cls: 'at-ink2' },
+        ],
+      },
+    },
+  });
+  AT.moodTrack(D, [
+    [0,              'alert',  'Piège #1 · Mupirocine & mométasone'],
+    [m('aire_pro'),  'action', 'Annexe III · Aire professionnelle'],
+    [m('vigilance'), 'nuance', 'Comptoir · Précurseurs & ipéca'],
+  ]);
 }],
 
 ['sim_annexes', 'Simulateur · Triage des Annexes & Comptoir (Fédéral vs NAPRA)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Classification Fédérale vs NAPRA');
+  AT.header(p, 'Simulateur · Triage réglementaire', 'Classification fédérale vs NAPRA et décisions au comptoir');
 
-  // Top-left: Case card (y=96..392)
-  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  const scenTitle = medFitBoxText(p, 'Produit : Crème de mupirocine 2 %', 94, 130, 672, { size: 18, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  const scenDesc  = medFitBoxText(p, 'Hors LDO au fédéral · Antibiotique topique (risque RAM)', 94, 174, 672, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 1 });
+  const scenTitle = AT.fitText(p, 'Produit : Crème de mupirocine 2 %', 86, 162, 660, { size: 18, weight: 700, cls: 'at-accent at-display', maxLines: 1 });
+  const scenDesc  = AT.fitText(p, 'Hors LDO au fédéral · Antibiotique topique (risque RAM)', 86, 200, 660, { size: 14.5, cls: 'at-ink2 at-sans', maxLines: 1 });
+  mk('rect', { x: 86, y: 228, width: 650, height: 68, rx: 12, class: 'at-surface', 'stroke-width': 1.1 }, p);
+  const necT = AT.fitText(p, 'Fédéral : Vente libre · NAPRA : Annexe I · Province : prévaut', 108, 267, 606, { size: 14.5, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
 
-  mk('rect', { x: 110, y: 214, width: 640, height: 74, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: BLUE, 'stroke-width': 2 }, p);
-  const necT = medFitBoxText(p, 'Fédéral : Vente libre · NAPRA : Annexe I · Province : prévaut', 124, 252, 612, { size: 14, fill: BLUE, weight: 700, minSize: 11, maxLines: 1 });
+  const statusLbl = AT.text(p, '', { x: 86, y: 356, 'font-size': 16.5, 'font-weight': 700, cls: 'at-good at-sans' });
+  const alertRibbon = AT.text(p, '', { x: 86, y: 392, 'font-size': 14.5, 'font-weight': 500, cls: 'at-ink2 at-sans' });
 
-  const statusLbl = medLabel(p, 'Sélectionnez le classement / la conduite exacte ci-dessous', { x: 430, y: 350, size: 17, fill: GOLD, stroke: GOLD });
+  AT.rule(p, 784, 150, 784, 412, 1);
 
-  // Top-right: 4 Live Compliance Meters (y=96..392)
-  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'ANALYSE RÉGLEMENTAIRE & SÉCURITÉ', 824, 128, 682, { size: 18, fill: MED.dim, weight: 800, minSize: 11, maxLines: 2 });
-
+  AT.text(p, 'Analyse réglementaire et sécurité', { x: 824, y: 162, 'font-size': 18, 'font-weight': 700, cls: 'at-ink at-display' });
   const meters = [
-    { key: 'stat', name: 'Conformité légale',  y: 174, col: TEAL },
-    { key: 'acc',  name: 'Accès patient',      y: 228, col: BLUE },
-    { key: 'rph',  name: 'Intervention Pharm.', y: 282, col: GREEN },
-    { key: 'risk', name: 'Risque abus / RAM',  y: 336, col: CRIM },
+    { key: 'stat', name: 'Conformité légale',   y: 214 },
+    { key: 'acc',  name: 'Accès patient',       y: 266 },
+    { key: 'rph',  name: 'Intervention Pharm.', y: 318 },
+    { key: 'risk', name: 'Risque abus / RAM',   y: 370 },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 850, mt.y + 6, 207, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
-    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    AT.text(p, mt.name, { x: 824, y: mt.y, 'font-size': 14.5, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+    mk('rect', { x: 1054, y: mt.y - 10, width: 320, height: 10, rx: 5, class: 'at-surface2' }, p);
+    const bar = mk('rect', { x: 1054, y: mt.y - 10, width: 60, height: 10, rx: 5, class: 'at-good-fill' }, p);
+    const st  = AT.text(p, 'Base', { x: 1514, y: mt.y, 'font-size': 14, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-ink2 at-sans' });
     return { ...mt, bar, st };
-  });
-
-  // Alert ribbon at y=424
-  const alertRibbon = medLabel(p, 'Choisissez un produit et sélectionnez la bonne décision au comptoir', {
-    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
   });
 
   const SCENARIOS = {
@@ -448,32 +350,32 @@ const BEATS = [
       desc: 'Hors LDO au fédéral · Antibiotique topique (risque RAM)',
       nec: 'Fédéral : Vente libre · NAPRA : Annexe I · Province : prévaut',
       right: 'ann1',
-      okMsg: '✓ ANNEXE I (ORDONNANCE) : Malgré le statut fédéral, NAPRA classe la mupirocine à l’Annexe I (résistance) !',
-      badMsg: '⚠ ERREUR : Le statut fédéral seul ne suffit pas — la mupirocine exige une ordonnance (Annexe I NAPRA) !',
+      okMsg: 'Annexe I (ordonnance) : malgré le statut fédéral, NAPRA impose l’ordonnance (résistance).',
+      badMsg: 'Erreur : la mupirocine exige une ordonnance (Annexe I NAPRA).',
     },
     tylenol1: {
       title: 'Produit : Tylenol No. 1 (codéine 8 mg + AAS + caféine)',
       desc: 'Préparation exemptée de codéine · Un technicien veut la remettre',
-      nec: 'Stupéfiant exempté · Annexe II NAPRA · Pharmacien SEUL',
+      nec: 'Stupéfiant exempté · Annexe II NAPRA · Pharmacien seul',
       right: 'ann2',
-      okMsg: '✓ ANNEXE II (DERRIÈRE COMPTOIR) : Évaluation personnelle par le PHARMACIEN obligatoire (jamais un technicien) !',
-      badMsg: '⚠ ERREUR : La codéine exemptée est à l’Annexe II (derrière le comptoir) — vente réservée au pharmacien seul !',
+      okMsg: 'Annexe II (derrière comptoir) : évaluation personnelle par le pharmacien obligatoire.',
+      badMsg: 'Erreur : la codéine exemptée est à l’Annexe II — vente réservée au pharmacien seul.',
     },
     lactulose: {
       title: 'Produit : Lactulose liquide / Fluticasone nasal (≤360 vap.)',
       desc: 'Patient déménageant dans une autre province · Demande sans Rx',
       nec: 'Sans ordonnance · Aire des produits professionnels · Pharmacien disponible',
       right: 'ann3',
-      okMsg: '✓ ANNEXE III : Autosélection permise en pharmacie dans l’aire des produits professionnels (pharmacien disponible) !',
-      badMsg: '⚠ ERREUR : Le lactulose et la fluticasone nasal (≤360 vap.) sont à l’Annexe III (aire professionnelle sans Rx) !',
+      okMsg: 'Annexe III : autosélection permise dans l’aire professionnelle (pharmacien disponible).',
+      badMsg: 'Erreur : lactulose et fluticasone nasal (≤360 vap.) sont à l’Annexe III.',
     },
     pseudo: {
       title: 'Demande : 1500 comprimés de pseudoéphédrine 60 mg',
       desc: 'Client de passage voulant acheter 30 boîtes d’un coup',
       nec: 'Précurseur chimique des amphétamines / méthamphétamine',
       right: 'refus',
-      okMsg: '✓ REFUSER LA VENTE : La pseudoéphédrine est un précurseur illicite de la méthamphétamine — refus obligatoire !',
-      badMsg: '⚠ DANGER : Ne jamais vendre 1500 comprimés de pseudoéphédrine — c’est un précurseur de méthamphétamine !',
+      okMsg: 'Refuser la vente : la pseudoéphédrine est un précurseur de méthamphétamine.',
+      badMsg: 'Danger : ne jamais vendre 1500 comprimés de pseudoéphédrine.',
     },
   };
 
@@ -488,24 +390,26 @@ const BEATS = [
       scenDesc.textContent  = sc.desc;
       necT.textContent      = sc.nec;
 
-      statusLbl.setText(match ? '✓ Décision réglementaire exacte — règle BEPC respectée' : '✗ Décision non conforme pour ce produit — réessayez', match ? GREEN : CRIM);
+      AT.mood(match ? 'action' : 'alert', match ? 'Conforme · Règle respectée' : 'Alerte réglementaire');
+      statusLbl.textContent = match ? 'Décision réglementaire exacte' : 'Décision non conforme — réessayez';
+      statusLbl.setAttribute('class', (match ? 'at-good' : 'at-bad') + ' at-sans');
 
       const vals = {
-        stat: [match ? 96 : 24, match ? 'CONFORME' : 'INFRACTION', match ? TEAL : CRIM],
-        acc:  [this.act === 'ann3' ? 88 : this.act === 'ann2' ? 48 : 16, this.act === 'ann3' ? 'LIBRE PRO' : this.act === 'ann2' ? 'COMPTOIR' : 'RESTREINT', this.act === 'ann3' ? BLUE : GOLD],
-        rph:  [this.act === 'ann3' ? 55 : 96, this.act === 'ann3' ? 'DISPONIBLE' : 'OBLIGATOIRE', GREEN],
-        risk: [match ? 12 : 90, match ? 'MAÎTRISÉ' : 'ÉLEVÉ !', match ? GREEN : CRIM],
+        stat: [match ? 96 : 24, match ? 'Conforme' : 'Infraction', match ? 'at-good-fill' : 'at-bad-fill', match ? 'at-good' : 'at-bad'],
+        acc:  [this.act === 'ann3' ? 88 : this.act === 'ann2' ? 48 : 16, this.act === 'ann3' ? 'Libre pro' : this.act === 'ann2' ? 'Comptoir' : 'Restreint', this.act === 'ann3' ? 'at-accent-fill' : 'at-warn-fill', this.act === 'ann3' ? 'at-accent' : 'at-warn'],
+        rph:  [this.act === 'ann3' ? 55 : 96, this.act === 'ann3' ? 'Disponible' : 'Obligatoire', 'at-good-fill', 'at-good'],
+        risk: [match ? 12 : 90, match ? 'Maîtrisé' : 'Élevé', match ? 'at-good-fill' : 'at-bad-fill', match ? 'at-good' : 'at-bad'],
       };
       mUI.forEach((mRow) => {
-        const [pct, txt, col] = vals[mRow.key];
-        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
-        mRow.bar.setAttribute('fill', col);
+        const [pct, txt, fillCls, txtCls] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (3.2 * pct).toFixed(1));
+        mRow.bar.setAttribute('class', fillCls);
         mRow.st.textContent = txt;
-        mRow.st.setAttribute('fill', col);
+        mRow.st.setAttribute('class', txtCls + ' at-sans');
       });
 
       const ribbonMsg = match ? sc.okMsg : sc.badMsg;
-      alertRibbon.setText(ribbonMsg, match ? GREEN : CRIM);
+      alertRibbon.textContent = ribbonMsg;
       if (this.live) this.live.textContent = `${sc.title} — ${ribbonMsg}`;
     },
     setScen(s) { this.scen = s; this.render(); },
@@ -513,7 +417,7 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 468, w: 1440, cls: 'band sim-band', maxH: 418 }, [
+  ask: (done) => quiz({ x: 80, y: 454, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-119-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Pourquoi la mupirocine topique 2 % exige-t-elle une ordonnance au comptoir'), ' ?'],
@@ -584,16 +488,13 @@ const BEATS = [
             'La mupirocine est en vente libre au fédéral (hors LDO et hors LRCDAS) ; c’est l’inscription NAPRA/provinciale qui impose l’ordonnance.',
             'L’Annexe A.1 concerne uniquement la publicité au public pour certaines maladies, pas le statut d’ordonnance.',
           ],
-          () => floatText('Mupirocine = Annexe I NAPRA (résistance) ✓', 800, 400, GREEN)
+          () => floatText('Mupirocine = Annexe I NAPRA (résistance) ✓', 800, 400, '#6fd38a')
         )(qBox, api);
       },
     },
   ], done, 'Simulateur · Annexes & Comptoir'),
 }],
 
-// ============================================================================
-// PART 4: TRIAGE RAPIDE, ANNALES BEPC & SYNTHÈSE
-// ============================================================================
 ['grid_annexes', 'Triage rapide · Annexes A.1, I, II & III', () => { panel(0); }, {
   ask: (done) => quiz(SCREEN, [
     {
@@ -641,31 +542,18 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 119 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 119 · Synthèse finale');
-
-  const pillars = [
-    ['1. Loi sur les aliments et drogues', '4 catégories (aliments, drogues, cosmétiques, instruments) · 2 parties · Annexe A.1 (pub traitement interdite, prévention permise ; dépendance sauf nicotine, nausées grossesse) · B = 8 pharmacopées · C = radio · D = bio', TEAL],
-    ['2. LDO, Registres & Praticiens', 'LDO (ex-Annexe F) : modafinil & prégabaline = LDO ordinaires (verbal + renouvellements permis) · Registres ≥ 2 ans · Écart teneur ±10 % · Ordonnance étrangère refusée sauf permis canadien', BLUE],
-    ['3. Gradient NAPRA (I à III)', 'NAPRA recommande, la province décide (≠ PSN) · I = ordonnance (acide fusidique, terbinafine, dimenhydrinate IV, K+ IV) · II = derrière comptoir (pharmacien requis : Tylenol #1, nitroglycérine SL) · III = aire pro (lactulose, Flonase ≤360) · Non annexé = tout commerce', GOLD],
-    ['4. Divergences & Vigilance', 'Mupirocine 2 % & mométasone nasal = Annexe I NAPRA malgré statut fédéral · Pseudoéphédrine = précurseur méthamphétamine (refuser achats massifs, protéger HTA) · Sirop d’ipéca abusé → déplacer derrière le comptoir (Annexe II)', GREEN],
-  ];
-
-  const pGroups = pillars.map(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    v3Card(g, 95, y, 1410, 104, col, 18, 'left');
-    medFitBoxText(g, hd, 118, y + 34, 1365, { size: 20, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-    medFitBoxText(g, body, 118, y + 74, 1365, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
-    return g;
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe — Loi et annexes',
+    subtitle: 'Quatre automatismes essentiels pour l’examen BEPC',
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['Loi sur les aliments et drogues', '4 catégories · Annexe A.1 (pub traitement interdite, prévention permise).', 'B = 8 pharmacopées · C = radio · D = bio (vaccins, insuline, mAbs).'],
+      ['LDO, registres & praticiens', 'Modafinil & prégabaline = LDO ordinaires · Registres ≥ 2 ans · Teneur ± 10 %.', 'Ordonnance étrangère refusée sauf permis canadien actif.'],
+      ['Gradient NAPRA (I à III)', 'I = ordonnance · II = derrière comptoir (pharmacien seul : Tylenol #1).', 'III = aire pro (lactulose, Flonase ≤ 360) · Non annexé = tout commerce.'],
+      ['Divergences & vigilance', 'Mupirocine 2 % & mométasone nasal = Annexe I NAPRA malgré statut fédéral.', 'Pseudoéphédrine = précurseur (refuser achats massifs) · Ipéca → Annexe II.'],
+    ],
   });
-  spotlight(pGroups, [m('recap', 0), m('recap', 0.5), m('recap', 1.0), m('recap', 1.5)]);
-  pGroups.forEach((g) => tw(g, { o: 1 }, m('end'), 0.4, out));
-
-  const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: TEAL, o: 0, stroke: TEAL,
-  }), m('end'));
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

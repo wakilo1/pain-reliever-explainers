@@ -23,23 +23,19 @@
 'use strict';
 
 MED.accent = '#2dd4bf';
-const CRIM  = '#f06565';
-const ROSE  = '#e86b7a';
-const GOLD  = '#f2b84b';
-const BLUE  = '#6ec2f7';
-const GREEN = '#6fd38a';
-const PURP  = '#b08af5';
-const TEAL  = '#2dd4bf';
 
-const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const V3_GLASS = 'rgba(15,24,21,0.92)';
-const V3_BORDER = 'rgba(255,255,255,0.1)';
+const CHAPTER = {
+  number: 87,
+  label: 87,
+  title: 'Lupus érythémateux',
+  unit: 'Musculosquelettique & Rhumatologie · BEPC',
+  minutes: 16,
+  language: 'fr',
+};
 
-function v3Card(parent, x, y, w, h, col, rx = 20, strip = 'top') {
-  mk('rect', { x, y, width: w, height: h, rx, fill: V3_GLASS, stroke: V3_BORDER, 'stroke-width': 1.5 }, parent);
-  if (strip === 'left') mk('rect', { x, y: y + 12, width: 5, height: Math.max(20, h - 24), rx: 2.5, fill: col }, parent);
-  else mk('rect', { x: x + 16, y, width: Math.max(24, w - 32), height: 4, rx: 2, fill: col }, parent);
-}
+const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
 function spotlight(groups, times, dur = 0.45) {
   times.forEach((t, idx) => {
@@ -56,162 +52,122 @@ function makeSrLive(parent) {
   return el;
 }
 
-const CHAPTER = {
-  number: 87,
-  label: 87,
-  title: 'Lupus érythémateux',
-  unit: 'Musculosquelettique & Rhumatologie · BEPC',
-  minutes: 16,
-  language: 'fr',
-};
-
-const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
-const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
-
-function glowDot(p, r, fill, o = 1) {
-  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
-}
-
-/* ---------- Reusable Multisystem LED & Malar Rash Stage ---------- */
+/* ---------- Bespoke Multisystem LED & Malar Rash Stage ---------- */
 function lupusAtlasStage(w) {
   const g = G(w);
 
-  // Left panel: Cutaneous & Malar Butterfly Map (x=85..765, y=150..615)
-  mk('rect', { x: 85, y: 150, width: 680, height: 465, rx: 24, fill: 'rgba(240,101,101,0.07)', stroke: CRIM, 'stroke-width': 3 }, g);
-  medFitBoxText(g, 'SIGNES CUTANÉS · ÉRYTHÈME MALAIRE & PHOTOSENSIBILITÉ', 85, 190, 680, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+  const leftG = G(g);
+  AT.fitText(leftG, 'Signes cutanés · Érythème malaire & photosensibilité', 86, 168, 660, { size: 19, weight: 700, cls: 'at-bad at-display', maxLines: 1 });
 
   // Stylized face silhouette
-  mk('ellipse', { cx: 310, cy: 385, rx: 108, ry: 138, fill: 'rgba(255,255,255,0.04)', stroke: MED.dim, 'stroke-width': 2.5 }, g);
-  // Butterfly malar rash across cheeks & nose bridge
-  const rash = path(g, 'M225 362 Q265 340 310 356 Q355 340 395 362 Q405 405 352 414 Q326 408 310 388 Q294 408 268 414 Q215 405 225 362 Z', {
-    fill: 'rgba(240,101,101,0.48)', stroke: CRIM, 'stroke-width': 2.5,
+  mk('ellipse', { cx: 248, cy: 382, rx: 108, ry: 138, class: 'at-surface', 'stroke-width': 2.2 }, leftG);
+  const rash = path(leftG, 'M163 359 Q203 337 248 353 Q293 337 333 359 Q343 402 290 411 Q264 405 248 385 Q232 405 206 411 Q153 402 163 359 Z', {
+    fill: 'rgba(240,101,101,0.40)', class: 'at-bad-stroke', 'stroke-width': 2.4,
   });
-  // Spared nasolabial folds (highlighted in green)
-  path(g, 'M278 408 Q266 436 258 456', { fill: 'none', stroke: GREEN, 'stroke-width': 4, 'stroke-linecap': 'round' });
-  path(g, 'M342 408 Q354 436 362 456', { fill: 'none', stroke: GREEN, 'stroke-width': 4, 'stroke-linecap': 'round' });
-  // Painless oral ulcer dot
-  mk('ellipse', { cx: 310, cy: 468, rx: 24, ry: 8, fill: 'rgba(242,184,75,0.35)', stroke: GOLD, 'stroke-width': 2 }, g);
+  // Spared nasolabial folds
+  path(leftG, 'M216 405 Q204 433 196 453', { fill: 'none', class: 'at-good-stroke', 'stroke-width': 4, 'stroke-linecap': 'round' });
+  path(leftG, 'M280 405 Q292 433 300 453', { fill: 'none', class: 'at-good-stroke', 'stroke-width': 4, 'stroke-linecap': 'round' });
+  // Painless oral ulcer
+  mk('ellipse', { cx: 248, cy: 465, rx: 24, ry: 8, fill: 'rgba(242,184,75,0.32)', class: 'at-warn-stroke', 'stroke-width': 2 }, leftG);
 
-  // UV rays hitting skin
   const rays = Array.from({ length: 6 }, (_, i) => ({
-    el: glowDot(g, 5.5, GOLD, 0.85),
+    el: mk('circle', { cx: 0, cy: 0, r: 5, class: 'at-warn-fill' }, leftG),
     phase: i / 6,
   }));
 
-  // Right-side callouts inside left panel (x=445..745)
   const notes = [
-    ['Érythème malaire', 'Joues + dos du nez', CRIM, 232],
-    ['Sillons nasogéniens', 'ÉPARGNÉS (≠ rosacée)', GREEN, 316],
-    ['Ulcères buccaux/nasaux', 'Typiquement INDOLORES', GOLD, 400],
-    ['Lésions discoïdes', 'Alopécie cicatricielle', PURP, 484],
+    ['Érythème malaire', 'Joues + dos du nez', 'at-bad', 228],
+    ['Sillons nasogéniens', 'Épargnés (≠ rosacée)', 'at-good', 316],
+    ['Ulcères buccaux/nasaux', 'Typiquement indolores', 'at-warn', 404],
+    ['Lésions discoïdes', 'Alopécie cicatricielle', 'at-accent', 492],
   ];
-  notes.forEach(([hd, sub, col, y]) => {
-    mk('rect', { x: 448, y, width: 294, height: 68, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2 }, g);
-    medFitBoxText(g, hd, 462, y + 27, 266, { size: 15, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(g, sub, 462, y + 52, 266, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+  notes.forEach(([hd, sub, cls, y], i) => {
+    AT.text(leftG, hd, { x: 400, y, 'font-size': 16.5, 'font-weight': 700, cls: cls + ' at-sans' });
+    AT.fitText(leftG, sub, 400, y + 26, 336, { size: 14.5, weight: 500, cls: 'at-ink2 at-sans', maxLines: 1 });
+    if (i < 3) AT.rule(leftG, 400, y + 54, 736, y + 54, 1);
   });
-  medFitBoxText(g, 'AAN positifs (~95 %) · Anti-ADNdb & Anti-Smith très spécifiques', 105, 588, 640, { size: 15, fill: TEAL, weight: 700, maxLines: 1 });
+  AT.fitText(leftG, 'AAN positifs (~95 %) · Anti-ADNdb & Anti-Smith très spécifiques.', 86, 598, 650, { size: 14.5, weight: 600, cls: 'at-accent at-sans', maxLines: 1 });
 
-  // Right panel: 4 Organ Domains (x=805..1515, y=150..615)
-  mk('rect', { x: 805, y: 150, width: 710, height: 465, rx: 24, fill: 'rgba(110,194,247,0.07)', stroke: BLUE, 'stroke-width': 3 }, g);
-  medFitBoxText(g, 'ATTEINTE MULTISYSTÉMIQUE · POUSSÉES & RÉMISSIONS', 805, 190, 710, { size: 18, fill: BLUE, weight: 800, maxLines: 1 });
+  AT.rule(g, 768, 150, 768, 640, 1);
+
+  const rightG = G(g);
+  AT.fitText(rightG, 'Atteinte multisystémique · Poussées & rémissions', 806, 168, 700, { size: 19, weight: 700, cls: 'at-ink at-display', maxLines: 1 });
 
   const domains = [
-    ['Peau & Articulations', 'Éruption (~70 %) · Arthrite non érosive & fatigue = plaintes #1', TEAL],
-    ['Rénale (Pronostic #1)', 'Néphrite lupique : protéinurie, HTA, IRA → dicte le pronostic', CRIM],
-    ['Séreuse & Vasculaire', 'Pleurésie, péricardite · Thrombose (anticorps antiphospholipides)', GOLD],
-    ['Neuropsychiatrique', 'Céphalées, troubles de l’humeur jusqu’aux convulsions', PURP],
+    ['Peau & Articulations', 'Éruption (~70 %) · Arthrite non érosive & fatigue = plaintes #1', 'at-accent'],
+    ['Rénale (Pronostic #1)', 'Néphrite lupique : protéinurie, HTA, IRA → dicte le pronostic', 'at-bad'],
+    ['Séreuse & Vasculaire', 'Pleurésie, péricardite · Thrombose (anticorps antiphospholipides)', 'at-warn'],
+    ['Neuropsychiatrique', 'Céphalées, troubles de l’humeur jusqu’aux convulsions', 'at-ink'],
   ];
-  domains.forEach(([hd, desc, col], i) => {
-    const y = 222 + i * 94;
-    mk('rect', { x: 830, y, width: 660, height: 78, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2.2 }, g);
-    medFitBoxText(g, hd, 848, y + 29, 624, { size: 16, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(g, desc, 848, y + 57, 624, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
+  domains.forEach(([hd, desc, cls], i) => {
+    const y = 228 + i * 96;
+    AT.text(rightG, hd, { x: 806, y, 'font-size': 18, 'font-weight': 700, cls: cls + ' at-sans' });
+    AT.fitText(rightG, desc, 806, y + 29, 704, { size: 15, weight: 500, cls: 'at-ink2 at-sans', maxLines: 2 });
+    if (i < 3) AT.rule(rightG, 806, y + 64, 1514, y + 64, 1);
   });
 
   g.tick = (t, { flare = 0 } = {}) => {
     for (const r of rays) {
       const u = (r.phase + t * 0.32) % 1;
-      put(r.el, { x: 118 + u * 165, y: 218 + u * 155 + Math.sin(r.phase * 12) * 18 });
+      put(r.el, { x: 96 + u * 135, y: 218 + u * 145 + Math.sin(r.phase * 12) * 16 });
     }
     rash.setAttribute('opacity', (0.55 + 0.45 * flare * (0.7 + 0.3 * Math.sin(t * 4))).toFixed(2));
   };
 
-  return { g };
+  return { g, leftG, rightG };
 }
 
 /* ---------- BEATS ---------- */
 const BEATS = [
 
-// ============================================================================
-// PART 1: MENTAL MODEL, CUTANEOUS MAP, SUN PROTECTION & SMOKING CESSATION
-// ============================================================================
 ['intro', 'Chapitre 87 : Lupus érythémateux (BEPC)', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.90 });
-  cam.to({ x: 800, y: 450, z: 0.96 }, 0.15, 2.0);
-  const w = cam.world;
-
-  // Living immune-flare wave banner
-  mk('rect', { x: 240, y: 496, width: 1120, height: 112, rx: 56, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, w);
-  const dots = Array.from({ length: 14 }, (_, i) => ({ el: glowDot(w, 7, i % 2 ? CRIM : GOLD, 0.85), phase: i / 14 }));
-  if (!REDUCED_MOTION) {
-    clockRun((t) => {
-      for (const d of dots) {
-        const u = (d.phase + t * 0.18) % 1;
-        put(d.el, { x: 280 + u * 1040, y: 552 + Math.sin(t * 3 + d.phase * 14) * 24 });
-      }
-    }, D);
-  } else {
-    for (const d of dots) put(d.el, { x: 280 + d.phase * 1040, y: 552 });
-  }
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'MUSCULOSQUELETTIQUE & RHUMATOLOGIE · CHAPITRE 87', {
-    x: 800, y: 122, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  AT.intro(p, D, {
+    tag: 'Chapitre 87 · Musculosquelettique & Rhumatologie',
+    title: 'Lupus érythémateux',
+    subtitle: 'Hydroxychloroquine, épargne cortisonique, organes et grossesse',
+    rule1: 'Hydroxychloroquine ≤ 5 mg/kg/j pour presque tous · Protection solaire + arrêt du tabac.',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['≤ 5 mg/kg', 'plafond HCQ réel'],
+      ['< 5 mg/j', 'cible prednisone'],
+      ['≥ 6 mois', 'rémission grossesse'],
+      ['AAS 81', 'dès < 16 sem'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  T(titleG, 'Lupus érythémateux', { x: 800, y: 218, size: 72, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'Hydroxychloroquine, épargne cortisonique, organes & grossesse', { x: 800, y: 288, size: 35, weight: 800, fill: CRIM, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, 'Hydroxychloroquine ≤ 5 mg/kg/j pour presque tous · Protection solaire + Arrêt du tabac', {
-    x: 800, y: 404, size: 22, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Objectif corticoïde : prednisone < 5 mg/j · Grossesse planifiée (rémission ≥ 6 mois + AAS 81 mg)', {
-    x: 800, y: 704, size: 21, fill: MED.chalk, o: 0, stroke: CRIM,
-  }), m('rule2'));
 }],
 
 ['atlas_nonpharm', 'Reconnaissance, photoprotection & arrêt du tabac', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const stage = lupusAtlasStage(cam.world);
+  AT.header(p, 'Reconnaissance multisystémique et non-pharm', 'Érythème malaire, atteinte rénale et prévention des poussées');
+  const stage = lupusAtlasStage(p);
 
-  medSectionTag(p, 'Partie 1 · Présentation multisystémique & piliers non pharmacologiques');
-  medBadge(p, 'exam', m('nonpharm'));
-
-  cam.to({ x: 425, y: 382, z: 1.18 }, m('cutane', 0.2), 1.2);
-  cam.to({ x: 1160, y: 382, z: 1.16 }, m('organes', 0.2), 1.2);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('nonpharm', 0.1), 1.2);
-
-  const cap1 = medLabel(p, 'Érythème malaire épargnant les sillons nasogéniens (≠ rosacée) · Ulcères buccaux indolores', { x: 800, y: 740, size: 21, fill: CRIM, o: 0, stroke: CRIM });
-  const cap2 = medLabel(p, 'Arthrite + fatigue = plaintes #1 · Néphrite lupique = pronostic vital · Séreuses & SNC', { x: 800, y: 740, size: 21, fill: BLUE, o: 0, stroke: BLUE });
-  const cap3 = medLabel(p, 'Priorités BEPC : Photoprotection UV (FPS ≥ 30/50 + vêtements) + ARRÊT DU TABAC (tabac ↓ HCQ !)', { x: 800, y: 740, size: 20, fill: GOLD, o: 0, stroke: GOLD });
-
+  const cap1 = AT.caption(p, 'Érythème malaire épargnant les sillons nasogéniens (≠ rosacée) · Ulcères buccaux indolores.', 'at-bad');
+  const cap2 = AT.caption(p, 'Arthrite + fatigue = plaintes #1 · Néphrite lupique = pronostic vital · Séreuses & SNC.', 'at-ink');
+  const cap3 = AT.caption(p, 'Priorités BEPC : photoprotection UV (FPS ≥ 30/50 + vêtements) + arrêt du tabac (tabac ↓ HCQ).', 'at-warn');
   show(cap1, m('cutane', 0.2));
   hide(cap1, m('organes', -0.1), 0.25);
   show(cap2, m('organes', 0.15));
   hide(cap2, m('nonpharm', -0.1), 0.25);
   show(cap3, m('nonpharm', 0.15));
 
-  if (!REDUCED_MOTION) {
+  put(stage.rightG, { o: 0.36 });
+  tw(stage.leftG, { o: 0.36 }, m('organes'), 0.45, out);
+  tw(stage.rightG, { o: 1 }, m('organes'), 0.45, out);
+  tw(stage.leftG, { o: 1 }, m('nonpharm'), 0.45, out);
+
+  AT.moodTrack(D, [
+    [0,             'neutral', 'Présentation · Signes cutanés & AAN'],
+    [m('organes'),  'alert',   'Atteinte organique · Néphrite lupique'],
+    [m('nonpharm'), 'action',  'Prévention · UV & arrêt du tabac'],
+  ]);
+
+  stage.g.tick(0, { flare: 0.65 });
+  if (!AT.REDUCED_MOTION) {
     clockRun((t) => {
       stage.g.tick(t, { flare: ramp(t, m('cutane', 0.4), m('organes', 0.6)) });
     }, D);
-  } else {
-    stage.g.tick(0, { flare: 0.7 });
   }
 }],
 
@@ -223,58 +179,69 @@ const BEATS = [
   ], done, 'Questions BEPC · Photoprotection & Tabac'),
 }],
 
-// ============================================================================
-// PART 2: HYDROXYCHLOROQUINE, RETINOPATHY & CORTICOSTEROID TARGET
-// ============================================================================
 ['hcq_steroids', 'Hydroxychloroquine (base universelle) & Corticostéroïdes (< 5 mg/j)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Traitement de fond, dépistage rétinien & épargne cortisonique');
-  medBadge(p, 'exam', m('retine'));
+  AT.header(p, 'Hydroxychloroquine et épargne cortisonique', 'Traitement de fond universel, dépistage rétinien et agents à éviter');
 
-  // Left card: Hydroxychloroquine (x=85..770, y=135..605)
-  const hcqG = G(p, { o: 0, x: -18 });
-  v3Card(hcqG, 85, 135, 685, 470, TEAL, 22, 'top');
-  medFitBoxText(hcqG, 'HYDROXYCHLOROQUINE (PIERRE ANGULAIRE DU LED)', 85, 174, 685, { size: 19, fill: TEAL, weight: 800, maxLines: 1 });
-  medPill(hcqG, { x: 427, y: 226, label: 'Plafond : ≤ 5 mg/kg de poids RÉEL / jour (max 400 mg)', color: GOLD, size: 17 });
-  medFitBoxText(hcqG, '• Pour presque TOUS les patients : ↓ poussées, ↓ séquelles, ↓ thromboses, ↓ mortalité > 50 %', 108, 286, 640, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(hcqG, '• Très efficace pour arthrite & fatigue · Aussi hypolipémiante et hypoglycémiante', 108, 342, 640, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(hcqG, '• NE PAS CESSER en rémission ni pendant la grossesse (arrêt = poussée !)', 108, 398, 640, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
-  medFitBoxText(hcqG, '• Chloroquine : non offerte au Canada (toxicité rétinienne supérieure)', 108, 452, 640, { size: 15, fill: MED.dim, weight: 600, anchor: 'start' });
+  const hcqG = G(p, { o: 0, x: -16 });
+  AT.icon(hcqG, 'check', 98, 174, 'at-good-stroke');
+  AT.fitText(hcqG, 'Hydroxychloroquine (pierre angulaire du LED)', 124, 180, 620, { size: 19, weight: 700, cls: 'at-good at-display', maxLines: 1 });
+  mk('rect', { x: 86, y: 204, width: 656, height: 42, rx: 10, class: 'at-warn-box', 'stroke-width': 1.2 }, hcqG);
+  AT.text(hcqG, 'Plafond : ≤ 5 mg/kg de poids réel / jour (max 400 mg)', { x: 414, y: 231, 'font-size': 15.5, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-warn at-sans' });
+  [
+    ['Pour presque tous : ↓ poussées, ↓ séquelles, ↓ thromboses, ↓ mortalité > 50 %.', 'at-ink'],
+    ['Très efficace pour arthrite & fatigue · Hypolipémiante et hypoglycémiante.', 'at-ink2'],
+    ['Ne pas cesser en rémission ni en grossesse (arrêt = poussée).', 'at-good'],
+    ['Chloroquine : non offerte au Canada (toxicité rétinienne supérieure).', 'at-ink2'],
+  ].forEach(([txt, cls], i) => {
+    AT.fitText(hcqG, txt, 86, 282 + i * 48, 656, { size: 15, weight: i === 2 ? 700 : 500, cls: cls + ' at-sans', maxLines: 2 });
+  });
+  mk('rect', { x: 86, y: 486, width: 656, height: 120, rx: 14, class: 'at-bad-box', 'stroke-width': 1.2 }, hcqG);
+  AT.icon(hcqG, 'alert', 114, 522, 'at-bad-stroke');
+  AT.fitText(hcqG, 'Rétinopathie irréversible (œil-de-bœuf) : fond d’œil + OCT + AF', 140, 527, 586, { size: 15, weight: 700, cls: 'at-bad at-sans', maxLines: 1 });
+  AT.fitText(hcqG, 'Départ (1re année), puis annuel — différable 5 ans seulement si 0 facteur de risque (dose, rein, tamoxifène, âge).', 114, 566, 610, { size: 14.5, weight: 500, cls: 'at-ink2 at-sans', maxLines: 2 });
+  tw(hcqG, { o: 1, x: 0 }, m('hcq'), 0.5, out);
 
-  // Retinopathy inner callout
-  mk('rect', { x: 108, y: 486, width: 638, height: 98, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2.2 }, hcqG);
-  medFitBoxText(hcqG, '👁 Rétinopathie IRRÉVERSIBLE (œil-de-bœuf) : Fond d’œil + OCT + AF', 122, 520, 610, { size: 14, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(hcqG, 'Départ (1re année), puis annuel — différable 5 ans seulement si 0 facteur de risque (dose, rein, tamoxifène, âge)', 122, 558, 610, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
-  tw(hcqG, { o: 1, x: 0 }, m('hcq'), 0.55, out);
+  AT.rule(p, 774, 154, 774, 622, 1);
 
-  // Right-top: Corticosteroids & Topical Calcineurin (x=805..1515, y=135..410)
-  const stG = G(p, { o: 0, x: 18 });
-  v3Card(stG, 805, 135, 710, 275, GOLD, 22, 'top');
-  medFitBoxText(stG, 'CORTICOSTÉROÏDES & ÉPARGNE CORTISONIQUE', 805, 174, 710, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
-  medFitBoxText(stG, '• Maîtrisent les poussées aiguës · Toujours associés à l’antipaludéen', 828, 224, 664, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(stG, '• Cible explicite : PREDNISONE < 5 mg/jour (ou arrêt complet)', 828, 274, 664, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
-  medFitBoxText(stG, '• Prévenir les séquelles : Calcium + Vitamine D + Exercice · Surveiller la glycémie', 828, 326, 664, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
-  medFitBoxText(stG, '• Visage : Tacrolimus / Pimécrolimus topiques = épargne cortisonique', 828, 376, 664, { size: 16, fill: BLUE, weight: 700, anchor: 'start' });
-  tw(stG, { o: 1, x: 0 }, m('steroid'), 0.55, out);
+  const stG = G(p, { o: 0, x: 16 });
+  AT.icon(stG, 'pill', 816, 174, 'at-warn-stroke');
+  AT.fitText(stG, 'Corticostéroïdes & épargne cortisonique', 842, 180, 660, { size: 19, weight: 700, cls: 'at-warn at-display', maxLines: 1 });
+  [
+    ['Maîtrisent les poussées aiguës · Toujours associés à l’antipaludéen.', 'at-ink'],
+    ['Cible explicite : prednisone < 5 mg/jour (ou arrêt complet).', 'at-bad'],
+    ['Prévenir les séquelles : calcium + vitamine D + exercice · Glycémie.', 'at-accent'],
+    ['Visage : tacrolimus / pimécrolimus topiques = épargne cortisonique.', 'at-ink2'],
+  ].forEach(([txt, cls], i) => {
+    AT.fitText(stG, txt, 804, 232 + i * 50, 704, { size: 15.5, weight: i === 1 ? 700 : 500, cls: cls + ' at-sans', maxLines: 2 });
+  });
+  tw(stG, { o: 1, x: 0 }, m('steroid'), 0.5, out);
 
-  // Right-bottom: Agents to Avoid in SLE (x=805..1515, y=432..605)
-  const avG = G(p, { o: 0, x: 18 });
-  v3Card(avG, 805, 432, 710, 173, CRIM, 20, 'left');
-  medFitBoxText(avG, '⚠ PIÈGES BEPC : AGENTS À ÉVITER DANS LE LED', 805, 468, 710, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(avG, '• Anti-TNF (étanercept, adalimumab) : peuvent induire ou aggraver le lupus !', 828, 518, 664, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(avG, '• Sulfasalazine & D-pénicillamine : intolérance / induction de lupus médicamenteux', 828, 566, 664, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
-  tw(avG, { o: 1, x: 0 }, m('retine'), 0.55, out);
+  const avG = G(p, { o: 0, y: 14 });
+  mk('rect', { x: 804, y: 454, width: 710, height: 152, rx: 14, class: 'at-bad-box', 'stroke-width': 1.2 }, avG);
+  AT.icon(avG, 'ban', 834, 490, 'at-bad-stroke');
+  AT.fitText(avG, 'Pièges BEPC : agents à éviter dans le LED', 860, 495, 636, { size: 18, weight: 700, cls: 'at-bad at-display', maxLines: 1 });
+  AT.fitText(avG, 'Anti-TNF (étanercept, adalimumab) : peuvent induire ou aggraver le lupus.', 834, 538, 662, { size: 15, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(avG, 'Sulfasalazine & D-pénicillamine : intolérance / lupus médicamenteux.', 834, 574, 662, { size: 15, weight: 500, cls: 'at-warn at-sans', maxLines: 1 });
+  tw(avG, { o: 1, y: 0 }, m('retine'), 0.5, out);
+
   spotlight([hcqG, stG, avG], [m('hcq'), m('steroid'), m('retine')]);
+
+  AT.moodTrack(D, [
+    [0,            'action', 'Base universelle · Hydroxychloroquine'],
+    [m('steroid'), 'nuance', 'Épargne · Prednisone < 5 mg/j'],
+    [m('retine'),  'alert',  'Vigilance · Rétinopathie & agents à éviter'],
+  ]);
 }],
 
 ['blanks_reperes', 'Rappel éclair · 4 seuils chiffrés du lupus', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Seuils numériques BEPC');
-  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 seuils', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'incontournables BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: CRIM, anchor: 'middle' });
-  medLabel(p, 'Plafond HCQ · Cible prednisone · Dépistage rétinien · Rémission avant grossesse', { x: 800, y: 440, size: 22, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Quatre seuils chiffrés incontournables',
+    subtitle: 'Plafond HCQ · Cible prednisone · Dépistage rétinien · Rémission avant grossesse',
+    bigLabel: '4 seuils',
+    subLabel: 'Repères BEPC',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -307,43 +274,54 @@ const BEATS = [
   ], done, 'Questions BEPC · Hydroxychloroquine'),
 }],
 
-// ============================================================================
-// PART 3: IMMUNOSUPPRESSANTS, BIOLOGICS, MTX MONITORING & ANTIDOTE
-// ============================================================================
 ['immuno_organs', 'Immunosuppresseurs & Biologiques : Quel agent pour quel organe ?', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 3 · Escalade par organe, néphrite lupique & biologiques');
-  medBadge(p, 'exam', m('mtx_safe'));
+  AT.header(p, 'Immunosuppresseurs et biologiques', 'Escalade par organe, néphrite lupique et sécurité infectieuse');
 
-  // Top-left: Methotrexate (x=85..775, y=135..410)
   const mtxG = G(p, { o: 0, x: -16 });
-  v3Card(mtxG, 85, 135, 690, 275, BLUE, 22, 'top');
-  medFitBoxText(mtxG, 'MÉTHOTREXATE · 2e LIGNE ARTHRITE / PEAU / SÉROSITE', 85, 174, 690, { size: 18, fill: BLUE, weight: 800, maxLines: 1 });
-  medFitBoxText(mtxG, '• Posologie : 1× / SEMAINE + acide folique (jamais quotidien !)', 108, 224, 644, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
-  medFitBoxText(mtxG, '• Bilan obligatoire : FSC, ALT/AST, créatinine + RADIOGRAPHIE PULMONAIRE', 108, 274, 644, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
-  medFitBoxText(mtxG, '• Risques : myélosuppression, hépatotoxicité, pneumonite, tératogène (ClCr < 30 CI)', 108, 326, 644, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start' });
-  medFitBoxText(mtxG, '• 🚨 Surdose / stomatite sévère → Antidote = LEUCOVORINE (acide folinique)', 108, 376, 644, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
-  tw(mtxG, { o: 1, x: 0 }, m('mtx'), 0.55, out);
+  AT.icon(mtxG, 'pill', 98, 174, 'at-accent-stroke');
+  AT.fitText(mtxG, 'Méthotrexate · 2e ligne arthrite / peau / sérosite', 124, 180, 620, { size: 18.5, weight: 700, cls: 'at-accent at-display', maxLines: 1 });
+  [
+    ['Posologie : 1× / semaine + acide folique (jamais quotidien).', 'at-warn'],
+    ['Bilan obligatoire : FSC, ALT/AST, créatinine + radiographie pulmonaire.', 'at-bad'],
+    ['Risques : myélosuppression, hépatotoxicité, pneumonite, tératogène (ClCr < 30 CI).', 'at-ink2'],
+    ['Surdose / stomatite sévère → antidote = leucovorine (acide folinique).', 'at-good'],
+  ].forEach(([txt, cls], i) => {
+    AT.fitText(mtxG, txt, 86, 232 + i * 50, 666, { size: 15, weight: i === 0 || i === 1 || i === 3 ? 700 : 500, cls: cls + ' at-sans', maxLines: 2 });
+  });
+  tw(mtxG, { o: 1, x: 0 }, m('mtx'), 0.5, out);
 
-  // Top-right: Lupus Nephritis & Cyclophosphamide (x=805..1515, y=135..410)
+  AT.rule(p, 780, 154, 780, 412, 1);
+
   const renG = G(p, { o: 0, x: 16 });
-  v3Card(renG, 805, 135, 710, 275, CRIM, 22, 'top');
-  medFitBoxText(renG, 'NÉPHRITE LUPIQUE · MYCOPHÉNOLATE & CYCLOPHOSPHAMIDE', 805, 174, 710, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(renG, '• Induction : Glucocorticoïdes + Mycophénolate (MMF) ou Cyclophosphamide IV', 828, 224, 664, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(renG, '• Entretien : Mycophénolate ou Azathioprine · + Protection rénale : IECA/ARA + iSGLT2', 828, 274, 664, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
-  medFitBoxText(renG, '• Cyclophosphamide (sauvetage sévère) : métabolite ACROLÉINE → cystite hémorragique', 828, 326, 664, { size: 15, fill: GOLD, weight: 800, anchor: 'start' });
-  medFitBoxText(renG, '• Prévention vessie : hyperhydratation le MATIN + mesna (IV) · Myélosuppression / fertilité', 828, 376, 664, { size: 15, fill: MED.dim, weight: 600, anchor: 'start' });
-  tw(renG, { o: 1, x: 0 }, m('rein'), 0.55, out);
+  AT.icon(renG, 'kidney', 824, 174, 'at-bad-stroke');
+  AT.fitText(renG, 'Néphrite lupique · Mycophénolate & cyclophosphamide', 850, 180, 650, { size: 18.5, weight: 700, cls: 'at-bad at-display', maxLines: 1 });
+  [
+    ['Induction : glucocorticoïdes + mycophénolate (MMF) ou cyclophosphamide IV.', 'at-ink'],
+    ['Entretien : MMF ou azathioprine · + néphroprotection : IECA/ARA + iSGLT2.', 'at-accent'],
+    ['Cyclophosphamide : métabolite acroléine → cystite hémorragique.', 'at-warn'],
+    ['Prévention vessie : hyperhydratation le matin + mesna (IV) · Fertilité.', 'at-ink2'],
+  ].forEach(([txt, cls], i) => {
+    AT.fitText(renG, txt, 812, 232 + i * 50, 700, { size: 15, weight: i === 2 ? 700 : 500, cls: cls + ' at-sans', maxLines: 2 });
+  });
+  tw(renG, { o: 1, x: 0 }, m('rein'), 0.5, out);
 
-  // Bottom: Biologics & Vaccination (x=85..1515, y=432..615)
   const bioG = G(p, { o: 0, y: 16 });
-  v3Card(bioG, 85, 432, 1430, 183, PURP, 22, 'left');
-  medFitBoxText(bioG, 'BIOLOGIQUES (BÉLIMUMAB · ANIFROLUMAB) & RISQUE INFECTIEUX', 85, 468, 1430, { size: 19, fill: PURP, weight: 800, maxLines: 1 });
-  medFitBoxText(bioG, '• Bélimumab (anti-BAFF/BLyS) : appoint dans néphrite lupique et LED actif · Anifrolumab (anti-IFN I) : LED non rénal modéré à sévère', 112, 514, 1376, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(bioG, '• Anifrolumab ↑ risque de ZONA : terminer les 2 doses du vaccin recombinant zona ≥ 14 jours avant · Aucun vaccin vivant sous immunosuppression', 112, 556, 1376, { size: 15, fill: GOLD, weight: 700, anchor: 'start' });
-  medFitBoxText(bioG, '• 🚨 FIÈVRE sous corticoïdes ou immunosuppresseurs = INFECTION jusqu’à preuve du contraire (ne pas présumer une poussée !)', 112, 594, 1376, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
-  tw(bioG, { o: 1, y: 0 }, m('mtx_safe'), 0.55, out);
+  mk('rect', { x: 86, y: 444, width: 1428, height: 186, rx: 16, class: 'at-bad-box', 'stroke-width': 1.2 }, bioG);
+  AT.icon(bioG, 'alert', 118, 480, 'at-bad-stroke');
+  AT.fitText(bioG, 'Biologiques (bélimumab · anifrolumab) & risque infectieux', 146, 486, 1340, { size: 19, weight: 700, cls: 'at-ink at-display', maxLines: 1 });
+  AT.fitText(bioG, 'Bélimumab (anti-BAFF/BLyS) : néphrite lupique & LED actif · Anifrolumab (anti-IFN I) : LED non rénal modéré à sévère.', 116, 534, 1370, { size: 15, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(bioG, 'Anifrolumab ↑ zona : 2 doses vaccin recombinant zona ≥ 14 j avant · Aucun vaccin vivant sous immunosuppression.', 116, 570, 1370, { size: 15, weight: 500, cls: 'at-warn at-sans', maxLines: 1 });
+  AT.fitText(bioG, 'Fièvre sous corticoïdes ou immunosuppresseurs = infection jusqu’à preuve du contraire (ne pas présumer une poussée).', 116, 606, 1370, { size: 15.5, weight: 700, cls: 'at-bad at-sans', maxLines: 1 });
+  tw(bioG, { o: 1, y: 0 }, m('mtx_safe'), 0.5, out);
+
   spotlight([mtxG, renG, bioG], [m('mtx'), m('rein'), m('mtx_safe')]);
+
+  AT.moodTrack(D, [
+    [0,             'nuance', '2e ligne · Méthotrexate hebdomadaire'],
+    [m('rein'),     'alert',  'Organe critique · Néphrite lupique'],
+    [m('mtx_safe'), 'alert',  'Biologiques · Zona & fièvre = infection'],
+  ]);
 }],
 
 ['q_part3a', 'Questions BEPC · Méthotrexate 2e ligne & Cyclophosphamide', () => { panel(0); }, {
@@ -390,99 +368,103 @@ const BEATS = [
   ], done, 'Triage rapide · Lupus'),
 }],
 
-// ============================================================================
-// PART 4: PREGNANCY PLANNING, BESPOKE SIMULATOR & RED FLAGS
-// ============================================================================
 ['grossesse_alarmes', 'Planification de la grossesse & Signaux d’alarme', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 4 · Grossesse lupique, prééclampsie & urgences');
-  medBadge(p, 'exam', m('preecl'));
+  AT.header(p, 'Grossesse lupique et signaux d’alarme', 'Rémission ≥ 6 mois, sevrage des tératogènes et prévention prééclampsie');
 
-  // Top-left: Washout & Compatible Drugs (x=85..775, y=135..430)
   const grG = G(p, { o: 0, x: -16 });
-  v3Card(grG, 85, 135, 690, 295, GREEN, 22, 'top');
-  medFitBoxText(grG, 'GROSSESSE : RÉMISSION ≥ 6 MOIS & RELAIS SÛR', 85, 174, 690, { size: 19, fill: GREEN, weight: 800, maxLines: 1 });
-  medFitBoxText(grG, '• Concevoir en maladie quiescente depuis AU MOINS 6 MOIS', 108, 224, 644, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
-  medFitBoxText(grG, '• ✓ POURSUIVRE : Hydroxychloroquine · Relais possible : Azathioprine', 108, 276, 644, { size: 16, fill: GREEN, weight: 700, anchor: 'start' });
-  medFitBoxText(grG, '• ✗ TÉRATOGÈNES : Cesser Méthotrexate 3 MOIS avant · Mycophénolate 6 SEMAINES', 108, 328, 644, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
-  medFitBoxText(grG, '• Piège BEPC : le lavage par cholestyramine concerne le LÉFLUNOMIDE (pas le MTX)', 108, 382, 644, { size: 15, fill: MED.dim, weight: 600, anchor: 'start' });
-  tw(grG, { o: 1, x: 0 }, m('washout'), 0.55, out);
+  AT.icon(grG, 'check', 98, 174, 'at-good-stroke');
+  AT.fitText(grG, 'Grossesse : rémission ≥ 6 mois & relais sûr', 124, 180, 620, { size: 19, weight: 700, cls: 'at-good at-display', maxLines: 1 });
+  [
+    ['Concevoir en maladie quiescente depuis au moins 6 mois.', 'at-warn'],
+    ['Poursuivre : hydroxychloroquine · Relais possible : azathioprine.', 'at-good'],
+    ['Tératogènes : cesser MTX 3 mois avant · Mycophénolate 6 semaines.', 'at-bad'],
+    ['Piège BEPC : lavage par cholestyramine = léflunomide (pas le MTX).', 'at-ink2'],
+  ].forEach(([txt, cls], i) => {
+    AT.fitText(grG, txt, 86, 232 + i * 50, 666, { size: 15.5, weight: i < 3 ? 700 : 500, cls: cls + ' at-sans', maxLines: 2 });
+  });
+  tw(grG, { o: 1, x: 0 }, m('washout'), 0.5, out);
 
-  // Top-right: Preeclampsia & APS (x=805..1515, y=135..430)
+  AT.rule(p, 780, 154, 780, 416, 1);
+
   const prG = G(p, { o: 0, x: 16 });
-  v3Card(prG, 805, 135, 710, 295, GOLD, 22, 'top');
-  medFitBoxText(prG, 'PRÉÉCLAMPSIE & SYNDROME DES ANTIPHOSPHOLIPIDES', 805, 174, 710, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
-  medPill(prG, { x: 1160, y: 230, label: 'AAS 81 ou 162 mg HS · Avant 16 sem → 36 sem (SOGC)', color: GOLD, size: 17 });
-  medFitBoxText(prG, '• Toutes les grossesses lupiques : AAS faible dose pour prévenir la prééclampsie', 828, 290, 664, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(prG, '• Anticorps antiphospholipides / SPLA : AAS + HÉPARINE (HBPM) contre thromboses', 828, 344, 664, { size: 16, fill: BLUE, weight: 800, anchor: 'start' });
-  medFitBoxText(prG, '• Ni l’azathioprine ni la prednisone ne préviennent la prééclampsie !', 828, 392, 664, { size: 15, fill: CRIM, weight: 700, anchor: 'start' });
-  tw(prG, { o: 1, x: 0 }, m('preecl'), 0.55, out);
+  AT.icon(prG, 'spark', 824, 174, 'at-warn-stroke');
+  AT.fitText(prG, 'Prééclampsie & syndrome des antiphospholipides', 850, 180, 650, { size: 19, weight: 700, cls: 'at-warn at-display', maxLines: 1 });
+  mk('rect', { x: 812, y: 204, width: 700, height: 42, rx: 10, class: 'at-warn-box', 'stroke-width': 1.2 }, prG);
+  AT.text(prG, 'AAS 81 ou 162 mg HS · Avant 16 sem → 36 sem (SOGC)', { x: 1162, y: 231, 'font-size': 15.5, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-warn at-sans' });
+  [
+    ['Toutes les grossesses lupiques : AAS faible dose contre la prééclampsie.', 'at-ink'],
+    ['Anticorps antiphospholipides / SPLA : AAS + héparine (HBPM).', 'at-accent'],
+    ['Ni l’azathioprine ni la prednisone ne préviennent la prééclampsie.', 'at-bad'],
+  ].forEach(([txt, cls], i) => {
+    AT.fitText(prG, txt, 812, 286 + i * 48, 700, { size: 15.5, weight: i === 2 ? 700 : 500, cls: cls + ' at-sans', maxLines: 2 });
+  });
+  tw(prG, { o: 1, x: 0 }, m('preecl'), 0.5, out);
 
-  // Bottom: Red Flags Banner (x=85..1515, y=455..635)
   const rfG = G(p, { o: 0, y: 16 });
-  v3Card(rfG, 85, 455, 1430, 180, CRIM, 22, 'left');
-  const alDot = mk('circle', { cx: 122, cy: 494, r: 9, fill: CRIM }, rfG);
-  medFitBoxText(rfG, '🚨 SIGNAUX D’ALARME : ORIENTATION MÉDICALE URGENTE', 85, 500, 1430, { size: 20, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(rfG, '• Fièvre sous immunosuppression (infection !) · Protéinurie / HTA / IRA nouvelle (néphrite lupique)', 115, 550, 1370, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
-  medFitBoxText(rfG, '• Symptômes neuropsychiatriques nouveaux · Douleur thoracique / dyspnée (sérosite, EP) · Changement visuel sous HCQ', 115, 598, 1370, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  tw(rfG, { o: 1, y: 0 }, m('alarm'), 0.55, out);
+  mk('rect', { x: 86, y: 452, width: 1428, height: 176, rx: 16, class: 'at-bad-box', 'stroke-width': 1.2 }, rfG);
+  const alDot = mk('circle', { cx: 120, cy: 492, r: 8, class: 'at-bad-fill' }, rfG);
+  AT.fitText(rfG, 'Signaux d’alarme : orientation médicale urgente', 146, 498, 1340, { size: 20, weight: 700, cls: 'at-bad at-display', maxLines: 1 });
+  AT.fitText(rfG, 'Fièvre sous immunosuppression (infection) · Protéinurie / HTA / IRA nouvelle (néphrite lupique).', 116, 548, 1370, { size: 16, weight: 700, cls: 'at-warn at-sans', maxLines: 1 });
+  AT.fitText(rfG, 'Symptômes neuropsychiatriques nouveaux · Douleur thoracique / dyspnée (sérosite, EP) · Changement visuel sous HCQ.', 116, 592, 1370, { size: 15.5, weight: 500, cls: 'at-ink at-sans', maxLines: 1 });
+  tw(rfG, { o: 1, y: 0 }, m('alarm'), 0.5, out);
+
   spotlight([grG, prG, rfG], [m('washout'), m('preecl'), m('alarm')]);
 
-  if (!REDUCED_MOTION) {
+  AT.moodTrack(D, [
+    [0,            'action', 'Grossesse · Rémission & sevrage tératogènes'],
+    [m('preecl'),  'nuance', 'Prééclampsie · AAS & HBPM si SPLA'],
+    [m('alarm'),   'alert',  'Urgences · Signaux d’alarme lupiques'],
+  ]);
+
+  if (!AT.REDUCED_MOTION) {
     clockRun((t) => {
-      alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
+      alDot.setAttribute('r', (6.5 + 3.5 * Math.abs(Math.sin(t * 4))).toFixed(1));
     }, D);
   }
 }],
 
 ['sim_lupus', 'Simulateur · Décisionnaire Thérapeutique & Grossesse du LED', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Organes, Surveillance MTX & Grossesse lupique');
+  AT.header(p, 'Simulateur clinique · Lupus', 'Organes, surveillance MTX et grossesse lupique');
 
-  // Top-left: Scenario & Disease Control Gauges (y=96..392)
-  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  const scenTitle = medFitBoxText(p, 'Scénario : LED en rémission (6 mois) · Souhaite concevoir sous MTX', 80, 130, 700, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
+  const scenTitle = AT.fitText(p, 'LED en rémission (6 mois) · Projet grossesse sous MTX', 86, 162, 660, { size: 18, weight: 700, cls: 'at-accent at-display', maxLines: 1 });
 
-  T(p, 'Contrôle du lupus & issue clinique', { x: 112, y: 178, size: 17, weight: 800, fill: MED.chalk });
-  const ctrlVal = T(p, '30 %', { x: 745, y: 178, size: 22, weight: 800, fill: GOLD, anchor: 'end' });
-  mk('rect', { x: 112, y: 192, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const ctrlBar = mk('rect', { x: 112, y: 192, width: 190, height: 26, rx: 13, fill: GOLD }, p);
+  AT.text(p, 'Contrôle du lupus & issue clinique', { x: 86, y: 214, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const ctrlVal = AT.text(p, '30 %', { x: 736, y: 214, 'font-size': 18, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-warn at-sans' });
+  mk('rect', { x: 86, y: 228, width: 650, height: 14, rx: 7, class: 'at-surface2' }, p);
+  const ctrlBar = mk('rect', { x: 86, y: 228, width: 195, height: 14, rx: 7, class: 'at-warn-fill' }, p);
 
-  T(p, 'Risque toxique / tératogène / infectieux', { x: 112, y: 262, size: 17, weight: 800, fill: MED.chalk });
-  const riskVal = T(p, '65 %', { x: 745, y: 262, size: 22, weight: 800, fill: CRIM, anchor: 'end' });
-  mk('rect', { x: 112, y: 276, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const riskBar = mk('rect', { x: 112, y: 276, width: 410, height: 26, rx: 13, fill: CRIM }, p);
+  AT.text(p, 'Risque toxique / tératogène / infectieux', { x: 86, y: 286, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const riskVal = AT.text(p, '65 %', { x: 736, y: 286, 'font-size': 18, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-bad at-sans' });
+  mk('rect', { x: 86, y: 300, width: 650, height: 14, rx: 7, class: 'at-surface2' }, p);
+  const riskBar = mk('rect', { x: 86, y: 300, width: 422, height: 14, rx: 7, class: 'at-bad-fill' }, p);
 
-  const statusLbl = medLabel(p, 'Sélectionnez la conduite adaptée au scénario clinique', { x: 430, y: 356, size: 17, fill: GOLD, stroke: GOLD });
+  const statusLbl = AT.text(p, 'Sélectionnez la conduite adaptée au scénario clinique', { x: 86, y: 368, 'font-size': 16.5, 'font-weight': 700, cls: 'at-ink at-sans' });
+  const alertRibbon = AT.text(p, 'Testez chaque patiente et observez les risques rétinien, tératogène et infectieux.', { x: 86, y: 398, 'font-size': 14.5, 'font-weight': 500, cls: 'at-ink2 at-sans' });
 
-  // Top-right: 4 Safety Meters (y=96..392)
-  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'INDICES DE SÉCURITÉ CLINIQUE', 810, 130, 710, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
+  AT.rule(p, 784, 150, 784, 412, 1);
 
+  AT.text(p, 'Indices de sécurité clinique', { x: 824, y: 162, 'font-size': 18, 'font-weight': 700, cls: 'at-ink at-display' });
   const meters = [
-    { key: 'ret',  name: 'Rétine / HCQ (≤ 5 mg/kg)', y: 175, col: TEAL },
-    { key: 'org',  name: 'Organes & Moelle (MTX)',   y: 230, col: BLUE },
-    { key: 'preg', name: 'Grossesse & Prééclampsie', y: 285, col: GOLD },
-    { key: 'inf',  name: 'Risque infectieux',        y: 340, col: CRIM },
+    { key: 'ret',  name: 'Rétine / HCQ (≤ 5 mg/kg)', y: 214 },
+    { key: 'org',  name: 'Organes & Moelle (MTX)',   y: 266 },
+    { key: 'preg', name: 'Grossesse & Prééclampsie', y: 318 },
+    { key: 'inf',  name: 'Risque infectieux',        y: 370 },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 245, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 836, mt.y + 6, 245, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
-    mk('rect', { x: 1100, y: mt.y - 10, width: 260, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1100, y: mt.y - 10, width: 50, height: 20, rx: 10, fill: mt.col }, p);
-    const st  = T(p, 'SÛR ✓', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: GREEN, anchor: 'middle' });
+    AT.text(p, mt.name, { x: 824, y: mt.y, 'font-size': 14.5, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+    mk('rect', { x: 1064, y: mt.y - 10, width: 310, height: 10, rx: 5, class: 'at-surface2' }, p);
+    const bar = mk('rect', { x: 1064, y: mt.y - 10, width: 50, height: 10, rx: 5, class: 'at-good-fill' }, p);
+    const st  = AT.text(p, 'Sûr', { x: 1514, y: mt.y, 'font-size': 14, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-good at-sans' });
     return { ...mt, bar, st };
   });
 
-  const alertRibbon = medLabel(p, 'Testez chaque patiente et observez les risques rétinien, tératogène et infectieux', {
-    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
-  });
-
   const SCENARIOS = {
-    preg:   { name: 'Scénario : LED en rémission (6 mois) · Projet grossesse sous MTX' },
-    mild:   { name: 'Scénario : Nouveau LED (peau + arthrite) · 60 kg · Fumeur' },
-    joint:  { name: 'Scénario : Polyarthrite lupique réfractaire sous HCQ' },
-    feb:    { name: 'Scénario : Patiente sous Mycophénolate · Fièvre 38,8 °C' },
+    preg:   { name: 'LED en rémission (6 mois) · Projet grossesse sous MTX' },
+    mild:   { name: 'Nouveau LED (peau + arthrite) · 60 kg · Fumeur' },
+    joint:  { name: 'Polyarthrite lupique réfractaire sous HCQ' },
+    feb:    { name: 'Patiente sous mycophénolate · Fièvre 38,8 °C' },
   };
 
   const sim = S.lupusSim = {
@@ -521,52 +503,64 @@ const BEATS = [
       }
 
       ctrlVal.textContent = `${ctrl} %`;
-      ctrlBar.setAttribute('width', (6.33 * ctrl).toFixed(1));
-      ctrlBar.setAttribute('fill', ctrl >= 80 ? GREEN : GOLD);
-      ctrlVal.setAttribute('fill', ctrl >= 80 ? GREEN : GOLD);
+      ctrlBar.setAttribute('width', (6.5 * ctrl).toFixed(1));
+      ctrlBar.setAttribute('class', ctrl >= 80 ? 'at-good-fill' : 'at-warn-fill');
+      ctrlVal.setAttribute('class', (ctrl >= 80 ? 'at-good' : 'at-warn') + ' at-sans');
 
       riskVal.textContent = `${risk} %`;
-      riskBar.setAttribute('width', Math.max(18, 6.33 * risk).toFixed(1));
-      riskBar.setAttribute('fill', risk >= 60 ? CRIM : risk >= 35 ? GOLD : GREEN);
-      riskVal.setAttribute('fill', risk >= 60 ? CRIM : risk >= 35 ? GOLD : GREEN);
+      riskBar.setAttribute('width', Math.max(18, 6.5 * risk).toFixed(1));
+      riskBar.setAttribute('class', risk >= 60 ? 'at-bad-fill' : risk >= 35 ? 'at-warn-fill' : 'at-good-fill');
+      riskVal.setAttribute('class', (risk >= 60 ? 'at-bad' : risk >= 35 ? 'at-warn' : 'at-good') + ' at-sans');
 
-      const mapV = (v, bad) => [v, v >= 75 ? bad : v >= 45 ? 'MODÉRÉ' : 'SÛR ✓', v >= 75 ? CRIM : v >= 45 ? GOLD : GREEN];
+      const mapV = (v, bad) => [v, v >= 75 ? bad : v >= 45 ? 'Modéré' : 'Sûr', v >= 75 ? 'at-bad-fill' : v >= 45 ? 'at-warn-fill' : 'at-good-fill', v >= 75 ? 'at-bad' : v >= 45 ? 'at-warn' : 'at-good'];
       const vals = {
-        ret:  mapV(ret, 'RÉTINE !'),
-        org:  mapV(org, 'TOXIQUE !'),
-        preg: mapV(preg, 'TÉRATOGÈNE !'),
-        inf:  mapV(inf, 'SEPSIS !'),
+        ret:  mapV(ret, 'Rétine'),
+        org:  mapV(org, 'Toxique'),
+        preg: mapV(preg, 'Tératogène'),
+        inf:  mapV(inf, 'Sepsis'),
       };
       mUI.forEach((r) => {
-        const [pct, txt, col] = vals[r.key];
-        r.bar.setAttribute('width', (2.6 * pct).toFixed(1));
-        r.bar.setAttribute('fill', col);
+        const [pct, txt, fillCls, txtCls] = vals[r.key];
+        r.bar.setAttribute('width', (3.1 * pct).toFixed(1));
+        r.bar.setAttribute('class', fillCls);
         r.st.textContent = txt;
-        r.st.setAttribute('fill', col);
+        r.st.setAttribute('class', txtCls + ' at-sans');
       });
 
+      let msg = 'Choisissez une conduite clinique ci-dessous';
+      let rib = 'Comparez les scénarios patients pour ancrer chaque réflexe BEPC du lupus.';
+      let mood = 'exam', msgCls = 'at-warn';
+
       if (sc === 'preg' && a === 'preg_plan') {
-        statusLbl.setText('✓ Plan obstétrical optimal : Stop MTX 3 mois + HCQ + AAS !', GREEN);
-        alertRibbon.setText('✓ PARFAIT : Arrêt MTX 3 mois avant conception, maintien HCQ et AAS 81–162 mg HS dès < 16 sem !', GREEN);
+        msg = 'Plan obstétrical optimal : stop MTX 3 mois + HCQ + AAS';
+        rib = 'Arrêt MTX 3 mois avant conception, maintien HCQ et AAS 81–162 mg HS dès < 16 sem.';
+        mood = 'action'; msgCls = 'at-good';
       } else if (sc === 'preg' && a === 'mtx_rx') {
-        statusLbl.setText('🚨 DANGER TÉRATOGÈNE MAJEUR (MÉTHOTREXATE) !', CRIM);
-        alertRibbon.setText('🚨 Le MTX est hautement tératogène : arrêter 3 mois avant la conception (relais azathioprine si besoin) !', CRIM);
+        msg = 'Danger tératogène majeur (méthotrexate)';
+        rib = 'Le MTX est hautement tératogène : arrêter 3 mois avant conception (relais azathioprine si besoin).';
+        mood = 'alert'; msgCls = 'at-bad';
       } else if (sc === 'mild' && a === 'hcq_sun') {
-        statusLbl.setText('✓ 1re ligne idéale : HCQ ≤ 300 mg + FPS + Arrêt tabac !', GREEN);
-        alertRibbon.setText('✓ PARFAIT : Pour 60 kg, plafond HCQ = 300 mg/j (5 mg/kg) + photoprotection + cessation tabagique !', GREEN);
+        msg = '1re ligne idéale : HCQ ≤ 300 mg + FPS + arrêt tabac';
+        rib = 'Pour 60 kg, plafond HCQ = 300 mg/j (5 mg/kg) + photoprotection + cessation tabagique.';
+        mood = 'action'; msgCls = 'at-good';
       } else if (sc === 'joint' && a === 'mtx_rx') {
-        statusLbl.setText('✓ 2e ligne idéale : MTX hebdo + Folate + Rx pulm/FSC !', GREEN);
-        alertRibbon.setText('✓ PARFAIT : Le méthotrexate avec acide folique et bilan de base (Rx pulm, FSC, ALT) contrôle l’arthrite !', GREEN);
+        msg = '2e ligne idéale : MTX hebdo + folate + Rx pulm/FSC';
+        rib = 'Le méthotrexate avec acide folique et bilan de base (Rx pulm, FSC, ALT) contrôle l’arthrite.';
+        mood = 'action'; msgCls = 'at-good';
       } else if (sc === 'feb' && a === 'urg_inf') {
-        statusLbl.setText('✓ Réflexe vital : Fièvre = Infection jusqu’à preuve du contraire !', GREEN);
-        alertRibbon.setText('✓ PARFAIT : Orienter d’urgence pour écarter une infection grave avant d’augmenter l’immunosuppression !', GREEN);
+        msg = 'Réflexe vital : fièvre = infection jusqu’à preuve du contraire';
+        rib = 'Orienter d’urgence pour écarter une infection grave avant d’augmenter l’immunosuppression.';
+        mood = 'action'; msgCls = 'at-good';
       } else if (sc === 'feb' && a === 'pred_hi') {
-        statusLbl.setText('🚨 DANGER : Corticoïde fort sur infection non exclue !', CRIM);
-        alertRibbon.setText('🚨 NE JAMAIS présumer une poussée devant une fièvre sous immunosuppresseur → risque de sepsis !', CRIM);
-      } else {
-        statusLbl.setText('Choisissez une conduite clinique ci-dessous', GOLD);
-        alertRibbon.setText('Comparez les scénarios patients pour ancrer chaque réflexe BEPC du lupus', GOLD);
+        msg = 'Danger : corticoïde fort sur infection non exclue';
+        rib = 'Ne jamais présumer une poussée devant une fièvre sous immunosuppresseur → risque de sepsis.';
+        mood = 'alert'; msgCls = 'at-bad';
       }
+
+      AT.mood(mood, mood === 'alert' ? 'Alerte clinique' : mood === 'action' ? 'Conduite optimale' : 'Simulateur clinique');
+      statusLbl.textContent = msg;
+      statusLbl.setAttribute('class', msgCls + ' at-sans');
+      alertRibbon.textContent = rib;
       if (this.live) this.live.textContent = `${SCENARIOS[sc].name} — Contrôle ${ctrl}%, risque ${risk}%`;
     },
     setScen(sc) { this.scen = sc; this.act = 'none'; this.render(); },
@@ -574,7 +568,7 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 468, w: 1440, cls: 'band sim-band', maxH: 418 }, [
+  ask: (done) => quiz({ x: 80, y: 454, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-87-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quelle conduite recommander pour la patiente en rémission (6 mois) sous MTX qui souhaite concevoir'), ' ?'],
@@ -645,7 +639,7 @@ const BEATS = [
             'Le lavage à la cholestyramine concerne le léflunomide, et l’arrêt de l’hydroxychloroquine expose à une poussée maternelle.',
             'Le MTX est formellement tératogène et la prednisone ne prévient pas la prééclampsie.',
           ],
-          () => floatText('Grossesse lupique sécurisée ✓', 800, 400, GREEN)
+          () => floatText('Grossesse lupique sécurisée ✓', 800, 400, '#6fd39c')
         )(qBox, api);
       },
     },
@@ -663,31 +657,18 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 87 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 87 · Synthèse finale');
-
-  const pillars = [
-    ['1. Reconnaissance & Non-pharm', 'Érythème malaire épargnant les sillons nasogéniens · Ulcères indolores · Photoprotection UV (FPS ≥ 30/50) + ARRÊT DU TABAC (tabac ↓ HCQ)', TEAL],
-    ['2. Hydroxychloroquine & Stéroïdes', 'HCQ ≤ 5 mg/kg réel/j pour presque tous (ne pas cesser en rémission) · OCT + autofluorescence (annuel, report 5 ans si 0 risque) · Prednisone < 5 mg/j', GOLD],
-    ['3. Immunosuppresseurs & Sécurité', 'MTX 1×/sem + acide folique (arthrite/peau) : FSC, ALT, Rx pulmonaire · Antidote MTX = Leucovorine · Néphrite = MMF ou Cyclophosphamide (acroléine → mesna)', BLUE],
-    ['4. Grossesse & Urgences', 'Rémission ≥ 6 mois · Stop MTX 3 mois / MMF 6 sem · Maintenir HCQ · AAS 81–162 mg HS (< 16 → 36 sem) · Fièvre sous IS = INFECTION jusqu’à preuve du contraire !', CRIM],
-  ];
-
-  const pGroups = pillars.map(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    v3Card(g, 95, y, 1410, 102, col, 18, 'left');
-    medFitBoxText(g, hd, 118, y + 38, 1365, { size: 22, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(g, body, 118, y + 76, 1365, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
-    return g;
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe · Lupus',
+    subtitle: 'Quatre automatismes essentiels pour l’examen BEPC',
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['Reconnaissance et non-pharm', 'Érythème malaire épargnant les sillons nasogéniens · Ulcères indolores.', 'Photoprotection UV (FPS ≥ 30/50) + arrêt du tabac (tabac ↓ HCQ).'],
+      ['Hydroxychloroquine et stéroïdes', 'HCQ ≤ 5 mg/kg réel/j (ne pas cesser en rémission).', 'OCT + AF (annuel, report 5 ans si 0 risque) · Prednisone < 5 mg/j.'],
+      ['Immunosuppresseurs et sécurité', 'MTX 1×/sem + acide folique : FSC, ALT, Rx pulm · Antidote = leucovorine.', 'Néphrite = MMF ou cyclophosphamide (acroléine → mesna).'],
+      ['Grossesse et urgences', 'Rémission ≥ 6 mois · Stop MTX 3 mois / MMF 6 sem · AAS 81–162 mg HS.', 'Fièvre sous immunosuppresseur = infection jusqu’à preuve du contraire.'],
+    ],
   });
-  spotlight(pGroups, [m('recap', 0), m('recap', 0.5), m('recap', 1.0), m('recap', 1.5)]);
-  pGroups.forEach((g) => tw(g, { o: 1 }, m('end'), 0.4, out));
-
-  const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: CRIM, o: 0, stroke: CRIM,
-  }), m('end'));
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

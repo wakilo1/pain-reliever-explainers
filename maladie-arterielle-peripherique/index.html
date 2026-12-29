@@ -23,23 +23,19 @@
 'use strict';
 
 MED.accent = '#f07167';
-const CRIM  = '#f07167';
-const ROSE  = '#e86b7a';
-const GOLD  = '#f2b84b';
-const BLUE  = '#6ec2f7';
-const GREEN = '#6fd38a';
-const PURP  = '#b08af5';
-const TEAL  = '#4ec9b0';
 
-const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const V3_GLASS = 'rgba(15,24,21,0.92)';
-const V3_BORDER = 'rgba(255,255,255,0.1)';
+const CHAPTER = {
+  number: 10,
+  label: 10,
+  title: 'Maladie artérielle périphérique (SCC 2022)',
+  unit: 'Cardiovasculaire · BEPC',
+  minutes: 12,
+  language: 'fr',
+};
 
-function v3Card(parent, x, y, w, h, col, rx = 20, strip = 'top') {
-  mk('rect', { x, y, width: w, height: h, rx, fill: V3_GLASS, stroke: V3_BORDER, 'stroke-width': 1.5 }, parent);
-  if (strip === 'left') mk('rect', { x, y: y + 12, width: 5, height: Math.max(20, h - 24), rx: 2.5, fill: col }, parent);
-  else mk('rect', { x: x + 16, y, width: Math.max(24, w - 32), height: 4, rx: 2, fill: col }, parent);
-}
+const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
 function spotlight(groups, times, dur = 0.45) {
   times.forEach((t, idx) => {
@@ -56,199 +52,169 @@ function makeSrLive(parent) {
   return el;
 }
 
-const CHAPTER = {
-  number: 10,
-  label: 10,
-  title: 'Maladie artérielle périphérique (SCC 2022)',
-  unit: 'Cardiovasculaire · BEPC',
-  minutes: 12,
-  language: 'fr',
-};
-
-const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
-const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
-
-function glowDot(p, r, fill, o = 1) {
-  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
-}
-
 /* ---------- BEATS ---------- */
 const BEATS = [
 
-// ============================================================================
-// PART 1: SYSTEMIC ATHEROSCLEROSIS, CLAUDICATION & ABI
-// ============================================================================
 ['intro', 'Chapitre 10 : Maladie artérielle périphérique', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.9 });
-  cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.2);
-  const w = cam.world;
-
-  // Living stenotic peripheral artery with plaque + collateral bypass arc
-  const vessel = medVessel(w, { x: 240, y: 555, w: 1120, h: 108, rbcCount: 14, o: 0.85 });
-  mk('ellipse', { cx: 800, cy: 525, rx: 110, ry: 28, fill: 'rgba(242,184,75,0.48)', stroke: GOLD, 'stroke-width': 3 }, w);
-  T(w, 'Plaque athéroscléreuse', { x: 800, y: 530, size: 15, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  const collat = path(w, 'M520 500 C620 435, 980 435, 1080 500', { stroke: GREEN, 'stroke-width': 4, fill: 'none', 'stroke-dasharray': '10 6', opacity: 0.8 });
-
-  if (!REDUCED_MOTION) {
-    clockRun((t) => {
-      vessel.tick(t, 0.22);
-      collat.setAttribute('stroke-dashoffset', (-t * 28).toFixed(1));
-    }, D);
-  } else {
-    vessel.tick(0, 0);
-  }
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'CARDIOVASCULAIRE · CHAPITRE 10 · LIGNES DIRECTRICES SCC 2022', {
-    x: 800, y: 120, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  AT.intro(p, D, {
+    tag: 'Chapitre 10 · Cardiovasculaire · SCC 2022',
+    title: 'Maladie artérielle périphérique',
+    subtitle: 'ITB, exercice supervisé, COMPASS et protection vasculaire',
+    rule1: 'Marqueur d’athérosclérose systémique : traiter comme un équivalent de risque coronarien.',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['≤ 0,90', 'ITB diagnostique'],
+      ['< 10 min', 'repos claudication'],
+      ['≥ 1,8', 'C-LDL mmol/L'],
+      ['2,5 mg', 'rivaroxaban BID'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  T(titleG, 'Maladie artérielle périphérique', { x: 800, y: 215, size: 64, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'ITB, exercice supervisé, COMPASS & protection vasculaire', { x: 800, y: 284, size: 35, weight: 800, fill: CRIM, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, 'Marqueur d’athérosclérose systémique : traiter comme un équivalent de risque coronarien', {
-    x: 800, y: 392, size: 23, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Priorités BEPC : Arrêt tabac + Exercice supervisé (marcher dans la douleur) + Statine haute intensité + Antithrombotique', {
-    x: 800, y: 710, size: 20, fill: MED.chalk, o: 0, stroke: CRIM,
-  }), m('rule2'));
 }],
 
 ['claudication_abi', 'Claudication intermittente & Lecture de l’ITB', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 1 · Diagnostic clinique & Indice tibiobrachial (ITB)');
-  medBadge(p, 'exam', m('abi'));
+  AT.header(p, 'Claudication intermittente et lecture de l’ITB', 'Seuils SCC 2022, piège calcifié et ischémie critique');
 
-  // Top: Animated ABI Spectrum Bar (x=95..1505, y=135..320)
-  mk('rect', { x: 95, y: 135, width: 1410, height: 185, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'INDICE TIBIOBRACHIAL (ITB) AU REPOS — SEUILS SCC 2022', 95, 174, 1410, { size: 20, fill: MED.chalk, weight: 800 });
-
+  AT.text(p, 'Indice tibiobrachial (ITB) au repos — seuils SCC 2022', { x: 86, y: 170, 'font-size': 17, 'font-weight': 700, cls: 'at-ink at-display' });
   const segs = [
-    { x: 135, w: 245, col: CRIM,  lbl: '< 0,40',       sub: 'Ischémie grave / CLI' },
-    { x: 386, w: 325, col: GOLD,  lbl: '0,40 – 0,90',  sub: 'MAP diagnostique ✓' },
-    { x: 717, w: 215, col: BLUE,  lbl: '0,91 – 0,99',  sub: 'Limite (ITB effort)' },
-    { x: 938, w: 265, col: GREEN, lbl: '1,00 – 1,40',  sub: 'Normal' },
-    { x: 1209,w: 260, col: PURP,  lbl: '> 1,40',       sub: 'Calcifié → Orteil-bras' },
+    { x: 86,   w: 256, cls: 'at-bad-box',  txtCls: 'at-bad',    lbl: '< 0,40',       sub: 'Ischémie grave / CLI' },
+    { x: 350,  w: 332, cls: 'at-warn-box', txtCls: 'at-warn',   lbl: '0,40 – 0,90',  sub: 'MAP diagnostique' },
+    { x: 690,  w: 224, cls: 'at-surface2', txtCls: 'at-accent', lbl: '0,91 – 0,99',  sub: 'Limite (ITB effort)' },
+    { x: 922,  w: 286, cls: 'at-good-box', txtCls: 'at-good',   lbl: '1,00 – 1,40',  sub: 'Normal' },
+    { x: 1216, w: 298, cls: 'at-surface',  txtCls: 'at-ink2',   lbl: '> 1,40',       sub: 'Calcifié → orteil-bras' },
   ];
   segs.forEach((s) => {
-    mk('rect', { x: s.x, y: 198, width: s.w, height: 34, rx: 9, fill: s.col, opacity: 0.30, stroke: s.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, s.lbl, s.x, 221, s.w, { size: 17, fill: MED.chalk, weight: 800, maxLines: 1 });
-    medFitBoxText(p, s.sub, s.x, 260, s.w, { size: 15, fill: s.col, weight: 700, maxLines: 1 });
+    mk('rect', { x: s.x, y: 192, width: s.w, height: 42, rx: 10, class: s.cls, 'stroke-width': 1.2 }, p);
+    AT.text(p, s.lbl, { x: s.x + s.w / 2, y: 219, 'font-size': 16.5, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-ink at-sans' });
+    AT.text(p, s.sub, { x: s.x + s.w / 2, y: 262, 'font-size': 14.5, 'font-weight': 600, 'text-anchor': 'middle', cls: s.txtCls + ' at-sans' });
   });
-  const abiNeedle = glowDot(p, 11, '#fff', 1);
-  const abiRead = medLabel(p, 'ITB ≤ 0,90 pose le diagnostic de MAP (symptomatique ou non)', { x: 800, y: 298, size: 18, fill: GOLD, stroke: GOLD });
+  const abiNeedle = mk('circle', { cx: 516, cy: 213, r: 9, class: 'at-ink-fill', stroke: '#0d1215', 'stroke-width': 2.5 }, p);
+  const abiRead = AT.text(p, 'ITB ≤ 0,90 pose le diagnostic de MAP (symptomatique ou non).', { x: 86, y: 306, 'font-size': 16, 'font-weight': 700, cls: 'at-warn at-sans' });
 
-  // Bottom-left: Claudication vs Pseudoclaudication (x=95..780, y=350..635)
-  const cG = G(p, { o: 0, y: 16 });
-  v3Card(cG, 95, 350, 685, 285, GOLD, 20, 'top');
-  medFitBoxText(cG, 'CLAUDICATION INTERMITTENTE TYPIQUE', 95, 392, 685, { size: 20, fill: GOLD, weight: 800 });
-  medFitBoxText(cG, '✓ Douleur reproductible au mollet / cuisse / fesse à l’effort', 95, 444, 685, { size: 18, fill: MED.chalk, weight: 700 });
-  medFitBoxText(cG, '✓ Soulagée au repos en < 10 minutes (debout, sans s’asseoir)', 95, 494, 685, { size: 18, fill: GREEN, weight: 700 });
-  medFitBoxText(cG, 'Signes : pouls ↓/absents, peau froide, perte des poils, ongles lents', 95, 546, 685, { size: 16, fill: MED.dim, weight: 600 });
-  medFitBoxText(cG, '≠ Sténose spinale : exige de s’asseoir ou se pencher en avant', 95, 594, 685, { size: 16, fill: BLUE, weight: 700 });
+  AT.rule(p, 86, 336, 1514, 336, 1);
+
+  const cG = G(p, { o: 0, y: 14 });
+  AT.icon(cG, 'check', 98, 380, 'at-good-stroke');
+  AT.fitText(cG, 'Claudication intermittente typique', 124, 386, 620, { size: 19, weight: 700, cls: 'at-warn at-display', maxLines: 1 });
+  AT.fitText(cG, 'Douleur reproductible au mollet / cuisse / fesse à l’effort.', 86, 434, 660, { size: 15.5, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(cG, 'Soulagée au repos en < 10 minutes (debout, sans s’asseoir).', 86, 476, 660, { size: 15.5, weight: 700, cls: 'at-good at-sans', maxLines: 1 });
+  AT.fitText(cG, 'Signes : pouls ↓/absents, peau froide, perte des poils, ongles lents.', 86, 524, 660, { size: 15, cls: 'at-ink2 at-sans', maxLines: 1 });
+  AT.fitText(cG, '≠ Sténose spinale : exige de s’asseoir ou se pencher en avant.', 86, 570, 660, { size: 15, weight: 600, cls: 'at-accent at-sans', maxLines: 1 });
   tw(cG, { o: 1, y: 0 }, m('symp'), 0.5, out);
 
-  // Bottom-right: Calcified >1.40 & CLI Red Flag (x=820..1505, y=350..635)
-  const rG = G(p, { o: 0, y: 16 });
-  v3Card(rG, 820, 350, 685, 285, CRIM, 20, 'top');
-  medFitBoxText(rG, 'PIÈGE DIABÈTE / MRC & ISCHÉMIE CRITIQUE', 820, 392, 685, { size: 20, fill: CRIM, weight: 800 });
-  mk('rect', { x: 848, y: 418, width: 629, height: 84, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: PURP, 'stroke-width': 2 }, rG);
-  medFitBoxText(rG, '★ ITB > 1,40 = Artères calcifiées incompressibles', 848, 452, 629, { size: 17, fill: PURP, weight: 800, maxLines: 1 });
-  medFitBoxText(rG, 'Ininterprétable (diabète / MRC) → demander un INDICE ORTEIL-BRAS', 848, 486, 629, { size: 16, fill: MED.chalk, weight: 600, maxLines: 1 });
-  mk('rect', { x: 848, y: 520, width: 629, height: 92, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: CRIM, 'stroke-width': 2 }, rG);
-  medFitBoxText(rG, '⚠ ISCHÉMIE CRITIQUE (CLI) : ORIENTER D’URGENCE', 848, 556, 629, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(rG, 'Douleur au repos / nocturne · Ulcère qui ne guérit pas · Gangrène', 848, 592, 629, { size: 16, fill: GOLD, weight: 700, maxLines: 1 });
+  AT.rule(p, 780, 356, 780, 622, 1);
+
+  const rG = G(p, { o: 0, y: 14 });
+  mk('rect', { x: 814, y: 364, width: 700, height: 108, rx: 14, class: 'at-surface', 'stroke-width': 1.2 }, rG);
+  AT.icon(rG, 'spark', 844, 400, 'at-warn-stroke');
+  AT.fitText(rG, 'ITB > 1,40 = artères calcifiées incompressibles', 870, 405, 624, { size: 17, weight: 700, cls: 'at-ink at-display', maxLines: 1 });
+  AT.fitText(rG, 'Ininterprétable (diabète / MRC) → demander un indice orteil-bras.', 844, 444, 650, { size: 15, cls: 'at-ink2 at-sans', maxLines: 1 });
+
+  mk('rect', { x: 814, y: 492, width: 700, height: 112, rx: 14, class: 'at-bad-box', 'stroke-width': 1.2 }, rG);
+  AT.icon(rG, 'alert', 844, 528, 'at-bad-stroke');
+  AT.fitText(rG, 'Ischémie critique (CLI) : orienter d’urgence', 870, 533, 624, { size: 17, weight: 700, cls: 'at-bad at-display', maxLines: 1 });
+  AT.fitText(rG, 'Douleur au repos / nocturne · Ulcère qui ne guérit pas · Gangrène.', 844, 572, 650, { size: 15, weight: 600, cls: 'at-warn at-sans', maxLines: 1 });
   tw(rG, { o: 1, y: 0 }, m('calc'), 0.5, out);
+
   spotlight([cG, rG], [m('symp'), m('calc')]);
 
-  const tAbi = m('abi'), tCalc = m('calc'), tCli = m('cli');
+  AT.moodTrack(D, [
+    [0,          'neutral', 'Diagnostic · Lecture de l’ITB'],
+    [m('symp'),  'nuance',  'Claudication vs sténose spinale'],
+    [m('calc'),  'alert',   'Piège calcifié & ischémie critique'],
+  ]);
+
+  const tCalc = m('calc'), tCli = m('cli');
   let lastSt = -1;
-  if (!REDUCED_MOTION) {
+  if (!AT.REDUCED_MOTION) {
     clockRun((t) => {
-      let xP = 550, st = 0;
-      if (t >= tCli) { xP = 250; st = 2; }
-      else if (t >= tCalc) { xP = 1335; st = 1; }
-      else { xP = 550 + 25 * Math.sin(t * 2); st = 0; }
-      put(abiNeedle, { x: xP, y: 215 });
+      let xP = 516, st = 0;
+      if (t >= tCli) { xP = 214; st = 2; }
+      else if (t >= tCalc) { xP = 1365; st = 1; }
+      else { xP = 516 + 24 * Math.sin(t * 2); st = 0; }
+      put(abiNeedle, { x: xP, y: 213 });
       if (st !== lastSt) {
         lastSt = st;
-        if (st === 0) abiRead.setText('ITB ≤ 0,90 pose le diagnostic de MAP (symptomatique ou non)', GOLD);
-        else if (st === 1) abiRead.setText('ITB > 1,40 : vaisseaux calcifiés → mesurer l’indice orteil-bras !', PURP);
-        else abiRead.setText('ITB < 0,40 ou douleur au repos : ischémie critique → orienter !', CRIM);
+        if (st === 0) { abiRead.textContent = 'ITB ≤ 0,90 pose le diagnostic de MAP (symptomatique ou non).'; abiRead.setAttribute('class', 'at-warn at-sans'); }
+        else if (st === 1) { abiRead.textContent = 'ITB > 1,40 : vaisseaux calcifiés → mesurer l’indice orteil-bras.'; abiRead.setAttribute('class', 'at-ink at-sans'); }
+        else { abiRead.textContent = 'ITB < 0,40 ou douleur au repos : ischémie critique → orienter d’urgence.'; abiRead.setAttribute('class', 'at-bad at-sans'); }
       }
     }, D);
-  } else {
-    put(abiNeedle, { x: 550, y: 215 });
   }
 }],
 
 ['exercise_collaterals', 'Exercice supervisé, Collatérales & Abandon du tabac', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Traitement de 1re intention : Marche & Tabac');
-  medBadge(p, 'exam', m('pain'));
+  AT.header(p, 'Exercice supervisé et abandon du tabac', 'Traitement symptomatique de 1re intention · Impact #1 en MAP');
 
-  // Left: Animated Collateral Growth Stage (x=90..850, y=140..595)
-  mk('rect', { x: 90, y: 140, width: 760, height: 455, rx: 24, fill: 'rgba(111,211,138,0.07)', stroke: GREEN, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'DÉVELOPPEMENT DES COLLATÉRALES (6–12 MOIS)', 90, 184, 760, { size: 21, fill: GREEN, weight: 800 });
+  const diagG = G(p);
+  AT.fitText(diagG, 'Développement des collatérales (6–12 mois)', 86, 168, 690, { size: 19, weight: 700, cls: 'at-good at-display', maxLines: 1 });
 
-  // Main blocked artery
-  mk('rect', { x: 145, y: 340, width: 650, height: 46, rx: 23, fill: 'rgba(240,101,101,0.16)', stroke: CRIM, 'stroke-width': 3 }, p);
-  mk('ellipse', { cx: 470, cy: 363, rx: 68, ry: 18, fill: GOLD, opacity: 0.75 }, p);
-  T(p, 'Sténose', { x: 470, y: 369, size: 15, weight: 800, fill: '#121816', anchor: 'middle' });
+  // Main stenotic artery
+  mk('rect', { x: 108, y: 344, width: 650, height: 46, rx: 23, class: 'at-bad-box', 'stroke-width': 2.2 }, diagG);
+  mk('ellipse', { cx: 433, cy: 367, rx: 68, ry: 18, class: 'at-warn-fill', opacity: 0.78 }, diagG);
+  AT.text(diagG, 'Sténose', { x: 433, y: 373, 'font-size': 14.5, 'font-weight': 700, 'text-anchor': 'middle', fill: '#0d1215' });
 
-  // 3 growing collateral arcs above and below
   const cArcs = [
-    path(p, 'M245 340 C340 230, 600 230, 695 340', { stroke: GREEN, 'stroke-width': 5, fill: 'none', 'stroke-linecap': 'round', opacity: 0.25 }),
-    path(p, 'M275 340 C360 272, 580 272, 665 340', { stroke: TEAL,  'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round', opacity: 0.25 }),
-    path(p, 'M260 386 C355 478, 585 478, 680 386', { stroke: GREEN, 'stroke-width': 5, fill: 'none', 'stroke-linecap': 'round', opacity: 0.25 }),
+    path(diagG, 'M208 344 C303 230, 563 230, 658 344', { class: 'at-good-stroke', 'stroke-width': 4.5, fill: 'none', 'stroke-linecap': 'round', opacity: 0.28 }),
+    path(diagG, 'M238 344 C323 272, 543 272, 628 344', { class: 'at-accent-stroke', 'stroke-width': 3.5, fill: 'none', 'stroke-linecap': 'round', opacity: 0.28 }),
+    path(diagG, 'M223 390 C318 482, 548 482, 643 390', { class: 'at-good-stroke', 'stroke-width': 4.5, fill: 'none', 'stroke-linecap': 'round', opacity: 0.28 }),
   ];
   const colDots = Array.from({ length: 6 }, (_, i) => ({
-    el: glowDot(p, 7, GREEN, 0.9),
+    el: mk('circle', { cx: 0, cy: 0, r: 5.5, class: 'at-good-fill' }, diagG),
     phase: i / 6,
   }));
 
-  mk('rect', { x: 130, y: 492, width: 680, height: 78, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, p);
-  medFitBoxText(p, '★ MARCHER JUSQUE DANS LA DOULEUR → REPOS → REPRENDRE', 130, 526, 680, { size: 17, fill: GOLD, weight: 800, maxLines: 1 });
-  medFitBoxText(p, 'S’arrêter avant l’inconfort supprime le stimulus ischémique !', 130, 558, 680, { size: 16, fill: MED.chalk, weight: 600, maxLines: 1 });
+  mk('rect', { x: 86, y: 504, width: 690, height: 102, rx: 14, class: 'at-warn-box', 'stroke-width': 1.2 }, diagG);
+  AT.icon(diagG, 'spark', 116, 538, 'at-warn-stroke');
+  AT.fitText(diagG, 'Marcher jusque dans la douleur → repos → reprendre', 142, 544, 616, { size: 16.5, weight: 700, cls: 'at-warn at-sans', maxLines: 1 });
+  AT.fitText(diagG, 'S’arrêter avant l’inconfort supprime le stimulus ischémique.', 116, 582, 640, { size: 15, cls: 'at-ink2 at-sans', maxLines: 1 });
 
-  // Right-top: Exercise Prescription (x=890..1510, y=140..360)
-  const exG = G(p, { o: 0, x: 20 });
-  v3Card(exG, 890, 140, 620, 215, BLUE, 20, 'top');
-  medFitBoxText(exG, 'ORDONNANCE D’EXERCICE SUPERVISÉ', 890, 180, 620, { size: 20, fill: BLUE, weight: 800 });
-  medPill(exG, { x: 1200, y: 238, label: '≥ 30 min · 3× / semaine · 12 semaines', color: BLUE, size: 18 });
-  medFitBoxText(exG, 'Puis transition vers un programme à domicile (24–36 mois)', 890, 304, 620, { size: 17, fill: MED.chalk, weight: 600 });
+  AT.rule(p, 808, 154, 808, 622, 1);
+
+  const exG = G(p, { o: 0, x: 16 });
+  AT.icon(exG, 'check', 852, 180, 'at-good-stroke');
+  AT.fitText(exG, 'Ordonnance d’exercice supervisé', 878, 186, 626, { size: 20, weight: 700, cls: 'at-ink at-display', maxLines: 1 });
+  mk('rect', { x: 840, y: 214, width: 674, height: 46, rx: 10, class: 'at-good-box', 'stroke-width': 1.2 }, exG);
+  AT.text(exG, '≥ 30 min · 3× / semaine · 12 semaines', { x: 1177, y: 243, 'font-size': 16.5, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-good at-sans' });
+  AT.fitText(exG, 'Puis transition vers un programme à domicile (24–36 mois).', 840, 298, 674, { size: 15.5, cls: 'at-ink2 at-sans', maxLines: 1 });
   tw(exG, { o: 1, x: 0 }, m('rx'), 0.5, out);
 
-  // Right-bottom: Smoking Cessation (x=890..1510, y=380..595)
-  const tbG = G(p, { o: 0, x: 20 });
-  v3Card(tbG, 890, 380, 620, 215, CRIM, 20, 'top');
-  medFitBoxText(tbG, 'ABANDON DU TABAC = IMPACT #1', 890, 420, 620, { size: 20, fill: CRIM, weight: 800 });
-  medFitBoxText(tbG, 'Intervention isolée la plus puissante en MAP !', 890, 474, 620, { size: 18, fill: GOLD, weight: 700 });
-  medFitBoxText(tbG, 'Exposition active ET passive · Aborder à chaque visite (+ pharmacothérapie)', 890, 532, 620, { size: 16, fill: MED.chalk, weight: 600 });
+  AT.rule(p, 840, 356, 1514, 356, 1);
+
+  const tbG = G(p, { o: 0, x: 16 });
+  AT.icon(tbG, 'ban', 852, 404, 'at-bad-stroke');
+  AT.fitText(tbG, 'Abandon du tabac = impact #1', 878, 410, 626, { size: 20, weight: 700, cls: 'at-bad at-display', maxLines: 1 });
+  AT.fitText(tbG, 'Intervention isolée la plus puissante en MAP.', 840, 464, 674, { size: 17, weight: 700, cls: 'at-warn at-sans', maxLines: 1 });
+  AT.fitText(tbG, 'Exposition active et passive · Aborder à chaque visite (+ pharmacothérapie).', 840, 514, 674, { size: 15.5, cls: 'at-ink2 at-sans', maxLines: 2 });
   tw(tbG, { o: 1, x: 0 }, m('tobacco'), 0.5, out);
+
   spotlight([exG, tbG], [m('rx'), m('tobacco')]);
 
-  if (!REDUCED_MOTION) {
+  AT.moodTrack(D, [
+    [0,            'action', 'Collatérales · Marcher dans la douleur'],
+    [m('rx'),      'action', 'Ordonnance · 30 min × 3/sem × 12 sem'],
+    [m('tobacco'), 'alert',  'Priorité #1 · Abandon du tabac'],
+  ]);
+
+  const arc = cArcs[0];
+  const aLen = arc.getTotalLength();
+  if (!AT.REDUCED_MOTION) {
     clockRun((t) => {
       const q = ramp(t, m('pain'), m('pain', 2.0));
-      cArcs.forEach((a) => a.setAttribute('opacity', (0.25 + 0.75 * q).toFixed(2)));
-      const arc = cArcs[0];
-      const len = arc.getTotalLength();
+      cArcs.forEach((a) => a.setAttribute('opacity', (0.28 + 0.72 * q).toFixed(2)));
       for (const d of colDots) {
         const u = (d.phase + t * (0.25 + 0.35 * q)) % 1;
-        const pt = arc.getPointAtLength(u * len);
+        const pt = arc.getPointAtLength(u * aLen);
         put(d.el, { x: pt.x, y: pt.y, o: 0.35 + 0.65 * q });
       }
     }, D);
   } else {
     cArcs.forEach((a) => a.setAttribute('opacity', '0.9'));
-    const arc = cArcs[0];
-    const len = arc.getTotalLength();
     for (const d of colDots) {
-      const pt = arc.getPointAtLength(d.phase * len);
+      const pt = arc.getPointAtLength(d.phase * aLen);
       put(d.el, { x: pt.x, y: pt.y, o: 0.85 });
     }
   }
@@ -256,12 +222,12 @@ const BEATS = [
 
 ['blanks_map', 'Rappel éclair · 4 seuils clés en MAP (SCC 2022)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Repères chiffrés SCC 2022');
-  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 chiffres', { x: 800, y: 278, size: 30, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: CRIM, anchor: 'middle' });
-  medLabel(p, 'ITB diagnostique · Délai de repos · Seuil C-LDL · Dose COMPASS', { x: 800, y: 440, size: 22, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Quatre chiffres haute rentabilité BEPC',
+    subtitle: 'ITB diagnostique · Délai de repos · Seuil C-LDL · Dose COMPASS',
+    bigLabel: '4 chiffres',
+    subLabel: 'SCC 2022',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -285,44 +251,48 @@ const BEATS = [
   ], done, 'Rappel éclair · Seuils MAP'),
 }],
 
-// ============================================================================
-// PART 2: PHARMACOTHERAPY, REAL BANK MCQ, SIMULATOR & TRIAGE
-// ============================================================================
 ['vascular_protection', 'Statine, Antithrombotiques, COMPASS & Limites Canada', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 3 · Pharmacothérapie vasculaire & Limites au Canada');
-  medBadge(p, 'exam', m('antithromb'));
+  AT.header(p, 'Pharmacothérapie vasculaire (SCC 2022)', 'Protection CV, protocole COMPASS et limites au Canada');
 
   const cards = [
-    { x: 90,  y: 135, col: CRIM,  t: m('statin'),     hd: '1. STATINE HAUTE INTENSITÉ',
-      l1: 'Indication d’emblée (MCVA établie), peu importe le bilan initial',
-      l2: 'Atorvastatine 40–80 mg ou Rosuvastatine 20–40 mg',
-      l3: 'Ajouter Ézétimibe / PCSK9i si C-LDL ≥ 1,8 mmol/L' },
-    { x: 825, y: 135, col: GOLD,  t: m('antithromb'), hd: '2. ANTITHROMBOTIQUE (SYMPTOMATIQUE)',
-      l1: 'Monothérapie : AAS 75–325 mg DIE ou Clopidogrel 75 mg DIE',
-      l2: 'COMPASS : Rivaroxaban 2,5 mg BID + AAS (haut risque ischémique / faible saig.)',
-      l3: '✗ Aucun antithrombotique systématique si MAP asymptomatique isolée' },
-    { x: 90,  y: 410, col: TEAL,  t: m('bp_dm'),      hd: '3. TENSION ARTÉRIELLE & DIABÈTE',
-      l1: 'Cible TAS < 130 mmHg · Ramipril (IECA), ARA, BCC ou diurétique',
-      l2: 'Bêtabloquants : ne réduisent PAS la marche (prudence si ITB < 0,40)',
-      l3: 'Diabète type 2 + MAP : inhibiteur SGLT2 (↓ MACE et MALE !)' },
-    { x: 825, y: 410, col: PURP,  t: m('symptom_rx'), hd: '4. AGENTS SYMPTOMATIQUES (CANADA)',
-      l1: 'Cilostazol (iPDE-III) : NON offert au Canada · CI en insuffisance cardiaque !',
-      l2: 'Naftidrofuryl : NON offert au Canada',
-      l3: 'Pentoxifylline : moins efficace · n’est PLUS recommandée !' },
+    { x: 86,  y: 170, cls: 'at-accent', t: m('statin'),     hd: '1. Statine haute intensité',
+      l1: 'Indication d’emblée (MCVA établie), peu importe le bilan initial.',
+      l2: 'Atorvastatine 40–80 mg ou rosuvastatine 20–40 mg.',
+      l3: 'Ajouter ézétimibe / PCSK9i si C-LDL ≥ 1,8 mmol/L.' },
+    { x: 826, y: 170, cls: 'at-warn',   t: m('antithromb'), hd: '2. Antithrombotique (symptomatique)',
+      l1: 'Monothérapie : AAS 75–325 mg DIE ou clopidogrel 75 mg DIE.',
+      l2: 'COMPASS : rivaroxaban 2,5 mg BID + AAS (haut risque / faible saig.).',
+      l3: 'Aucun antithrombotique systématique si MAP asymptomatique isolée.' },
+    { x: 86,  y: 422, cls: 'at-good',   t: m('bp_dm'),      hd: '3. Tension artérielle & diabète',
+      l1: 'Cible TAS < 130 mmHg · Ramipril (IECA), ARA, BCC ou diurétique.',
+      l2: 'Bêtabloquants : ne réduisent pas la marche (prudence si ITB < 0,40).',
+      l3: 'Diabète type 2 + MAP : inhibiteur SGLT2 (↓ MACE et MALE).' },
+    { x: 826, y: 422, cls: 'at-bad',    t: m('symptom_rx'), hd: '4. Agents symptomatiques (Canada)',
+      l1: 'Cilostazol (iPDE-III) : non offert au Canada · CI en insuffisance cardiaque.',
+      l2: 'Naftidrofuryl : non offert au Canada.',
+      l3: 'Pentoxifylline : moins efficace · n’est plus recommandée.' },
   ];
 
+  AT.rule(p, 792, 160, 792, 622, 1);
+  AT.rule(p, 86, 396, 1514, 396, 1);
+
   const cGroups = cards.map((c) => {
-    const g = G(p, { o: 0, y: 18 });
-    v3Card(g, c.x, c.y, 685, 245, c.col, 20, 'left');
-    medFitBoxText(g, c.hd, c.x + 18, c.y + 42, 650, { size: 20, fill: c.col, weight: 800 });
-    medFitBoxText(g, c.l1, c.x + 18, c.y + 100, 650, { size: 17, fill: MED.chalk, weight: 700 });
-    medFitBoxText(g, c.l2, c.x + 18, c.y + 152, 650, { size: 16, fill: GOLD, weight: 600 });
-    medFitBoxText(g, c.l3, c.x + 18, c.y + 204, 650, { size: 16, fill: MED.dim, weight: 600 });
+    const g = G(p, { o: 0, y: 14 });
+    AT.fitText(g, c.hd, c.x, c.y + 12, 680, { size: 20, weight: 700, cls: c.cls + ' at-display', maxLines: 1 });
+    AT.fitText(g, c.l1, c.x, c.y + 68, 680, { size: 15.5, weight: 600, cls: 'at-ink at-sans', maxLines: 2 });
+    AT.fitText(g, c.l2, c.x, c.y + 120, 680, { size: 15, weight: 500, cls: 'at-warn at-sans', maxLines: 2 });
+    AT.fitText(g, c.l3, c.x, c.y + 170, 680, { size: 15, weight: 500, cls: 'at-ink2 at-sans', maxLines: 2 });
     tw(g, { o: 1, y: 0 }, c.t, 0.5, out);
     return g;
   });
   spotlight(cGroups, cards.map((c) => c.t));
+
+  AT.moodTrack(D, [
+    [0,               'action', 'Prévention · Statine haute intensité'],
+    [m('antithromb'), 'nuance', 'Antithrombotique · Monothérapie vs COMPASS'],
+    [m('symptom_rx'), 'alert',  'Limites Canada · Cilostazol & pentoxifylline'],
+  ]);
 }],
 
 ['q_part1', 'Question BEPC · Antithrombotique en MAP', () => { panel(0); }, {
@@ -334,54 +304,46 @@ const BEATS = [
 
 ['sim_map', 'Simulateur · Stratégie MAP, ITB & Protocole COMPASS', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · PAD / ABI & COMPASS Therapy Builder');
+  AT.header(p, 'Simulateur clinique · MAP & COMPASS', 'Testez le profil patient et activez les bons piliers');
 
-  // Top-left panel (y=96..392)
-  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  const scenTitle = medFitBoxText(p, 'Scénario : Claudication typique (ITB 0,72 · fumeur)', 80, 128, 700, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+  const scenTitle = AT.fitText(p, 'Claudication typique (ITB 0,72 · fumeur)', 86, 162, 660, { size: 18, weight: 700, cls: 'at-accent at-display', maxLines: 1 });
 
-  T(p, 'Gain de distance de marche (collatérales)', { x: 112, y: 174, size: 17, weight: 800, fill: MED.chalk });
-  const walkValT = T(p, '0 %', { x: 745, y: 174, size: 22, weight: 800, fill: GOLD, anchor: 'end' });
-  mk('rect', { x: 112, y: 188, width: 633, height: 28, rx: 14, fill: 'rgba(255,255,255,0.08)' }, p);
-  const walkBar = mk('rect', { x: 112, y: 188, width: 40, height: 28, rx: 14, fill: GOLD }, p);
+  AT.text(p, 'Gain de distance de marche (collatérales)', { x: 86, y: 214, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const walkValT = AT.text(p, '0 %', { x: 736, y: 214, 'font-size': 18, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-warn at-sans' });
+  mk('rect', { x: 86, y: 228, width: 650, height: 14, rx: 7, class: 'at-surface2' }, p);
+  const walkBar = mk('rect', { x: 86, y: 228, width: 40, height: 14, rx: 7, class: 'at-warn-fill' }, p);
 
-  T(p, 'Protection MACE & membre (MALE)', { x: 112, y: 264, size: 17, weight: 800, fill: MED.chalk });
-  const cvValT = T(p, '0 %', { x: 745, y: 264, size: 22, weight: 800, fill: GREEN, anchor: 'end' });
-  mk('rect', { x: 112, y: 278, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const cvBar = mk('rect', { x: 112, y: 278, width: 40, height: 26, rx: 13, fill: GREEN }, p);
+  AT.text(p, 'Protection MACE & membre (MALE)', { x: 86, y: 286, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const cvValT = AT.text(p, '0 %', { x: 736, y: 286, 'font-size': 18, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-good at-sans' });
+  mk('rect', { x: 86, y: 300, width: 650, height: 14, rx: 7, class: 'at-surface2' }, p);
+  const cvBar = mk('rect', { x: 86, y: 300, width: 40, height: 14, rx: 7, class: 'at-good-fill' }, p);
 
-  const statusLbl = medLabel(p, 'Activez les interventions ci-dessous', { x: 430, y: 358, size: 17, fill: GOLD, stroke: GOLD });
+  const statusLbl = AT.text(p, 'Activez les interventions ci-dessous', { x: 86, y: 368, 'font-size': 16.5, 'font-weight': 700, cls: 'at-ink at-sans' });
+  const alertRibbon = AT.text(p, 'Combinez exercice, statine et antithrombotique selon le profil patient.', { x: 86, y: 398, 'font-size': 14.5, 'font-weight': 500, cls: 'at-ink2 at-sans' });
 
-  // Top-right panel (y=96..392)
-  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'INDICATEURS CLINIQUES & INNOCUITÉ SCC 2022', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
+  AT.rule(p, 784, 150, 784, 412, 1);
 
+  AT.text(p, 'Indicateurs cliniques & innocuité', { x: 824, y: 162, 'font-size': 18, 'font-weight': 700, cls: 'at-ink at-display' });
   const meters = [
-    { key: 'collat', name: 'Collatérales / Tabac', y: 175, col: GREEN },
-    { key: 'lipid',  name: 'Cible C-LDL < 1,8',    y: 228, col: BLUE },
-    { key: 'bleed',  name: 'Risque hémorragique',  y: 281, col: GOLD },
-    { key: 'safe',   name: 'Sécurité / Canada',    y: 334, col: CRIM },
+    { key: 'collat', name: 'Collatérales / Tabac', y: 214 },
+    { key: 'lipid',  name: 'Cible C-LDL < 1,8',    y: 266 },
+    { key: 'bleed',  name: 'Risque hémorragique',  y: 318 },
+    { key: 'safe',   name: 'Sécurité / Canada',    y: 370 },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 836, mt.y + 6, 235, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
-    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
-    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    AT.text(p, mt.name, { x: 824, y: mt.y, 'font-size': 14.5, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+    mk('rect', { x: 1054, y: mt.y - 10, width: 320, height: 10, rx: 5, class: 'at-surface2' }, p);
+    const bar = mk('rect', { x: 1054, y: mt.y - 10, width: 60, height: 10, rx: 5, class: 'at-good-fill' }, p);
+    const st  = AT.text(p, 'Base', { x: 1514, y: mt.y, 'font-size': 14, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-ink2 at-sans' });
     return { ...mt, bar, st };
   });
 
-  // Alert ribbon at y=424
-  const alertRibbon = medLabel(p, 'Combinez exercice, statine et antithrombotique selon le profil patient', {
-    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
-  });
-
   const SCENARIOS = {
-    claud_std: { name: 'Scénario : Claudication typique (ITB 0,72 · fumeur)' },
-    high_isch: { name: 'Scénario : MAP + diabète (haut risque isch., faible saig.)' },
-    asymp:     { name: 'Scénario : MAP asymptomatique isolée (ITB 0,84 · aucune douleur)' },
-    hf_map:    { name: 'Scénario : MAP symptomatique + Insuffisance cardiaque (FEVG 30 %)' },
-    cli:       { name: 'Scénario : Douleur nocturne au repos + ulcère au pied (ITB 0,34)' },
+    claud_std: { name: 'Claudication typique (ITB 0,72 · fumeur)' },
+    high_isch: { name: 'MAP + diabète (haut risque isch., faible saig.)' },
+    asymp:     { name: 'MAP asymptomatique isolée (ITB 0,84 · aucune douleur)' },
+    hf_map:    { name: 'MAP symptomatique + insuffisance cardiaque (FEVG 30 %)' },
+    cli:       { name: 'Douleur nocturne au repos + ulcère au pied (ITB 0,34)' },
   };
 
   const sim = S.mapSim = {
@@ -400,14 +362,14 @@ const BEATS = [
       cv = Math.min(100, cv);
 
       walkValT.textContent = `${walk} %`;
-      walkBar.setAttribute('width', Math.max(24, (walk / 100) * 633).toFixed(1));
-      walkBar.setAttribute('fill', walk >= 80 ? GREEN : walk >= 45 ? GOLD : CRIM);
-      walkValT.setAttribute('fill', walk >= 80 ? GREEN : walk >= 45 ? GOLD : CRIM);
+      walkBar.setAttribute('width', Math.max(20, 6.5 * walk).toFixed(1));
+      walkBar.setAttribute('class', walk >= 80 ? 'at-good-fill' : walk >= 45 ? 'at-warn-fill' : 'at-bad-fill');
+      walkValT.setAttribute('class', (walk >= 80 ? 'at-good' : walk >= 45 ? 'at-warn' : 'at-bad') + ' at-sans');
 
       cvValT.textContent = `${cv} %`;
-      cvBar.setAttribute('width', Math.max(24, (cv / 100) * 633).toFixed(1));
-      cvBar.setAttribute('fill', cv >= 80 ? GREEN : cv >= 50 ? GOLD : CRIM);
-      cvValT.setAttribute('fill', cv >= 80 ? GREEN : cv >= 50 ? GOLD : CRIM);
+      cvBar.setAttribute('width', Math.max(20, 6.5 * cv).toFixed(1));
+      cvBar.setAttribute('class', cv >= 80 ? 'at-good-fill' : cv >= 50 ? 'at-warn-fill' : 'at-bad-fill');
+      cvValT.setAttribute('class', (cv >= 80 ? 'at-good' : cv >= 50 ? 'at-warn' : 'at-bad') + ' at-sans');
 
       const collatP = d.ex_tabac ? 95 : 15;
       const lipidP  = d.statine ? 95 : 15;
@@ -420,47 +382,61 @@ const BEATS = [
       if (this.scen === 'cli') safeP = 20;
 
       const vals = {
-        collat: [collatP, d.ex_tabac ? 'ACTIF ✓' : 'MANQUE', d.ex_tabac ? GREEN : CRIM],
-        lipid:  [lipidP,  d.statine ? 'PROTÉGÉ ✓' : 'MANQUE', d.statine ? GREEN : CRIM],
-        bleed:  [bleedP,  bleedP >= 65 ? 'EXCESSIF !' : bleedP >= 35 ? 'MODÉRÉ' : 'FAIBLE', bleedP >= 65 ? CRIM : bleedP >= 35 ? GOLD : GREEN],
-        safe:   [safeP,   safeP >= 80 ? 'CONFORME ✓' : safeP >= 40 ? 'PRUDENCE' : 'ALERTE !', safeP >= 80 ? GREEN : safeP >= 40 ? GOLD : CRIM],
+        collat: [collatP, d.ex_tabac ? 'Actif' : 'Manque', d.ex_tabac ? 'at-good-fill' : 'at-bad-fill', d.ex_tabac ? 'at-good' : 'at-bad'],
+        lipid:  [lipidP,  d.statine ? 'Protégé' : 'Manque', d.statine ? 'at-good-fill' : 'at-bad-fill', d.statine ? 'at-good' : 'at-bad'],
+        bleed:  [bleedP,  bleedP >= 65 ? 'Excessif' : bleedP >= 35 ? 'Modéré' : 'Faible', bleedP >= 65 ? 'at-bad-fill' : bleedP >= 35 ? 'at-warn-fill' : 'at-good-fill', bleedP >= 65 ? 'at-bad' : bleedP >= 35 ? 'at-warn' : 'at-good'],
+        safe:   [safeP,   safeP >= 80 ? 'Conforme' : safeP >= 40 ? 'Prudence' : 'Alerte', safeP >= 80 ? 'at-good-fill' : safeP >= 40 ? 'at-warn-fill' : 'at-bad-fill', safeP >= 80 ? 'at-good' : safeP >= 40 ? 'at-warn' : 'at-bad'],
       };
       mUI.forEach((mRow) => {
-        const [pct, txt, col] = vals[mRow.key];
-        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
-        mRow.bar.setAttribute('fill', col);
+        const [pct, txt, fillCls, txtCls] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (3.2 * pct).toFixed(1));
+        mRow.bar.setAttribute('class', fillCls);
         mRow.st.textContent = txt;
-        mRow.st.setAttribute('fill', col);
+        mRow.st.setAttribute('class', txtCls + ' at-sans');
       });
 
+      let msg = 'Activez les interventions manquantes pour optimiser le profil';
+      let rib = 'Pensez aux 3 piliers : exercice + tabac, statine haute intensité et antithrombotique si symptomatique.';
+      let mood = 'exam', msgCls = 'at-warn';
+
       if (this.scen === 'cli') {
-        statusLbl.setText('⚠ ISCHÉMIE CRITIQUE (ITB 0,34) : ORIENTATION VASCULAIRE URGENTE !', CRIM);
-        alertRibbon.setText('⚠ Douleur au repos + ulcère = membre menacé → évaluation chirurgicale urgente requise !', CRIM);
+        msg = 'Ischémie critique (ITB 0,34) : orientation vasculaire urgente';
+        rib = 'Douleur au repos + ulcère = membre menacé → évaluation chirurgicale urgente requise.';
+        mood = 'alert'; msgCls = 'at-bad';
       } else if (d.cilostazol && this.scen === 'hf_map') {
-        statusLbl.setText('✗ CILOSTAZOL FORMELLEMENT CONTRE-INDIQUÉ EN INSUFFISANCE CARDIAQUE !', CRIM);
-        alertRibbon.setText('✗ Cilostazol (iPDE-III) ↑ mortalité en IC et NON offert au Canada · Pentoxifylline obsolète !', CRIM);
+        msg = 'Cilostazol formellement contre-indiqué en insuffisance cardiaque';
+        rib = 'Cilostazol (iPDE-III) ↑ mortalité en IC et non offert au Canada · Pentoxifylline obsolète.';
+        mood = 'alert'; msgCls = 'at-bad';
       } else if (d.cilostazol) {
-        statusLbl.setText('⚠ Cilostazol non offert au Canada · Pentoxifylline non recommandée', GOLD);
-        alertRibbon.setText('⚠ Au Canada, l’exercice supervisé est la référence symptomatique — pas cilostazol/pentoxifylline !', GOLD);
+        msg = 'Cilostazol non offert au Canada · Pentoxifylline non recommandée';
+        rib = 'Au Canada, l’exercice supervisé est la référence symptomatique.';
+        mood = 'nuance'; msgCls = 'at-warn';
       } else if (d.mono_ap && d.compass) {
-        statusLbl.setText('✗ DOUBLE EMPLOI : COMPASS inclut déjà l’AAS !', CRIM);
-        alertRibbon.setText('✗ Ne jamais cumuler un antiplaquettaire supplémentaire par-dessus COMPASS (risque hémorragique) !', CRIM);
+        msg = 'Double emploi : COMPASS inclut déjà l’AAS';
+        rib = 'Ne jamais cumuler un antiplaquettaire supplémentaire par-dessus COMPASS (risque hémorragique).';
+        mood = 'alert'; msgCls = 'at-bad';
       } else if (this.scen === 'asymp' && (d.mono_ap || d.compass)) {
-        statusLbl.setText('⚠ MAP asymptomatique isolée : aucun antithrombotique systématique !', GOLD);
-        alertRibbon.setText('⚠ SCC 2022 : en MAP asymptomatique isolée, statine + arrêt tabac mais PAS d’antithrombotique systématique.', GOLD);
+        msg = 'MAP asymptomatique isolée : aucun antithrombotique systématique';
+        rib = 'SCC 2022 : statine + arrêt tabac mais pas d’antithrombotique systématique.';
+        mood = 'nuance'; msgCls = 'at-warn';
       } else if (this.scen === 'high_isch' && d.ex_tabac && d.statine && d.compass) {
-        statusLbl.setText('✓ SCHÉMA COMPASS OPTIMAL : Rivaroxaban 2,5 mg BID + AAS + Statine + Exercice !', GREEN);
-        alertRibbon.setText('✓ Haut risque ischémique + faible risque hémorragique : inhibition des deux voies (↓ MACE & MALE) !', GREEN);
+        msg = 'Schéma COMPASS optimal : rivaroxaban 2,5 mg BID + AAS + statine';
+        rib = 'Haut risque ischémique + faible risque hémorragique : inhibition des deux voies (↓ MACE & MALE).';
+        mood = 'action'; msgCls = 'at-good';
       } else if ((this.scen === 'claud_std' || this.scen === 'hf_map') && d.ex_tabac && d.statine && d.mono_ap) {
-        statusLbl.setText('✓ PRISE EN CHARGE OPTIMALE : Exercice + Tabac + Statine + AAS/Clopidogrel !', GREEN);
-        alertRibbon.setText('✓ Stratégie complète conforme SCC 2022 : amélioration de la marche et prévention CV maximale !', GREEN);
+        msg = 'Prise en charge optimale : exercice + tabac + statine + AAS/clopidogrel';
+        rib = 'Stratégie complète conforme SCC 2022 : amélioration de la marche et prévention CV maximale.';
+        mood = 'action'; msgCls = 'at-good';
       } else if (this.scen === 'asymp' && d.ex_tabac && d.statine && !d.mono_ap && !d.compass) {
-        statusLbl.setText('✓ MAP ASYMPTOMATIQUE : Statine haute intensité + facteurs de risque (sans antithrombotique)', GREEN);
-        alertRibbon.setText('✓ Parfait ! La MAP asymptomatique reste une indication de statine sans antithrombotique systématique.', GREEN);
-      } else {
-        statusLbl.setText('Activez les interventions manquantes pour optimiser le profil', GOLD);
-        alertRibbon.setText('Pensez aux 3 piliers : Exercice + Tabac, Statine haute intensité, et Antithrombotique si symptomatique', GOLD);
+        msg = 'MAP asymptomatique : statine haute intensité + facteurs de risque';
+        rib = 'Parfait : indication de statine sans antithrombotique systématique.';
+        mood = 'action'; msgCls = 'at-good';
       }
+
+      AT.mood(mood, mood === 'alert' ? 'Alerte clinique' : mood === 'action' ? 'Conduite optimale' : 'Simulateur clinique');
+      statusLbl.textContent = msg;
+      statusLbl.setAttribute('class', msgCls + ' at-sans');
+      alertRibbon.textContent = rib;
       if (this.live) this.live.textContent = `${sc.name} — Marche ${walk}%, protection CV ${cv}%`;
     },
     setScen(sc) { this.scen = sc; this.render(); },
@@ -468,7 +444,7 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 468, w: 1440, cls: 'band sim-band', maxH: 418 }, [
+  ask: (done) => quiz({ x: 80, y: 454, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-10-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quel est le schéma COMPASS en MAP à haut risque ischémique'), ' ?'],
@@ -540,7 +516,7 @@ const BEATS = [
             '20 mg DIE est une pleine dose anticoagulante (FA/TEV) qui augmente fortement les saignements avec un antiplaquettaire.',
             'Le cilostazol n’est pas offert au Canada (et est CI en IC) et la pentoxifylline n’est plus recommandée.',
           ],
-          () => floatText('COMPASS : Rivaroxaban 2,5 mg BID + AAS ✓', 800, 400, GREEN)
+          () => floatText('COMPASS : Rivaroxaban 2,5 mg BID + AAS ✓', 800, 400, '#6fd39c')
         )(qBox, api);
       },
     },
@@ -574,64 +550,61 @@ const BEATS = [
 
 ['foot_redflags', 'Signaux d’alarme vasculaires & Soins des pieds', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 4 · Urgences vasculaires & Conseils au patient');
-  medBadge(p, 'exam', m('redflags'));
-
-  // Left: Red Flags (x=95..780, y=145..615)
-  const rfG = G(p, { o: 0, x: -20 });
-  v3Card(rfG, 95, 145, 685, 470, CRIM, 22, 'top');
-  medFitBoxText(rfG, '⚠ ORIENTER D’URGENCE (NE PAS TRAITER OTC)', 95, 190, 685, { size: 20, fill: CRIM, weight: 800 });
-  medFitBoxText(rfG, '• Douleur au repos ou nocturne (soulagée jambe pendante)', 95, 256, 685, { size: 18, fill: MED.chalk, weight: 700 });
-  medFitBoxText(rfG, '• Ulcère qui ne guérit pas ou gangrène', 95, 316, 685, { size: 18, fill: GOLD, weight: 700 });
-  medFitBoxText(rfG, '• Jambe soudainement froide, pâle, douloureuse, sans pouls', 95, 376, 685, { size: 18, fill: CRIM, weight: 800 });
-  medFitBoxText(rfG, '• Distance de marche qui raccourcit rapidement', 95, 436, 685, { size: 18, fill: MED.chalk, weight: 600 });
-  mk('rect', { x: 125, y: 486, width: 625, height: 96, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: ROSE, 'stroke-width': 2 }, rfG);
-  medFitBoxText(rfG, '★ Toute plaie au pied chez un patient MAP + DIABÈTE', 125, 526, 625, { size: 18, fill: ROSE, weight: 800 });
-  medFitBoxText(rfG, '= évaluation médicale rapide (risque d’amputation)', 125, 562, 625, { size: 16, fill: MED.chalk, weight: 600 });
-  tw(rfG, { o: 1, x: 0 }, m('redflags'), 0.5, out);
-
-  // Right: Foot Care & Counseling (x=820..1505, y=145..615)
-  const fcG = G(p, { o: 0, x: 20 });
-  v3Card(fcG, 820, 145, 685, 470, GREEN, 22, 'top');
-  medFitBoxText(fcG, '✓ CONSEILS ESSENTIELS DU PHARMACIEN', 820, 190, 685, { size: 20, fill: GREEN, weight: 800 });
-  medFitBoxText(fcG, '✓ Inspecter les pieds chaque jour (plaie, ampoule, couleur)', 820, 256, 685, { size: 18, fill: MED.chalk, weight: 700 });
-  medFitBoxText(fcG, '✓ Chaussures bien ajustées · Ne JAMAIS marcher pieds nus', 820, 316, 685, { size: 18, fill: GREEN, weight: 700 });
-  medFitBoxText(fcG, '✓ Prendre statine & antithrombotique même sans gain de marche', 820, 376, 685, { size: 17, fill: BLUE, weight: 700 });
-  mk('rect', { x: 850, y: 432, width: 625, height: 150, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2.5 }, fcG);
-  medFitBoxText(fcG, '✗ AUCUNE CHALEUR DIRECTE SUR LES PIEDS !', 850, 476, 625, { size: 19, fill: GOLD, weight: 800 });
-  medFitBoxText(fcG, 'Bouillottes et coussins chauffants causent des brûlures graves', 850, 520, 625, { size: 17, fill: MED.chalk, weight: 600 });
-  medFitBoxText(fcG, 'sur des pieds mal perfusés ou neuropathiques.', 850, 554, 625, { size: 16, fill: MED.dim, weight: 600 });
-  tw(fcG, { o: 1, x: 0 }, m('feet'), 0.5, out);
-  spotlight([rfG, fcG], [m('redflags'), m('feet')]);
+  AT.header(p, 'Signaux d’alarme et soins des pieds', 'Urgences vasculaires et conseils essentiels du pharmacien');
+  AT.twoCol(p, {
+    leftMark: m('redflags'),
+    splitMark: m('feet'),
+    left: {
+      header: { icon: 'alert', title: 'Orienter d’urgence (ne pas traiter OTC)', cls: 'at-bad' },
+      rows: [
+        { title: 'Douleur au repos ou nocturne', desc: 'Soulagée jambe pendante — ischémie critique du membre.' },
+        { title: 'Ulcère qui ne guérit pas ou gangrène', desc: 'Évaluation vasculaire urgente requise.' },
+        { title: 'Jambe froide, pâle, douloureuse, sans pouls', desc: 'Ischémie aiguë : urgence chirurgicale immédiate.' },
+      ],
+      callout: {
+        tone: 'bad', icon: 'alert', title: 'MAP + diabète : vigilance absolue', y: 458, h: 152,
+        lines: [
+          { text: 'Toute plaie au pied = évaluation médicale rapide (risque d’amputation).', cls: 'at-ink', weight: 600 },
+          { text: 'Distance de marche qui raccourcit rapidement → référer.', cls: 'at-warn' },
+        ],
+      },
+    },
+    right: {
+      header: { icon: 'check', title: 'Conseils essentiels du pharmacien', cls: 'at-good' },
+      rows: [
+        { title: 'Inspecter les pieds chaque jour', desc: 'Rechercher plaie, ampoule ou changement de couleur.' },
+        { title: 'Chaussures bien ajustées', desc: 'Ne jamais marcher pieds nus.' },
+        { title: 'Observance statine & antithrombotique', desc: 'Poursuivre même sans gain immédiat de distance de marche.' },
+      ],
+      callout: {
+        tone: 'warn', icon: 'ban', title: 'Aucune chaleur directe sur les pieds', y: 458, h: 152,
+        lines: [
+          { text: 'Bouillottes et coussins chauffants causent des brûlures graves.', cls: 'at-ink', weight: 600 },
+          { text: 'Risque élevé sur pieds mal perfusés ou neuropathiques.', cls: 'at-ink2' },
+        ],
+      },
+    },
+  });
+  AT.moodTrack(D, [
+    [0,          'alert',  'Urgences · Signaux d’alarme vasculaires'],
+    [m('feet'),  'action', 'Conseils · Soins des pieds au comptoir'],
+  ]);
 }],
 
 ['summary', 'Synthèse réflexe · Chapitre 10 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 10 · Synthèse finale');
-
-  const pillars = [
-    ['1. Diagnostic & ITB', 'Claudication : douleur à l’effort soulagée < 10 min au repos · ITB ≤ 0,90 = MAP · ITB > 1,40 = calcifié (indice orteil-bras) · ITB < 0,40 = grave', CRIM],
-    ['2. 1re intention (non-pharm)', 'Abandon du tabac (#1) + Exercice supervisé (30 min × 3/sem. × 12 sem.) en marchant JUSQUE DANS LA DOULEUR (collatérales sur 6–12 mois)', GREEN],
-    ['3. Protection CV & Membres', 'Statine haute intensité (intensifier si C-LDL ≥ 1,8) · Symptomatique : AAS/Clopidogrel OU COMPASS (Rivaroxaban 2,5 mg BID + AAS) · SGLT2i si DT2', GOLD],
-    ['4. Limites Canada & Urgences', 'Cilostazol (CI en IC) & naftidrofuryl non offerts au Canada · Pentoxifylline non recommandée · Douleur repos / plaie = urgence · Pas de chaleur directe', PURP],
-  ];
-
-  const pGroups = pillars.map(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    v3Card(g, 95, y, 1410, 102, col, 18, 'left');
-    medFitBoxText(g, hd, 118, y + 38, 1365, { size: 22, fill: col, weight: 800, anchor: 'start' });
-    medFitBoxText(g, body, 118, y + 76, 1365, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start' });
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
-    return g;
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe · MAP',
+    subtitle: 'Quatre automatismes essentiels (SCC 2022) pour l’examen BEPC',
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['Diagnostic et ITB', 'Claudication soulagée < 10 min au repos · ITB ≤ 0,90 = MAP.', 'ITB > 1,40 = calcifié (indice orteil-bras) · ITB < 0,40 = grave.'],
+      ['1re intention (non-pharm)', 'Abandon du tabac (#1) + exercice supervisé (30 min × 3/sem × 12 sem).', 'Marcher jusque dans la douleur (collatérales sur 6–12 mois).'],
+      ['Protection CV et membres', 'Statine haute intensité (intensifier si C-LDL ≥ 1,8 mmol/L).', 'AAS/clopidogrel ou COMPASS (rivaroxaban 2,5 mg BID + AAS) · SGLT2i si DT2.'],
+      ['Limites Canada et urgences', 'Cilostazol (CI en IC) et naftidrofuryl non offerts au Canada.', 'Pentoxifylline non recommandée · Douleur repos / plaie = urgence.'],
+    ],
   });
-  spotlight(pGroups, [m('recap', 0), m('recap', 0.5), m('recap', 1.0), m('recap', 1.5)]);
-  pGroups.forEach((g) => tw(g, { o: 1 }, m('end'), 0.4, out));
-
-  const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: CRIM, o: 0, stroke: CRIM,
-  }), m('end'));
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
