@@ -23,30 +23,6 @@
 'use strict';
 
 MED.accent = '#b08af5';
-const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const GLASS_FILL = 'rgba(15,24,21,0.92)';
-const GLASS_STROKE = 'rgba(255,255,255,0.1)';
-function v3Card(parent, { x, y, w, h, rx = 18, accent = MED.accent, strip = 'left' }) {
-  const g = G(parent);
-  mk('rect', { x, y, width: w, height: h, rx, fill: GLASS_FILL, stroke: GLASS_STROKE, 'stroke-width': 1.5 }, g);
-  if (strip === 'top') {
-    mk('rect', { x: x + 16, y: y + 1, width: Math.max(24, w - 32), height: 4, rx: 2, fill: accent, opacity: 0.92 }, g);
-  } else {
-    mk('rect', { x: x + 1, y: y + 14, width: 5, height: Math.max(20, h - 28), rx: 2.5, fill: accent, opacity: 0.92 }, g);
-  }
-  return g;
-}
-function spotlight(groups, activeIdx, t, dur = 0.45) {
-  groups.forEach((g, i) => tw(g, { o: i === activeIdx ? 1 : 0.36 }, t, dur, out));
-}
-const PURP  = '#b08af5';
-const CRIM  = '#f06565';
-const ROSE  = '#e86b7a';
-const GOLD  = '#f2b84b';
-const BLUE  = '#6ec2f7';
-const GREEN = '#6fd38a';
-const TEAL  = '#4ec9b0';
-
 const CHAPTER = {
   number: 71,
   label: 71,
@@ -60,90 +36,74 @@ const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
-function glowDot(p, r, fill, o = 1) {
-  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
-}
-
-/* ---------- Reusable vector primitive: Circadian + Iron/Ferritin Stage ---------- */
+/* ---------- Bespoke Circadian + Iron/Ferritin Stage ---------- */
 function rlsCircadianStage(w) {
   const g = G(w);
 
-  // 1. Left-top: 5 Essential Diagnostic Criteria (URGE + Exclusion) (x=90..850, y=145..410)
-  const criteriaCard = v3Card(g, { x: 90, y: 145, w: 760, h: 265, rx: 20, accent: PURP, strip: 'top' });
-  const topTrack = path(criteriaCard, 'M108 148 H832', { stroke: 'none', fill: 'none' });
-  const topTrackLen = topTrack.getTotalLength();
-  medFitBoxText(criteriaCard, '5 CRITÈRES ESSENTIELS (DIAGNOSTIC CLINIQUE)', 106, 182, 728, { size: 19, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
-
+  const leftG = G(g);
+  AT.fitText(leftG, '5 critères essentiels (diagnostic clinique)', 86, 168, 690, { size: 19, weight: 600, cls: 'at-ink at-display', maxLines: 1 });
   const urge = [
-    ['1. Besoin de bouger', 'Sensations profondes désagréables', PURP],
-    ['2. Pire au repos', 'Assis, couché, vol long-courrier', GOLD],
-    ['3. Soulagé par mouvement', 'Marche, étirements immédiats', GREEN],
-    ['4. Pire le soir / nuit', 'Rythme circadien (insomnie)', BLUE],
+    ['1. Besoin de bouger', 'Sensations profondes désagréables'],
+    ['2. Pire au repos', 'Assis, couché, vol long-courrier'],
+    ['3. Soulagé par mouvement', 'Marche, étirements immédiats'],
+    ['4. Pire le soir / nuit', 'Rythme circadien (insomnie)'],
   ];
-  urge.forEach(([hd, sub, col], i) => {
-    const colIdx = i % 2;
-    const rowIdx = Math.floor(i / 2);
-    const rx = 114 + colIdx * 362;
-    const ry = 204 + rowIdx * 76;
-    mk('rect', { x: rx, y: ry, width: 348, height: 64, rx: 14, fill: GLASS_FILL, stroke: GLASS_STROKE, 'stroke-width': 1.5 }, criteriaCard);
-    mk('rect', { x: rx + 1, y: ry + 10, width: 5, height: 44, rx: 2.5, fill: col }, criteriaCard);
-    medFitBoxText(criteriaCard, hd, rx + 16, ry + 26, 320, { size: 16, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(criteriaCard, sub, rx + 16, ry + 49, 320, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
+  urge.forEach(([hd, sub], i) => {
+    const x = 86 + (i % 2) * 356;
+    const y = 198 + Math.floor(i / 2) * 84;
+    mk('rect', { x, y, width: 340, height: 68, rx: 12, class: 'at-surface', 'stroke-width': 1.1 }, leftG);
+    AT.text(leftG, hd, { x: x + 18, y: y + 28, 'font-size': 15.5, 'font-weight': 700, cls: 'at-accent at-sans' });
+    AT.fitText(leftG, sub, x + 18, y + 52, 304, { size: 13.5, cls: 'at-ink2 at-sans', maxLines: 1 });
   });
-  medFitBoxText(criteriaCard, '5. Non expliqué par : myalgie, crampes, arthrite, œdème veineux ou akathisie', 106, 386, 728, { size: 15, fill: ROSE, weight: 700, minSize: 11, maxLines: 1 });
+  AT.fitText(leftG, '5. Non expliqué par : myalgie, crampes, arthrite, œdème veineux ou akathisie.', 86, 392, 696, { size: 14.5, weight: 600, cls: 'at-bad at-sans', maxLines: 1 });
 
-  // 2. Right: Ferritin Decision Ladder (x=890..1510, y=145..620)
-  const ironCard = v3Card(g, { x: 890, y: 145, w: 620, h: 475, rx: 20, accent: BLUE, strip: 'top' });
-  medFitBoxText(ironCard, 'STATUT MARTIAL CHEZ TOUS (25–30 % CARENCÉS)', 906, 184, 588, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
+  AT.rule(leftG, 86, 424, 782, 424, 1);
 
-  // Ferritin meter bar
-  T(ironCard, 'Ferritine sérique (mcg/L)', { x: 924, y: 236, size: 16, weight: 800, fill: MED.chalk });
-  const ferValT = T(ironCard, '48 mcg/L', { x: 1476, y: 236, size: 20, weight: 800, fill: CRIM, anchor: 'end' });
-  mk('rect', { x: 924, y: 250, width: 552, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, ironCard);
-  const ferBar = mk('rect', { x: 924, y: 250, width: 180, height: 26, rx: 13, fill: CRIM }, ironCard);
-  const x75 = 924 + (75 / 150) * 552;
-  const x100 = 924 + (100 / 150) * 552;
-  path(ironCard, `M${x75.toFixed(1)} 244 V284 M${x100.toFixed(1)} 244 V284`, { stroke: GOLD, 'stroke-width': 2.5, 'stroke-dasharray': '4 3' });
-  T(ironCard, '75', { x: x75, y: 300, size: 14, weight: 800, fill: CRIM, anchor: 'middle' });
-  T(ironCard, '100', { x: x100, y: 300, size: 14, weight: 800, fill: GOLD, anchor: 'middle' });
+  const secG = G(g);
+  AT.icon(secG, 'spark', 98, 462, 'at-warn-stroke');
+  AT.fitText(secG, 'Causes secondaires à dépister', 124, 468, 640, { size: 18, weight: 700, cls: 'at-warn at-display', maxLines: 1 });
+  AT.fitText(secG, 'Carence en fer (#1 réversible) · Grossesse (10–20 % au 3e trimestre).', 86, 510, 696, { size: 15, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(secG, 'Insuffisance rénale terminale · Diabète · Neuropathie · SEP · Parkinson.', 86, 546, 696, { size: 15, cls: 'at-ink2 at-sans', maxLines: 1 });
+  AT.fitText(secG, 'Insuffisance vasculaire : varices et maladie vasculaire périphérique.', 86, 582, 696, { size: 15, cls: 'at-ink2 at-sans', maxLines: 1 });
+
+  AT.rule(g, 814, 152, 814, 636, 1);
+
+  const ironG = G(g);
+  AT.fitText(ironG, 'Statut martial chez tous (25–30 % carencés)', 850, 168, 660, { size: 19, weight: 600, cls: 'at-ink at-display', maxLines: 1 });
+  AT.text(ironG, 'Ferritine sérique (mcg/L)', { x: 850, y: 218, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const ferValT = AT.text(ironG, '48 mcg/L', { x: 1514, y: 218, 'font-size': 18, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-bad at-sans' });
+  mk('rect', { x: 850, y: 234, width: 664, height: 18, rx: 9, class: 'at-surface2' }, ironG);
+  const ferBar = mk('rect', { x: 850, y: 234, width: 212, height: 18, rx: 9, class: 'at-bad-fill' }, ironG);
+  const x75 = 850 + (75 / 150) * 664;
+  const x100 = 850 + (100 / 150) * 664;
+  path(ironG, `M${x75.toFixed(1)} 228 V260 M${x100.toFixed(1)} 228 V260`, { class: 'at-warn-stroke', 'stroke-width': 2, 'stroke-dasharray': '4 3' });
+  AT.text(ironG, '75', { x: x75, y: 278, 'font-size': 13, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-bad at-sans' });
+  AT.text(ironG, '100', { x: x100, y: 278, 'font-size': 13, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-warn at-sans' });
 
   const ferRows = [
-    ['≤ 75 mcg/L (ou TSAT < 20 %)', 'Traiter en FER (oral à jeun + Vit C, ou IV) même sans anémie !', CRIM],
-    ['75 à 100 mcg/L', 'Traiter par FER INTRAVEINEUX (carboxymaltose ferrique)', GOLD],
-    ['> 100 mcg/L (et TSAT ≥ 20 %)', 'Fer inutile → réviser médicaments + traiter les symptômes', TEAL],
+    ['≤ 75 mcg/L (ou TSAT < 20 %)', 'Fer oral à jeun + Vit C (ou IV) même sans anémie.', 'at-bad'],
+    ['75 à 100 mcg/L', 'Fer intraveineux (carboxymaltose ferrique).', 'at-warn'],
+    ['> 100 mcg/L (TSAT ≥ 20 %)', 'Fer inutile → réviser Rx et traiter symptômes.', 'at-good'],
   ];
-  ferRows.forEach(([hd, desc, col], i) => {
-    const ry = 320 + i * 82;
-    mk('rect', { x: 916, y: ry, width: 568, height: 68, rx: 14, fill: GLASS_FILL, stroke: GLASS_STROKE, 'stroke-width': 1.5 }, ironCard);
-    mk('rect', { x: 917, y: ry + 10, width: 5, height: 48, rx: 2.5, fill: col }, ironCard);
-    medFitBoxText(ironCard, hd, 934, ry + 26, 536, { size: 16, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(ironCard, desc, 934, ry + 52, 536, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
+  ferRows.forEach(([hd, desc, cls], i) => {
+    const y = 324 + i * 84;
+    AT.text(ironG, hd, { x: 850, y, 'font-size': 16.5, 'font-weight': 700, cls: cls + ' at-sans' });
+    AT.fitText(ironG, desc, 850, y + 28, 664, { size: 14.5, cls: 'at-ink2 at-sans', maxLines: 1 });
+    if (i < 2) AT.rule(ironG, 850, y + 52, 1514, y + 52, 1);
   });
-  medFitBoxText(ironCard, 'Bilan le matin (≥ 24 h sans fer) · Recontrôler ferritine à 3 mois', 906, 594, 588, { size: 15, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
-
-  // 3. Left-bottom: Secondary Causes (x=90..850, y=435..620)
-  const secCard = v3Card(g, { x: 90, y: 435, w: 760, h: 185, rx: 20, accent: GOLD, strip: 'left' });
-  medFitBoxText(secCard, 'CAUSES SECONDAIRES À DÉPISTER', 106, 472, 728, { size: 18, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(secCard, '• Carence en fer (cause réversible #1) · Grossesse (10–20 % au 3e trimestre)', 114, 514, 712, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(secCard, '• Insuffisance rénale terminale · Diabète · Neuropathie · SEP · Parkinson', 114, 550, 712, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(secCard, '• Insuffisance vasculaire : varices & maladie vasculaire périphérique', 114, 586, 712, { size: 16, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-
-  const pulseDot = glowDot(criteriaCard, 7, PURP, 0.95);
+  AT.fitText(ironG, 'Bilan le matin (≥ 24 h sans fer) · Recontrôler ferritine à 3 mois.', 850, 588, 664, { size: 14.5, weight: 700, cls: 'at-good at-sans', maxLines: 1 });
 
   g.tick = (t, { ironFocus = 0 } = {}) => {
-    const u = (t * 0.25) % 1;
-    const pt = topTrack.getPointAtLength(u * topTrackLen);
-    put(pulseDot, { x: pt.x, y: pt.y });
     const fVal = 48 + Math.round(52 * ironFocus * (0.5 + 0.5 * Math.sin(t * 1.4)));
     ferValT.textContent = `${fVal} mcg/L`;
-    const fw = Math.min(552, Math.max(40, (fVal / 150) * 552));
-    ferBar.setAttribute('width', fw.toFixed(1));
-    const col = fVal <= 75 ? CRIM : fVal <= 100 ? GOLD : GREEN;
-    ferBar.setAttribute('fill', col);
-    ferValT.setAttribute('fill', col);
+    ferBar.setAttribute('width', Math.min(664, Math.max(40, (fVal / 150) * 664)).toFixed(1));
+    const fillCls = fVal <= 75 ? 'at-bad-fill' : fVal <= 100 ? 'at-warn-fill' : 'at-good-fill';
+    const txtCls  = fVal <= 75 ? 'at-bad' : fVal <= 100 ? 'at-warn' : 'at-good';
+    ferBar.setAttribute('class', fillCls);
+    ferValT.setAttribute('class', txtCls + ' at-sans');
   };
 
-  return { g, criteriaCard, ironCard, secCard };
+  return { g, leftG, ironG, secG };
 }
 
 /* ---------- BEATS ---------- */
@@ -154,76 +114,50 @@ const BEATS = [
 // ============================================================================
 ['intro', 'Chapitre 71 : Le syndrome des jambes sans repos', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.88 });
-  cam.to({ x: 800, y: 450, z: 0.96 }, 0.15, 2.0);
-  const w = cam.world;
-
-  // Living circadian sensory wave at bottom of intro stage
-  const wavePath = path(w, 'M180 560 Q360 595 540 560 T900 545 T1260 500 T1420 485', {
-    stroke: PURP, 'stroke-width': 5, fill: 'none', opacity: 0.55,
+  AT.intro(p, D, {
+    tag: 'Neurologie · Chapitre 71 · AASM 2025 & CTC',
+    title: 'Syndrome des jambes sans repos',
+    subtitle: 'Ferritine, médicaments aggravants, ligands α2δ et augmentation',
+    rule1: 'Doser la ferritine chez tous les patients — traiter dès ≤ 75 mcg/L (ou TSAT < 20 %), même sans anémie.',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['≤ 75 mcg/L', 'seuil fer oral / IV'],
+      ['75–100', 'fer intraveineux'],
+      ['3 mois', 'recontrôle ferritine'],
+      ['α2δ (GABA)', '1re int. chronique'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  const waveLen = wavePath.getTotalLength();
-  T(w, 'Matin', { x: 200, y: 605, size: 16, weight: 700, fill: MED.dim, anchor: 'middle' });
-  T(w, 'Après-midi', { x: 640, y: 605, size: 16, weight: 700, fill: MED.dim, anchor: 'middle' });
-  T(w, 'Soir & Nuit (pic SJSR)', { x: 1280, y: 605, size: 17, weight: 800, fill: PURP, anchor: 'middle' });
-  const dots = Array.from({ length: 10 }, (_, i) => ({ el: glowDot(w, 8, i > 5 ? PURP : BLUE, 0.9), phase: i / 10 }));
-  const placeDots = (t) => {
-    for (const d of dots) {
-      const u = (d.phase + t * 0.18) % 1;
-      const pt = wavePath.getPointAtLength(u * waveLen);
-      put(d.el, { x: pt.x, y: pt.y });
-    }
-  };
-  placeDots(0);
-  if (!REDUCED_MOTION) {
-    clockRun(placeDots, D);
-  }
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'NEUROLOGIE · CHAPITRE 71 · AASM 2025 & CTC', {
-    x: 800, y: 120, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
-  });
-  T(titleG, 'Le syndrome des jambes sans repos', { x: 800, y: 214, size: 64, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'Ferritine, médicaments aggravants, GABA & augmentation', { x: 800, y: 282, size: 36, weight: 800, fill: PURP, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, 'Doser la ferritine chez TOUS · Traiter dès ≤ 75 mcg/L (ou TSAT < 20 %)', {
-    x: 800, y: 382, size: 24, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Repères BEPC : Réviser médicaments · Gabapentine/Prégabaline 1re int. · Ne jamais monter la dose en augmentation', {
-    x: 800, y: 710, size: 20, fill: MED.chalk, o: 0, stroke: PURP,
-  }), m('rule2'));
 }],
 
 ['criteria_iron', 'Les 5 critères cliniques, le bilan martial & les causes secondaires', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const stage = rlsCircadianStage(cam.world);
+  AT.header(p, 'Diagnostic clinique, ferritine et causes secondaires', 'Cinq critères essentiels (URGE + exclusion) et seuil martial propre au SJSR');
+  const stage = rlsCircadianStage(p);
 
-  medSectionTag(p, 'Partie 1 · Diagnostic clinique, Ferritine & Causes secondaires');
-  medBadge(p, 'exam', m('ferritin'));
-
-  cam.to({ x: 470, y: 285, z: 1.18 }, m('urge', 0.2), 1.2);
-  cam.to({ x: 1185, y: 385, z: 1.14 }, m('ferritin', 0.2), 1.2);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('secondary', 0.1), 1.2);
-
-  const cap1 = medLabel(p, 'Diagnostic purement clinique : 4 critères URGE + exclusion d’une autre cause', { x: 800, y: 742, size: 22, fill: PURP, o: 0, stroke: PURP });
-  const cap2 = medLabel(p, 'Ferritine ≤ 75 mcg/L (même dans la « normale » !) → fer oral + Vit C ou IV', { x: 800, y: 742, size: 22, fill: CRIM, o: 0, stroke: CRIM });
-  const cap3 = medLabel(p, 'Penser grossesse (3e trim.), IRC terminale, diabète, varices & alitement prolongé', { x: 800, y: 742, size: 22, fill: GOLD, o: 0, stroke: GOLD });
-
+  const cap1 = AT.caption(p, 'Diagnostic purement clinique : 4 critères URGE + exclusion d’une autre cause.', 'at-ink');
+  const cap2 = AT.caption(p, 'Ferritine ≤ 75 mcg/L (même « normale ») → fer oral + Vit C ou fer IV.', 'at-bad');
+  const cap3 = AT.caption(p, 'Penser grossesse (3e trim.), IRC terminale, diabète, varices et alitement prolongé.', 'at-warn');
   show(cap1, m('urge', 0.25));
   hide(cap1, m('ferritin', -0.1), 0.25);
   show(cap2, m('ferritin', 0.15));
   hide(cap2, m('secondary', -0.1), 0.25);
   show(cap3, m('secondary', 0.15));
 
-  const stageCards = [stage.criteriaCard, stage.ironCard, stage.secCard];
-  spotlight(stageCards, 0, m('urge', 0.2));
-  spotlight(stageCards, 1, m('ferritin', 0.2));
-  spotlight(stageCards, 2, m('secondary', 0.1));
+  tw(stage.ironG, { o: 0.36 }, m('urge', 0.2), 0.4, out);
+  tw(stage.secG,  { o: 0.36 }, m('urge', 0.2), 0.4, out);
+  tw(stage.leftG, { o: 0.36 }, m('ferritin', 0.2), 0.45, out);
+  tw(stage.ironG, { o: 1 },    m('ferritin', 0.2), 0.45, out);
+  tw(stage.ironG, { o: 0.36 }, m('secondary', 0.1), 0.45, out);
+  tw(stage.secG,  { o: 1 },    m('secondary', 0.1), 0.45, out);
 
-  if (!REDUCED_MOTION) {
+  AT.moodTrack(D, [
+    [0,              'neutral', 'Diagnostic clinique · 5 critères essentiels'],
+    [m('ferritin'),  'alert',   'Bilan martial · Seuil ferritine ≤ 75 mcg/L'],
+    [m('secondary'), 'nuance',  'Causes secondaires à dépister'],
+  ]);
+
+  if (!AT.REDUCED_MOTION) {
     clockRun((t) => {
       stage.g.tick(t, { ironFocus: ramp(t, m('ferritin'), m('ferritin', 1.4)) });
     }, D);
@@ -244,12 +178,12 @@ const BEATS = [
 
 ['blanks_reperes', 'Rappel éclair · 4 repères chiffrés du statut martial', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Repères chiffrés BEPC');
-  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'fer & SJSR', { x: 800, y: 312, size: 19, weight: 700, fill: PURP, anchor: 'middle' });
-  medLabel(p, 'Ferritine orale · Ferritine IV · Saturation transferrine · Recontrôle', { x: 800, y: 440, size: 22, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Quatre repères du statut martial',
+    subtitle: 'Ferritine orale · Ferritine IV · Saturation transferrine · Recontrôle',
+    bigLabel: '4 repères',
+    subLabel: 'fer & SJSR',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -278,56 +212,36 @@ const BEATS = [
 // ============================================================================
 ['culprits_nonpharm', 'Médicaments aggravants & mesures non pharmacologiques', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Révision des médicaments & mesures non pharmacologiques');
-  medBadge(p, 'exam', m('culprits'));
+  AT.header(p, 'Médicaments aggravants et mesures non pharmacologiques', 'Cesser un aggravant (ex. diphenhydramine) est souvent plus efficace qu’ajouter un traitement');
 
-  // Left: Aggravating Drugs Card (x=85..775, y=135..600)
-  const crG = v3Card(p, { x: 85, y: 135, w: 690, h: 465, rx: 20, accent: CRIM, strip: 'top' });
-  medFitBoxText(crG, 'MÉDICAMENTS QUI AGGRAVENT LE SJSR', 100, 174, 660, { size: 20, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-
-  const culprits = [
-    ['Antidépresseurs (ISRS, IRSN, ATC, mirtazapine)', 'Rechange de choix : BUPROPION (dopaminergique)', GOLD],
-    ['Antihistaminiques H1 sédatifs (1re gén.)', 'Diphenhydramine, chlorphéniramine (piège MVL sommeil !)', CRIM],
-    ['Antipsychotiques', 'Quétiapine, olanzapine, clozapine (+ akathisie)', ROSE],
-    ['Antiémétiques bloquant la dopamine', 'Métoclopramide, prochlorpérazine', PURP],
-    ['Antiépileptiques', 'Topiramate (régresse habituellement à l’arrêt)', BLUE],
-  ];
-  culprits.forEach(([hd, sub, col], i) => {
-    const ry = 200 + i * 74;
-    mk('rect', { x: 110, y: ry, width: 640, height: 62, rx: 13, fill: GLASS_FILL, stroke: GLASS_STROKE, 'stroke-width': 1.5 }, crG);
-    mk('rect', { x: 111, y: ry + 10, width: 5, height: 42, rx: 2.5, fill: col }, crG);
-    medFitBoxText(crG, hd, 128, ry + 25, 608, { size: 16, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(crG, sub, 128, ry + 48, 608, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
+  AT.twoCol(p, {
+    leftMark: m('culprits'),
+    splitMark: m('nonpharm'),
+    left: {
+      header: { icon: 'alert', title: 'Médicaments qui aggravent le SJSR', cls: 'at-bad' },
+      rows: [
+        { title: 'Antidépresseurs (ISRS, IRSN, ATC, mirtazapine)', desc: 'Rechange de choix : bupropion (dopaminergique).' },
+        { title: 'Antihistaminiques H1 sédatifs (1re gén.)', desc: 'Diphenhydramine, chlorphéniramine (piège MVL sommeil).' },
+        { title: 'Antipsychotiques & antiémétiques', desc: 'Quétiapine, olanzapine, métoclopramide, prochlorpérazine.' },
+        { title: 'Topiramate', desc: 'Régresse habituellement à l’arrêt.' },
+      ],
+    },
+    right: {
+      header: { icon: 'check', title: 'Mesures non pharmacologiques (1re étape)', cls: 'at-good' },
+      rows: [
+        { title: 'Abstinence stricte', desc: 'Éliminer caféine (café/thé), alcool et nicotine.' },
+        { title: 'Activité modérée & étirements', desc: 'Marche, yoga, massage, bains chauds avant le coucher.' },
+        { title: 'Éviter l’inactivité prolongée', desc: 'Pas d’alitement diurne · Activité mentale si assis.' },
+        { title: 'Hygiène sommeil, AOS & varices', desc: 'Traiter l’apnée du sommeil · Bas de compression si varices.' },
+      ],
+    },
   });
 
-  // Right: Non-Pharmacological Measures (x=815..1515, y=135..600)
-  const npG = v3Card(p, { x: 815, y: 135, w: 700, h: 465, rx: 20, accent: GREEN, strip: 'top' });
-  put(npG, { o: 0, x: 20 });
-  medFitBoxText(npG, 'MESURES NON PHARMACOLOGIQUES (1re ÉTAPE)', 830, 174, 670, { size: 20, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
-
-  const npItems = [
-    ['✓ Abstinence stricte', 'Éliminer caféine (café/thé), alcool et nicotine', GREEN],
-    ['✓ Activité modérée & étirements', 'Marche, yoga, étirements avant coucher, massage, bains chauds', TEAL],
-    ['✓ Éviter l’inactivité prolongée', '✗ PAS d’alitement diurne ! Activité mentale si assis (cartes/mots croisés)', GOLD],
-    ['✓ Hygiène du sommeil & AOS', 'Horaire régulier · Dépister et traiter l’apnée obstructive du sommeil', BLUE],
-    ['✓ Varices / insuffisance veineuse', 'Bas de compression (mesure conservatrice) ± sclérothérapie', PURP],
-  ];
-  npItems.forEach(([hd, sub, col], i) => {
-    const ry = 200 + i * 74;
-    mk('rect', { x: 840, y: ry, width: 650, height: 62, rx: 13, fill: GLASS_FILL, stroke: GLASS_STROKE, 'stroke-width': 1.5 }, npG);
-    mk('rect', { x: 841, y: ry + 10, width: 5, height: 42, rx: 2.5, fill: col }, npG);
-    medFitBoxText(npG, hd, 858, ry + 25, 618, { size: 16, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(npG, sub, 858, ry + 48, 618, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
-  });
-  tw(npG, { o: 1, x: 0 }, m('nonpharm'), 0.55, out);
-  spotlight([crG, npG], 0, m('culprits'));
-  spotlight([crG, npG], 1, m('nonpharm'));
-  tw(crG, { o: 1 }, m('bupropion'), 0.4, out);
-  tw(npG, { o: 1 }, m('bupropion'), 0.4, out);
-
-  show(medLabel(p, '★ Réviser et cesser un médicament aggravant (ex. diphenhydramine) est souvent plus efficace qu’ajouter un traitement !', {
-    x: 800, y: 690, size: 20, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('bupropion'));
+  AT.moodTrack(D, [
+    [0,              'alert',  'Médicaments qui aggravent le SJSR'],
+    [m('nonpharm'),  'action', 'Mesures non pharmacologiques (1re étape)'],
+    [m('bupropion'), 'nuance', 'Nuance · Bupropion comme alternative'],
+  ]);
 }],
 
 ['q_part2', 'Questions BEPC · Caféine, Exercice, Alitement & Varices', () => { panel(0); }, {
@@ -347,99 +261,97 @@ const BEATS = [
 // ============================================================================
 ['pharma_profiles', 'Pharmacothérapie selon le profil (AASM 2025 & annales BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 3 · Choix pharmacologique : Intermittent vs Chronique vs Réfractaire');
-  medBadge(p, 'exam', m('gaba'));
+  AT.header(p, 'Choix pharmacologique selon le profil', 'SJSR primaire chronique = traitement au long cours après exclusion des causes réversibles');
 
-  // 3 columns (x=90, 577, 1065, width=445, y=140..605)
-  const c1 = v3Card(p, { x: 90, y: 140, w: 445, h: 465, rx: 20, accent: BLUE, strip: 'top' });
-  put(c1, { o: 0, y: 18 });
-  medFitBoxText(c1, '1. INTERMITTENT', 104, 184, 417, { size: 22, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
-  medPill(c1, { x: 312, y: 240, label: 'Non-pharm + Fer d’abord', color: TEAL, size: 17 });
-  medFitBoxText(c1, 'Lévodopa/carbidopa : usage PONCTUEL et situationnel seulement (ex. long vol)', 106, 306, 413, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  mk('rect', { x: 114, y: 374, width: 397, height: 100, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2 }, c1);
-  medFitBoxText(c1, '✗ JAMAIS au quotidien !', 126, 408, 373, { size: 18, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c1, 'Courte demi-vie → rebond matinal & augmentation rapide', 126, 446, 373, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  medFitBoxText(c1, 'Benzodiazépines : aident le sommeil, pas les symptômes centraux', 106, 530, 413, { size: 15, fill: MED.dim, weight: 600, minSize: 11, maxLines: 2 });
-  tw(c1, { o: 1, y: 0 }, m('intermittent'), 0.55, out);
+  const cols = [
+    { x: 86, col: 'at-ink', tone: 'surface', icon: 'clock', hd: '1. Intermittent', mark: m('intermittent'),
+      lines: [
+        'Non-pharm et correction du fer d’abord.',
+        'Lévodopa/carbidopa : usage ponctuel seulement (ex. long vol).',
+        'Jamais au quotidien : rebond matinal et augmentation rapide.',
+        'Benzodiazépines : aident le sommeil, pas les symptômes centraux.',
+      ] },
+    { x: 572, col: 'at-good', tone: 'good', icon: 'check', hd: '2. Chronique (1re int. AASM)', mark: m('gaba'),
+      lines: [
+        'Ligands α2δ : gabapentine, prégabaline.',
+        'Risque d’augmentation minime · Idéal si douleur, insomnie ou TCI.',
+        'Ajuster si IRC · Sédation, chutes, œdème, gain de poids.',
+        'Potentialise dépression respiratoire si opioïde.',
+      ] },
+    { x: 1058, col: 'at-accent', tone: 'warn', icon: 'pill', hd: '3. Agonistes D2 & réfractaire', mark: m('dopa'),
+      lines: [
+        'Pramipexole, ropinirole, rotigotine : patients sélectionnés & annales.',
+        'Pramipexole : faible dose le soir (SJSR) vs TID (Parkinson).',
+        'Réfractaire : associer classes différentes.',
+        'Opioïde faible dose seulement après dépistage de l’apnée.',
+      ] },
+  ];
 
-  const c2 = v3Card(p, { x: 577, y: 140, w: 445, h: 465, rx: 20, accent: GREEN, strip: 'top' });
-  put(c2, { o: 0, y: 18 });
-  medFitBoxText(c2, '2. CHRONIQUE PERSISTANT', 591, 184, 417, { size: 22, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
-  medPill(c2, { x: 800, y: 240, label: '1re int. AASM : Ligands α2δ', color: GREEN, size: 17 });
-  medFitBoxText(c2, 'Gabapentine · Prégabaline (énacarbil non vendu au Canada)', 593, 306, 413, { size: 16, fill: MED.chalk, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(c2, '✓ Risque d’augmentation MINIME · Idéal si douleur, insomnie, anxiété ou TCI', 593, 372, 413, { size: 15, fill: TEAL, weight: 700, minSize: 11, maxLines: 2 });
-  mk('rect', { x: 601, y: 432, width: 397, height: 146, rx: 14, fill: GLASS_FILL, stroke: GLASS_STROKE, 'stroke-width': 1.5 }, c2);
-  medFitBoxText(c2, 'PRÉCAUTIONS GABA', 613, 464, 373, { size: 16, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c2, '• Ajuster si IRC · Sédation, chutes, œdème, gain de poids', 613, 502, 373, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c2, '• Potentialise dépression respiratoire si opioïde · Idées suicidaires', 613, 548, 373, { size: 14, fill: ROSE, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(c2, { o: 1, y: 0 }, m('gaba'), 0.55, out);
+  const colGs = cols.map((c) => {
+    const g = G(p, { o: 0, y: 14 });
+    mk('rect', { x: c.x, y: 162, width: 456, height: 468, rx: 16, class: `at-${c.tone}-box`, 'stroke-width': 1.2 }, g);
+    AT.icon(g, c.icon, c.x + 34, 204, c.col + '-stroke');
+    AT.fitText(g, c.hd, c.x + 60, 210, 376, { size: 18.5, weight: 700, cls: c.col + ' at-display', maxLines: 1 });
+    AT.rule(g, c.x + 24, 240, c.x + 432, 240, 1);
+    c.lines.forEach((txt, i) => {
+      AT.fitText(g, txt, c.x + 26, 280 + i * 86, 404, { size: 15, cls: 'at-ink at-sans', maxLines: 2 });
+      if (i < 3) AT.rule(g, c.x + 26, 336 + i * 86, c.x + 430, 336 + i * 86, 1);
+    });
+    tw(g, { o: 1, y: 0 }, c.mark, 0.5, out);
+    return g;
+  });
 
-  const c3 = v3Card(p, { x: 1065, y: 140, w: 445, h: 465, rx: 20, accent: PURP, strip: 'top' });
-  put(c3, { o: 0, y: 18 });
-  medFitBoxText(c3, '3. AGONISTES D2 & RÉFRACTAIRE', 1079, 184, 417, { size: 21, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
-  medPill(c3, { x: 1287, y: 240, label: 'Pramipexole · Ropinirole · Rotigotine', color: PURP, size: 16 });
-  medFitBoxText(c3, 'Patients sélectionnés (surpoids, dépression, atteinte cognitive, chutes) · Aussi classique dans les annales BEPC !', 1081, 310, 413, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(c3, '★ Pramipexole : faible dose le SOIR (SJSR) vs doses élevées TID (Parkinson) · Ajuster en IRC', 1081, 388, 413, { size: 15, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
-  mk('rect', { x: 1089, y: 452, width: 397, height: 126, rx: 14, fill: GLASS_FILL, stroke: GLASS_STROKE, 'stroke-width': 1.5 }, c3);
-  medFitBoxText(c3, 'SJSR RÉFRACTAIRE / OPIOÏDES', 1101, 484, 373, { size: 16, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c3, 'Associer des classes différentes · Opioïde faible dose uniquement après dépistage de l’apnée du sommeil', 1101, 532, 373, { size: 14, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  tw(c3, { o: 1, y: 0 }, m('dopa'), 0.55, out);
-  spotlight([c1, c2, c3], 1, m('gaba'));
-  spotlight([c1, c2, c3], 2, m('dopa'));
+  tw(colGs[0], { o: 0.38 }, m('gaba'), 0.45, out);
+  tw(colGs[1], { o: 0.38 }, m('dopa'), 0.45, out);
 
-  show(medLabel(p, 'SJSR primaire chronique = traitement au long cours (à vie) après exclusion des causes réversibles', {
-    x: 800, y: 690, size: 21, fill: MED.chalk, o: 0, stroke: PURP,
-  }), m('dopa', 1.2));
+  AT.moodTrack(D, [
+    [0,                 'neutral', 'Profil intermittent · Non-pharm & fer'],
+    [m('gaba'),         'action',  '1re int. AASM · Ligands α2δ (GABA)'],
+    [m('dopa'),         'nuance',  'Agonistes D2 & SJSR réfractaire'],
+  ]);
 }],
 
 ['sim_rls', 'Simulateur · Décision clinique SJSR, Fer & Augmentation', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Stratégie SJSR & Prévention de l’augmentation');
+  AT.header(p, 'Simulateur clinique SJSR', 'Choisissez un scénario et testez les interventions sur les symptômes et l’augmentation');
 
-  // Top-left: Patient Profile & Ferritin / Symptom Severity (y=96..392)
-  v3Card(p, { x: 80, y: 96, w: 700, h: 296, rx: 20, accent: MED.accent, strip: 'top' });
-  const scenTitle = medFitBoxText(p, 'Scénario : Ferritine 48 mcg/L sans anémie (SJSR quotidien)', 96, 128, 668, { size: 18, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
+  const scenTitle = AT.fitText(p, 'Symptômes dès 15 h + bras sous pramipexole', 86, 162, 660, { size: 17.5, weight: 700, cls: 'at-accent at-display', maxLines: 1 });
 
-  T(p, 'Sévérité des symptômes SJSR (IRLS)', { x: 112, y: 174, size: 17, weight: 800, fill: MED.chalk });
-  const symValT = T(p, '26 / 40 (Sévère)', { x: 745, y: 174, size: 20, weight: 800, fill: CRIM, anchor: 'end' });
-  mk('rect', { x: 112, y: 188, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const symBar = mk('rect', { x: 112, y: 188, width: 410, height: 26, rx: 13, fill: CRIM }, p);
+  AT.text(p, 'Sévérité des symptômes SJSR (IRLS)', { x: 86, y: 214, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const symValT = AT.text(p, '31 / 40', { x: 736, y: 214, 'font-size': 18, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-bad at-sans' });
+  mk('rect', { x: 86, y: 228, width: 650, height: 14, rx: 7, class: 'at-surface2' }, p);
+  const symBar = mk('rect', { x: 86, y: 228, width: 490, height: 14, rx: 7, class: 'at-bad-fill' }, p);
 
-  T(p, 'Risque d’augmentation / rebond', { x: 112, y: 268, size: 17, weight: 800, fill: MED.chalk });
-  const augValT = T(p, 'Faible (15 %)', { x: 745, y: 268, size: 20, weight: 800, fill: GREEN, anchor: 'end' });
-  mk('rect', { x: 112, y: 282, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const augBar = mk('rect', { x: 112, y: 282, width: 95, height: 26, rx: 13, fill: GREEN }, p);
+  AT.text(p, 'Risque d’augmentation / rebond', { x: 86, y: 286, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const augValT = AT.text(p, '85 %', { x: 736, y: 286, 'font-size': 18, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-bad at-sans' });
+  mk('rect', { x: 86, y: 300, width: 650, height: 14, rx: 7, class: 'at-surface2' }, p);
+  const augBar = mk('rect', { x: 86, y: 300, width: 550, height: 14, rx: 7, class: 'at-bad-fill' }, p);
 
-  const statusLbl = medLabel(p, 'Ferritine ≤ 75 mcg/L → Corriger le fer d’abord !', { x: 430, y: 362, size: 17, fill: GOLD, stroke: GOLD });
+  const statusLbl = AT.text(p, '', { x: 86, y: 368, 'font-size': 16.5, 'font-weight': 700, cls: 'at-warn at-sans' });
+  const alertRibbon = AT.text(p, '', { x: 86, y: 398, 'font-size': 14.5, 'font-weight': 500, cls: 'at-ink2 at-sans' });
 
-  // Top-right: 4 Clinical Gauges (y=96..392)
-  v3Card(p, { x: 810, y: 96, w: 710, h: 296, rx: 20, accent: BLUE, strip: 'top' });
-  medFitBoxText(p, 'BILAN THÉRAPEUTIQUE & SÉCURITÉ', 826, 128, 678, { size: 18, fill: MED.dim, weight: 800, minSize: 11, maxLines: 1 });
+  AT.rule(p, 784, 150, 784, 412, 1);
 
+  AT.text(p, 'Bilan thérapeutique et sécurité', { x: 824, y: 162, 'font-size': 18, 'font-weight': 700, cls: 'at-ink at-display' });
   const meters = [
-    { key: 'iron', name: 'Correction martiale', y: 175, col: BLUE },
-    { key: 'ctrl', name: 'Contrôle symptômes',  y: 230, col: GREEN },
-    { key: 'aug',  name: 'Alerte augmentation',  y: 285, col: CRIM },
-    { key: 'safe', name: 'Sécurité / Sevrage',   y: 340, col: GOLD },
+    { key: 'iron', name: 'Correction martiale', y: 214 },
+    { key: 'ctrl', name: 'Contrôle symptômes', y: 266 },
+    { key: 'aug',  name: 'Alerte augmentation', y: 318 },
+    { key: 'safe', name: 'Sécurité / Sevrage',  y: 370 },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,24,30,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 846, mt.y + 6, 215, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
-    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    AT.text(p, mt.name, { x: 824, y: mt.y, 'font-size': 14.5, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+    mk('rect', { x: 1054, y: mt.y - 10, width: 320, height: 10, rx: 5, class: 'at-surface2' }, p);
+    const bar = mk('rect', { x: 1054, y: mt.y - 10, width: 60, height: 10, rx: 5, class: 'at-good-fill' }, p);
+    const st  = AT.text(p, 'BASE', { x: 1514, y: mt.y, 'font-size': 13.5, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-ink at-sans' });
     return { ...mt, bar, st };
   });
 
-  const alertRibbon = medLabel(p, 'Choisissez un scénario puis testez les interventions thérapeutiques', {
-    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
-  });
-
   const SCENARIOS = {
-    iron:   { name: 'Scénario : Ferritine 48 mcg/L sans anémie (SJSR quotidien)', baseSym: 26, baseAug: 15 },
-    otc:    { name: 'Scénario : Insomnie traitée par diphenhydramine MVL (SJSR ↑)', baseSym: 28, baseAug: 12 },
-    chron:  { name: 'Scénario : SJSR chronique persistant · Ferritine 120 mcg/L', baseSym: 25, baseAug: 15 },
-    augm:   { name: 'Scénario : Symptômes dès 15 h + bras sous pramipexole', baseSym: 31, baseAug: 85 },
+    iron:   { name: 'Ferritine 48 mcg/L sans anémie (SJSR quotidien)', baseSym: 26, baseAug: 15 },
+    otc:    { name: 'Insomnie traitée par diphenhydramine MVL (SJSR ↑)', baseSym: 28, baseAug: 12 },
+    chron:  { name: 'SJSR chronique persistant · Ferritine 120 mcg/L', baseSym: 25, baseAug: 15 },
+    augm:   { name: 'Symptômes dès 15 h + bras sous pramipexole', baseSym: 31, baseAug: 85 },
   };
 
   const sim = S.rlsSim = {
@@ -463,58 +375,70 @@ const BEATS = [
       aug = Math.max(8, Math.min(100, aug));
 
       symValT.textContent = `${sym} / 40`;
-      symBar.setAttribute('width', ((sym / 40) * 633).toFixed(1));
-      const symCol = sym <= 14 ? GREEN : sym <= 22 ? GOLD : CRIM;
-      symBar.setAttribute('fill', symCol);
-      symValT.setAttribute('fill', symCol);
+      symBar.setAttribute('width', ((sym / 40) * 650).toFixed(1));
+      symBar.setAttribute('class', sym <= 14 ? 'at-good-fill' : sym <= 22 ? 'at-warn-fill' : 'at-bad-fill');
+      symValT.setAttribute('class', (sym <= 14 ? 'at-good' : sym <= 22 ? 'at-warn' : 'at-bad') + ' at-sans');
 
       augValT.textContent = `${aug} %`;
-      augBar.setAttribute('width', ((aug / 100) * 633).toFixed(1));
-      const augCol = aug >= 65 ? CRIM : aug >= 35 ? GOLD : GREEN;
-      augBar.setAttribute('fill', augCol);
-      augValT.setAttribute('fill', augCol);
+      augBar.setAttribute('width', ((aug / 100) * 650).toFixed(1));
+      const augFill = aug >= 65 ? 'at-bad-fill' : aug >= 35 ? 'at-warn-fill' : 'at-good-fill';
+      const augTxt  = aug >= 65 ? 'at-bad' : aug >= 35 ? 'at-warn' : 'at-good';
+      augBar.setAttribute('class', augFill);
+      augValT.setAttribute('class', augTxt + ' at-sans');
 
       const ironPct = this.scen === 'iron' ? (a.fer ? 95 : 15) : 85;
       const ctrlPct = Math.max(10, Math.min(100, Math.round((1 - sym / 40) * 115)));
       const safePct = (a.upDopa && this.scen === 'augm') || a.cutDopa ? 12 : 92;
 
       const vals = {
-        iron: [ironPct, ironPct >= 80 ? 'OK ✓' : 'CARENCE !', ironPct >= 80 ? GREEN : CRIM],
-        ctrl: [ctrlPct, ctrlPct >= 70 ? 'SOULAGÉ ✓' : 'INSUFF.', ctrlPct >= 70 ? GREEN : GOLD],
-        aug:  [aug, aug >= 65 ? 'DANGER !' : aug >= 35 ? 'MODÉRÉ' : 'FAIBLE ✓', augCol],
-        safe: [safePct, safePct >= 80 ? 'SÛR ✓' : 'ERREUR !', safePct >= 80 ? GREEN : CRIM],
+        iron: [ironPct, ironPct >= 80 ? 'OK' : 'Carence', ironPct >= 80 ? 'at-good-fill' : 'at-bad-fill', ironPct >= 80 ? 'at-good' : 'at-bad'],
+        ctrl: [ctrlPct, ctrlPct >= 70 ? 'Soulagé' : 'Insuff.', ctrlPct >= 70 ? 'at-good-fill' : 'at-warn-fill', ctrlPct >= 70 ? 'at-good' : 'at-warn'],
+        aug:  [aug, aug >= 65 ? 'Danger' : aug >= 35 ? 'Modéré' : 'Faible', augFill, augTxt],
+        safe: [safePct, safePct >= 80 ? 'Sûr' : 'Erreur', safePct >= 80 ? 'at-good-fill' : 'at-bad-fill', safePct >= 80 ? 'at-good' : 'at-bad'],
       };
-      mUI.forEach((mRow) => {
-        const [pct, txt, col] = vals[mRow.key];
-        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
-        mRow.bar.setAttribute('fill', col);
-        mRow.st.textContent = txt;
-        mRow.st.setAttribute('fill', col);
+      mUI.forEach((row) => {
+        const [pct, txt, fillCls, txtCls] = vals[row.key];
+        row.bar.setAttribute('width', (3.2 * pct).toFixed(1));
+        row.bar.setAttribute('class', fillCls);
+        row.st.textContent = txt;
+        row.st.setAttribute('class', txtCls + ' at-sans');
       });
 
+      let msg = '', rib = '', mood = 'exam', msgCls = 'at-warn';
       if (a.upDopa && this.scen === 'augm') {
-        statusLbl.setText('🚨 PIÈGE FATAL : Augmenter la dose aggrave l’augmentation !', CRIM);
-        alertRibbon.setText('🚨 NE JAMAIS augmenter le pramipexole devant une augmentation → Amorcer gabapentine puis sevrer lentement !', CRIM);
+        msg = 'Piège fatal : augmenter la dose aggrave l’augmentation';
+        rib = 'Ne jamais augmenter le pramipexole → amorcer gabapentine puis sevrer lentement.';
+        mood = 'alert'; msgCls = 'at-bad';
       } else if (a.cutDopa) {
-        statusLbl.setText('🚨 ARRÊT BRUTAL : Rebond sévère & syndrome de sevrage !', CRIM);
-        alertRibbon.setText('🚨 NE JAMAIS arrêter un agoniste dopaminergique brutalement → Réduire graduellement sous couverture GABA !', CRIM);
+        msg = 'Arrêt brutal : rebond sévère et syndrome de sevrage';
+        rib = 'Réduire graduellement l’agoniste D2 sous couverture GABA.';
+        mood = 'alert'; msgCls = 'at-bad';
       } else if (this.scen === 'augm' && a.gaba && !a.upDopa && !a.cutDopa) {
-        statusLbl.setText('✓ Stratégie optimale : Relais GABA + sevrage progressif !', GREEN);
-        alertRibbon.setText('✓ PARFAIT : Amorcer gabapentine/prégabaline d’abord, puis diminuer lentement le pramipexole !', GREEN);
+        msg = 'Stratégie optimale : relais GABA + sevrage progressif';
+        rib = 'Amorcer gabapentine/prégabaline d’abord, puis diminuer lentement le pramipexole.';
+        mood = 'action'; msgCls = 'at-good';
       } else if (this.scen === 'iron' && a.fer) {
-        statusLbl.setText('✓ Fer oral à jeun + Vit C (recontrôle à 3 mois)', GREEN);
-        alertRibbon.setText('✓ INTERVENTION CLÉ : Ferritine ≤ 75 mcg/L → Corriger le fer même sans anémie !', GREEN);
+        msg = 'Fer oral à jeun + Vit C (recontrôle à 3 mois)';
+        rib = 'Ferritine ≤ 75 mcg/L → corriger le fer même sans anémie.';
+        mood = 'action'; msgCls = 'at-good';
       } else if (this.scen === 'otc' && a.stopH1) {
-        statusLbl.setText('✓ Diphenhydramine cessée · Cercle vicieux rompu !', GREEN);
-        alertRibbon.setText('✓ RÉFLEXE OFFICINAL : Les antihistaminiques sédatifs MVL aggravent fortement le SJSR !', GREEN);
+        msg = 'Diphenhydramine cessée · cercle vicieux rompu';
+        rib = 'Les antihistaminiques sédatifs MVL aggravent fortement le SJSR.';
+        mood = 'action'; msgCls = 'at-good';
       } else if (this.scen === 'chron' && a.gaba && !a.upDopa) {
-        statusLbl.setText('✓ 1re intention AASM : Ligand α2δ (risque d’augmentation minime)', GREEN);
-        alertRibbon.setText('✓ OPTIMAL : Gabapentine ou prégabaline en 1re intention dans le SJSR chronique persistant !', GREEN);
+        msg = '1re intention AASM : ligand α2δ (augmentation minime)';
+        rib = 'Gabapentine ou prégabaline en 1re intention dans le SJSR chronique.';
+        mood = 'action'; msgCls = 'at-good';
       } else {
-        statusLbl.setText('Sélectionnez l’intervention adaptée à ce scénario', GOLD);
-        alertRibbon.setText('Testez les actions ci-dessous pour observer l’effet sur les symptômes et l’augmentation', GOLD);
+        msg = 'Sélectionnez l’intervention adaptée à ce scénario';
+        rib = 'Testez les actions ci-dessous pour observer l’effet clinique.';
       }
-      if (this.liveEl) this.liveEl.textContent = `${sc.name}. Sévérité ${sym} sur 40. Risque d’augmentation ${aug} %. ${alertRibbon.textContent || ''}`;
+
+      AT.mood(mood, mood === 'alert' ? 'Alerte clinique' : mood === 'action' ? 'Conduite optimale' : 'Simulateur clinique');
+      statusLbl.textContent = msg;
+      statusLbl.setAttribute('class', msgCls + ' at-sans');
+      alertRibbon.textContent = rib;
+      if (this.liveEl) this.liveEl.textContent = `${sc.name}. Sévérité ${sym} sur 40. Risque d’augmentation ${aug} %. ${rib}`;
     },
     setScen(sc) {
       this.scen = sc;
@@ -528,7 +452,7 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band sim-band', maxH: 418 }, [
+  ask: (done) => quiz({ x: 80, y: 454, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-71-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Sous pramipexole, les symptômes débutent dès 15 h et gagnent les bras : que faire'), ' ?'],
@@ -602,7 +526,7 @@ const BEATS = [
             'Augmenter la dose dopaminergique aggrave paradoxalement l’augmentation à court terme.',
             'Un arrêt brutal provoque un rebond sévère des symptômes et un syndrome de sevrage dopaminergique.',
           ],
-          () => floatText('Relais GABA + sevrage lent = Réflexe BEPC ✓', 800, 400, GREEN)
+          () => floatText('Relais GABA + sevrage lent = Réflexe BEPC', 800, 400, '#6fd39c')
         )(qBox, api);
       },
     },
@@ -648,56 +572,62 @@ const BEATS = [
 // ============================================================================
 ['augmentation_safety', 'Augmentation, Impulsions, Grossesse & Allaitement', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 4 · Pièges de suivi, Signaux d’alarme & Grossesse');
-  medBadge(p, 'exam', m('augm'));
+  AT.header(p, 'Augmentation, impulsions et grossesse', 'Pièges de suivi des agonistes dopaminergiques et prise en charge périnatale');
 
-  // Top-left: Augmentation Timeline (x=85..775, y=135..430)
-  const augG = v3Card(p, { x: 85, y: 135, w: 690, h: 295, rx: 20, accent: CRIM, strip: 'top' });
-  put(augG, { o: 0, x: -20 });
-  medFitBoxText(augG, 'AUGMENTATION (AGGRAVATION PAR LE TRAITEMENT)', 100, 174, 660, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(augG, '• Début plus TÔT dans la journée · Plus INTENSE · Extension aux BRAS/TRONC', 105, 222, 650, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-  // Animated shift bar
-  mk('rect', { x: 115, y: 248, width: 630, height: 28, rx: 14, fill: 'rgba(255,255,255,0.07)' }, augG);
-  const shiftBar = mk('rect', { x: 480, y: 248, width: 265, height: 28, rx: 14, fill: CRIM, opacity: 0.75 }, augG);
-  T(augG, '14 h', { x: 140, y: 294, size: 14, weight: 700, fill: MED.dim });
-  T(augG, '18 h', { x: 420, y: 294, size: 14, weight: 700, fill: MED.dim });
-  T(augG, '22 h (nuit)', { x: 660, y: 294, size: 14, weight: 700, fill: CRIM });
-  medFitBoxText(augG, '✗ NE PAS augmenter la dose  ·  ✗ NE PAS arrêter brutalement', 105, 342, 650, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(augG, '✓ Orienter : amorcer GABA d’abord, puis réduire l’agoniste D2 graduellement', 105, 388, 650, { size: 16, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
-  tw(augG, { o: 1, x: 0 }, m('augm'), 0.55, out);
+  const augG = G(p, { o: 0, x: -16 });
+  AT.icon(augG, 'alert', 98, 174, 'at-bad-stroke');
+  AT.fitText(augG, 'Augmentation (aggravation par traitement)', 124, 180, 620, { size: 18.5, weight: 700, cls: 'at-bad at-display', maxLines: 1 });
+  AT.fitText(augG, 'Début plus tôt · plus intense · extension aux bras/tronc.', 86, 218, 660, { size: 14.5, weight: 600, cls: 'at-warn at-sans', maxLines: 1 });
+  mk('rect', { x: 86, y: 244, width: 650, height: 18, rx: 9, class: 'at-surface2' }, augG);
+  const shiftBar = mk('rect', { x: 470, y: 244, width: 266, height: 18, rx: 9, class: 'at-bad-fill' }, augG);
+  AT.text(augG, '14 h', { x: 96, y: 282, 'font-size': 13, cls: 'at-ink2 at-sans' });
+  AT.text(augG, '18 h', { x: 400, y: 282, 'font-size': 13, cls: 'at-ink2 at-sans' });
+  AT.text(augG, '22 h (nuit)', { x: 736, y: 282, 'font-size': 13, 'text-anchor': 'end', cls: 'at-bad at-sans' });
+  AT.fitText(augG, 'Ne pas augmenter la dose ni arrêter brutalement.', 86, 322, 660, { size: 15, weight: 700, cls: 'at-bad at-sans', maxLines: 1 });
+  AT.fitText(augG, 'Amorcer GABA d’abord, puis réduire l’agoniste D2 graduellement.', 86, 356, 660, { size: 14.5, weight: 600, cls: 'at-good at-sans', maxLines: 1 });
+  tw(augG, { o: 1, x: 0 }, m('augm'), 0.5, out);
 
-  // Top-right: Impulse Control & Pramipexole Side Effects (x=815..1515, y=135..430)
-  const tciG = v3Card(p, { x: 815, y: 135, w: 700, h: 295, rx: 20, accent: PURP, strip: 'top' });
-  put(tciG, { o: 0, x: 20 });
-  medFitBoxText(tciG, 'SURVEILLANCE DES AGONISTES DOPAMINERGIQUES', 830, 174, 670, { size: 19, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(tciG, '• Troubles du contrôle des impulsions (TCI) : jeu, achats, hypersexualité', 835, 224, 660, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(tciG, '  → Interroger activement à CHAQUE suivi (patient & famille) !', 835, 260, 660, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(tciG, '• EI fréquents : œdème périphérique, nausées, hypotension orthostatique', 835, 306, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(tciG, '• Somnolence & endormissement soudain → prudence au volant (alarme !)', 835, 352, 660, { size: 16, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(tciG, '• Signes neurologiques asymétriques ou carence en fer inexpliquée → orienter', 835, 396, 660, { size: 15, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  tw(tciG, { o: 1, x: 0 }, m('tci'), 0.55, out);
+  AT.rule(p, 784, 150, 784, 386, 1);
 
-  // Bottom: Pregnancy & Lactation Banner (x=85..1515, y=458..642)
-  const prG = v3Card(p, { x: 85, y: 458, w: 1430, h: 184, rx: 20, accent: TEAL, strip: 'left' });
-  put(prG, { o: 0, y: 18 });
-  medFitBoxText(prG, 'GROSSESSE & ALLAITEMENT (10–20 % AU 3e TRIMESTRE)', 105, 496, 1390, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(prG, '• Grossesse : AUCUN médicament SJSR reconnu sûr → Non-pharm + correction du FER en 1re intention (se résorbe souvent après l’accouchement)', 105, 540, 1390, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(prG, '• Si inévitable : attendre le 2e trimestre (lévodopa/carbidopa envisageable) · Éviter opioïdes près du terme (dépression respiratoire néonatale)', 105, 580, 1390, { size: 16, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(prG, '• Allaitement : GABAPENTINE est le choix le mieux appuyé · Agonistes dopaminergiques suppriment la prolactine (nuisent à la lactation !)', 105, 620, 1390, { size: 16, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-  tw(prG, { o: 1, y: 0 }, m('preg'), 0.55, out);
-  spotlight([augG, tciG, prG], 1, m('tci'));
-  spotlight([augG, tciG, prG], 2, m('preg'));
+  const tciG = G(p, { o: 0, x: 16 });
+  AT.icon(tciG, 'pill', 834, 174, 'at-accent-stroke');
+  AT.fitText(tciG, 'Surveillance des agonistes dopaminergiques', 860, 180, 640, { size: 18.5, weight: 700, cls: 'at-ink at-display', maxLines: 1 });
+  AT.fitText(tciG, 'Troubles du contrôle des impulsions (TCI) : jeu, achats, hypersexualité.', 822, 222, 692, { size: 14.5, weight: 600, cls: 'at-warn at-sans', maxLines: 1 });
+  AT.fitText(tciG, 'EI fréquents : œdème périphérique, nausées, hypotension orthostatique.', 822, 260, 692, { size: 14.5, cls: 'at-ink2 at-sans', maxLines: 1 });
+  AT.fitText(tciG, 'Somnolence et endormissement soudain — prudence au volant.', 822, 298, 692, { size: 14.5, weight: 600, cls: 'at-bad at-sans', maxLines: 1 });
+  AT.fitText(tciG, 'Signes asymétriques ou carence en fer inexpliquée → orienter.', 822, 336, 692, { size: 14.5, cls: 'at-ink2 at-sans', maxLines: 1 });
+  tw(tciG, { o: 1, x: 0 }, m('tci'), 0.5, out);
 
-  if (!REDUCED_MOTION) {
+  AT.rule(p, 86, 412, 1514, 412, 1);
+
+  const prG = G(p, { o: 0, y: 14 });
+  mk('rect', { x: 86, y: 444, width: 1428, height: 184, rx: 14, class: 'at-good-box', 'stroke-width': 1.2 }, prG);
+  AT.icon(prG, 'check', 118, 480, 'at-good-stroke');
+  AT.fitText(prG, 'Grossesse et allaitement (10–20 % au 3e trimestre)', 144, 486, 1340, { size: 19, weight: 700, cls: 'at-good at-display', maxLines: 1 });
+  AT.fitText(prG, 'Grossesse : aucun médicament SJSR reconnu sûr → non-pharm et fer en 1re intention (se résorbe souvent après l’accouchement).', 112, 530, 1372, { size: 15, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(prG, 'Si inévitable : attendre le 2e trimestre (lévodopa/carbidopa) · Éviter opioïdes près du terme (dépression respiratoire néonatale).', 112, 566, 1372, { size: 14.5, cls: 'at-warn at-sans', maxLines: 1 });
+  AT.fitText(prG, 'Allaitement : gabapentine = choix le mieux appuyé · Agonistes D2 suppriment la prolactine.', 112, 602, 1372, { size: 15, weight: 700, cls: 'at-good at-sans', maxLines: 1 });
+  tw(prG, { o: 1, y: 0 }, m('preg'), 0.5, out);
+
+  tw(augG, { o: 0.36 }, m('tci'),  0.4, out);
+  tw(tciG, { o: 0.36 }, m('preg'), 0.4, out);
+
+  AT.moodTrack(D, [
+    [0,         'alert',  'Augmentation · Ne pas monter la dose'],
+    [m('tci'),  'nuance', 'Agonistes D2 · Impulsions & somnolence'],
+    [m('preg'), 'action', 'Grossesse & allaitement'],
+  ]);
+
+  if (!AT.REDUCED_MOTION) {
     clockRun((t) => {
       const shift = 0.5 + 0.5 * Math.sin(t * 1.4);
-      const x = 140 + (1 - shift) * 340;
+      const x = 96 + (1 - shift) * 374;
       shiftBar.setAttribute('x', x.toFixed(1));
-      shiftBar.setAttribute('width', (745 - x).toFixed(1));
+      shiftBar.setAttribute('width', (736 - x).toFixed(1));
     }, D);
   } else {
-    shiftBar.setAttribute('x', '140');
-    shiftBar.setAttribute('width', '605');
+    shiftBar.setAttribute('x', '96');
+    shiftBar.setAttribute('width', '640');
   }
 }],
 
@@ -711,31 +641,18 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 71 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 71 · Synthèse finale');
-
-  const pillars = [
-    ['1. Diagnostic & Fer chez tous', '5 critères essentiels (URGE + exclusion) · Doser ferritine chez tous (25–30 % carencés) · Traiter si ≤ 75 mcg/L ou TSAT < 20 % (IV si 75–100) · Recontrôle à 3 mois', PURP],
-    ['2. Chasse aux aggravants & Non-pharm', 'Cesser antihistaminiques sédatifs MVL, ISRS/ATC (→ bupropion), antipsychotiques, métoclopramide, topiramate · Exercice modéré, bains chauds, bas de compression (varices), PAS d’alitement diurne', GOLD],
-    ['3. Choix selon le profil', 'Intermittent : non-pharm + fer (± lévodopa ponctuelle) · Chronique : Gabapentine/Prégabaline 1re int. (AASM) · Agonistes D2 (pramipexole soir) pour patients sélectionnés & annales BEPC', GREEN],
-    ['4. Augmentation, TCI & Grossesse', 'Augmentation : NE PAS monter la dose ni arrêter brutalement → relais GABA + sevrage lent · Dépister TCI & œdème · Grossesse : fer + non-pharm · Allaitement : gabapentine (D2 ↓ prolactine)', CRIM],
-  ];
-
-  const pillarGs = pillars.map(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = v3Card(p, { x: 95, y, w: 1410, h: 102, rx: 18, accent: col, strip: 'left' });
-    put(g, { o: 0, x: -20 });
-    medFitBoxText(g, hd, 118, y + 36, 1370, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(g, body, 118, y + 74, 1370, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
-    return g;
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe · Jambes sans repos',
+    subtitle: 'Quatre automatismes essentiels pour l’examen BEPC',
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['Diagnostic & fer chez tous', '5 critères essentiels (URGE + exclusion) · Doser ferritine.', 'Traiter si ≤ 75 mcg/L ou TSAT < 20 % (IV si 75–100) · Recontrôle 3 mois.'],
+      ['Aggravants & non-pharm', 'Cesser H1 sédatifs MVL, ISRS/ATC (→ bupropion), métoclopramide.', 'Exercice modéré, bains chauds, bas si varices · Pas d’alitement diurne.'],
+      ['Choix selon le profil', 'Intermittent : non-pharm + fer (± lévodopa ponctuelle).', 'Chronique : gabapentine/prégabaline 1re int. (AASM) · D2 soir (annales).'],
+      ['Augmentation, TCI & grossesse', 'Ne pas monter dose ni arrêt brutal → relais GABA + sevrage lent.', 'Grossesse : fer + non-pharm · Allaitement : gabapentine (D2 ↓ prolactine).'],
+    ],
   });
-  pillarGs.forEach((_, i) => spotlight(pillarGs, i, m('recap', i * 0.5 + 0.15), 0.35));
-  pillarGs.forEach((g) => tw(g, { o: 1 }, m('end'), 0.4, out));
-
-  const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: PURP, o: 0, stroke: PURP,
-  }), m('end'));
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

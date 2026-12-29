@@ -23,30 +23,6 @@
 'use strict';
 
 MED.accent = '#c084fc';
-const PURP  = '#c084fc';
-const CRIM  = '#f06565';
-const ROSE  = '#e86b7a';
-const GOLD  = '#f2b84b';
-const BLUE  = '#6ec2f7';
-const GREEN = '#6fd38a';
-const TEAL  = '#4ec9b0';
-const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const GLASS = 'rgba(15,24,21,0.92)';
-const HAIR  = 'rgba(255,255,255,0.1)';
-
-function v3Card(p, x, y, w, h, col, side = 'top', rx = 18) {
-  mk('rect', { x, y, width: w, height: h, rx, fill: GLASS, stroke: HAIR, 'stroke-width': 1.5 }, p);
-  if (side === 'left') {
-    mk('rect', { x: x + 1, y: y + 10, width: 6, height: Math.max(8, h - 20), rx: 3, fill: col }, p);
-  } else {
-    mk('rect', { x: x + 12, y: y + 1, width: Math.max(8, w - 24), height: 5, rx: 2.5, fill: col }, p);
-  }
-}
-
-function spotlight(cards, activeIdx, t, dur = 0.4) {
-  cards.forEach((c, i) => tw(c, { o: i === activeIdx ? 1 : 0.36 }, t, dur, out));
-}
-
 const CHAPTER = {
   number: 82,
   label: 82,
@@ -60,171 +36,137 @@ const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
-function glowDot(p, r, fill, o = 1) {
-  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
-}
-
-/* ---------- Reusable GABA / Glutamate & Withdrawal Timeline Stage ---------- */
+/* ---------- Bespoke GABA / Glutamate & 72-Hour Withdrawal Stage ---------- */
 function alcoholNeuroStage(w) {
   const g = G(w);
 
-  // 1. Top-left: GABA vs Glutamate Balance (x=90..780, y=135..430)
-  mk('rect', { x: 90, y: 135, width: 690, height: 295, rx: 24, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, g);
-  medFitBoxText(g, 'NEUROBIOLOGIE : FREIN GABA vs ACCÉLÉRATEUR GLUTAMATE', 102, 174, 666, { size: 18, fill: PURP, weight: 800 });
+  const leftG = G(g);
+  AT.fitText(leftG, 'Neurobiologie : frein GABA vs glutamate', 86, 168, 636, { size: 19, weight: 600, cls: 'at-ink at-display', maxLines: 1 });
+  mk('rect', { x: 86, y: 194, width: 626, height: 244, rx: 14, class: 'at-surface', 'stroke-width': 1.2 }, leftG);
 
-  T(g, 'GABA-A (frein inhibiteur)', { x: 122, y: 232, size: 17, weight: 800, fill: BLUE });
-  mk('rect', { x: 122, y: 248, width: 626, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, g);
-  const gabaBar = mk('rect', { x: 122, y: 248, width: 320, height: 26, rx: 13, fill: BLUE }, g);
+  AT.text(leftG, 'GABA-A (frein inhibiteur)', { x: 116, y: 244, 'font-size': 15.5, 'font-weight': 700, cls: 'at-accent at-sans' });
+  mk('rect', { x: 116, y: 258, width: 566, height: 18, rx: 9, class: 'at-surface2' }, leftG);
+  const gabaBar = mk('rect', { x: 116, y: 258, width: 320, height: 18, rx: 9, class: 'at-accent-fill' }, leftG);
 
-  T(g, 'Glutamate / NMDA (excitabilité)', { x: 122, y: 318, size: 17, weight: 800, fill: CRIM });
-  mk('rect', { x: 122, y: 334, width: 626, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, g);
-  const glutBar = mk('rect', { x: 122, y: 334, width: 220, height: 26, rx: 13, fill: CRIM }, g);
+  AT.text(leftG, 'Glutamate / NMDA (excitabilité)', { x: 116, y: 318, 'font-size': 15.5, 'font-weight': 700, cls: 'at-bad at-sans' });
+  mk('rect', { x: 116, y: 332, width: 566, height: 18, rx: 9, class: 'at-surface2' }, leftG);
+  const glutBar = mk('rect', { x: 116, y: 332, width: 220, height: 18, rx: 9, class: 'at-bad-fill' }, leftG);
 
-  const stateLbl = medLabel(g, 'Usage chronique : GABA ↓ · NMDA ↑ (adaptation)', { x: 435, y: 398, size: 18, fill: GOLD, stroke: GOLD });
+  const stateLbl = AT.text(leftG, 'Alcool chronique : GABA ↓ · NMDA ↑', { x: 399, y: 398, 'font-size': 15, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-warn at-sans' });
 
-  // Animated synaptic sparks
   const sparks = Array.from({ length: 8 }, (_, i) => ({
-    el: glowDot(g, 5.5, i % 2 ? CRIM : PURP, 0.85),
+    el: mk('circle', { cx: 0, cy: 0, r: 4.5, class: i % 2 ? 'at-bad-fill' : 'at-accent-fill' }, leftG),
     phase: i / 8,
   }));
 
-  // 2. Top-right: 72-Hour Withdrawal Timeline (x=815..1510, y=135..430)
-  mk('rect', { x: 815, y: 135, width: 695, height: 295, rx: 24, fill: 'rgba(240,101,101,0.07)', stroke: CRIM, 'stroke-width': 3 }, g);
-  medFitBoxText(g, 'CHRONOLOGIE DU SEVRAGE ALCOOLIQUE (0 → 72 H)', 827, 174, 671, { size: 18, fill: CRIM, weight: 800 });
+  AT.rule(g, 744, 152, 744, 438, 1);
 
-  // Horizontal timeline rail
-  const railPath = path(g, 'M855 246 H1470', { stroke: MED.dim, 'stroke-width': 4, 'stroke-linecap': 'round' });
+  const rightG = G(g);
+  AT.fitText(rightG, 'Chronologie du sevrage alcoolique (0 → 72 h)', 784, 168, 728, { size: 19, weight: 600, cls: 'at-ink at-display', maxLines: 1 });
+  mk('rect', { x: 784, y: 194, width: 728, height: 244, rx: 14, class: 'at-bad-box', 'stroke-width': 1.2 }, rightG);
+
+  const railPath = path(rightG, 'M836 270 H1460', { class: 'at-hairline', 'stroke-width': 3.5, 'stroke-linecap': 'round' });
   const tNodes = [
-    { x: 895,  hr: '6–12 h',  txt: 'Tremblement\nAnxiété · Sueurs', col: GOLD },
-    { x: 1110, hr: '12–48 h', txt: 'Hallucinations\nConvulsions',    col: ROSE },
-    { x: 1375, hr: '24–72 h', txt: 'Delirium Tremens\nMORTEL !',     col: CRIM },
+    { x: 896,  hr: '6–12 h',  txt: 'Tremblement · Anxiété · Sueurs', cls: 'at-warn-fill', tCls: 'at-warn' },
+    { x: 1148, hr: '12–48 h', txt: 'Hallucinations · Convulsions',   cls: 'at-bad-fill',  tCls: 'at-bad' },
+    { x: 1396, hr: '24–72 h', txt: 'Delirium tremens (mortel)',      cls: 'at-bad-fill',  tCls: 'at-bad' },
   ];
   tNodes.forEach((n) => {
-    mk('circle', { cx: n.x, cy: 246, r: 12, fill: n.col, stroke: '#0f1613', 'stroke-width': 3 }, g);
-    T(g, n.hr, { x: n.x, y: 222, size: 16, weight: 800, fill: n.col, anchor: 'middle' });
-    medFitBoxText(g, n.txt.replace('\n', ' · '), n.x - 105, 294, 210, { size: 15, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
+    mk('circle', { cx: n.x, cy: 270, r: 10, class: n.cls }, rightG);
+    AT.text(rightG, n.hr, { x: n.x, y: 244, 'font-size': 15, 'font-weight': 700, 'text-anchor': 'middle', cls: n.tCls + ' at-sans' });
+    AT.fitText(rightG, n.txt, n.x - 96, 312, 192, { size: 13.5, weight: 600, cls: 'at-ink2 at-sans', maxLines: 2 });
   });
-  const timeDot = glowDot(g, 8, '#fff', 1);
+  const timeDot = mk('circle', { cx: 836, cy: 270, r: 6.5, class: 'at-good-fill' }, rightG);
+  AT.fitText(rightG, 'Sevrage alcool & BZD = convulsions / mortel · Opioïdes = non mortel.', 812, 398, 672, { size: 15, weight: 700, cls: 'at-warn at-sans', maxLines: 1 });
 
-  mk('rect', { x: 845, y: 344, width: 635, height: 66, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2 }, g);
-  medFitBoxText(g, '★ Sevrage alcool & BZD = CONVULSIONS / MORTEL · Opioïdes = NON mortel', 855, 382, 615, { size: 16, fill: GOLD, weight: 800, minSize: 12, maxLines: 2 });
-
-  // 3. Bottom row: Standard Drink + DSM-5-TR + Organ Pearls (x=90..1510, y=458..645)
-  mk('rect', { x: 90, y: 458, width: 450, height: 187, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, g);
-  medFitBoxText(g, 'VERRE STANDARD & DÉPISTAGE', 102, 494, 426, { size: 18, fill: BLUE, weight: 800 });
-  medFitBoxText(g, '341 mL bière 5% · 142 mL vin 12% · 43 mL spiritueux 40%', 102, 542, 426, { size: 16, fill: MED.chalk, weight: 700 });
-  medFitBoxText(g, 'Repère CMAJ 2026 : > 2 verres/sem ou > 2/occasion', 102, 598, 426, { size: 16, fill: GOLD, weight: 800 });
-
-  mk('rect', { x: 570, y: 458, width: 450, height: 187, rx: 20, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.5 }, g);
-  medFitBoxText(g, 'DSM-5-TR (12 MOIS) & INDICE CLINIQUE', 582, 494, 426, { size: 18, fill: GOLD, weight: 800 });
-  medFitBoxText(g, '≥ 2/11 critères : 2–3 léger · 4–5 modéré · ≥ 6 sévère', 582, 542, 426, { size: 16, fill: MED.chalk, weight: 700 });
-  medFitBoxText(g, 'Cacher une bouteille = perte de maîtrise (signal clé !)', 582, 598, 426, { size: 16, fill: ROSE, weight: 800 });
-
-  mk('rect', { x: 1050, y: 458, width: 460, height: 187, rx: 20, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 2.5 }, g);
-  medFitBoxText(g, 'COMPLICATIONS CHRONIQUES', 1062, 494, 436, { size: 18, fill: TEAL, weight: 800 });
-  medFitBoxText(g, 'Neuropathie (crampes/engourdissement mains) · Wernicke', 1062, 542, 436, { size: 16, fill: MED.chalk, weight: 700 });
-  medFitBoxText(g, 'Pancréatite (lipase > amylase) · Alcoolémie = récent seul.', 1062, 598, 436, { size: 16, fill: GREEN, weight: 800 });
+  const botG = G(g);
+  const cards = [
+    { x: 86, w: 454, hd: 'Verre standard & dépistage', l1: '341 mL bière 5 % · 142 mL vin 12 % · 43 mL spiritueux 40 %', l2: 'Repère CMAJ 2026 : > 2 verres/sem ou > 2/occasion', cls: 'at-accent' },
+    { x: 573, w: 454, hd: 'DSM-5-TR (12 mois) & indice', l1: '≥ 2/11 critères : 2–3 léger · 4–5 modéré · ≥ 6 sévère', l2: 'Cacher une bouteille = perte de maîtrise (signal clé)', cls: 'at-warn' },
+    { x: 1060, w: 454, hd: 'Complications chroniques', l1: 'Neuropathie (crampes/engourdissement) · Wernicke', l2: 'Pancréatite (lipase > amylase) · Alcoolémie = récent seul.', cls: 'at-good' },
+  ];
+  cards.forEach((c) => {
+    mk('rect', { x: c.x, y: 468, width: c.w, height: 156, rx: 14, class: 'at-surface', 'stroke-width': 1.2 }, botG);
+    AT.fitText(botG, c.hd, c.x + 22, 504, c.w - 44, { size: 17, weight: 700, cls: c.cls + ' at-display', maxLines: 1 });
+    AT.fitText(botG, c.l1, c.x + 22, 548, c.w - 44, { size: 14.5, weight: 600, cls: 'at-ink at-sans', maxLines: 2 });
+    AT.fitText(botG, c.l2, c.x + 22, 594, c.w - 44, { size: 14, weight: 600, cls: 'at-ink2 at-sans', maxLines: 1 });
+  });
 
   let lastSt = -1;
   g.tick = (t, { withdraw = 0 } = {}) => {
-    const gabaW = 360 - 250 * withdraw;
-    const glutW = 210 + 360 * withdraw;
+    const gabaW = 360 - 240 * withdraw;
+    const glutW = 210 + 330 * withdraw;
     gabaBar.setAttribute('width', gabaW.toFixed(1));
     glutBar.setAttribute('width', glutW.toFixed(1));
 
     const st = withdraw > 0.55 ? 1 : 0;
     if (st !== lastSt) {
       lastSt = st;
-      if (st === 0) stateLbl.setText('Alcool chronique : frein GABA ↓ · excitabilité NMDA ↑', BLUE);
-      else stateLbl.setText('⚠ ARRÊT BRUTAL : tempête glutamatergique → CONVULSIONS !', CRIM);
+      if (st === 0) { stateLbl.textContent = 'Alcool chronique : frein GABA ↓ · excitabilité NMDA ↑'; stateLbl.setAttribute('class', 'at-accent at-sans'); }
+      else { stateLbl.textContent = 'Arrêt brutal : tempête glutamatergique → convulsions'; stateLbl.setAttribute('class', 'at-bad at-sans'); }
     }
-
     for (const s of sparks) {
       const u = (s.phase + t * (0.28 + 0.45 * withdraw)) % 1;
-      put(s.el, { x: 132 + u * 600, y: 347 + Math.sin(u * 16 + t * 5) * (4 + 8 * withdraw) });
+      put(s.el, { x: 124 + u * 546, y: 341 + Math.sin(u * 16 + t * 5) * (4 + 8 * withdraw) });
     }
     const tu = (t * 0.18) % 1;
     const tPt = railPath.getPointAtLength(tu * railPath.getTotalLength());
     put(timeDot, { x: tPt.x, y: tPt.y });
   };
 
-  return { g };
+  return { g, leftG, rightG, botG };
 }
 
 /* ---------- BEATS ---------- */
 const BEATS = [
 
-// ============================================================================
-// PART 1: MENTAL MODEL, NEUROBIOLOGY, TIMELINE & DIAGNOSIS
-// ============================================================================
 ['intro', "Chapitre 82 : Trouble lié à l'usage de l'alcool et sevrage", (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.90 });
-  cam.to({ x: 800, y: 450, z: 0.96 }, 0.15, 2.0);
-  const w = cam.world;
-
-  // Living neural wave background
-  const waveDots = Array.from({ length: 24 }, (_, i) => ({
-    el: glowDot(w, 6, i % 2 ? PURP : TEAL, 0.72),
-    i,
-  }));
-  if (!REDUCED_MOTION) {
-    clockRun((t) => {
-      for (const d of waveDots) {
-        const x = 180 + d.i * 54;
-        const y = 555 + Math.sin(t * 2.6 + d.i * 0.42) * 34;
-        put(d.el, { x, y });
-      }
-    }, D);
-  } else {
-    for (const d of waveDots) put(d.el, { x: 180 + d.i * 54, y: 555 + Math.sin(d.i * 0.42) * 24 });
-  }
-
-  const titleG = G(p, { o: 0, y: 18 });
-  T(titleG, 'PSYCHIATRIE & DÉPENDANCES · CHAPITRE 82 · CRISM 2023 & CMAJ 2026', {
-    x: 800, y: 118, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  AT.intro(p, D, {
+    tag: 'Chapitre 82 · Psychiatrie & Dépendances · CRISM 2023 & CMAJ 2026',
+    title: "Trouble lié à l'usage de l'alcool",
+    subtitle: 'Sevrage aigu, thiamine, naltrexone & acamprosate',
+    rule1: 'Deux syndromes distincts : sevrage (BZD · urgence vitale) ≠ trouble (naltrexone · acamprosate).',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['≥ 4', 'seuil PAWSS'],
+      ['100–200 mg', 'thiamine PO/j'],
+      ['≥ 7 j', 'sans opioïde'],
+      ['≥ 4 j', 'abst. acamprosate'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  T(titleG, "Trouble lié à l'usage de l'alcool", { x: 800, y: 215, size: 68, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'Sevrage aigu, thiamine, naltrexone & acamprosate', { x: 800, y: 288, size: 38, weight: 800, fill: PURP, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, 'Deux syndromes distincts : Sevrage (BZD · urgence vitale) ≠ Trouble (Naltrexone · Acamprosate)', {
-    x: 800, y: 405, size: 23, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Repères BEPC : PAWSS ≥ 4 · Thiamine 100–200 mg/j · Naltrexone ≥ 7 j sans opioïde · Acamprosate ≥ 4 j abst.', {
-    x: 800, y: 710, size: 21, fill: MED.chalk, o: 0, stroke: PURP,
-  }), m('rule2'));
 }],
 
 ['neuro_timeline', 'GABA/Glutamate, chronologie 72 h & diagnostic clinique', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const stage = alcoholNeuroStage(cam.world);
+  AT.header(p, 'Neurobiologie et chronologie du sevrage', 'L’arrêt brutal libère une tempête excitatrice potentiellement mortelle');
+  const stage = alcoholNeuroStage(p);
 
-  medSectionTag(p, 'Partie 1 · Neurobiologie, chronologie du sevrage & diagnostic');
-  medBadge(p, 'exam', m('fatal'));
-
-  cam.to({ x: 440, y: 290, z: 1.22 }, m('gaba', 0.2), 1.2);
-  cam.to({ x: 1150, y: 290, z: 1.22 }, m('timeline', 0.2), 1.2);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('fatal', 0.1), 1.2);
-
-  const cap1 = medLabel(p, 'L’alcool renforce GABA et freine NMDA : son arrêt brutal libère une tempête excitatrice', { x: 800, y: 745, size: 22, fill: PURP, o: 0, stroke: PURP });
-  const cap2 = medLabel(p, 'Tremblement précoce (6–12 h) → Convulsions & hallucinations → Delirium tremens (24–72 h)', { x: 800, y: 745, size: 22, fill: CRIM, o: 0, stroke: CRIM });
-  const cap3 = medLabel(p, 'Le sevrage alcoolique (et BZD) peut TUER ; le sevrage opioïde, non !', { x: 800, y: 745, size: 22, fill: GOLD, o: 0, stroke: GOLD });
-
+  const cap1 = AT.caption(p, 'L’alcool renforce GABA et freine NMDA : son arrêt brutal libère une tempête excitatrice.', 'at-ink');
+  const cap2 = AT.caption(p, 'Tremblement précoce (6–12 h) → Convulsions & hallucinations → Delirium tremens (24–72 h).', 'at-bad');
+  const cap3 = AT.caption(p, 'Le sevrage alcoolique (et BZD) peut tuer ; le sevrage opioïde, non.', 'at-warn');
   show(cap1, m('gaba', 0.2));
   hide(cap1, m('timeline', -0.1), 0.25);
   show(cap2, m('timeline', 0.15));
   hide(cap2, m('fatal', -0.1), 0.25);
   show(cap3, m('fatal', 0.15));
 
-  if (!REDUCED_MOTION) {
+  put(stage.rightG, { o: 0.36 });
+  tw(stage.leftG, { o: 0.36 }, m('timeline'), 0.45, out);
+  tw(stage.rightG, { o: 1 }, m('timeline'), 0.45, out);
+
+  AT.moodTrack(D, [
+    [0,             'neutral', 'Neurobiologie · GABA vs Glutamate'],
+    [m('timeline'), 'alert',   'Chronologie · Sevrage 0 → 72 h'],
+    [m('fatal'),    'alert',   'Vigilance · Delirium tremens mortel'],
+  ]);
+
+  stage.g.tick(0, { withdraw: 0.35 });
+  if (!AT.REDUCED_MOTION) {
     clockRun((t) => {
       stage.g.tick(t, { withdraw: ramp(t, m('timeline'), m('timeline', 1.5)) });
     }, D);
-  } else {
-    stage.g.tick(0, { withdraw: 0.7 });
   }
 }],
 
@@ -241,12 +183,12 @@ const BEATS = [
 
 ['blanks_reperes', 'Rappel éclair · 4 repères chiffrés du chapitre 82', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Repères numériques BEPC');
-  const ring = mk('circle', { cx: 800, cy: 280, r: 92, fill: 'rgba(176,138,245,0.09)', stroke: PURP, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 repères', { x: 800, y: 274, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'haute rentabilité BEPC', { x: 800, y: 308, size: 19, weight: 700, fill: PURP, anchor: 'middle' });
-  medLabel(p, 'PAWSS · Thiamine · Naltrexone · Acamprosate', { x: 800, y: 438, size: 22, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Quatre repères chiffrés du chapitre 82',
+    subtitle: 'PAWSS · Thiamine · Naltrexone · Acamprosate',
+    bigLabel: '4 repères',
+    subLabel: 'Haute rentabilité BEPC',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -270,61 +212,44 @@ const BEATS = [
   ], done, 'Rappel éclair · Repères Alcool'),
 }],
 
-// ============================================================================
-// PART 2: WITHDRAWAL ALGORITHM (PAWSS, CIWA-Ar, BZD, THIAMINE)
-// ============================================================================
 ['sevrage_algo', 'Algorithme du sevrage : PAWSS, Benzodiazépines & Thiamine', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Stratification PAWSS, choix de BZD & thiamine');
-  medBadge(p, 'exam', m('thiamine'));
+  AT.header(p, 'Stratification PAWSS, choix de BZD et thiamine', 'Adapter le protocole au risque de convulsions et à la fonction hépatique');
+  AT.twoCol(p, {
+    leftMark: m('pawss'),
+    splitMark: m('bzd'),
+    left: {
+      header: { icon: 'check', title: 'PAWSS < 4 (risque faible · externe)', cls: 'at-good' },
+      rows: [
+        { title: 'Gabapentine (1er choix externe)', desc: 'Plus sûre en cas de rechute alcoolique.' },
+        { title: 'Carbamazépine', desc: 'Attention effets indésirables, CYP, HLA asiatique.' },
+        { icon: 'alert', iconCls: 'at-warn-stroke', cls: 'at-warn', title: 'Limite critique', desc: 'Gabapentine & clonidine ne protègent pas contre les convulsions.' },
+      ],
+    },
+    right: {
+      header: { icon: 'alert', title: 'PAWSS ≥ 4 → Benzodiazépines (1re int.)', cls: 'at-bad' },
+      rows: [
+        { title: 'Diazépam (défaut · action longue)', desc: 'Auto-sevrage doux · ↓ convulsions · 10 mg DIE seul = sous-dosage.' },
+        { title: 'Lorazépam (sans métabolite actif)', desc: 'Choix obligatoire si âge avancé, cirrhose ou maladie pulmonaire.' },
+        { title: 'Hospitaliser si risque grave', desc: 'ATCD DT/convulsions, cirrhose, cardiopathie · Phénobarbital USI si réfractaire.' },
+      ],
+    },
+  });
 
-  // Left: PAWSS < 4 Low Risk (x=85..545, y=135..465)
-  const lowG = G(p, { o: 0, y: 16 });
-  v3Card(lowG, 85, 135, 460, 330, GREEN, 'top', 22);
-  medFitBoxText(lowG, 'PAWSS < 4 (RISQUE FAIBLE)', 97, 174, 436, { size: 20, fill: GREEN, weight: 800 });
-  medPill(lowG, { x: 315, y: 226, label: 'Externe sans benzodiazépine', color: GREEN, size: 17 });
-  medFitBoxText(lowG, '• Gabapentine (1er choix externe, plus sûre si rechute)', 105, 290, 420, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(lowG, '• Carbamazépine (attention EI, CYP, HLA asiatique)', 105, 344, 420, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(lowG, '⚠ Gabapentine & clonidine NE protègent PAS contre les convulsions !', 97, 412, 436, { size: 16, fill: GOLD, weight: 800 });
-  tw(lowG, { o: 1, y: 0 }, m('pawss'), 0.55, out);
+  const thG = G(p, { o: 0, y: 14 });
+  mk('rect', { x: 86, y: 492, width: 1428, height: 126, rx: 14, class: 'at-warn-box', 'stroke-width': 1.2 }, thG);
+  AT.icon(thG, 'spark', 118, 532, 'at-warn-stroke');
+  AT.fitText(thG, 'Thiamine (vitamine B1) pour tous — prévenir Wernicke-Korsakoff', 144, 538, 1340, { size: 19, weight: 700, cls: 'at-warn at-display', maxLines: 1 });
+  AT.fitText(thG, 'Prophylaxie PO : 100–200 mg/j (~2 sem) · Wernicke soupçonnée : 200–300 mg IV/j × ≥ 5 jours.', 112, 574, 1370, { size: 15, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(thG, 'Avant glucose non urgent — mais ne jamais retarder le dextrose en hypoglycémie symptomatique.', 112, 602, 1370, { size: 14.5, weight: 600, cls: 'at-good at-sans', maxLines: 1 });
+  tw(thG, { o: 1, y: 0 }, m('thiamine'), 0.5, out);
 
-  // Right: PAWSS >= 4 High Risk BZD (x=575..1515, y=135..465)
-  const hiG = G(p, { o: 0, x: 20 });
-  v3Card(hiG, 575, 135, 940, 330, CRIM, 'top', 22);
-  medFitBoxText(hiG, 'PAWSS ≥ 4 OU ATCD SEVRAGE GRAVE → BENZODIAZÉPINES (1re INTENTION)', 587, 174, 916, { size: 20, fill: CRIM, weight: 800 });
-
-  v3Card(hiG, 605, 206, 425, 146, BLUE, 'left', 16);
-  medFitBoxText(hiG, 'DIAZÉPAM (défaut · action longue)', 621, 240, 397, { size: 18, fill: BLUE, weight: 800 });
-  medFitBoxText(hiG, 'Auto-sevrage doux · ↓ convulsions · CIWA-Ar déclenché', 621, 286, 397, { size: 16, fill: MED.chalk, weight: 700 });
-  medFitBoxText(hiG, '✗ 10 mg DIE seul = sous-dosage !', 621, 330, 397, { size: 15, fill: GOLD, weight: 800 });
-
-  v3Card(hiG, 1055, 206, 430, 146, PURP, 'left', 16);
-  medFitBoxText(hiG, 'LORAZÉPAM (action brève · sans métab. actif)', 1071, 240, 402, { size: 18, fill: PURP, weight: 800 });
-  medFitBoxText(hiG, 'Choix obligatoire si : ÂGE AVANCÉ · CIRRHOSE', 1071, 286, 402, { size: 16, fill: GOLD, weight: 800 });
-  medFitBoxText(hiG, 'Maladie pulmonaire ou autres dépresseurs SNC', 1071, 330, 402, { size: 15, fill: MED.chalk, weight: 700 });
-
-  medFitBoxText(hiG, '★ Hospitaliser si DT/convulsions antérieurs, cirrhose, cardiopathie, opioïdes/BZD · Phénobarbital USI si réfractaire', 587, 412, 916, { size: 16, fill: ROSE, weight: 800 });
-  tw(hiG, { o: 1, x: 0 }, m('bzd'), 0.55, out);
-
-  // Bottom: Thiamine Banner (x=85..1515, y=492..648)
-  const thG = G(p, { o: 0, y: 18 });
-  v3Card(thG, 85, 492, 1430, 156, GOLD, 'left', 22);
-  const pulseDot = mk('circle', { cx: 124, cy: 534, r: 10, fill: GOLD }, thG);
-  medFitBoxText(thG, 'THIAMINE (VITAMINE B1) POUR TOUS — PRÉVENIR WERNICKE-KORSAKOFF', 145, 540, 1345, { size: 21, fill: GOLD, weight: 800, anchor: 'start' });
-  medFitBoxText(thG, '• Prophylaxie PO : 100–200 mg/j (~2 sem)  |  Wernicke soupçonnée / décompensé : 200–300 mg IV/j × ≥ 5 jours', 110, 588, 1380, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(thG, '★ Donner la thiamine AVANT le glucose non urgent — mais ne JAMAIS retarder le dextrose en hypoglycémie symptomatique !', 110, 626, 1380, { size: 16, fill: TEAL, weight: 800, anchor: 'start' });
-  tw(thG, { o: 1, y: 0 }, m('thiamine'), 0.55, out);
-
-  tw(lowG, { o: 0.36 }, m('bzd'), 0.4, out);
-  tw(lowG, { o: 0.36 }, m('thiamine'), 0.4, out);
-  tw(hiG, { o: 0.36 }, m('thiamine'), 0.4, out);
-
-  if (!REDUCED_MOTION) {
-    clockRun((t) => {
-      pulseDot.setAttribute('r', (8 + 3.5 * Math.abs(Math.sin(t * 3.8))).toFixed(1));
-    }, D);
-  }
-}],
+  AT.moodTrack(D, [
+    [0,             'action', 'PAWSS < 4 · Options externes'],
+    [m('bzd'),      'alert',  'PAWSS ≥ 4 · Diazépam vs Lorazépam'],
+    [m('thiamine'), 'nuance', 'Thiamine · Prévention Wernicke'],
+  ]);
+}, { lead: false }],
 
 ['q_part2', 'Questions BEPC · Convulsions, Diazépam & Lorazépam', () => { panel(0); }, {
   dur: 0.4,
@@ -360,60 +285,67 @@ const BEATS = [
   ], done, 'Triage rapide · Alcool & Sevrage'),
 }],
 
-// ============================================================================
-// PART 3: AUD PHARMACOTHERAPY (NALTREXONE, ACAMPROSATE, 2ND LINE)
-// ============================================================================
 ['trouble_agents', 'Traiter le trouble : Naltrexone, Acamprosate & 2e intention', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 3 · Pharmacothérapie du trouble modéré à sévère (≥ 4 critères)');
-  medBadge(p, 'exam', m('nalt'));
+  AT.header(p, 'Pharmacothérapie du trouble modéré à sévère', 'Naltrexone pour réduire dès aujourd’hui · Acamprosate pour maintenir l’abstinence');
 
-  // Left: Naltrexone (x=85..545, y=135..585)
-  const nG = G(p, { o: 0, y: 18 });
-  v3Card(nG, 85, 135, 460, 450, GOLD, 'top', 22);
-  medFitBoxText(nG, '1. NALTREXONE (1re LIGNE)', 97, 176, 436, { size: 21, fill: GOLD, weight: 800 });
-  medPill(nG, { x: 315, y: 232, label: 'Antagoniste mu · ↓ Craving & euphorie', color: GOLD, size: 17 });
-  medFitBoxText(nG, '✓ Amorcer EN TOUT TEMPS (même si boit encore)', 100, 294, 430, { size: 16, fill: GREEN, weight: 800 });
-  medFitBoxText(nG, '✓ 50 mg DIE ou ciblée 1 h AVANT de boire', 100, 344, 430, { size: 16, fill: MED.chalk, weight: 700 });
-  medFitBoxText(nG, '✓ Idéale pour RÉDUIRE la consommation excessive', 100, 392, 430, { size: 16, fill: MED.chalk, weight: 700 });
-  v3Card(nG, 110, 438, 410, 122, CRIM, 'left', 14);
-  medFitBoxText(nG, '✗ CI ABSOLUE SOUS OPIOÏDES !', 124, 474, 386, { size: 18, fill: CRIM, weight: 800 });
-  medFitBoxText(nG, 'Sans opioïde ≥ 7 jours · Prudence si foie altéré', 124, 522, 386, { size: 16, fill: MED.chalk, weight: 700 });
-  tw(nG, { o: 1, y: 0 }, m('nalt'), 0.55, out);
+  const cols = [
+    {
+      x: 86, w: 454, mark: m('nalt'), cls: 'at-warn', boxCls: 'at-warn-box', icon: 'pill',
+      title: '1. Naltrexone (1re ligne)',
+      lines: [
+        ['Antagoniste mu · ↓ craving & euphorie.', 'at-warn', 700],
+        ['Amorcer en tout temps (même si boit encore).', 'at-good', 600],
+        ['50 mg DIE ou ciblée 1 h avant de boire.', 'at-ink2', 500],
+        ['CI absolue sous opioïdes (sans opioïde ≥ 7 j) · Prudence foie.', 'at-bad', 700],
+      ],
+    },
+    {
+      x: 573, w: 454, mark: m('acam'), cls: 'at-good', boxCls: 'at-good-box', icon: 'check',
+      title: '2. Acamprosate (1re ligne)',
+      lines: [
+        ['Modulateur GABA / glutamate · Abstinence.', 'at-good', 700],
+        ['Amorcer après ≥ 4 jours d’abstinence.', 'at-warn', 600],
+        ['Élimination rénale → choix en cirrhose.', 'at-ink', 700],
+        ['Limite : 3×/j · OK sous opioïdes · CI allaitement & IRC sévère.', 'at-bad', 600],
+      ],
+    },
+    {
+      x: 1060, w: 454, mark: m('second'), cls: 'at-accent', boxCls: 'at-surface', icon: 'alert',
+      title: '3. 2e intention & pièges',
+      lines: [
+        ['Disulfirame : inhibe ALDH (aversif, supervisé).', 'at-ink2', 500],
+        ['Métronidazole + alcool = effet disulfirame (CI 2 sem).', 'at-bad', 700],
+        ['Gabapentine (sûre foie) · Topiramate (tératogène).', 'at-ink2', 500],
+        ['Piège BEPC cocaïne/stimulants : 0 médicament approuvé au Canada.', 'at-warn', 700],
+      ],
+    },
+  ];
 
-  // Middle: Acamprosate (x=570..1030, y=135..585)
-  const aG = G(p, { o: 0, y: 18 });
-  v3Card(aG, 570, 135, 460, 450, GREEN, 'top', 22);
-  medFitBoxText(aG, '2. ACAMPROSATE (1re LIGNE)', 582, 176, 436, { size: 21, fill: GREEN, weight: 800 });
-  medPill(aG, { x: 800, y: 232, label: 'Modulateur GABA / Glutamate', color: GREEN, size: 17 });
-  medFitBoxText(aG, '✓ Maintenir une ABSTINENCE COMPLÈTE', 585, 294, 430, { size: 16, fill: GREEN, weight: 800 });
-  medFitBoxText(aG, '✓ Amorcer après ≥ 4 jours d’abstinence', 585, 344, 430, { size: 16, fill: GOLD, weight: 800 });
-  medFitBoxText(aG, '✓ Élimination RÉNALE → Choix en cirrhose !', 585, 392, 430, { size: 16, fill: TEAL, weight: 800 });
-  v3Card(aG, 595, 438, 410, 122, BLUE, 'left', 14);
-  medFitBoxText(aG, 'Limite : 3×/jour · OK sous opioïdes', 609, 476, 386, { size: 17, fill: BLUE, weight: 800 });
-  medFitBoxText(aG, '✗ Contre-indiqué en allaitement & IRC sévère', 609, 522, 386, { size: 16, fill: ROSE, weight: 700 });
-  tw(aG, { o: 1, y: 0 }, m('acam'), 0.55, out);
+  const colGs = cols.map((c) => {
+    const g = G(p, { o: 0, y: 16 });
+    mk('rect', { x: c.x, y: 158, width: c.w, height: 422, rx: 16, class: c.boxCls, 'stroke-width': 1.2 }, g);
+    AT.icon(g, c.icon, c.x + 30, 198, c.cls + '-stroke');
+    AT.fitText(g, c.title, c.x + 54, 204, c.w - 72, { size: 19, weight: 700, cls: c.cls + ' at-display', maxLines: 1 });
+    AT.rule(g, c.x + 22, 228, c.x + c.w - 22, 228, 1);
+    c.lines.forEach(([txt, tCls, w], idx) => {
+      AT.fitText(g, txt, c.x + 22, 276 + idx * 74, c.w - 44, { size: 15, weight: w, cls: tCls + ' at-sans', maxLines: 2 });
+    });
+    tw(g, { o: 1, y: 0 }, c.mark, 0.5, out);
+    return g;
+  });
 
-  // Right: 2nd line & Disulfiram/Metronidazole (x=1055..1515, y=135..585)
-  const sG = G(p, { o: 0, y: 18 });
-  v3Card(sG, 1055, 135, 460, 450, PURP, 'top', 22);
-  medFitBoxText(sG, '3. 2e INTENTION & PIÈGES', 1067, 176, 436, { size: 21, fill: PURP, weight: 800 });
-  medFitBoxText(sG, '• Disulfirame : inhibe ALDH (aversif, supervisé, magistral)', 1070, 238, 430, { size: 16, fill: MED.chalk, weight: 700 });
-  medFitBoxText(sG, '⚠ Métronidazole + alcool = réaction type disulfirame (CI 2 sem)', 1070, 296, 430, { size: 16, fill: CRIM, weight: 800 });
-  medFitBoxText(sG, '• Gabapentine : utile si ATCD sevrage grave, sûre foie', 1070, 356, 430, { size: 16, fill: TEAL, weight: 700 });
-  medFitBoxText(sG, '• Topiramate : paresthésies/mémoire, tératogène', 1070, 408, 430, { size: 16, fill: MED.chalk, weight: 700 });
-  v3Card(sG, 1080, 456, 410, 104, GOLD, 'left', 14);
-  medFitBoxText(sG, '★ PIÈGE BEPC : COCAÏNE / STIMULANTS', 1094, 490, 386, { size: 17, fill: GOLD, weight: 800 });
-  medFitBoxText(sG, 'AUCUN médicament approuvé au Canada !', 1094, 530, 386, { size: 16, fill: MED.chalk, weight: 700 });
-  tw(sG, { o: 1, y: 0 }, m('second'), 0.55, out);
+  tw(colGs[0], { o: 0.36 }, m('acam'), 0.4, out);
+  tw(colGs[0], { o: 0.36 }, m('second'), 0.4, out);
+  tw(colGs[1], { o: 0.36 }, m('second'), 0.4, out);
 
-  tw(nG, { o: 0.36 }, m('acam'), 0.4, out);
-  tw(nG, { o: 0.36 }, m('second'), 0.4, out);
-  tw(aG, { o: 0.36 }, m('second'), 0.4, out);
+  show(AT.caption(p, 'Naltrexone = réduire (zéro opioïde) | Acamprosate = maintenir abstinence (foie malade, ≥ 4 j).', 'at-ink'), m('second', 1.2));
 
-  show(medLabel(p, 'Naltrexone = réduire (dès aujourd’hui, zéro opioïde)  |  Acamprosate = maintenir abstinence (foie malade, ≥ 4 j)', {
-    x: 800, y: 678, size: 21, fill: MED.chalk, o: 0, stroke: PURP,
-  }), m('second', 1.2));
+  AT.moodTrack(D, [
+    [0,           'nuance', '1re ligne · Naltrexone'],
+    [m('acam'),   'action', '1re ligne · Acamprosate'],
+    [m('second'), 'alert',  '2e intention & pièges BEPC'],
+  ]);
 }],
 
 ['q_part3', 'Questions BEPC · Naltrexone (ciblée) & Acamprosate', () => { panel(0); }, {
@@ -426,96 +358,108 @@ const BEATS = [
   ], done, 'Questions BEPC · Naltrexone & Acamprosate'),
 }],
 
-// ============================================================================
-// PART 4: SPECIAL POPULATIONS, PSYCHOSOCIAL & CLINICAL SIMULATOR
-// ============================================================================
 ['populations_psych', 'Populations particulières, différentiel & approche psychosociale', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 4 · Grossesse, allaitement, aînés & psychothérapie');
-  medBadge(p, 'exam', m('psych'));
+  AT.header(p, 'Populations particulières et moitié psychosociale', 'Grossesse, allaitement, aînés, cirrhose et psychothérapie combinée');
 
-  // 3 columns (x=90, 577, 1065, w=445, y=140..600)
-  const c1 = G(p, { o: 0, y: 18 });
-  v3Card(c1, 90, 140, 445, 460, ROSE, 'top', 22);
-  medFitBoxText(c1, 'GROSSESSE & ALLAITEMENT', 102, 184, 421, { size: 21, fill: ROSE, weight: 800 });
-  medFitBoxText(c1, '• Sevrage en grossesse = HOSPITALIER (BZD + CIWA-Ar)', 105, 250, 415, { size: 17, fill: MED.chalk, weight: 700 });
-  medFitBoxText(c1, '• Trouble : aucune innocuité établie · Topiramate CI (tératogène)', 105, 326, 415, { size: 17, fill: CRIM, weight: 800 });
-  medFitBoxText(c1, '• Allaitement : Acamprosate & Disulfirame CI', 105, 412, 415, { size: 17, fill: GOLD, weight: 800 });
-  medFitBoxText(c1, '• Naltrexone : très faible passage → prudence avec suivi', 105, 492, 415, { size: 17, fill: TEAL, weight: 700 });
-  tw(c1, { o: 1, y: 0 }, m('preg'), 0.55, out);
+  const cols = [
+    {
+      x: 86, w: 454, mark: m('preg'), cls: 'at-bad', boxCls: 'at-bad-box', icon: 'heart',
+      title: 'Grossesse & allaitement',
+      lines: [
+        ['Sevrage en grossesse = hospitalier (BZD + CIWA-Ar).', 'at-ink', 600],
+        ['Trouble : aucune innocuité établie · Topiramate CI (tératogène).', 'at-bad', 600],
+        ['Allaitement : acamprosate & disulfirame CI.', 'at-warn', 600],
+        ['Naltrexone : très faible passage → prudence avec suivi.', 'at-good', 600],
+      ],
+    },
+    {
+      x: 573, w: 454, mark: m('elder'), cls: 'at-accent', boxCls: 'at-surface', icon: 'info',
+      title: 'Aînés, cirrhose & différentiel',
+      lines: [
+        ['Aînés : moins d’eau & d’ADH → sevrage plus précoce et grave.', 'at-ink', 600],
+        ['Éviter diazépam → lorazépam obligatoire (aîné / foie).', 'at-accent', 700],
+        ['Foie altéré → acamprosate plutôt que naltrexone.', 'at-good', 700],
+        ['Piège BEPC : l’acétaminophène ne cause pas de tremblements.', 'at-warn', 600],
+      ],
+    },
+    {
+      x: 1060, w: 454, mark: m('psych'), cls: 'at-good', boxCls: 'at-good-box', icon: 'spark',
+      title: 'Moitié psychosociale',
+      lines: [
+        ['Entrevue motivationnelle + TCC : meilleure combinaison.', 'at-good', 700],
+        ['Adapter au stade du changement (sans jugement).', 'at-ink2', 500],
+        ['Ne pas amorcer un ISRS d’emblée si alcool actif : réévaluer après arrêt.', 'at-warn', 600],
+        ['Programmes 12 étapes (AA) & soutien communautaire.', 'at-ink2', 500],
+      ],
+    },
+  ];
 
-  const c2 = G(p, { o: 0, y: 18 });
-  v3Card(c2, 577, 140, 445, 460, BLUE, 'top', 22);
-  medFitBoxText(c2, 'AÎNÉS, CIRRHOSE & DIFFÉRENTIEL', 589, 184, 421, { size: 21, fill: BLUE, weight: 800 });
-  medFitBoxText(c2, '• Aînés : moins d’eau & d’ADH → sevrage plus précoce et grave', 592, 250, 415, { size: 17, fill: MED.chalk, weight: 700 });
-  medFitBoxText(c2, '• Éviter diazépam → LORAZÉPAM obligatoire (aîné / foie)', 592, 328, 415, { size: 17, fill: PURP, weight: 800 });
-  medFitBoxText(c2, '• Foie altéré → ACAMPROSATE plutôt que naltrexone', 592, 408, 415, { size: 17, fill: GREEN, weight: 800 });
-  medFitBoxText(c2, '• Piège BEPC : l’acétaminophène NE cause PAS de tremblements', 592, 492, 415, { size: 17, fill: GOLD, weight: 800 });
-  tw(c2, { o: 1, y: 0 }, m('elder'), 0.55, out);
+  const colGs = cols.map((c) => {
+    const g = G(p, { o: 0, y: 16 });
+    mk('rect', { x: c.x, y: 158, width: c.w, height: 422, rx: 16, class: c.boxCls, 'stroke-width': 1.2 }, g);
+    AT.icon(g, c.icon, c.x + 30, 198, c.cls + '-stroke');
+    AT.fitText(g, c.title, c.x + 54, 204, c.w - 72, { size: 19, weight: 700, cls: c.cls + ' at-display', maxLines: 1 });
+    AT.rule(g, c.x + 22, 228, c.x + c.w - 22, 228, 1);
+    c.lines.forEach(([txt, tCls, w], idx) => {
+      AT.fitText(g, txt, c.x + 22, 276 + idx * 74, c.w - 44, { size: 15, weight: w, cls: tCls + ' at-sans', maxLines: 2 });
+    });
+    tw(g, { o: 1, y: 0 }, c.mark, 0.5, out);
+    return g;
+  });
 
-  const c3 = G(p, { o: 0, y: 18 });
-  v3Card(c3, 1065, 140, 445, 460, GREEN, 'top', 22);
-  medFitBoxText(c3, 'MOITIÉ PSYCHOSOCIALE', 1077, 184, 421, { size: 21, fill: GREEN, weight: 800 });
-  medPill(c3, { x: 1287, y: 244, label: '★ Entrevue motivationnelle + TCC', color: GREEN, size: 17 });
-  medFitBoxText(c3, '• Combinaison la plus efficace sur l’abstinence (+ dépression)', 1080, 314, 415, { size: 17, fill: MED.chalk, weight: 700 });
-  medFitBoxText(c3, '• Adapter au stade du changement (sans jugement !)', 1080, 392, 415, { size: 17, fill: MED.chalk, weight: 700 });
-  medFitBoxText(c3, '• Ne pas amorcer un ISRS d’emblée si alcool actif : réévaluer après arrêt', 1080, 474, 415, { size: 17, fill: GOLD, weight: 800 });
-  medFitBoxText(c3, '• Programmes 12 étapes (AA) & soutien communautaire', 1080, 548, 415, { size: 16, fill: TEAL, weight: 700 });
-  tw(c3, { o: 1, y: 0 }, m('psych'), 0.55, out);
+  tw(colGs[0], { o: 0.36 }, m('elder'), 0.4, out);
+  tw(colGs[0], { o: 0.36 }, m('psych'), 0.4, out);
+  tw(colGs[1], { o: 0.36 }, m('psych'), 0.4, out);
 
-  tw(c1, { o: 0.36 }, m('elder'), 0.4, out);
-  tw(c1, { o: 0.36 }, m('psych'), 0.4, out);
-  tw(c2, { o: 0.36 }, m('psych'), 0.4, out);
+  AT.moodTrack(D, [
+    [0,          'alert',  'Grossesse & allaitement'],
+    [m('elder'), 'nuance', 'Aînés & cirrhose'],
+    [m('psych'), 'action', 'Entrevue motivationnelle + TCC'],
+  ]);
 }],
 
 ['sim_alcool', 'Simulateur · Sevrage Alcoolique & Maintien (PAWSS / Foie / Opioïdes)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Stratégie Sevrage & TUA');
+  AT.header(p, 'Simulateur clinique · Sevrage & TUA', 'Activez les interventions et observez les risques en direct');
 
-  // Top-left: Live Seizure Risk & Metabolic Safety Meters (y=96..392)
-  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  const scenTitle = medFitBoxText(p, 'Scénario : Sevrage PAWSS 6 + Cirrhose (68 ans)', 92, 128, 676, { size: 18, fill: PURP, weight: 800, maxLines: 1 });
+  const scenTitle = AT.fitText(p, 'Sevrage PAWSS 6 + Cirrhose (68 ans)', 86, 162, 660, { size: 18, weight: 700, cls: 'at-accent at-display', maxLines: 1 });
 
-  T(p, 'Risque de convulsions / DT (%)', { x: 112, y: 174, size: 17, weight: 800, fill: MED.chalk });
-  const szValT = T(p, '85 %', { x: 745, y: 174, size: 22, weight: 800, fill: CRIM, anchor: 'end' });
-  mk('rect', { x: 112, y: 188, width: 633, height: 28, rx: 14, fill: 'rgba(255,255,255,0.08)' }, p);
-  const szBar = mk('rect', { x: 112, y: 188, width: 538, height: 28, rx: 14, fill: CRIM }, p);
+  AT.text(p, 'Risque de convulsions / DT (%)', { x: 86, y: 214, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const szValT = AT.text(p, '88 %', { x: 736, y: 214, 'font-size': 18, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-bad at-sans' });
+  mk('rect', { x: 86, y: 228, width: 650, height: 14, rx: 7, class: 'at-surface2' }, p);
+  const szBar = mk('rect', { x: 86, y: 228, width: 572, height: 14, rx: 7, class: 'at-bad-fill' }, p);
 
-  T(p, 'Risque iatrogène (sédation / sevrage opioïde / Wernicke)', { x: 112, y: 274, size: 17, weight: 800, fill: MED.chalk });
-  const toxValT = T(p, '65 %', { x: 745, y: 274, size: 22, weight: 800, fill: GOLD, anchor: 'end' });
-  mk('rect', { x: 112, y: 286, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const toxBar = mk('rect', { x: 112, y: 286, width: 410, height: 26, rx: 13, fill: GOLD }, p);
+  AT.text(p, 'Risque iatrogène (sédation / sevrage opioïde / Wernicke)', { x: 86, y: 286, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const toxValT = AT.text(p, '68 %', { x: 736, y: 286, 'font-size': 18, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-warn at-sans' });
+  mk('rect', { x: 86, y: 300, width: 650, height: 14, rx: 7, class: 'at-surface2' }, p);
+  const toxBar = mk('rect', { x: 86, y: 300, width: 442, height: 14, rx: 7, class: 'at-warn-fill' }, p);
 
-  const statusLbl = medLabel(p, 'Choisissez le bon protocole sécuritaire ci-dessous', { x: 430, y: 368, size: 17, fill: GOLD, stroke: GOLD });
+  const statusLbl = AT.text(p, '', { x: 86, y: 368, 'font-size': 16.5, 'font-weight': 700, cls: 'at-warn at-sans' });
+  const alertRibbon = AT.text(p, '', { x: 86, y: 398, 'font-size': 14.5, 'font-weight': 500, cls: 'at-ink2 at-sans' });
 
-  // Top-right: 4 Live Clinical Meters (y=96..392)
-  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'TABLEAU DE BORD CLINIQUE EN DIRECT', 822, 128, 686, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
+  AT.rule(p, 784, 150, 784, 412, 1);
 
+  AT.text(p, 'Tableau de bord clinique en direct', { x: 824, y: 162, 'font-size': 18, 'font-weight': 700, cls: 'at-ink at-display' });
   const meters = [
-    { key: 'conv', name: 'Protection GABA',     y: 175, col: BLUE },
-    { key: 'acum', name: 'Accumulation SNC',    y: 230, col: CRIM },
-    { key: 'wern', name: 'Protection Wernicke', y: 285, col: GOLD },
-    { key: 'opio', name: 'Sécurité Opioïde',    y: 340, col: PURP },
+    { key: 'conv', name: 'Protection GABA',     y: 214 },
+    { key: 'acum', name: 'Accumulation SNC',    y: 266 },
+    { key: 'wern', name: 'Protection Wernicke', y: 318 },
+    { key: 'opio', name: 'Sécurité opioïde',    y: 370 },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 846, mt.y + 6, 215, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
-    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
-    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    AT.text(p, mt.name, { x: 824, y: mt.y, 'font-size': 14.5, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+    mk('rect', { x: 1054, y: mt.y - 10, width: 320, height: 10, rx: 5, class: 'at-surface2' }, p);
+    const bar = mk('rect', { x: 1054, y: mt.y - 10, width: 60, height: 10, rx: 5, class: 'at-accent-fill' }, p);
+    const st  = AT.text(p, 'Base', { x: 1514, y: mt.y, 'font-size': 14, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-ink2 at-sans' });
     return { ...mt, bar, st };
   });
 
-  const alertRibbon = medLabel(p, 'Activez les interventions adaptées au scénario patient', {
-    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
-  });
-
   const SCENARIOS = {
-    cirrh:  { name: 'Scénario : Sevrage PAWSS 6 + Cirrhose (68 ans)',     acute: true,  cirrh: true,  opioid: false, drinking: false },
-    acute:  { name: 'Scénario : Sevrage PAWSS 5 + Foie sain (42 ans)',    acute: true,  cirrh: false, opioid: false, drinking: false },
-    opioid: { name: 'Scénario : TUA abstinent 5 j + Morphine chronique',  acute: false, cirrh: false, opioid: true,  drinking: false },
-    reduce: { name: 'Scénario : TUA modéré, boit encore, veut réduire',   acute: false, cirrh: false, opioid: false, drinking: true  },
+    cirrh:  { name: 'Sevrage PAWSS 6 + Cirrhose (68 ans)',    acute: true,  cirrh: true,  opioid: false, drinking: false },
+    acute:  { name: 'Sevrage PAWSS 5 + Foie sain (42 ans)',   acute: true,  cirrh: false, opioid: false, drinking: false },
+    opioid: { name: 'TUA abstinent 5 j + Morphine chronique', acute: false, cirrh: false, opioid: true,  drinking: false },
+    reduce: { name: 'TUA modéré, boit encore, veut réduire',  acute: false, cirrh: false, opioid: false, drinking: true  },
   };
 
   const sim = S.alcoolSim = {
@@ -537,12 +481,12 @@ const BEATS = [
 
       szValT.textContent = `${szRisk} %`;
       toxValT.textContent = `${toxRisk} %`;
-      szBar.setAttribute('width', (6.33 * szRisk).toFixed(1));
-      szBar.setAttribute('fill', szRisk >= 50 ? CRIM : GREEN);
-      szValT.setAttribute('fill', szRisk >= 50 ? CRIM : GREEN);
-      toxBar.setAttribute('width', (6.33 * toxRisk).toFixed(1));
-      toxBar.setAttribute('fill', toxRisk >= 70 ? CRIM : toxRisk >= 45 ? GOLD : GREEN);
-      toxValT.setAttribute('fill', toxRisk >= 70 ? CRIM : toxRisk >= 45 ? GOLD : GREEN);
+      szBar.setAttribute('width', (6.5 * szRisk).toFixed(1));
+      szBar.setAttribute('class', szRisk >= 50 ? 'at-bad-fill' : 'at-good-fill');
+      szValT.setAttribute('class', (szRisk >= 50 ? 'at-bad' : 'at-good') + ' at-sans');
+      toxBar.setAttribute('width', (6.5 * toxRisk).toFixed(1));
+      toxBar.setAttribute('class', toxRisk >= 70 ? 'at-bad-fill' : toxRisk >= 45 ? 'at-warn-fill' : 'at-good-fill');
+      toxValT.setAttribute('class', (toxRisk >= 70 ? 'at-bad' : toxRisk >= 45 ? 'at-warn' : 'at-good') + ' at-sans');
 
       const convPct = sc.acute ? (hasBzd ? 92 : 12) : 85;
       const acumPct = (sc.cirrh && d.diaz) ? 95 : (d.diaz && d.lora) ? 85 : 15;
@@ -550,44 +494,56 @@ const BEATS = [
       const opioPct = (sc.opioid && d.nalt) ? 100 : 12;
 
       const vals = {
-        conv: [convPct, convPct >= 75 ? 'PROTÉGÉ ✓' : 'RISQUE DT !', convPct >= 75 ? GREEN : CRIM],
-        acum: [acumPct, acumPct >= 75 ? 'ACCUMUL. !' : 'SÛR ✓', acumPct >= 75 ? CRIM : GREEN],
-        wern: [wernPct, d.thiam ? 'THIAMINE ✓' : 'CARENCE !', d.thiam ? GREEN : GOLD],
-        opio: [opioPct, opioPct >= 80 ? 'SEVRAGE !' : 'SÛR ✓', opioPct >= 80 ? CRIM : GREEN],
+        conv: [convPct, convPct >= 75 ? 'Protégé' : 'Risque DT', convPct >= 75 ? 'at-good-fill' : 'at-bad-fill', convPct >= 75 ? 'at-good' : 'at-bad'],
+        acum: [acumPct, acumPct >= 75 ? 'Accumul.' : 'Sûr', acumPct >= 75 ? 'at-bad-fill' : 'at-good-fill', acumPct >= 75 ? 'at-bad' : 'at-good'],
+        wern: [wernPct, d.thiam ? 'Thiamine' : 'Carence', d.thiam ? 'at-good-fill' : 'at-warn-fill', d.thiam ? 'at-good' : 'at-warn'],
+        opio: [opioPct, opioPct >= 80 ? 'Sevrage' : 'Sûr', opioPct >= 80 ? 'at-bad-fill' : 'at-good-fill', opioPct >= 80 ? 'at-bad' : 'at-good'],
       };
       mUI.forEach((mRow) => {
-        const [pct, txt, col] = vals[mRow.key];
-        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
-        mRow.bar.setAttribute('fill', col);
+        const [pct, txt, fillCls, txtCls] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (3.2 * pct).toFixed(1));
+        mRow.bar.setAttribute('class', fillCls);
         mRow.st.textContent = txt;
-        mRow.st.setAttribute('fill', col);
+        mRow.st.setAttribute('class', txtCls + ' at-sans');
       });
 
+      let msg = '', rib = '', mood = 'exam', msgCls = 'at-warn';
       if (sc.opioid && d.nalt) {
-        statusLbl.setText('🚨 SEVRAGE OPIOÏDE PRÉCIPITÉ (NALTREXONE CI) !', CRIM);
-        alertRibbon.setText('🚨 CONTRE-INDICATION ABSOLUE : patient sous opioïde → choisir ACAMPROSATE !', CRIM);
+        msg = 'Sevrage opioïde précipité (naltrexone CI)';
+        rib = 'Contre-indication absolue : patient sous opioïde → choisir acamprosate.';
+        mood = 'alert'; msgCls = 'at-bad';
       } else if (sc.cirrh && d.diaz) {
-        statusLbl.setText('⚠ ACCUMULATION DU DIAZÉPAM EN CIRRHOSE !', CRIM);
-        alertRibbon.setText('⚠ CIRRHOSE / ÂGE AVANCÉ : le diazépam s’accumule → choisir LORAZÉPAM + Thiamine !', CRIM);
+        msg = 'Accumulation du diazépam en cirrhose';
+        rib = 'Cirrhose / âge avancé : le diazépam s’accumule → choisir lorazépam + thiamine.';
+        mood = 'alert'; msgCls = 'at-bad';
       } else if (this.scen === 'cirrh' && d.lora && d.thiam && !d.diaz) {
-        statusLbl.setText('✓ Lorazépam + Thiamine : sevrage cirrhotique optimal !', GREEN);
-        alertRibbon.setText('✓ PARFAIT : Lorazépam (sans métabolite actif) + Thiamine protègent cerveau et foie !', GREEN);
+        msg = 'Lorazépam + thiamine : sevrage cirrhotique optimal';
+        rib = 'Lorazépam (sans métabolite actif) + thiamine protègent cerveau et foie.';
+        mood = 'action'; msgCls = 'at-good';
       } else if (this.scen === 'acute' && d.diaz && d.thiam && !d.lora) {
-        statusLbl.setText('✓ Diazépam + Thiamine : 1re intention foie sain !', GREEN);
-        alertRibbon.setText('✓ PARFAIT : Diazépam (auto-sevrage prolongé) + Thiamine = gold standard PAWSS ≥ 4 !', GREEN);
+        msg = 'Diazépam + thiamine : 1re intention foie sain';
+        rib = 'Diazépam (auto-sevrage prolongé) + thiamine = gold standard PAWSS ≥ 4.';
+        mood = 'action'; msgCls = 'at-good';
       } else if (this.scen === 'opioid' && d.acam && !d.nalt) {
-        statusLbl.setText('✓ Acamprosate sûr sous opioïde chronique !', GREEN);
-        alertRibbon.setText('✓ EXACT : Acamprosate (≥ 4 j abstinence) n’a aucune interaction avec les opioïdes !', GREEN);
+        msg = 'Acamprosate sûr sous opioïde chronique';
+        rib = 'Acamprosate (≥ 4 j abstinence) n’a aucune interaction avec les opioïdes.';
+        mood = 'action'; msgCls = 'at-good';
       } else if (this.scen === 'reduce' && d.nalt && !d.acam) {
-        statusLbl.setText('✓ Naltrexone amorcée sans attendre l’abstinence !', GREEN);
-        alertRibbon.setText('✓ EXACT : La naltrexone (50 mg/j ou 1 h avant) réduit les envies même si le patient boit encore !', GREEN);
+        msg = 'Naltrexone amorcée sans attendre l’abstinence';
+        rib = 'La naltrexone (50 mg/j ou 1 h avant) réduit les envies même si le patient boit encore.';
+        mood = 'action'; msgCls = 'at-good';
       } else if (sc.acute && !d.thiam) {
-        statusLbl.setText('⚠ N’oubliez pas la THIAMINE (Wernicke) !', GOLD);
-        alertRibbon.setText('Ajoutez la thiamine (100–200 mg PO ou 200–300 mg IV) avec la benzodiazépine appropriée.', GOLD);
+        msg = 'N’oubliez pas la thiamine (prévention Wernicke)';
+        rib = 'Ajoutez la thiamine (100–200 mg PO ou 200–300 mg IV) avec la benzodiazépine appropriée.';
+        mood = 'nuance'; msgCls = 'at-warn';
       } else {
-        statusLbl.setText('Ajustez les traitements pour optimiser la sécurité', GOLD);
-        alertRibbon.setText('Testez les 4 scénarios et observez les alertes cliniques BEPC', GOLD);
+        msg = 'Ajustez les traitements pour optimiser la sécurité';
+        rib = 'Testez les 4 scénarios et observez les alertes cliniques BEPC.';
       }
+      AT.mood(mood, mood === 'alert' ? 'Alerte clinique' : mood === 'action' ? 'Conduite optimale' : 'Simulateur clinique');
+      statusLbl.textContent = msg;
+      statusLbl.setAttribute('class', msgCls + ' at-sans');
+      alertRibbon.textContent = rib;
       if (this.liveEl) this.liveEl.textContent = `${sc.name}. Risque convulsions ${szRisk}%, risque iatrogène ${toxRisk}%.`;
     },
     setScen(sc) {
@@ -602,7 +558,7 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 468, w: 1440, cls: 'band sim-band', maxH: 418 }, [
+  ask: (done) => quiz({ x: 80, y: 454, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-82-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quel schéma choisir pour un sevrage PAWSS 6 chez un patient cirrhotique de 68 ans'), ' ?'],
@@ -674,7 +630,7 @@ const BEATS = [
             'Le diazépam possède des métabolites actifs à longue demi-vie qui s’accumulent en cirrhose et chez l’aîné, et omettre la thiamine expose à Wernicke.',
             'La clonidine masque les signes autonomes sans prévenir les convulsions ni le delirium tremens : jamais seule si PAWSS ≥ 4.',
           ],
-          () => floatText('Lorazépam + Thiamine = Choix sûr en cirrhose ✓', 800, 400, GREEN)
+          () => floatText('Lorazépam + Thiamine = Choix sûr en cirrhose ✓', 800, 400, '#6fd39c')
         )(qBox, api);
       },
     },
@@ -693,33 +649,18 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 82 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 82 · Synthèse finale');
-
-  const pillars = [
-    ['1. Sevrage mortel & PAWSS', 'Alcool & BZD = convulsions / DT (mortel) vs opioïdes (non mortel) · PAWSS ≥ 4 → BZD (diazépam défaut, lorazépam si cirrhose/âgé) · PAWSS < 4 → gabapentine', CRIM],
-    ['2. Thiamine pour tous', '100–200 mg/j PO (200–300 mg IV × ≥ 5 j si Wernicke) · Avant glucose non urgent · Jamais retarder dextrose si hypoglycémie symptomatique', GOLD],
-    ['3. Naltrexone vs Acamprosate', 'Naltrexone : réduire/craving, dès aujourd’hui (ou 1 h avant), CI opioïdes ≥ 7 j · Acamprosate : maintenir abstinence (≥ 4 j), choix en cirrhose, CI allaitement', PURP],
-    ['4. Pièges & Psychosocial', 'Métronidazole + alcool = effet disulfirame · Entrevue motivationnelle + TCC = meilleure combo · Cocaïne = 0 médicament approuvé · Verre std : 341 / 142 / 43 mL', GREEN],
-  ];
-
-  const cards = pillars.map(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    v3Card(g, 95, y, 1410, 102, col, 'left', 18);
-    medFitBoxText(g, hd, 118, y + 38, 1370, { size: 22, fill: col, weight: 800, anchor: 'start' });
-    medFitBoxText(g, body, 118, y + 76, 1370, { size: 19, fill: MED.chalk, weight: 600, anchor: 'start' });
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
-    return g;
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe · Alcool & sevrage',
+    subtitle: 'Quatre automatismes essentiels pour l’examen BEPC',
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['Sevrage mortel & PAWSS', 'Alcool & BZD = convulsions / DT (mortel) vs opioïdes (non mortel).', 'PAWSS ≥ 4 → BZD (diazépam défaut, lorazépam si cirrhose/âgé) · < 4 → gabapentine.'],
+      ['Thiamine pour tous', '100–200 mg/j PO (200–300 mg IV × ≥ 5 j si Wernicke).', 'Avant glucose non urgent · Jamais retarder dextrose si hypoglycémie symptomatique.'],
+      ['Naltrexone vs acamprosate', 'Naltrexone : réduire/craving dès aujourd’hui, CI opioïdes ≥ 7 j.', 'Acamprosate : maintenir abstinence (≥ 4 j), choix en cirrhose, CI allaitement.'],
+      ['Pièges & psychosocial', 'Métronidazole + alcool = effet disulfirame · Cocaïne = 0 Rx approuvé.', 'Entrevue motivationnelle + TCC = meilleure combo · Verre std : 341 / 142 / 43 mL.'],
+    ],
   });
-  cards.forEach((g, i) => {
-    if (i > 0) tw(cards[i - 1], { o: 0.36 }, m('recap', i * 0.5), 0.4, out);
-  });
-  cards.forEach((g) => tw(g, { o: 1 }, m('end'), 0.4, out));
-
-  const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: PURP, o: 0, stroke: PURP,
-  }), m('end'));
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

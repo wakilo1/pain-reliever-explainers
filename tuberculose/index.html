@@ -23,15 +23,6 @@
 'use strict';
 
 MED.accent = '#70d47e';
-const EMER  = '#70d47e';
-const TEAL  = '#4ec9b0';
-const GOLD  = '#f2b84b';
-const CRIM  = '#f06565';
-const BLUE  = '#6ec2f7';
-const PURP  = '#b08af5';
-const ROSE  = '#e86b7a';
-const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 const CHAPTER = {
   number: 26,
   label: 26,
@@ -45,140 +36,106 @@ const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
-/* ---------- Reusable vector primitives for Chapter 26 ---------- */
-
-function tbBacillus(p, fill = EMER, o = 0.9) {
+/* ---------- Bespoke TB Bacillus & Latent vs Active Lung Stage ---------- */
+function tbBacillus(p, cls = 'at-good-fill', o = 0.9) {
   const g = G(p, { o });
-  mk('rect', { x: -11, y: -3.5, width: 22, height: 7, rx: 3.5, fill, stroke: '#101a16', 'stroke-width': 1 }, g);
+  mk('rect', { x: -10, y: -3.2, width: 20, height: 6.4, rx: 3.2, class: cls }, g);
   return g;
 }
 
-function studioCard(p, x, y, w, h, col, { rx = 20, strip = 'top' } = {}) {
-  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, p);
-  if (strip === 'left') {
-    mk('rect', { x, y: y + 14, width: 5, height: h - 28, rx: 2.5, fill: col }, p);
-  } else {
-    mk('rect', { x: x + 20, y, width: w - 40, height: 5, rx: 2.5, fill: col }, p);
-  }
-}
-
-// Living Latent vs Active TB Lung & Granuloma Stage
 function tbLungStage(w) {
   const g = G(w);
 
-  // Left card: Infection tuberculeuse (Latent) x=90..760, y=155..595
-  mk('rect', { x: 90, y: 155, width: 670, height: 440, rx: 24, fill: 'rgba(112,212,126,0.07)', stroke: EMER, 'stroke-width': 3 }, g);
-  medFitBoxText(g, 'INFECTION TUBERCULEUSE (LATENTE)', 100, 196, 650, { size: 21, fill: EMER, weight: 800, minSize: 13 });
-  medFitBoxText(g, 'Asymptomatique · Non contagieuse · Risque 5–10 % à vie', 100, 234, 650, { size: 17, fill: MED.chalk, weight: 700, minSize: 12 });
+  // Left: Latent infection
+  const leftG = G(g);
+  AT.fitText(leftG, 'Infection tuberculeuse (latente)', 86, 168, 620, { size: 19, weight: 600, cls: 'at-good at-display', maxLines: 1 });
+  AT.fitText(leftG, 'Asymptomatique · Non contagieuse · Risque 5–10 % à vie', 86, 200, 620, { size: 14.5, weight: 500, cls: 'at-ink2 at-sans', maxLines: 1 });
 
-  // Contained granuloma ring
-  const granRing = mk('circle', { cx: 425, cy: 365, r: 78, fill: 'rgba(112,212,126,0.12)', stroke: EMER, 'stroke-width': 4, 'stroke-dasharray': '10 6' }, g);
-  mk('circle', { cx: 425, cy: 365, r: 46, fill: 'rgba(78,201,176,0.16)', stroke: TEAL, 'stroke-width': 2.5 }, g);
+  mk('rect', { x: 86, y: 222, width: 618, height: 300, rx: 18, class: 'at-surface', 'stroke-width': 1.2 }, leftG);
+  const granRing = mk('circle', { cx: 395, cy: 365, r: 80, fill: 'rgba(112,212,126,0.08)', class: 'at-good-stroke', 'stroke-width': 3.5, 'stroke-dasharray': '10 6' }, leftG);
+  mk('circle', { cx: 395, cy: 365, r: 46, fill: 'rgba(112,212,126,0.14)', class: 'at-good-stroke', 'stroke-width': 1.8 }, leftG);
   const dormBac = Array.from({ length: 4 }, (_, i) => ({
-    el: tbBacillus(g, TEAL, 0.85),
+    el: tbBacillus(leftG, 'at-good-fill', 0.85),
     ang: (i / 4) * Math.PI * 2,
     rad: 18 + (i % 2) * 10,
   }));
-  medFitBoxText(g, 'Bacilles dormants maîtrisés · Rx pulmonaire NORMALE', 100, 480, 650, { size: 17, fill: TEAL, weight: 700, minSize: 12 });
-  mk('rect', { x: 120, y: 504, width: 610, height: 68, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: EMER, 'stroke-width': 2 }, g);
-  medFitBoxText(g, 'Préventif 1re int. : 3HP (1×/sem × 3 mois) ou 4R (4 mois) · 9H si rifamycine CI', 130, 540, 590, { size: 16, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
+  AT.fitText(leftG, 'Bacilles dormants maîtrisés · Rx pulmonaire normale', 86, 554, 618, { size: 14.5, weight: 600, cls: 'at-good at-sans', maxLines: 1 });
 
-  // Right card: Tuberculose-maladie (Active) x=840..1510, y=155..595
-  mk('rect', { x: 840, y: 155, width: 670, height: 440, rx: 24, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, g);
-  medFitBoxText(g, 'TUBERCULOSE-MALADIE (ACTIVE)', 850, 196, 650, { size: 21, fill: CRIM, weight: 800, minSize: 13 });
-  medFitBoxText(g, 'Toux > 2–3 sem · Hémoptysie · Fièvre · Sueurs · OU infraclinique !', 850, 234, 650, { size: 17, fill: GOLD, weight: 700, minSize: 12 });
+  mk('rect', { x: 86, y: 572, width: 618, height: 64, rx: 12, class: 'at-good-box', 'stroke-width': 1.2 }, leftG);
+  AT.icon(leftG, 'check', 114, 604, 'at-good-stroke');
+  AT.fitText(leftG, 'Préventif 1re int. : 3HP (1×/sem × 3 mois) ou 4R (4 mois) · 9H si rifamycine CI', 140, 609, 548, { size: 14, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
 
-  // Active cavity + airborne droplets
-  mk('circle', { cx: 1175, cy: 365, r: 78, fill: 'rgba(240,101,101,0.16)', stroke: CRIM, 'stroke-width': 4 }, g);
+  AT.rule(g, 800, 152, 800, 646, 1);
+
+  // Right: Active TB
+  const rightG = G(g);
+  AT.fitText(rightG, 'Tuberculose-maladie (active)', 896, 168, 618, { size: 19, weight: 600, cls: 'at-bad at-display', maxLines: 1 });
+  AT.fitText(rightG, 'Toux > 2–3 sem · Hémoptysie · Fièvre · Sueurs · Ou infraclinique', 896, 200, 618, { size: 14.5, weight: 500, cls: 'at-ink2 at-sans', maxLines: 1 });
+
+  mk('rect', { x: 896, y: 222, width: 618, height: 300, rx: 18, class: 'at-surface', 'stroke-width': 1.2 }, rightG);
+  mk('circle', { cx: 1205, cy: 365, r: 80, fill: 'rgba(240,101,101,0.10)', class: 'at-bad-stroke', 'stroke-width': 3.5 }, rightG);
   const actBac = Array.from({ length: 10 }, (_, i) => ({
-    el: tbBacillus(g, CRIM, 0.95),
+    el: tbBacillus(rightG, 'at-bad-fill', 0.92),
     phase: i / 10,
     ang: (i / 10) * Math.PI * 2,
   }));
-  medFitBoxText(g, 'Pulmonaire ou laryngée = CONTAGIEUSE · Frottis / Culture / PCR', 850, 480, 650, { size: 17, fill: ROSE, weight: 700, minSize: 12 });
-  mk('rect', { x: 870, y: 504, width: 610, height: 68, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2 }, g);
-  medFitBoxText(g, 'Quadrithérapie RIPE (2 mois) → R + I (4 mois) · Santé publique !', 880, 540, 590, { size: 16, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
+  AT.fitText(rightG, 'Pulmonaire ou laryngée = contagieuse · Frottis / Culture / PCR', 896, 554, 618, { size: 14.5, weight: 600, cls: 'at-bad at-sans', maxLines: 1 });
+
+  mk('rect', { x: 896, y: 572, width: 618, height: 64, rx: 12, class: 'at-bad-box', 'stroke-width': 1.2 }, rightG);
+  AT.icon(rightG, 'alert', 924, 604, 'at-bad-stroke');
+  AT.fitText(rightG, 'Quadrithérapie RIPE (2 mois) → R + I (4 mois) · Santé publique', 950, 609, 548, { size: 14, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
 
   // Center bridge badge: TCT & TLIG
-  mk('rect', { x: 700, y: 315, width: 200, height: 96, rx: 18, fill: '#14201c', stroke: GOLD, 'stroke-width': 3 }, g);
-  medFitBoxText(g, 'TCT / TLIG', 710, 348, 180, { size: 19, fill: GOLD, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(g, 'POSITIFS DANS LES DEUX !', 710, 384, 180, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  mk('rect', { x: 716, y: 318, width: 168, height: 92, rx: 14, class: 'at-warn-box', 'stroke-width': 1.6 }, g);
+  AT.text(g, 'TCT / TLIG', { x: 800, y: 354, 'font-size': 16.5, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-warn at-display' });
+  AT.text(g, 'Positifs dans les 2', { x: 800, y: 382, 'font-size': 13, 'font-weight': 600, 'text-anchor': 'middle', cls: 'at-ink at-sans' });
 
   g.tick = (t, { activeSpread = 0 } = {}) => {
     put(granRing, { r: t * 8 });
     for (const d of dormBac) {
       const a = d.ang + t * 0.25;
-      put(d.el, { x: 425 + Math.cos(a) * d.rad, y: 365 + Math.sin(a) * d.rad, r: a * 40 });
+      put(d.el, { x: 395 + Math.cos(a) * d.rad, y: 365 + Math.sin(a) * d.rad, r: a * 40 });
     }
     for (const b of actBac) {
       const u = (b.phase + t * (0.28 + 0.22 * activeSpread)) % 1;
-      const rad = 14 + u * (54 + 42 * activeSpread);
+      const rad = 14 + u * (54 + 40 * activeSpread);
       const a = b.ang + t * 0.6;
-      put(b.el, { x: 1175 + Math.cos(a) * rad, y: 365 + Math.sin(a) * rad, r: a * 55, o: 1 - 0.55 * u });
+      put(b.el, { x: 1205 + Math.cos(a) * rad, y: 365 + Math.sin(a) * rad, r: a * 55, o: 1 - 0.55 * u });
     }
   };
 
-  return { g };
+  return { g, leftG, rightG };
 }
 
 /* ---------- BEATS ---------- */
 const BEATS = [
 
-// ============================================================================
-// PART 1: LATENT VS ACTIVE, DIAGNOSTIC RULE & NUMERIC BENCHMARKS
-// ============================================================================
 ['intro', 'Chapitre 26 : Tuberculose latente et active', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.88 });
-  cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.2);
-  const w = cam.world;
-
-  const lungs = medLungs(w, { x: 800, y: 555, s: 1.55, o: 0.88 });
-  const dots = Array.from({ length: 8 }, (_, i) => ({
-    el: tbBacillus(w, i % 2 === 0 ? EMER : GOLD, 0.85),
-    phase: i / 8,
-    side: i % 2 === 0 ? -1 : 1,
-  }));
-  if (!REDUCED_MOTION) clockRun((t) => {
-    put(lungs, { s: 1.52 + 0.05 * Math.sin(t * 2.1) });
-    for (const d of dots) {
-      const a = t * 0.9 + d.phase * Math.PI * 2;
-      put(d.el, { x: 800 + d.side * (55 + 18 * Math.cos(a)), y: 555 + 24 * Math.sin(a), r: a * 45 });
-    }
-  }, D);
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'MALADIES INFECTIEUSES I · CHAPITRE 26 · NORMES CANADIENNES 2022', {
-    x: 800, y: 122, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  AT.intro(p, D, {
+    tag: 'Chapitre 26 · Maladies infectieuses I · Normes canadiennes 2022',
+    title: 'Tuberculose : latente et active',
+    subtitle: 'Exclure la maladie, schéma RIPE, pyridoxine et rifampine',
+    rule1: 'Règle #1 : exclure la tuberculose-maladie avant tout traitement préventif (3HP / 4R).',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['5–10 %', 'risque à vie (ITL)'],
+      ['2 mois', 'phase intensive RIPE'],
+      ['4 mois', 'continuation R + I'],
+      ['25–50 mg', 'pyridoxine B6 / j'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  T(titleG, 'Tuberculose : latente et active', { x: 800, y: 218, size: 68, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'Exclure la maladie, schéma RIPE, pyridoxine & rifampine', { x: 800, y: 288, size: 36, weight: 800, fill: EMER, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, 'Règle #1 : Exclure la tuberculose-maladie AVANT tout traitement préventif !', {
-    x: 800, y: 392, size: 25, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('rule1'));
-
-  show(medLabel(p, 'RIPE 2 mois + R/I 4 mois · Pyridoxine avec INH · Rifampine = inducteur CYP majeur', {
-    x: 800, y: 715, size: 22, fill: MED.chalk, o: 0, stroke: EMER,
-  }), m('rule2'));
 }],
 
 ['latent_vs_active', 'Infection tuberculeuse vs Tuberculose-maladie', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 400, z: 0.94 });
-  const stage = tbLungStage(cam.world);
+  AT.header(p, 'Infection latente et maladie active', 'Le TCT et le TLIG ne distinguent jamais les deux : clinique + radiographie obligatoires');
+  const stage = tbLungStage(p);
 
-  medSectionTag(p, 'Partie 1 · Distinguer infection latente et maladie active');
-  medBadge(p, 'exam', m('trap'));
-
-  cam.to({ x: 430, y: 375, z: 1.18 }, m('latent', 0.2), 1.3);
-  cam.to({ x: 1170, y: 375, z: 1.18 }, m('active', 0.2), 1.3);
-  cam.to({ x: 800, y: 400, z: 0.94 }, m('trap', 0.1), 1.2);
-
-  const cap1 = medLabel(p, 'Infection latente : asymptomatique, non contagieuse · TLIG non biaisé par le BCG', { x: 800, y: 735, size: 22, fill: EMER, o: 0, stroke: EMER });
-  const cap2 = medLabel(p, 'Maladie active : symptomatique OU infraclinique · Contagieuse si pulmonaire/laryngée', { x: 800, y: 735, size: 22, fill: CRIM, o: 0, stroke: CRIM });
-  const cap3 = medLabel(p, '⚠ ERREUR GRAVE : traiter une maladie active en préventif (1–2 agents) crée de la RÉSISTANCE !', { x: 800, y: 735, size: 21, fill: GOLD, o: 0, stroke: GOLD });
+  const cap1 = AT.caption(p, 'Infection latente : asymptomatique, non contagieuse · TLIG non biaisé par le vaccin BCG.', 'at-good');
+  const cap2 = AT.caption(p, 'Maladie active : symptomatique ou infraclinique · Contagieuse si pulmonaire ou laryngée.', 'at-bad');
+  const cap3 = AT.caption(p, 'Erreur grave : traiter une maladie active en préventif (1–2 agents) crée de la résistance.', 'at-warn');
 
   show(cap1, m('latent', 0.2));
   hide(cap1, m('active', -0.1), 0.25);
@@ -186,19 +143,33 @@ const BEATS = [
   hide(cap2, m('trap', -0.1), 0.25);
   show(cap3, m('trap', 0.15));
 
-  if (!REDUCED_MOTION) clockRun((t) => {
-    stage.g.tick(t, { activeSpread: ramp(t, m('active'), m('active', 1.4)) });
-  }, D);
+  put(stage.rightG, { o: 0.36 });
+  tw(stage.leftG, { o: 0.36 }, m('active'), 0.45, out);
+  tw(stage.rightG, { o: 1 }, m('active'), 0.45, out);
+  tw(stage.leftG, { o: 1 }, m('trap'), 0.45, out);
+
+  AT.moodTrack(D, [
+    [0,           'neutral', 'Distinction · Infection latente'],
+    [m('active'), 'alert',   'Tuberculose active · Contagiosité'],
+    [m('trap'),   'alert',   'Piège BEPC · Résistance médicamenteuse'],
+  ]);
+
+  stage.g.tick(0, { activeSpread: 0.2 });
+  if (!AT.REDUCED_MOTION) {
+    clockRun((t) => {
+      stage.g.tick(t, { activeSpread: ramp(t, m('active'), m('active', 1.4)) });
+    }, D);
+  }
 }],
 
 ['blanks_reperes', 'Rappel éclair · 4 repères chiffrés de la tuberculose', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Repères numériques BEPC');
-  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(112,212,126,0.08)', stroke: EMER, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: EMER, anchor: 'middle' });
-  medLabel(p, 'Risque à vie · Phase intensive · Continuation · Pyridoxine', { x: 800, y: 440, size: 22, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Quatre repères chiffrés à maîtriser',
+    subtitle: 'Risque à vie, phase intensive, continuation et dose de pyridoxine',
+    bigLabel: '4 repères',
+    subLabel: 'ITL · RIPE · Continuation · B6',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -222,52 +193,51 @@ const BEATS = [
   ], done, 'Rappel éclair · Repères Tuberculose'),
 }],
 
-// ============================================================================
-// PART 2: RIPE REGIMEN, 9-MONTH EXCEPTIONS & EYE/LIVER TOXICITY
-// ============================================================================
 ['ripe_regimen', 'Le schéma RIPE : 2 mois + 4 mois & toxicités ciblées', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Quadrithérapie RIPE, toxicités & durée 9 mois');
-  medBadge(p, 'exam', m('eth'));
+  AT.header(p, 'Schéma RIPE : phases et toxicités ciblées', '2 mois intensifs + 4 mois de continuation (ou 9 mois sans pyrazinamide)');
 
-  // Animated 6-month progress track (x=90..1510, y=126..202)
-  mk('rect', { x: 90, y: 126, width: 470, height: 64, rx: 14, fill: 'rgba(112,212,126,0.16)', stroke: EMER, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'PHASE INTENSIVE · 2 MOIS : R + I + P + E', 100, 162, 450, { size: 18, fill: EMER, weight: 800, minSize: 12, maxLines: 1 });
-  mk('rect', { x: 580, y: 126, width: 570, height: 64, rx: 14, fill: 'rgba(110,194,247,0.12)', stroke: BLUE, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'CONTINUATION · 4 MOIS : R + I (Total = 6 mois)', 590, 162, 550, { size: 18, fill: BLUE, weight: 800, minSize: 12, maxLines: 1 });
-  mk('rect', { x: 1170, y: 126, width: 340, height: 64, rx: 14, fill: 'rgba(242,184,75,0.12)', stroke: GOLD, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, '9 MOIS SI SANS PZA OU CAVIT.', 1180, 162, 320, { size: 16, fill: GOLD, weight: 800, minSize: 12, maxLines: 1 });
-  const progDot = mk('circle', { cx: 110, cy: 190, r: 7, fill: '#fff' }, p);
+  // Progress track
+  mk('rect', { x: 86, y: 152, width: 452, height: 48, rx: 10, class: 'at-good-box', 'stroke-width': 1.2 }, p);
+  AT.fitText(p, 'Intensive · 2 mois : R + I + P + E', 102, 181, 420, { size: 15, weight: 700, cls: 'at-good at-sans', maxLines: 1 });
+  mk('rect', { x: 554, y: 152, width: 576, height: 48, rx: 10, class: 'at-surface2', 'stroke-width': 1.2 }, p);
+  AT.fitText(p, 'Continuation · 4 mois : R + I (total = 6 mois)', 570, 181, 544, { size: 15, weight: 700, cls: 'at-ink at-sans', maxLines: 1 });
+  mk('rect', { x: 1146, y: 152, width: 368, height: 48, rx: 10, class: 'at-warn-box', 'stroke-width': 1.2 }, p);
+  AT.fitText(p, '9 mois si sans PZA ou cavitation +', 1162, 181, 336, { size: 14.5, weight: 700, cls: 'at-warn at-sans', maxLines: 1 });
+  const progDot = mk('circle', { cx: 104, cy: 200, r: 5.5, class: 'at-good-fill' }, p);
 
-  // 4 Drug Cards (x=90, 450, 810, 1170; width=340; y=222..562)
-  const cards = [
-    ['R · RIFAMPINE', '2 + 4 mois (6 mois)', 'Inducteur CYP · Liquides orangés · Lentilles tachées · Foie', EMER, 'ripe'],
-    ['I · ISONIAZIDE', '2 + 4 mois (6 mois)', 'Neuropathie (donner B6 !) · Hépatotoxicité · Inhib. CYP', BLUE, 'ripe'],
-    ['P · PYRAZINAMIDE', '2 mois seulement', 'PLUS HÉPATOTOXIQUE · Hyperuricémie/goutte · Sans PZA = 9 mois', CRIM, 'pza'],
-    ['E · ÉTHAMBUTOL', '2 mois (ou sensibilité)', 'NÉVRITE OPTIQUE (Eye = E) : acuité, rouge-vert · Suivi/mois', GOLD, 'eth'],
-  ];
-  cards.forEach(([hd, durTxt, desc, col, markKey], i) => {
-    const x = 90 + i * 360;
-    const cg = G(p, { o: 0, y: 18 });
-    studioCard(cg, x, 222, 340, 330, col, { rx: 20 });
-    medFitBoxText(cg, hd, x + 10, 266, 320, { size: 21, fill: col, weight: 800, minSize: 13, maxLines: 1 });
-    medPill(cg, { x: x + 170, y: 316, label: durTxt, color: col, size: 15 });
-    mk('rect', { x: x + 18, y: 362, width: 304, height: 168, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: 'rgba(255,255,255,0.12)', 'stroke-width': 1.5 }, cg);
-    medFitBoxText(cg, desc, x + 30, 446, 280, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-    tw(cg, { o: 1, y: 0 }, m(markKey, i < 2 ? i * 0.35 : 0), 0.55, out);
+  const tblG = AT.table(p, {
+    y: 222,
+    headers: ['Agent', 'Toxicité clé & surveillance', 'Couverture', 'Durée'],
+    rows: [
+      { name: 'R · Rifampine',     desc: 'Inducteur CYP · Liquides orangés · Lentilles tachées · Foie', pct: 100, tag: '2 + 4 mois (6 m)', highlight: true },
+      { name: 'I · Isoniazide',    desc: 'Neuropathie (donner B6) · Hépatotoxicité · Inhib. CYP',      pct: 100, tag: '2 + 4 mois (6 m)' },
+      { name: 'P · Pyrazinamide',  desc: 'Plus hépatotoxique · Hyperuricémie/goutte · Sans PZA = 9 m', pct: 34,  tag: '2 mois seulement' },
+      { name: 'E · Éthambutol',    desc: 'Névrite optique (Eye = E) : acuité, rouge-vert · 1×/mois',  pct: 34,  tag: '2 mois (sensib.)' },
+    ],
   });
 
-  // Bottom Pregnancy & 9-month rule
   const pregG = G(p, { o: 0, y: 14 });
-  studioCard(pregG, 90, 580, 1420, 120, PURP, { rx: 18, strip: 'left' });
-  medFitBoxText(pregG, 'GROSSESSE & DURÉE DE 9 MOIS (NE JAMAIS REPORTER LE TRAITEMENT EN GROSSESSE !)', 112, 616, 1380, { size: 18, fill: PURP, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(pregG, 'Grossesse : R + I + E (+ PZA seulement si maladie étendue/frottis+/disséminée) · Sans PZA = 9 mois · Cavitation + frottis/culture (+) à 2 mois = 9 mois', 112, 666, 1380, { size: 16, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
-  tw(pregG, { o: 1, y: 0 }, m('nine'), 0.55, out);
+  mk('rect', { x: 86, y: 544, width: 1428, height: 96, rx: 14, class: 'at-warn-box', 'stroke-width': 1.2 }, pregG);
+  AT.icon(pregG, 'alert', 116, 580, 'at-warn-stroke');
+  AT.fitText(pregG, 'Grossesse et durée de 9 mois : ne jamais reporter le traitement en grossesse', 142, 585, 1344, { size: 17, weight: 700, cls: 'at-warn at-display', maxLines: 1 });
+  AT.fitText(pregG, 'Grossesse : R + I + E (+ PZA seulement si maladie étendue/frottis+/disséminée) · Sans PZA = 9 mois · Cavitation + frottis/culture (+) à 2 mois = 9 mois.', 142, 619, 1344, { size: 14.5, weight: 500, cls: 'at-ink at-sans', maxLines: 1 });
+  tw(pregG, { o: 1, y: 0 }, m('nine'), 0.5, out);
+  tw(tblG, { o: 0.55 }, m('nine'), 0.4, out);
 
-  if (!REDUCED_MOTION) clockRun((t) => {
-    const u = (t * 0.18) % 1;
-    put(progDot, { x: 110 + u * 1020, y: 190 });
-  }, D);
+  AT.moodTrack(D, [
+    [0,         'action', 'Schéma RIPE · Phase intensive et continuation'],
+    [m('pza'),  'alert',  'Vigilance · Hépatotoxicité de la pyrazinamide'],
+    [m('eth'),  'alert',  'Piège BEPC · Névrite optique à l’éthambutol'],
+    [m('nine'), 'nuance', 'Exception · Grossesse et durée 9 mois'],
+  ]);
+
+  if (!AT.REDUCED_MOTION) {
+    clockRun((t) => {
+      const u = (t * 0.18) % 1;
+      put(progDot, { x: 104 + u * 1010, y: 200 });
+    }, D);
+  }
 }],
 
 ['q_part1', 'Questions BEPC · Schéma RIPE & Surveillance Éthambutol', () => { panel(0); }, {
@@ -278,56 +248,47 @@ const BEATS = [
   ], done, 'Questions BEPC · RIPE & Éthambutol'),
 }],
 
-// ============================================================================
-// PART 3: RIFAMPIN INTERACTIONS, ISONIAZID + PYRIDOXINE & SIMULATOR
-// ============================================================================
 ['rifampine_inh', 'Rifampine (inducteur CYP) & Pyridoxine avec Isoniazide', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 3 · Le travail du pharmacien pendant 6 mois');
-  medBadge(p, 'exam', m('b6'));
-
-  // Left: Rifampin CYP induction + counseling (x=85..775, y=135..615)
-  const rifG = G(p, { o: 0, x: -20 });
-  studioCard(rifG, 85, 135, 690, 480, GOLD, { rx: 22 });
-  medFitBoxText(rifG, 'RIFAMPINE : PUISSANT INDUCTEUR ENZYMATIQUE', 95, 176, 670, { size: 20, fill: GOLD, weight: 800, minSize: 13, maxLines: 1 });
-  medFitBoxText(rifG, 'Abaisse les taux de TOUTE nouvelle ordonnance durant les 6 mois :', 95, 222, 670, { size: 17, fill: MED.chalk, weight: 700, minSize: 12 });
-
-  const intRows = [
-    ['Contraceptifs hormonaux', 'Non fiables ! Méthode barrière / DIU dès la 1re dose', CRIM],
-    ['Warfarine · AOD · ARV', 'Échec anticoagulant ou virologique (suivi étroit / rifabutine)', GOLD],
-    ['Statines · Corticoïdes · Azolés', 'Méthadone, antiépileptiques, tacrolimus : vérifier chaque mois', TEAL],
-  ];
-  intRows.forEach(([drug, eff, col], i) => {
-    const y = 250 + i * 74;
-    mk('rect', { x: 112, y, width: 636, height: 60, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: 'rgba(255,255,255,0.12)', 'stroke-width': 1.5 }, rifG);
-    medFitBoxText(rifG, `${drug} : ${eff}`, 124, y + 34, 612, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  AT.header(p, 'Suivi pharmacologique pendant 6 mois', 'Rifampine inductrice enzymatique majeure et prévention de la neuropathie à l’INH');
+  AT.twoCol(p, {
+    leftMark: m('rif'),
+    splitMark: m('b6'),
+    left: {
+      header: { icon: 'alert', title: 'Rifampine : puissant inducteur CYP', cls: 'at-warn' },
+      rows: [
+        { title: 'Contraceptifs hormonaux non fiables', desc: 'Méthode barrière ou DIU obligatoire dès la 1re dose.' },
+        { title: 'Warfarine, AOD et antirétroviraux', desc: 'Risque d’échec anticoagulant ou virologique (suivi / rifabutine).' },
+        { title: 'Statines, corticoïdes, azolés, méthadone', desc: 'Antiépileptiques, tacrolimus : vérifier chaque mois.' },
+      ],
+      callout: {
+        tone: 'bad', icon: 'pill', title: 'Conseils essentiels rifampine', y: 462, h: 162,
+        lines: [
+          { text: 'À jeun (1 h avant ou 2 h après le repas).', cls: 'at-ink', weight: 600 },
+          { text: 'Liquides orangés (urine/sueur/larmes) + lentilles souples tachées.', cls: 'at-ink2' },
+        ],
+      },
+    },
+    right: {
+      header: { icon: 'spark', title: 'Isoniazide (INH) + pyridoxine (vit. B6)', cls: 'at-good' },
+      rows: [
+        { title: 'Élément le plus souvent omis à l’examen', desc: 'INH épuise B6 → neuropathie en gant et chaussette.' },
+        { title: 'Patients à haut risque de neuropathie', desc: 'Dénutrition, VIH, alcool, diabète, MRC, épilepsie, grossesse.' },
+        { title: 'Effet CYP inverse de l’INH', desc: 'Inhibe certains CYP (antiépileptiques, théophylline).' },
+      ],
+      callout: {
+        tone: 'good', icon: 'check', title: 'Posologie pyridoxine (vitamine B6)', y: 462, h: 162,
+        lines: [
+          { text: 'Prévention : 25–50 mg/j (25 mg/j avec le schéma 9H).', cls: 'at-ink', weight: 600 },
+          { text: 'Neuropathie établie : titrer jusqu’à 100 mg/j.', cls: 'at-ink2' },
+        ],
+      },
+    },
   });
-
-  mk('rect', { x: 112, y: 482, width: 636, height: 110, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: 'rgba(255,255,255,0.12)', 'stroke-width': 1.5 }, rifG);
-  medFitBoxText(rifG, 'CONSEILS ESSENTIELS RIFAMPINE', 124, 514, 612, { size: 17, fill: ROSE, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(rifG, '• À jeun (1 h avant ou 2 h après repas) · Prévenir : urine/sueur/larmes ORANGÉES + coloration permanente des lentilles souples !', 124, 558, 612, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(rifG, { o: 1, x: 0 }, m('rif'), 0.55, out);
-
-  // Right: Isoniazid + Pyridoxine B6 (x=815..1515, y=135..615)
-  const inhG = G(p, { o: 0, x: 20 });
-  studioCard(inhG, 815, 135, 700, 480, BLUE, { rx: 22 });
-  medFitBoxText(inhG, 'ISONIAZIDE (INH) + PYRIDOXINE (VITAMINE B6)', 825, 176, 680, { size: 20, fill: BLUE, weight: 800, minSize: 13, maxLines: 1 });
-  medPill(inhG, { x: 1165, y: 232, label: 'Élement du schéma le plus souvent OMIS !', color: CRIM, size: 17 });
-  medFitBoxText(inhG, 'INH épuise la vitamine B6 → neuropathie périphérique en « gant et chaussette »', 825, 294, 680, { size: 17, fill: MED.chalk, weight: 700, minSize: 12 });
-
-  mk('rect', { x: 842, y: 332, width: 646, height: 122, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: 'rgba(255,255,255,0.12)', 'stroke-width': 1.5 }, inhG);
-  medFitBoxText(inhG, 'PATIENTS À HAUT RISQUE DE NEUROPATHIE', 854, 366, 622, { size: 17, fill: GOLD, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(inhG, 'Dénutrition / malnutrition · VIH · Alcool ou substances · Diabète · MRC · Épilepsie · Grossesse & allaitement', 854, 414, 622, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-
-  mk('rect', { x: 842, y: 472, width: 646, height: 120, rx: 14, fill: 'rgba(112,212,126,0.12)', stroke: 'rgba(255,255,255,0.12)', 'stroke-width': 1.5 }, inhG);
-  medFitBoxText(inhG, 'POSOLOGIE PYRIDOXINE (B6) & EFFET CYP INVERSE', 854, 506, 622, { size: 17, fill: EMER, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(inhG, 'Prévention : 25–50 mg/j (25 mg avec 9H) · Neuropathie établie : titrer jusqu’à 100 mg/j · INH inhibe certains CYP (antiépileptiques, théophylline)', 854, 554, 622, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  tw(inhG, { o: 1, x: 0 }, m('b6'), 0.55, out);
-  tw(rifG, { o: 0.36 }, m('b6'), 0.45, out);
-
-  show(medLabel(p, 'Vérifier B6 + liste d’interactions Rifampine/INH à CHAQUE renouvellement mensuel !', {
-    x: 800, y: 700, size: 22, fill: EMER, o: 0, stroke: EMER,
-  }), m('b6', 1.5));
+  AT.moodTrack(D, [
+    [0,       'alert',  'Vigilance · Rifampine inducteur CYP'],
+    [m('b6'), 'action', 'Conduite · Isoniazide + pyridoxine (B6)'],
+  ]);
 }],
 
 ['q_part2', 'Questions BEPC · Neuropathie à l’INH & Pyridoxine', () => { panel(0); }, {
@@ -340,52 +301,45 @@ const BEATS = [
 
 ['sim_tb', 'Simulateur · Décision Tuberculose, RIPE & Sécurité', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Stratégie TB, Toxicités & Interactions');
+  AT.header(p, 'Simulateur clinique tuberculose', 'Configurez le schéma et les mesures de sécurité selon le profil patient');
 
-  // Top-left panel (y=96..392)
-  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  const scenTitle = medFitBoxText(p, 'Scénario : Femme 28 ans, TB active + contraceptif oral', 90, 130, 680, { size: 18, fill: EMER, weight: 800, minSize: 12, maxLines: 1 });
+  const scenTitle = AT.fitText(p, 'Femme 28 ans, TB active + contraceptif oral', 86, 162, 660, { size: 18, weight: 700, cls: 'at-accent at-display', maxLines: 1 });
 
-  T(p, 'Charge bacillaire / Risque de résistance', { x: 112, y: 176, size: 16, weight: 800, fill: MED.chalk });
-  const resValT = T(p, 'ÉLEVÉ', { x: 745, y: 176, size: 19, weight: 800, fill: CRIM, anchor: 'end' });
-  mk('rect', { x: 112, y: 190, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const resBar = mk('rect', { x: 112, y: 190, width: 480, height: 26, rx: 13, fill: CRIM }, p);
+  AT.text(p, 'Charge bacillaire / Risque de résistance', { x: 86, y: 214, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const resValT = AT.text(p, 'Élevé', { x: 736, y: 214, 'font-size': 18, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-bad at-sans' });
+  mk('rect', { x: 86, y: 228, width: 650, height: 14, rx: 7, class: 'at-surface2' }, p);
+  const resBar = mk('rect', { x: 86, y: 228, width: 480, height: 14, rx: 7, class: 'at-bad-fill' }, p);
 
-  T(p, 'Durée totale du schéma sélectionné', { x: 112, y: 266, size: 16, weight: 800, fill: MED.chalk });
-  const durValT = T(p, '0 mois', { x: 745, y: 266, size: 19, weight: 800, fill: GOLD, anchor: 'end' });
-  mk('rect', { x: 112, y: 280, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const durBar = mk('rect', { x: 112, y: 280, width: 60, height: 26, rx: 13, fill: GOLD }, p);
+  AT.text(p, 'Durée totale du schéma sélectionné', { x: 86, y: 286, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const durValT = AT.text(p, 'Non choisi', { x: 736, y: 286, 'font-size': 18, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-warn at-sans' });
+  mk('rect', { x: 86, y: 300, width: 650, height: 14, rx: 7, class: 'at-surface2' }, p);
+  const durBar = mk('rect', { x: 86, y: 300, width: 36, height: 14, rx: 7, class: 'at-accent-fill' }, p);
 
-  const statusLbl = medLabel(p, 'Choisissez le schéma + mesures de sécurité adaptés', { x: 430, y: 362, size: 17, fill: GOLD, stroke: GOLD });
+  const statusLbl = AT.text(p, '', { x: 86, y: 368, 'font-size': 16.5, 'font-weight': 700, cls: 'at-warn at-sans' });
+  const alertRibbon = AT.text(p, '', { x: 86, y: 398, 'font-size': 14.5, 'font-weight': 500, cls: 'at-ink2 at-sans' });
 
-  // Top-right panel (y=96..392)
-  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'BILAN DE SÉCURITÉ PHARMACOLOGIQUE', 820, 130, 690, { size: 18, fill: MED.dim, weight: 800, minSize: 12, maxLines: 1 });
+  AT.rule(p, 784, 150, 784, 412, 1);
 
+  AT.text(p, 'Bilan de sécurité pharmacologique', { x: 824, y: 162, 'font-size': 18, 'font-weight': 700, cls: 'at-ink at-display' });
   const meters = [
-    { key: 'eff',  name: 'Adéquation schéma',    y: 175, col: EMER },
-    { key: 'hep',  name: 'Sécurité foie / œil',  y: 230, col: BLUE },
-    { key: 'b6',   name: 'Protection B6 / neur.', y: 285, col: TEAL },
-    { key: 'ddi',  name: 'Gestion interactions',  y: 340, col: GOLD },
+    { key: 'eff', name: 'Adéquation schéma',    y: 214 },
+    { key: 'hep', name: 'Sécurité foie / œil',  y: 266 },
+    { key: 'b6',  name: 'Protection B6 / neur.', y: 318 },
+    { key: 'ddi', name: 'Gestion interactions', y: 370 },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 842, mt.y + 6, 223, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
-    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    AT.text(p, mt.name, { x: 824, y: mt.y, 'font-size': 14.5, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+    mk('rect', { x: 1054, y: mt.y - 10, width: 320, height: 10, rx: 5, class: 'at-surface2' }, p);
+    const bar = mk('rect', { x: 1054, y: mt.y - 10, width: 60, height: 10, rx: 5, class: 'at-good-fill' }, p);
+    const st  = AT.text(p, 'Base', { x: 1514, y: mt.y, 'font-size': 14, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-ink2 at-sans' });
     return { ...mt, bar, st };
   });
 
-  const alertRibbon = medLabel(p, 'Configurez le traitement selon le scénario clinique ci-dessous', {
-    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
-  });
-
   const SCENARIOS = {
-    active_oc:   { name: 'Scénario : Femme 28 ans, TB active + contraceptif oral' },
-    elderly_pza: { name: 'Scénario : Homme 78 ans, TB active + risque hépatotoxique élevé' },
-    ltbi_bcg:    { name: 'Scénario : Vacciné BCG, TLIG+, Rx pulmonaire NORMALE (ITL)' },
-    eth_eye:     { name: 'Scénario : Semaine 5 de RIPE · Baisse vision rouge-vert !' },
+    active_oc:   { name: 'Femme 28 ans, TB active + contraceptif oral' },
+    elderly_pza: { name: 'Homme 78 ans, TB active + risque hépatotoxique élevé' },
+    ltbi_bcg:    { name: 'Vacciné BCG, TLIG+, Rx pulmonaire normale (ITL)' },
+    eth_eye:     { name: 'Semaine 5 de RIPE · Baisse vision rouge-vert' },
   };
 
   const sim = S.tbSim = {
@@ -395,86 +349,88 @@ const BEATS = [
       scenTitle.textContent = SCENARIOS[this.scen].name;
       const o = this.opts;
 
-      let dur = o.noPza9 ? 9 : o.ripe6 ? 6 : o.ltbi ? 4 : 0;
+      const dur = o.noPza9 ? 9 : o.ripe6 ? 6 : o.ltbi ? 4 : 0;
       durValT.textContent = dur ? `${dur} mois` : 'Non choisi';
-      durBar.setAttribute('width', Math.max(36, (dur / 9) * 633).toFixed(1));
-      durBar.setAttribute('fill', dur ? BLUE : MED.dim);
+      durBar.setAttribute('width', Math.max(28, (dur / 9) * 650).toFixed(1));
+      durBar.setAttribute('class', dur ? 'at-accent-fill' : 'at-warn-fill');
 
       let eff = 15, hep = 85, b6s = o.b6 ? 95 : 25, ddi = 85, resRisk = 85;
       let msg = 'Sélectionnez le schéma et les mesures de sécurité adaptées.';
       let sMsg = 'En attente de décision';
-      let col = GOLD;
+      let mood = 'exam', msgCls = 'at-warn';
 
       if (this.scen === 'active_oc') {
         ddi = o.backup ? 95 : 15;
         if (o.ltbi) {
-          eff = 10; resRisk = 98; col = CRIM;
-          sMsg = '🚨 RÉSISTANCE : ITL sur TB active !';
-          msg = '🚨 ERREUR GRAVE : Ne jamais traiter une TB active par 3HP/4R → résistance garantie !';
+          eff = 10; resRisk = 98; mood = 'alert'; msgCls = 'at-bad';
+          sMsg = 'Résistance : ITL sur TB active';
+          msg = 'Erreur grave : ne jamais traiter une TB active par 3HP/4R → résistance garantie.';
         } else if (o.ripe6 && o.b6 && o.backup) {
-          eff = 98; resRisk = 10; col = EMER;
-          sMsg = '✓ RIPE 6 mois + B6 + Contraception barrière';
-          msg = '✓ OPTIMAL : RIPE 2+4 mois, pyridoxine B6 et contraception non hormonale dès la 1re dose !';
+          eff = 98; resRisk = 10; mood = 'action'; msgCls = 'at-good';
+          sMsg = 'RIPE 6 mois + B6 + contraception barrière';
+          msg = 'Optimal : RIPE 2+4 mois, pyridoxine B6 et contraception non hormonale dès la 1re dose.';
         } else if (o.ripe6) {
-          eff = 75; resRisk = 20; col = GOLD;
-          sMsg = !o.backup ? '⚠ Contraceptif oral inefficace sous rifampine !' : '⚠ Ajouter la pyridoxine B6 avec INH !';
-          msg = !o.backup ? '⚠ Rifampine induit les CYP : ajouter une contraception de rechange fiable dès la 1re dose !' : '⚠ Ajoutez la pyridoxine (vitamine B6) avec l’isoniazide.';
+          eff = 75; resRisk = 20; mood = 'nuance'; msgCls = 'at-warn';
+          sMsg = !o.backup ? 'Contraceptif oral inefficace sous rifampine' : 'Ajouter la pyridoxine B6 avec INH';
+          msg = !o.backup ? 'Rifampine induit les CYP : ajouter une contraception de rechange fiable dès la 1re dose.' : 'Ajoutez la pyridoxine (vitamine B6) avec l’isoniazide.';
         }
       } else if (this.scen === 'elderly_pza') {
         if (o.ripe6) {
-          eff = 60; hep = 20; resRisk = 25; col = CRIM;
-          sMsg = '⚠ PZA = plus hépatotoxique chez le patient âgé !';
-          msg = '⚠ Risque hépatotoxique élevé : envisager d’omettre la pyrazinamide et prolonger à 9 mois !';
+          eff = 60; hep = 20; resRisk = 25; mood = 'alert'; msgCls = 'at-bad';
+          sMsg = 'PZA = plus hépatotoxique chez le patient âgé';
+          msg = 'Risque hépatotoxique élevé : envisager d’omettre la pyrazinamide et prolonger à 9 mois.';
         } else if (o.noPza9 && o.b6) {
-          eff = 98; hep = 92; resRisk = 12; col = EMER;
-          sMsg = '✓ Sans PZA (9 mois) + Pyridoxine B6';
-          msg = '✓ OPTIMAL : Omission de la PZA chez le patient à risque hépatique → 9 mois au total + B6 !';
+          eff = 98; hep = 92; resRisk = 12; mood = 'action'; msgCls = 'at-good';
+          sMsg = 'Sans PZA (9 mois) + pyridoxine B6';
+          msg = 'Optimal : omission de la PZA chez le patient à risque hépatique → 9 mois au total + B6.';
         }
       } else if (this.scen === 'ltbi_bcg') {
         b6s = o.ltbi ? 90 : (o.b6 ? 95 : 40);
         if (o.ltbi && !o.ripe6 && !o.noPza9) {
-          eff = 98; hep = 92; resRisk = 10; col = EMER;
-          sMsg = '✓ TB active exclue → 3HP ou 4R (1re int.)';
-          msg = '✓ OPTIMAL : Maladie exclue par clinique + Rx → traitement préventif 3HP (3 mois) ou 4R (4 mois) !';
+          eff = 98; hep = 92; resRisk = 10; mood = 'action'; msgCls = 'at-good';
+          sMsg = 'TB active exclue → 3HP ou 4R (1re int.)';
+          msg = 'Optimal : maladie exclue par clinique + Rx → traitement préventif 3HP (3 mois) ou 4R (4 mois).';
         } else if (o.ripe6 || o.noPza9) {
-          eff = 40; hep = 35; resRisk = 15; col = GOLD;
-          sMsg = '⚠ Surtraitement : RIPE réservé à la maladie active';
-          msg = '⚠ Rx normale + asymptomatique = infection latente : utiliser 3HP ou 4R, pas RIPE.';
+          eff = 40; hep = 35; resRisk = 15; mood = 'nuance'; msgCls = 'at-warn';
+          sMsg = 'Surtraitement : RIPE réservé à la maladie active';
+          msg = 'Rx normale + asymptomatique = infection latente : utiliser 3HP ou 4R, pas RIPE.';
         }
       } else if (this.scen === 'eth_eye') {
         hep = o.stopE ? 95 : 10;
         if (o.stopE) {
-          eff = 95; resRisk = 15; col = EMER;
-          sMsg = '✓ Éthambutol cessé le jour même + Ophtalmo';
-          msg = '✓ RÉFLEXE VITAL : Trouble rouge-vert sous éthambutol = névrite optique → CESSER IMMÉDIATEMENT !';
+          eff = 95; resRisk = 15; mood = 'action'; msgCls = 'at-good';
+          sMsg = 'Éthambutol cessé le jour même + ophtalmo';
+          msg = 'Réflexe vital : trouble rouge-vert sous éthambutol = névrite optique → cesser immédiatement.';
         } else {
-          eff = 20; resRisk = 30; col = CRIM;
-          sMsg = '🚨 DANGER : Névrite optique évolutive !';
-          msg = '🚨 Tout changement visuel ou rouge-vert sous éthambutol impose l’arrêt immédiat le jour même !';
+          eff = 20; resRisk = 30; mood = 'alert'; msgCls = 'at-bad';
+          sMsg = 'Danger : névrite optique évolutive';
+          msg = 'Tout changement visuel ou rouge-vert sous éthambutol impose l’arrêt immédiat le jour même.';
         }
       }
 
-      resBar.setAttribute('width', Math.max(36, (resRisk / 100) * 633).toFixed(1));
-      resBar.setAttribute('fill', resRisk <= 25 ? EMER : resRisk <= 55 ? GOLD : CRIM);
-      resValT.textContent = resRisk <= 25 ? 'MAÎTRISÉ ✓' : resRisk <= 55 ? 'MODÉRÉ' : 'ÉLEVÉ !';
-      resValT.setAttribute('fill', resRisk <= 25 ? EMER : resRisk <= 55 ? GOLD : CRIM);
+      AT.mood(mood, mood === 'alert' ? 'Alerte clinique' : mood === 'action' ? 'Conduite optimale' : 'Simulateur clinique');
+      resBar.setAttribute('width', Math.max(28, (resRisk / 100) * 650).toFixed(1));
+      resBar.setAttribute('class', resRisk <= 25 ? 'at-good-fill' : resRisk <= 55 ? 'at-warn-fill' : 'at-bad-fill');
+      resValT.textContent = resRisk <= 25 ? 'Maîtrisé' : resRisk <= 55 ? 'Modéré' : 'Élevé';
+      resValT.setAttribute('class', (resRisk <= 25 ? 'at-good' : resRisk <= 55 ? 'at-warn' : 'at-bad') + ' at-sans');
 
       const vals = {
-        eff: [eff, eff >= 85 ? 'OPTIMAL ✓' : eff >= 50 ? 'PARTIEL' : 'INADAPTÉ', eff >= 85 ? EMER : eff >= 50 ? GOLD : CRIM],
-        hep: [hep, hep >= 80 ? 'SÛR ✓' : 'ALERTE !', hep >= 80 ? EMER : CRIM],
-        b6:  [b6s, b6s >= 80 ? 'PROTÉGÉ ✓' : 'RISQUE B6', b6s >= 80 ? EMER : GOLD],
-        ddi: [ddi, ddi >= 80 ? 'GÉRÉ ✓' : 'ÉCHEC CO !', ddi >= 80 ? EMER : CRIM],
+        eff: [eff, eff >= 85 ? 'Optimal' : eff >= 50 ? 'Partiel' : 'Inadapté', eff >= 85 ? 'at-good-fill' : eff >= 50 ? 'at-warn-fill' : 'at-bad-fill', eff >= 85 ? 'at-good' : eff >= 50 ? 'at-warn' : 'at-bad'],
+        hep: [hep, hep >= 80 ? 'Sûr' : 'Alerte', hep >= 80 ? 'at-good-fill' : 'at-bad-fill', hep >= 80 ? 'at-good' : 'at-bad'],
+        b6:  [b6s, b6s >= 80 ? 'Protégé' : 'Risque B6', b6s >= 80 ? 'at-good-fill' : 'at-warn-fill', b6s >= 80 ? 'at-good' : 'at-warn'],
+        ddi: [ddi, ddi >= 80 ? 'Géré' : 'Échec CO', ddi >= 80 ? 'at-good-fill' : 'at-bad-fill', ddi >= 80 ? 'at-good' : 'at-bad'],
       };
       mUI.forEach((mRow) => {
-        const [pct, txt, c] = vals[mRow.key];
-        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
-        mRow.bar.setAttribute('fill', c);
+        const [pct, txt, fillCls, txtCls] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (3.2 * pct).toFixed(1));
+        mRow.bar.setAttribute('class', fillCls);
         mRow.st.textContent = txt;
-        mRow.st.setAttribute('fill', c);
+        mRow.st.setAttribute('class', txtCls + ' at-sans');
       });
 
-      statusLbl.setText(sMsg, col);
-      alertRibbon.setText(msg, col);
+      statusLbl.textContent = sMsg;
+      statusLbl.setAttribute('class', msgCls + ' at-sans');
+      alertRibbon.textContent = msg;
       if (this.liveEl) this.liveEl.textContent = `${SCENARIOS[this.scen].name} · Durée ${durValT.textContent} · ${sMsg}`;
     },
     setScen(sc) {
@@ -495,7 +451,7 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 472, w: 1440, cls: 'band sim-band', maxH: 418 }, [
+  ask: (done) => quiz({ x: 80, y: 454, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-26-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Si la pyrazinamide est omise des 2 premiers mois (risque hépatique élevé), quelle devient la durée totale du traitement'), ' ?'],
@@ -571,57 +527,54 @@ const BEATS = [
             'La pyrazinamide est responsable de l’activité stérilisante qui raccourcit le schéma à 6 mois ; sans elle, il faut 9 mois.',
             'Le 3HP est un schéma préventif pour l’infection latente, jamais pour la tuberculose-maladie active !',
           ],
-          () => floatText('Sans PZA = 9 mois au total ✓', 800, 400, EMER)
+          () => floatText('Sans PZA = 9 mois au total', 800, 400, '#70d47e')
         )(qBox, api);
       },
     },
   ], done, 'Simulateur · Tuberculose'),
 }],
 
-// ============================================================================
-// PART 4: MONITORING, INTERRUPTIONS, DOT & SUMMARY
-// ============================================================================
 ['monitoring_dot', 'Surveillance, gestion des nausées & Observance (TOD)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 4 · Bilan initial, hépatite, interruptions & TOD');
-  medBadge(p, 'exam', m('dot'));
-
-  // Left: Baseline & Monthly Monitoring + GI/Hepatitis Rule (x=85..775, y=135..615)
-  const monG = G(p, { o: 0, x: -20 });
-  studioCard(monG, 85, 135, 690, 480, BLUE, { rx: 22 });
-  medFitBoxText(monG, 'SURVEILLANCE CLINIQUE & BIOLOGIQUE', 95, 176, 670, { size: 20, fill: BLUE, weight: 800, minSize: 13, maxLines: 1 });
-
-  mk('rect', { x: 112, y: 206, width: 636, height: 112, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: 'rgba(255,255,255,0.12)', 'stroke-width': 1.5 }, monG);
-  medFitBoxText(monG, 'AU DÉPART (POUR TOUS)', 124, 238, 612, { size: 17, fill: TEAL, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(monG, 'Sérologie VIH pour tous · FSC, ALT/AST, bilirubine, créatinine, VHB/VHC, HbA1c · Acuité & vision rouge-vert si Éthambutol', 124, 282, 612, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-
-  mk('rect', { x: 112, y: 334, width: 636, height: 112, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: 'rgba(255,255,255,0.12)', 'stroke-width': 1.5 }, monG);
-  medFitBoxText(monG, 'CHAQUE MOIS & SI SYMPTÔMES DIGESTIFS', 124, 366, 612, { size: 17, fill: GOLD, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(monG, 'FSC, créatinine, ALT/AST, bilirubine + vision (E) + interactions (R) · Nausées → écarter hépatite AVANT d’abandonner un agent de 1re int. !', 124, 410, 612, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-
-  mk('rect', { x: 112, y: 462, width: 636, height: 128, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: 'rgba(255,255,255,0.12)', 'stroke-width': 1.5 }, monG);
-  medFitBoxText(monG, '🚨 SIGNES D’HÉPATITE MÉDICAMENTEUSE → CESSER & CONSULTER', 124, 496, 612, { size: 16, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(monG, 'Ictère (peau/yeux jaunes), urine foncée, selles pâles, nausées persistantes, douleur quadrant supérieur droit · Sinon : petite collation / antiémétique', 124, 546, 612, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  tw(monG, { o: 1, x: 0 }, m('labs'), 0.55, out);
-
-  // Right: DOT, Video-DOT & Interruptions (x=815..1515, y=135..615)
-  const dotG = G(p, { o: 0, x: 20 });
-  studioCard(dotG, 815, 135, 700, 480, EMER, { rx: 22 });
-  medFitBoxText(dotG, 'OBSERVANCE, TOD & INTERRUPTIONS', 825, 176, 680, { size: 20, fill: EMER, weight: 800, minSize: 13, maxLines: 1 });
-
-  mk('rect', { x: 842, y: 206, width: 646, height: 128, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: 'rgba(255,255,255,0.12)', 'stroke-width': 1.5 }, dotG);
-  medFitBoxText(dotG, 'TRAITEMENT SOUS OBSERVATION DIRECTE (TOD)', 854, 238, 622, { size: 17, fill: EMER, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(dotG, 'Offert comme un SOUTIEN (pas une surveillance !) avec accord du patient · TOD par vidéo accepté et moins coûteux · Responsabilité conjointe', 854, 290, 622, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-
-  mk('rect', { x: 842, y: 350, width: 646, height: 108, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: 'rgba(255,255,255,0.12)', 'stroke-width': 1.5 }, dotG);
-  medFitBoxText(dotG, 'PRISE QUOTIDIENNE PRIVILÉGIÉE', 854, 382, 622, { size: 17, fill: PURP, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(dotG, '✗ Aucun schéma intermittent en phase intensive · ✗ Jamais intermittent chez les personnes vivant avec le VIH · Si intermittent : toujours sous TOD', 854, 426, 622, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-
-  mk('rect', { x: 842, y: 474, width: 646, height: 116, rx: 14, fill: 'rgba(242,184,75,0.10)', stroke: 'rgba(255,255,255,0.12)', 'stroke-width': 1.5 }, dotG);
-  medFitBoxText(dotG, 'GESTION DES INTERRUPTIONS', 854, 506, 622, { size: 17, fill: GOLD, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(dotG, 'Phase intensive : ≥ 14 jours d’arrêt → RECOMMENCER · Continuation : ≥ 2 mois → reprendre depuis le début si < 80 % des doses prises', 854, 552, 622, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  tw(dotG, { o: 1, x: 0 }, m('dot'), 0.55, out);
-  tw(monG, { o: 0.36 }, m('dot'), 0.45, out);
+  AT.header(p, 'Surveillance, hépatite et observance (TOD)', 'Bilan initial, contrôle mensuel, traitement sous observation directe et interruptions');
+  AT.twoCol(p, {
+    leftMark: m('labs'),
+    splitMark: m('dot'),
+    left: {
+      header: { icon: 'shield', title: 'Surveillance clinique et biologique', cls: 'at-ink' },
+      rows: [
+        { title: 'Au départ (pour tous)', desc: 'VIH, FSC, ALT/AST, bilirubine, créatinine, VHB/VHC, HbA1c, vision (E).' },
+        { title: 'Chaque mois et si symptômes digestifs', desc: 'Écarter une hépatite avant d’abandonner un agent de 1re int.' },
+        { title: 'Nausées sans signe d’hépatite', desc: 'Petite collation ou antiémétique — ne pas cesser à tort.' },
+      ],
+      callout: {
+        tone: 'bad', icon: 'alert', title: 'Signes d’hépatite médicamenteuse → cesser et consulter', y: 462, h: 162,
+        lines: [
+          { text: 'Ictère, urine foncée, selles pâles, nausées persistantes.', cls: 'at-ink', weight: 600 },
+          { text: 'Douleur au quadrant supérieur droit → arrêt immédiat.', cls: 'at-ink2' },
+        ],
+      },
+    },
+    right: {
+      header: { icon: 'check', title: 'Observance, TOD et interruptions', cls: 'at-good' },
+      rows: [
+        { title: 'Traitement sous observation directe (TOD)', desc: 'Offert comme un soutien (pas une surveillance) · Vidéo-TOD accepté.' },
+        { title: 'Prise quotidienne privilégiée', desc: 'Aucun intermittent en phase intensive ni chez les personnes vivant avec le VIH.' },
+        { title: 'Si schéma intermittent malgré tout', desc: 'Toujours administré sous TOD avec accord du patient.' },
+      ],
+      callout: {
+        tone: 'warn', icon: 'clock', title: 'Gestion des interruptions', y: 462, h: 162,
+        lines: [
+          { text: 'Phase intensive : ≥ 14 jours d’arrêt → recommencer.', cls: 'at-ink', weight: 600 },
+          { text: 'Continuation : ≥ 2 mois → reprendre si < 80 % des doses prises.', cls: 'at-ink2' },
+        ],
+      },
+    },
+  });
+  AT.moodTrack(D, [
+    [0,        'alert',  'Vigilance · Surveillance hépatique et bilan'],
+    [m('dot'), 'action', 'Conduite · TOD et interruptions'],
+  ]);
 }],
 
 ['grid_triage', 'Triage rapide · Réflexes cliniques Tuberculose', () => { panel(0); }, {
@@ -638,7 +591,7 @@ const BEATS = [
           { parts: ['Arthralgies + hyperuricémie + plus fort risque d’hépatotoxicité du RIPE'], ans: ['pza'], why: 'La pyrazinamide est la plus hépatotoxique et élève l’acide urique ; son omission prolonge le traitement à 9 mois.' },
         ],
         [
-          ['rx',  'Exclure TB active (Rx)', EMER, '1'],
+          ['rx',  'Exclure TB active (Rx)', '#70d47e', '1'],
           ['eth', 'Cesser Éthambutol', null, '2'],
           ['b6',  'Pyridoxine (Vit. B6)', null, '3'],
           ['ddi', 'Contraception de rechange', null, '4'],
@@ -652,30 +605,18 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 26 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 26 · Synthèse finale');
-
-  const pillars = [
-    ['1. Infection vs Maladie', 'TCT/TLIG positifs dans les deux · Distinction clinique + Rx AVANT tout préventif (3HP ou 4R ; 9H si rifamycine CI) pour éviter la résistance', EMER],
-    ['2. Schéma RIPE & 9 mois', 'RIPE 2 mois puis R+I 4 mois (6 mois total) · 9 mois si PZA omise (âgé/hépatotox/grossesse simple) ou cavitation positive à 2 mois', BLUE],
-    ['3. Toxicités & Pyridoxine', 'Éthambutol = œil (rouge-vert/acuité chaque mois) · INH = neuropathie (B6 25–50 mg/j, 100 mg si sympt.) · PZA = foie + acide urique', GOLD],
-    ['4. Rifampine & Observance', 'Inducteur CYP majeur (contraception, AOD/warfarine, ARV) · Liquides orangés + lentilles · Bilan VIH/foie · TOD/vidéo-TOD = soutien quotidien', CRIM],
-  ];
-
-  const sumGroups = pillars.map(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    studioCard(g, 95, y, 1410, 102, col, { rx: 18, strip: 'left' });
-    medFitBoxText(g, hd, 118, y + 36, 1368, { size: 22, fill: col, weight: 800, anchor: 'start', minSize: 14, maxLines: 1 });
-    medFitBoxText(g, body, 118, y + 74, 1368, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 12, maxLines: 2 });
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
-    return g;
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe tuberculose',
+    subtitle: 'Quatre automatismes essentiels pour l’examen BEPC',
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['Infection vs maladie', 'TCT/TLIG positifs dans les deux — distinction clinique + Rx avant tout.', 'Préventif : 3HP ou 4R (9H si rifamycine CI) pour éviter la résistance.'],
+      ['Schéma RIPE et 9 mois', 'RIPE 2 mois puis R+I 4 mois (6 mois au total).', '9 mois si PZA omise (âgé, hépatotox, grossesse) ou cavitation + à 2 mois.'],
+      ['Toxicités et pyridoxine', 'Éthambutol = œil (rouge-vert / acuité mensuelle) · PZA = foie + goutte.', 'INH = neuropathie → pyridoxine B6 25–50 mg/j (100 mg si sympt.).'],
+      ['Rifampine et observance', 'Inducteur CYP majeur (contraception, AOD/warfarine, ARV) · Liquides orangés.', 'Bilan VIH/foie initial · TOD / vidéo-TOD = soutien quotidien.'],
+    ],
   });
-  sumGroups.forEach((g) => tw(g, { o: 1 }, m('end'), 0.45, out));
-
-  const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: EMER, o: 0, stroke: EMER,
-  }), m('end'));
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

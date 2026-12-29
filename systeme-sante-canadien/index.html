@@ -23,15 +23,6 @@
 'use strict';
 
 MED.accent = '#94a3b8';
-const TEAL  = '#4ec9b0';
-const BLUE  = '#6ec2f7';
-const GREEN = '#6fd38a';
-const GOLD  = '#f2b84b';
-const CRIM  = '#f06565';
-const ROSE  = '#e86b7a';
-const PURP  = '#b08af5';
-const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 const CHAPTER = {
   number: 115,
   label: 115,
@@ -45,150 +36,81 @@ const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
-function glowDot(p, r, fill, o = 1) {
-  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
-}
-
-function studioCard(p, { x, y, w, h, color, rx = 18, strip = 'left' }) {
-  mk('rect', {
-    x, y, width: w, height: h, rx,
-    fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5,
-  }, p);
-  if (strip === 'top') {
-    mk('rect', { x: x + 16, y: y + 1, width: Math.max(24, w - 32), height: 4, rx: 2, fill: color, opacity: 0.92 }, p);
-  } else {
-    mk('rect', { x: x + 1, y: y + 16, width: 5, height: Math.max(24, h - 32), rx: 2.5, fill: color, opacity: 0.92 }, p);
-  }
-}
-
 function spotlight(groups, activeIdx, t, dur = 0.45) {
-  groups.forEach((g, i) => {
-    tw(g, { o: i === activeIdx ? 1 : 0.36 }, t, dur, out);
-  });
+  groups.forEach((g, i) => tw(g, { o: i === activeIdx ? 1 : 0.36 }, t, dur, out));
+}
+
+function glowDot(p, r, cls, o = 1) {
+  return mk('circle', { cx: 0, cy: 0, r, class: cls, opacity: o }, p);
 }
 
 /* ---------- BEATS ---------- */
 const BEATS = [
 
-// ============================================================================
-// PART 1: ARCHITECTURE, NIVEAUX DE SOINS & FINANCEMENT
-// ============================================================================
 ['intro', 'Chapitre 115 : Le système de santé canadien', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.90 });
-  cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.0);
-  const w = cam.world;
-
-  // Living funding-to-care bridge in background (y=470..610)
-  mk('rect', { x: 120, y: 470, width: 340, height: 130, rx: 22, fill: 'rgba(78,201,176,0.10)', stroke: TEAL, 'stroke-width': 3 }, w);
-  medFitBoxText(w, 'FINANCEMENT PUBLIC', 120, 514, 340, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(w, '71 % · Impôts fédéral & provincial', 120, 558, 340, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-
-  mk('rect', { x: 630, y: 470, width: 340, height: 130, rx: 22, fill: 'rgba(110,194,247,0.10)', stroke: BLUE, 'stroke-width': 3 }, w);
-  medFitBoxText(w, 'PROVINCES & TERRITOIRES', 630, 514, 340, { size: 20, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(w, 'Principal payeur · LCS (5 principes)', 630, 558, 340, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-
-  mk('rect', { x: 1140, y: 470, width: 340, height: 130, rx: 22, fill: 'rgba(242,184,75,0.10)', stroke: GOLD, 'stroke-width': 3 }, w);
-  medFitBoxText(w, 'PRESTATION PRIVÉE', 1140, 514, 340, { size: 20, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(w, 'Cliniques · Médecins · Pharmacies', 1140, 558, 340, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-
-  const link1 = path(w, 'M462 535 H626', { stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '10 8' });
-  const link2 = path(w, 'M972 535 H1136', { stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '10 8' });
-
-  const flowDots = Array.from({ length: 10 }, (_, i) => ({
-    el: glowDot(w, 6, i % 2 ? TEAL : GOLD, 0.9),
-    phase: i / 10,
-    lane: i < 5 ? 0 : 1,
-  }));
-
-  if (!REDUCED_MOTION) {
-    const l1Len = link1.getTotalLength();
-    const l2Len = link2.getTotalLength();
-    clockRun((t) => {
-      for (const d of flowDots) {
-        const u = (d.phase + t * 0.35) % 1;
-        const pt = d.lane === 0
-          ? link1.getPointAtLength(u * l1Len)
-          : link2.getPointAtLength(u * l2Len);
-        put(d.el, { x: pt.x, y: pt.y });
-      }
-    }, D);
-  } else {
-    flowDots.forEach((d) => {
-      const src = d.lane === 0 ? link1 : link2;
-      const pt = src.getPointAtLength(d.phase * src.getTotalLength());
-      put(d.el, { x: pt.x, y: pt.y });
-    });
-  }
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'GESTION ET SYSTÈME DE SANTÉ · CHAPITRE 115 · BEPC', {
-    x: 800, y: 115, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  AT.intro(p, D, {
+    tag: 'Chapitre 115 · Gestion et système de santé · BEPC',
+    title: 'Le système de santé canadien',
+    subtitle: 'Loi canadienne sur la santé, financement, payeurs et gouvernance',
+    rule1: '71 % public · 29 % privé (médicaments ambulatoires, soins dentaires, vue).',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['5 principes', 'LCS (GIUTA)'],
+      ['3 mois', 'carence maximale'],
+      ['71 %', 'part publique (ICIS)'],
+      ['< 18 ans', 'foyer de groupe'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  T(titleG, 'Le système de santé canadien', { x: 800, y: 208, size: 68, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'Loi canadienne sur la santé, financement, payeurs & gouvernance', { x: 800, y: 276, size: 34, weight: 800, fill: TEAL, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, '71 % public · 29 % privé (médicaments ambulatoires, soins dentaires, vue)', {
-    x: 800, y: 382, size: 24, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Règle d’or BEPC : la couverture suit la NÉCESSITÉ MÉDICALE, jamais le bâtiment !', {
-    x: 800, y: 695, size: 23, fill: MED.chalk, o: 0, stroke: TEAL,
-  }), m('rule2'));
 }],
 
 ['niveaux_equite', 'Équité vs Égalité & Les 4 niveaux de soins', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 1 · Équité vs Égalité & Pyramide des soins');
-  medBadge(p, 'exam', m('prim_sec'));
+  AT.header(p, 'Équité vs égalité et niveaux de soins', 'Les politiques canadiennes visent l’équité ; la pyramide classe les soins par spécialisation');
 
-  // Left: Equality vs Equity visual boxes (x=85..655, y=135..610)
-  const eqG = G(p, { o: 0, x: -20 });
-  studioCard(eqG, { x: 85, y: 135, w: 570, h: 475, color: TEAL, rx: 22, strip: 'top' });
-  medFitBoxText(eqG, 'ÉGALITÉ vs ÉQUITÉ (PIÈGE BEPC)', 85, 176, 570, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
+  // Left: Equality vs Equity visual boxes (bespoke diagram)
+  const eqG = G(p, { o: 0, x: -16 });
+  AT.fitText(eqG, 'Égalité vs équité (piège BEPC)', 86, 168, 540, { size: 19, weight: 600, cls: 'at-ink at-display', maxLines: 1 });
 
-  // Equality subcard
-  mk('rect', { x: 112, y: 206, width: 516, height: 170, rx: 16, fill: 'rgba(242,184,75,0.08)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, eqG);
-  medFitBoxText(eqG, 'ÉGALITÉ = même quantité pour tous', 112, 240, 516, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  // 3 equal boxes
-  [215, 345, 475].forEach((bx) => {
-    mk('rect', { x: bx, y: 292, width: 52, height: 34, rx: 6, fill: GOLD, opacity: 0.75 }, eqG);
-    mk('circle', { cx: bx + 26, cy: 274, r: 11, fill: MED.chalk }, eqG);
+  mk('rect', { x: 86, y: 196, width: 540, height: 178, rx: 14, class: 'at-surface', 'stroke-width': 1.3 }, eqG);
+  AT.fitText(eqG, 'Égalité = même quantité pour tous', 110, 232, 492, { size: 17.5, weight: 700, cls: 'at-warn at-sans', maxLines: 1 });
+  [208, 330, 452].forEach((bx) => {
+    mk('rect', { x: bx, y: 288, width: 52, height: 34, rx: 6, class: 'at-warn-fill', opacity: 0.78 }, eqG);
+    mk('circle', { cx: bx + 26, cy: 269, r: 10, class: 'at-ink-fill' }, eqG);
   });
-  medFitBoxText(eqG, 'Traitement identique → résultats inégaux', 112, 355, 516, { size: 16, fill: MED.dim, weight: 600, minSize: 11, maxLines: 2 });
+  AT.fitText(eqG, 'Traitement identique → résultats inégaux', 110, 352, 492, { size: 14.5, weight: 500, cls: 'at-ink2 at-sans', maxLines: 1 });
 
-  // Equity subcard
-  mk('rect', { x: 112, y: 398, width: 516, height: 186, rx: 16, fill: 'rgba(78,201,176,0.10)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, eqG);
-  medFitBoxText(eqG, 'ÉQUITÉ = selon le besoin pour égaliser le résultat', 112, 432, 516, { size: 18, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  // 3 unequal boxes bringing heads to same y=468!
+  mk('rect', { x: 86, y: 398, width: 540, height: 196, rx: 14, class: 'at-surface', 'stroke-width': 1.3 }, eqG);
+  AT.fitText(eqG, 'Équité = selon le besoin pour égaliser le résultat', 110, 434, 492, { size: 17.5, weight: 700, cls: 'at-good at-sans', maxLines: 1 });
   const heights = [18, 38, 58];
-  [215, 345, 475].forEach((bx, i) => {
+  [208, 330, 452].forEach((bx, i) => {
     const h = heights[i];
-    mk('rect', { x: bx, y: 536 - h, width: 52, height: h, rx: 6, fill: TEAL, opacity: 0.85 }, eqG);
-    mk('circle', { cx: bx + 26, cy: 520 - h, r: 11, fill: GREEN }, eqG);
+    mk('rect', { x: bx, y: 540 - h, width: 52, height: h, rx: 6, class: 'at-good-fill', opacity: 0.85 }, eqG);
+    mk('circle', { cx: bx + 26, cy: 523 - h, r: 10, class: 'at-good-fill' }, eqG);
   });
-  medFitBoxText(eqG, 'Politiques de santé canadiennes = ÉQUITÉ ✓', 112, 566, 516, { size: 16, fill: GREEN, weight: 700, minSize: 11, maxLines: 2 });
+  AT.fitText(eqG, 'Politiques de santé canadiennes = équité', 110, 572, 492, { size: 15, weight: 700, cls: 'at-good at-sans', maxLines: 1 });
   tw(eqG, { o: 1, x: 0 }, m('equite'), 0.55, out);
 
-  // Right: 4 Tiers of Care (x=695..1515, y=135..610)
+  AT.rule(p, 658, 152, 658, 616, 1);
+
+  // Right: 4 Tiers of Care
   const tiers = [
-    { y: 135, col: PURP, hd: '4. QUATERNAIRE (Expérimental)', txt: 'Traitements expérimentaux · diagnostics sophistiqués · centres pédiatriques quaternaires', t: m('tert_quat', 0.8) },
-    { y: 256, col: BLUE, hd: '3. TERTIAIRE (Hautement spécialisé)', txt: 'Hôpitaux universitaires : grands brûlés · néonatologie · chirurgie cardiaque · hémodialyse', t: m('tert_quat') },
-    { y: 377, col: GOLD, hd: '2. SECONDAIRE (Majorité des soins hospitaliers !)', txt: 'Sur orientation : cardiologues, oncologues, physiothérapeutes, diététistes · Hôpitaux = surtout secondaire', t: m('prim_sec', 0.9) },
-    { y: 498, col: TEAL, hd: '1. PRIMAIRE (Porte d’entrée continue)', txt: 'Médecins de famille, infirmières praticiennes, pharmaciens, dentistes · ⚠ Urgences ≠ soins primaires !', t: m('prim_sec') },
+    { y: 158, cls: 'at-ink',    hd: '4. Quaternaire (expérimental)', txt: 'Traitements expérimentaux · diagnostics sophistiqués · centres pédiatriques', t: m('tert_quat', 0.8) },
+    { y: 272, cls: 'at-accent', hd: '3. Tertiaire (hautement spécialisé)', txt: 'Hôpitaux universitaires : grands brûlés · néonatologie · chirurgie cardiaque · dialyse', t: m('tert_quat') },
+    { y: 386, cls: 'at-warn',   hd: '2. Secondaire (majorité hospitalière)', txt: 'Sur orientation : cardiologues, oncologues, physio, diététistes · Hôpitaux = surtout secondaire', t: m('prim_sec', 0.9) },
+    { y: 500, cls: 'at-good',   hd: '1. Primaire (porte d’entrée continue)', txt: 'Médecins de famille, IP, pharmaciens, dentistes · Urgences ≠ soins primaires', t: m('prim_sec') },
   ];
 
   const tierEls = tiers.map((tr) => {
-    const g = G(p, { o: 0, x: 24 });
-    studioCard(g, { x: 695, y: tr.y, w: 820, h: 108, color: tr.col, rx: 18, strip: 'left' });
-    medFitBoxText(g, tr.hd, 718, tr.y + 38, 774, { size: 20, fill: tr.col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-    medFitBoxText(g, tr.txt, 718, tr.y + 78, 774, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    const g = G(p, { o: 0, x: 20 });
+    mk('rect', { x: 696, y: tr.y, width: 818, height: 98, rx: 14, class: 'at-surface', 'stroke-width': 1.2 }, g);
+    AT.fitText(g, tr.hd, 720, tr.y + 38, 770, { size: 18, weight: 700, cls: tr.cls + ' at-display', maxLines: 1 });
+    AT.fitText(g, tr.txt, 720, tr.y + 72, 770, { size: 15, weight: 500, cls: 'at-ink2 at-sans', maxLines: 1 });
     tw(g, { o: 1, x: 0 }, tr.t, 0.5, out);
     return g;
   });
 
-  // Beat-synced spotlighting
   spotlight([eqG], 0, m('equite'), 0.45);
   tw(eqG, { o: 0.36 }, m('prim_sec'), 0.45, out);
   spotlight([tierEls[3], tierEls[2]], 0, m('prim_sec'), 0.4);
@@ -197,13 +119,12 @@ const BEATS = [
   spotlight([tierEls[3], tierEls[2], tierEls[1]], 2, m('tert_quat'), 0.4);
   spotlight([eqG, ...tierEls], 1, m('tert_quat', 0.8), 0.45);
 
-  show(medLabel(p, 'Piège ICIS : Les visites à l’urgence pour des soins primaires signalent un accès insuffisant aux soins primaires', {
-    x: 800, y: 690, size: 20, fill: CRIM, o: 0, stroke: CRIM,
-  }), m('prim_sec', 1.6));
+  const cap = AT.caption(p, 'Piège ICIS : les visites à l’urgence pour des soins primaires signalent un accès primaire insuffisant.', 'at-bad');
+  show(cap, m('prim_sec', 1.6));
 
-  const pulseTrack = path(p, 'M676 552 V172', { stroke: 'rgba(148,163,184,0.22)', 'stroke-width': 2, 'stroke-dasharray': '6 6' });
-  const pulseDot = glowDot(p, 8, TEAL, 0.9);
-  if (!REDUCED_MOTION) {
+  const pulseTrack = path(p, 'M676 552 V176', { class: 'at-hairline', 'stroke-width': 1.6, 'stroke-dasharray': '5 5' });
+  const pulseDot = glowDot(p, 5.5, 'at-accent-fill', 0.9);
+  if (!AT.REDUCED_MOTION) {
     const ptLen = pulseTrack.getTotalLength();
     clockRun((t) => {
       const pt = pulseTrack.getPointAtLength(((t * 0.16) % 1) * ptLen);
@@ -212,64 +133,69 @@ const BEATS = [
   } else {
     put(pulseDot, { x: 676, y: 362 });
   }
+
+  AT.moodTrack(D, [
+    [0,              'neutral', 'Égalité vs équité'],
+    [m('prim_sec'),  'nuance',  'Soins primaires et secondaires'],
+    [m('tert_quat'), 'exam',    'Soins tertiaires et quaternaires'],
+  ]);
 }],
 
 ['flux_financement', 'Flux financiers : TCS, Péréquation, Dépenses & Rémunération', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 1 · D’où vient l’argent et où il va');
-  medBadge(p, 'exam', m('tcs'));
+  AT.header(p, 'Financement et rémunération', 'D’où vient l’argent fédéral et comment sont payés les professionnels');
 
-  // Top-left: TCS vs Péréquation (x=85..775, y=135..365)
-  const tcsG = G(p, { o: 0, y: 16 });
-  studioCard(tcsG, { x: 85, y: 135, w: 690, h: 230, color: TEAL, rx: 20, strip: 'top' });
-  medFitBoxText(tcsG, 'TRANSFERTS FÉDÉRAUX → PROVINCES', 85, 174, 690, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  mk('rect', { x: 110, y: 198, width: 640, height: 66, rx: 12, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, tcsG);
-  medFitBoxText(tcsG, 'TCS (Transfert en santé) : CONDITIONNEL (LCS) · par habitant', 122, 236, 616, { size: 17, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 110, y: 278, width: 640, height: 66, rx: 12, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, tcsG);
-  medFitBoxText(tcsG, 'Péréquation : INCONDITIONNEL (dépensé librement par la province)', 122, 316, 616, { size: 17, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(tcsG, { o: 1, y: 0 }, m('tcs'), 0.55, out);
+  const tcsG = G(p, { o: 0, y: 14 });
+  mk('rect', { x: 86, y: 158, width: 690, height: 224, rx: 14, class: 'at-surface', 'stroke-width': 1.3 }, tcsG);
+  AT.fitText(tcsG, 'Transferts fédéraux vers les provinces', 110, 198, 642, { size: 19, weight: 700, cls: 'at-accent at-display', maxLines: 1 });
+  AT.rule(tcsG, 110, 218, 752, 218, 1);
+  AT.fitText(tcsG, 'TCS (Transfert en santé) : conditionnel (LCS) · par habitant', 110, 266, 642, { size: 16, weight: 700, cls: 'at-good at-sans', maxLines: 1 });
+  AT.fitText(tcsG, 'Péréquation : inconditionnel (dépensé librement par la province)', 110, 326, 642, { size: 16, weight: 600, cls: 'at-warn at-sans', maxLines: 1 });
+  tw(tcsG, { o: 1, y: 0 }, m('tcs'), 0.5, out);
 
-  // Top-right: 71% Public vs 29% Private animated bar (x=815..1515, y=135..365)
-  const expG = G(p, { o: 0, y: 16 });
-  studioCard(expG, { x: 815, y: 135, w: 700, h: 230, color: BLUE, rx: 20, strip: 'top' });
-  medFitBoxText(expG, 'DÉPENSES DE SANTÉ AU CANADA (ICIS 2025)', 815, 174, 700, { size: 20, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
-  mk('rect', { x: 845, y: 204, width: 640, height: 38, rx: 14, fill: 'rgba(255,255,255,0.08)' }, expG);
-  const pubBar = mk('rect', { x: 845, y: 204, width: 20, height: 38, rx: 14, fill: TEAL }, expG);
-  const prvBar = mk('rect', { x: 1300, y: 204, width: 185, height: 38, rx: 14, fill: GOLD, opacity: 0.85 }, expG);
-  medFitBoxText(expG, '71 % PUBLIC (Provinces = payeur #1)', 845, 270, 440, { size: 17, fill: TEAL, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(expG, '29 % PRIVÉ (Rx, dentaire, vue)', 1175, 270, 310, { size: 16, fill: GOLD, weight: 700, anchor: 'end', minSize: 11, maxLines: 2 });
-  medFitBoxText(expG, 'Top 3 public : 1. Hôpitaux → 2. Médecins → 3. Médicaments (Salaires = #1)', 845, 326, 640, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  tw(expG, { o: 1, y: 0 }, m('depenses'), 0.55, out);
+  const expG = G(p, { o: 0, y: 14 });
+  mk('rect', { x: 814, y: 158, width: 700, height: 224, rx: 14, class: 'at-surface', 'stroke-width': 1.3 }, expG);
+  AT.fitText(expG, 'Dépenses de santé au Canada (ICIS 2025)', 838, 198, 652, { size: 19, weight: 700, cls: 'at-ink at-display', maxLines: 1 });
+  mk('rect', { x: 838, y: 226, width: 652, height: 32, rx: 10, class: 'at-surface2' }, expG);
+  const pubBar = mk('rect', { x: 838, y: 226, width: 20, height: 32, rx: 10, class: 'at-good-fill' }, expG);
+  mk('rect', { x: 1301, y: 226, width: 189, height: 32, rx: 10, class: 'at-warn-fill', opacity: 0.85 }, expG);
+  AT.text(expG, '71 % public (provinces = payeur #1)', { x: 838, y: 290, 'font-size': 15.5, 'font-weight': 700, cls: 'at-good at-sans' });
+  AT.text(expG, '29 % privé (Rx, dentaire, vue)', { x: 1490, y: 290, 'font-size': 15, 'font-weight': 600, 'text-anchor': 'end', cls: 'at-warn at-sans' });
+  AT.fitText(expG, 'Top 3 public : 1. Hôpitaux → 2. Médecins → 3. Médicaments (salaires = #1)', 838, 342, 652, { size: 15, weight: 600, cls: 'at-ink2 at-sans', maxLines: 1 });
+  tw(expG, { o: 1, y: 0 }, m('depenses'), 0.5, out);
 
-  // Bottom: Remuneration Models (x=85..1515, y=400..615)
-  const remG = G(p, { o: 0, y: 18 });
-  studioCard(remG, { x: 85, y: 400, w: 690, h: 215, color: ROSE, rx: 20, strip: 'left' });
-  medFitBoxText(remG, 'RÉTROSPECTIF : Paiement à l’acte (médecins)', 105, 442, 650, { size: 20, fill: ROSE, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(remG, 'Payé APRÈS la prestation du service · Facturation au régime public', 105, 496, 650, { size: 18, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  medFitBoxText(remG, 'Ex. : Médecin de famille en GMF ou clinique privée', 105, 558, 650, { size: 17, fill: MED.dim, weight: 600, minSize: 11, maxLines: 2 });
+  const remG = G(p, { o: 0, y: 16 });
+  mk('rect', { x: 86, y: 416, width: 690, height: 210, rx: 14, class: 'at-surface', 'stroke-width': 1.3 }, remG);
+  AT.fitText(remG, 'Rétrospectif : paiement à l’acte (médecins)', 110, 458, 642, { size: 19, weight: 700, cls: 'at-ink at-display', maxLines: 1 });
+  AT.fitText(remG, 'Payé après la prestation du service · Facturation au régime public.', 110, 514, 642, { size: 16, weight: 600, cls: 'at-ink2 at-sans', maxLines: 1 });
+  AT.fitText(remG, 'Ex. : médecin de famille en GMF ou clinique privée.', 110, 568, 642, { size: 15.5, weight: 500, cls: 'at-ink2 at-sans', maxLines: 1 });
 
-  studioCard(remG, { x: 815, y: 400, w: 700, h: 215, color: GREEN, rx: 20, strip: 'left' });
-  medFitBoxText(remG, 'PROSPECTIF : Capitation & Budgets hospitaliers', 835, 442, 660, { size: 20, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(remG, 'Payé AVANT les soins : montant fixe par patient inscrit ou budget global', 835, 496, 660, { size: 18, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  medFitBoxText(remG, 'L’argent fédéral va à la province, JAMAIS directement à l’hôpital !', 835, 558, 660, { size: 17, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
-  tw(remG, { o: 1, y: 0 }, m('remun'), 0.55, out);
+  mk('rect', { x: 814, y: 416, width: 700, height: 210, rx: 14, class: 'at-surface', 'stroke-width': 1.3 }, remG);
+  AT.fitText(remG, 'Prospectif : capitation et budgets hospitaliers', 838, 458, 652, { size: 19, weight: 700, cls: 'at-good at-display', maxLines: 1 });
+  AT.fitText(remG, 'Payé avant les soins : montant fixe par patient inscrit ou budget global.', 838, 514, 652, { size: 16, weight: 600, cls: 'at-ink2 at-sans', maxLines: 1 });
+  AT.fitText(remG, 'L’argent fédéral va à la province, jamais directement à l’hôpital.', 838, 568, 652, { size: 15.5, weight: 700, cls: 'at-warn at-sans', maxLines: 1 });
+  tw(remG, { o: 1, y: 0 }, m('remun'), 0.5, out);
 
-  // Beat-synced spotlighting
   tw(tcsG, { o: 0.36 }, m('depenses'), 0.45, out);
   tw(expG, { o: 0.36 }, m('remun'), 0.45, out);
 
-  show(medLabel(p, 'Système provincial d’information médicaments (ex. PharmaNet C.-B.) : prévient duplication & polypharmacie', {
-    x: 800, y: 690, size: 20, fill: TEAL, o: 0, stroke: TEAL,
-  }), m('remun', 1.5));
+  const cap = AT.caption(p, 'Système provincial d’information médicaments (ex. PharmaNet C.-B.) : prévient duplication et polypharmacie.', 'at-accent');
+  show(cap, m('remun', 1.5));
 
-  if (!REDUCED_MOTION) {
+  if (!AT.REDUCED_MOTION) {
     clockRun((t) => {
       const q = ramp(t, m('depenses'), m('depenses', 1.4));
-      pubBar.setAttribute('width', (20 + q * 434).toFixed(1));
+      pubBar.setAttribute('width', (20 + q * 442).toFixed(1));
     }, D);
   } else {
-    pubBar.setAttribute('width', '454.0');
+    pubBar.setAttribute('width', '462');
   }
+
+  AT.moodTrack(D, [
+    [0,             'neutral', 'Transferts fédéraux · TCS vs péréquation'],
+    [m('depenses'), 'nuance',  'Dépenses publiques vs privées'],
+    [m('remun'),    'action',  'Modèles de rémunération'],
+  ]);
 }],
 
 ['q_part1', 'Questions BEPC · Architecture, Juridiction & Financement', () => { panel(0); }, {
@@ -283,68 +209,67 @@ const BEATS = [
   ], done, 'Questions BEPC · Architecture & Financement'),
 }],
 
-// ============================================================================
-// PART 2: LOI CANADIENNE SUR LA SANTÉ (GIUTA) & COUVERTURE
-// ============================================================================
 ['loi_sante', 'Loi canadienne sur la santé : les 5 principes (GIUTA)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Loi canadienne sur la santé (1984)');
-  medBadge(p, 'exam', m('giuta'));
+  AT.header(p, 'Loi canadienne sur la santé (1984)', 'Cinq principes GIUTA — aucun sixième principe (« abordabilité » ou « qualité »)');
 
-  // 5 Pillars Temple across top (x=70..1530, y=135..430)
   const pillars = [
-    ['G', 'Gestion publique', 'Autorité publique sans but lucratif, comptes vérifiés', TEAL],
-    ['I', 'Intégralité', 'Services hospitaliers & médicaux nécessaires (≠ Rx hors hôpital)', BLUE],
-    ['U', 'Universalité', '100 % résidents admissibles · conditions uniformes', GREEN],
-    ['T', 'Transférabilité', 'Couvert en voyage / déménagement (carence max 3 mois)', GOLD],
-    ['A', 'Accessibilité', 'Aucun frais modérateur ni surfacturation · accès raisonnable', PURP],
+    ['G', 'Gestion publique', 'Autorité publique sans but lucratif, comptes vérifiés', 'at-accent'],
+    ['I', 'Intégralité', 'Services hospitaliers et médicaux nécessaires (hors Rx)', 'at-ink'],
+    ['U', 'Universalité', '100 % résidents admissibles · conditions uniformes', 'at-good'],
+    ['T', 'Transférabilité', 'Voyage / déménagement (carence max 3 mois)', 'at-warn'],
+    ['A', 'Accessibilité', 'Aucun frais modérateur ni surfacturation', 'at-accent'],
   ];
 
-  const pillarEls = pillars.map(([ltr, name, desc, col], i) => {
-    const x = 70 + i * 296;
-    const g = G(p, { o: 0, y: 18 });
-    studioCard(g, { x, y: 135, w: 278, h: 295, color: col, rx: 18, strip: 'top' });
-    mk('circle', { cx: x + 139, cy: 186, r: 30, fill: 'rgba(15,24,21,0.92)', stroke: col, 'stroke-width': 2.5 }, g);
-    T(g, ltr, { x: x + 139, y: 196, size: 30, weight: 800, fill: col, anchor: 'middle' });
-    medFitBoxText(g, name, x + 10, 250, 258, { size: 19, fill: col, weight: 800, minSize: 11, maxLines: 2 });
-    medFitBoxText(g, desc, x + 12, 315, 254, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
+  const pillarEls = pillars.map(([ltr, name, desc, cls], i) => {
+    const x = 86 + i * 288;
+    const g = G(p, { o: 0, y: 16 });
+    mk('rect', { x, y: 164, width: 272, height: 252, rx: 14, class: 'at-surface', 'stroke-width': 1.3 }, g);
+    AT.text(g, ltr, { x: x + 136, y: 222, 'font-size': 42, 'font-weight': 700, 'text-anchor': 'middle', cls: cls + ' at-display' });
+    AT.rule(g, x + 28, 242, x + 244, 242, 1);
+    AT.fitText(g, name, x + 136, 282, 236, { size: 17.5, weight: 700, align: 'middle', cls: 'at-ink at-sans', maxLines: 1 });
+    AT.fitText(g, desc, x + 136, 336, 232, { size: 14.5, weight: 500, align: 'middle', cls: 'at-ink2 at-sans', maxLines: 3 });
     tw(g, { o: 1, y: 0 }, m('giuta', i * 0.25), 0.45, out);
     return g;
   });
 
-  // Bottom-left: Dollar-for-dollar deduction & 3-month max wait (x=70..785, y=455..630)
-  const sancG = G(p, { o: 0, x: -20 });
-  studioCard(sancG, { x: 70, y: 455, w: 715, h: 175, color: CRIM, rx: 18, strip: 'left' });
-  medFitBoxText(sancG, 'SANCTION & MÉCANISME D’APPLICATION', 90, 492, 675, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(sancG, 'Surfacturation / frais modérateurs → Retrait DOLLAR POUR DOLLAR du TCS', 90, 536, 675, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(sancG, 'Délai de carence plafonné à 3 MOIS · Pharmacien vaccinateur = Accessibilité ✓', 90, 588, 675, { size: 16, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
+  const sancG = G(p, { o: 0, x: -16 });
+  mk('rect', { x: 86, y: 446, width: 700, height: 184, rx: 14, class: 'at-bad-box', 'stroke-width': 1.3 }, sancG);
+  AT.icon(sancG, 'alert', 116, 484, 'at-bad-stroke');
+  AT.fitText(sancG, 'Sanction et mécanisme d’application', 142, 490, 620, { size: 18.5, weight: 700, cls: 'at-bad at-display', maxLines: 1 });
+  AT.fitText(sancG, 'Surfacturation / frais modérateurs → retrait dollar pour dollar du TCS.', 112, 540, 650, { size: 15.5, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(sancG, 'Délai de carence plafonné à 3 mois · Vaccin en pharmacie = Accessibilité.', 112, 588, 650, { size: 15, weight: 600, cls: 'at-warn at-sans', maxLines: 1 });
   tw(sancG, { o: 1, x: 0 }, m('sanction'), 0.5, out);
 
-  // Bottom-right: Medical necessity rule (x=815..1530, y=455..630)
-  const necG = G(p, { o: 0, x: 20 });
-  studioCard(necG, { x: 815, y: 455, w: 715, h: 175, color: TEAL, rx: 18, strip: 'left' });
-  medFitBoxText(necG, 'NÉCESSITÉ MÉDICALE ≠ LE BÂTIMENT', 835, 492, 675, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(necG, '✓ Assuré : cataracte en clinique privée · chirurgie dentaire hospitalière · physio hospitalisé', 835, 536, 675, { size: 16, fill: GREEN, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(necG, '✗ Non assuré : esthétique en hôpital public · Rx ambulatoires (hors LCS)', 835, 588, 675, { size: 16, fill: ROSE, weight: 700, minSize: 11, maxLines: 2 });
+  const necG = G(p, { o: 0, x: 16 });
+  mk('rect', { x: 814, y: 446, width: 700, height: 184, rx: 14, class: 'at-surface', 'stroke-width': 1.3 }, necG);
+  AT.icon(necG, 'check', 844, 484, 'at-good-stroke');
+  AT.fitText(necG, 'Nécessité médicale ≠ le bâtiment', 870, 490, 620, { size: 18.5, weight: 700, cls: 'at-good at-display', maxLines: 1 });
+  AT.fitText(necG, 'Assuré : cataracte en clinique privée · dentaire hospitalier · physio hospitalisé.', 840, 540, 650, { size: 15.5, weight: 600, cls: 'at-good at-sans', maxLines: 1 });
+  AT.fitText(necG, 'Non assuré : esthétique en hôpital public · Rx ambulatoires (hors LCS).', 840, 588, 650, { size: 15, weight: 600, cls: 'at-bad at-sans', maxLines: 1 });
   tw(necG, { o: 1, x: 0 }, m('regle'), 0.5, out);
 
-  // Beat-synced spotlighting
   pillarEls.forEach((g) => tw(g, { o: 0.36 }, m('sanction'), 0.45, out));
   tw(sancG, { o: 0.36 }, m('regle'), 0.45, out);
 
-  show(medLabel(p, 'Piège BEPC : « Abordabilité » ou « Qualité » NE font PAS partie des 5 principes de la LCS !', {
-    x: 800, y: 700, size: 21, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('giuta', 1.8));
+  const cap = AT.caption(p, 'Piège BEPC : « Abordabilité » et « Qualité » ne font pas partie des 5 principes de la LCS.', 'at-warn');
+  show(cap, m('giuta', 1.8));
+
+  AT.moodTrack(D, [
+    [0,             'neutral', 'Les 5 principes GIUTA'],
+    [m('sanction'), 'alert',   'Sanction dollar pour dollar'],
+    [m('regle'),    'nuance',  'Nécessité médicale ≠ bâtiment'],
+  ]);
 }],
 
 ['blanks_lcs', 'Rappel éclair · 4 repères clés du système canadien', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Repères chiffrés');
-  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: TEAL, anchor: 'middle' });
-  medLabel(p, 'Principes LCS · Délai de carence · Part publique · Foyer de groupe', { x: 800, y: 440, size: 22, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Quatre repères clés du système canadien',
+    subtitle: 'Complétez les chiffres incontournables de la LCS et du financement',
+    bigLabel: '4 repères',
+    subLabel: 'Principes · Carence · Public · Foyer',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -379,108 +304,94 @@ const BEATS = [
   ], done, 'Questions BEPC · LCS & Couverture'),
 }],
 
-// ============================================================================
-// PART 3: PAYEURS FÉDÉRAUX, MILIEUX DE SOINS & SIMULATEUR
-// ============================================================================
 ['payeurs_milieux', 'Qui est couvert par qui & Les milieux de soins', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 3 · Payeurs (Provincial / Fédéral / Privé) & Milieux de soins');
-  medBadge(p, 'exam', m('federal'));
+  AT.header(p, 'Payeurs et milieux de soins', 'Distinguer compétence provinciale, programmes fédéraux et paiement privé');
 
-  // Top 3 payer columns (y=130..415)
   const cols = [
-    { x: 75,  w: 465, col: BLUE, title: 'GOUVERNEMENT PROVINCIAL',
-      l1: 'Base : majorité des résidents (citoyens & RP)',
-      l2: 'Complémentaire : aînés (≥65 ans) & aide sociale selon formulaire provincial',
+    { x: 86,   w: 454, cls: 'at-ink',    title: 'Gouvernement provincial',
+      l1: 'Base : majorité des résidents (citoyens et RP).',
+      l2: 'Complémentaire : aînés (≥ 65 ans) et aide sociale selon formulaire provincial.',
       t: m('prov_priv') },
-    { x: 567, w: 465, col: TEAL, title: 'GOUVERNEMENT FÉDÉRAL',
-      l1: 'SSNA (Premières Nations/Inuits) · PFSI (réfugiés, copaiement 4 $)',
-      l2: 'FAC (militaires) · ACC (anciens combattants) · GRC · Détenus fédéraux · Députés/Juges',
+    { x: 573,  w: 454, cls: 'at-good',   title: 'Gouvernement fédéral',
+      l1: 'SSNA (Premières Nations/Inuits) · PFSI (réfugiés, copaiement 4 $).',
+      l2: 'FAC (militaires) · ACC (anciens combattants) · GRC · Détenus fédéraux · Députés/Juges.',
       t: m('federal') },
-    { x: 1060, w: 465, col: GOLD, title: 'PRIVÉ OU PAIEMENT DIRECT',
-      l1: 'Nouveaux arrivants en délai de carence (≤3 mois) hors PFSI',
-      l2: 'Rx ambulatoires, dentaire courant, vue, esthétique (hors régimes publics)',
+    { x: 1060, w: 454, cls: 'at-warn',   title: 'Privé ou paiement direct',
+      l1: 'Nouveaux arrivants en délai de carence (≤ 3 mois) hors PFSI.',
+      l2: 'Rx ambulatoires, dentaire courant, vue, esthétique (hors régimes publics).',
       t: m('prov_priv', 0.6) },
   ];
 
   const colEls = cols.map((c) => {
-    const g = G(p, { o: 0, y: 16 });
-    studioCard(g, { x: c.x, y: 130, w: c.w, h: 270, color: c.col, rx: 20, strip: 'top' });
-    medFitBoxText(g, c.title, c.x, 168, c.w, { size: 19, fill: c.col, weight: 800, minSize: 11, maxLines: 2 });
-    mk('rect', { x: c.x + 18, y: 196, width: c.w - 36, height: 84, rx: 12, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, g);
-    medFitBoxText(g, c.l1, c.x + 26, 232, c.w - 52, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-    mk('rect', { x: c.x + 18, y: 294, width: c.w - 36, height: 88, rx: 12, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, g);
-    medFitBoxText(g, c.l2, c.x + 26, 332, c.w - 52, { size: 15, fill: MED.dim, weight: 600, minSize: 11, maxLines: 3 });
+    const g = G(p, { o: 0, y: 14 });
+    mk('rect', { x: c.x, y: 160, width: c.w, height: 228, rx: 14, class: 'at-surface', 'stroke-width': 1.3 }, g);
+    AT.fitText(g, c.title, c.x + 22, 198, c.w - 44, { size: 18.5, weight: 700, cls: c.cls + ' at-display', maxLines: 1 });
+    AT.rule(g, c.x + 22, 218, c.x + c.w - 22, 218, 1);
+    AT.fitText(g, c.l1, c.x + 22, 266, c.w - 44, { size: 15, weight: 600, cls: 'at-ink at-sans', maxLines: 2 });
+    AT.fitText(g, c.l2, c.x + 22, 336, c.w - 44, { size: 14.5, weight: 500, cls: 'at-ink2 at-sans', maxLines: 2 });
     tw(g, { o: 1, y: 0 }, c.t, 0.5, out);
     return g;
   });
 
-  // Bottom: Milieux de soins strip (y=430..650)
-  const milG = G(p, { o: 0, y: 18 });
-  studioCard(milG, { x: 75, y: 430, w: 1450, h: 215, color: BLUE, rx: 20, strip: 'top' });
-  medFitBoxText(milG, 'MILIEUX DE SOINS PROVINCIAUX (≠ RÉSIDENCE PRIVÉE POUR AÎNÉS !)', 75, 466, 1450, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
-
+  const milG = G(p, { o: 0, y: 16 });
+  AT.fitText(milG, 'Milieux de soins provinciaux (≠ résidence privée pour aînés)', 86, 436, 1428, { size: 19, weight: 700, cls: 'at-ink at-display', maxLines: 1 });
   const lieux = [
-    ['SLD', 'Surveillance infirmière 24/7 + répit', TEAL],
-    ['Palliatifs', 'Fin de vie · espérance < 6 mois', PURP],
-    ['Soins spéciaux', 'Post-congé d’un hôpital psychiatrique', BLUE],
-    ['Foyer de groupe', 'Jeunes < 18 ans (santé/social)', GOLD],
-    ['Résidence aînés', '✗ PAS un milieu de soins · payée par résident', CRIM],
+    ['SLD', 'Surveillance infirmière 24/7 + répit', 'at-surface', 'at-ink'],
+    ['Palliatifs', 'Fin de vie · espérance < 6 mois', 'at-surface', 'at-ink'],
+    ['Soins spéciaux', 'Post-congé d’un hôpital psychiatrique', 'at-surface', 'at-ink'],
+    ['Foyer de groupe', 'Jeunes < 18 ans (santé / social)', 'at-surface', 'at-warn'],
+    ['Résidence aînés', 'Pas un milieu de soins · payée par résident', 'at-bad-box', 'at-bad'],
   ];
-  lieux.forEach(([hd, txt, col], i) => {
-    const lx = 95 + i * 284;
-    studioCard(milG, { x: lx, y: 492, w: 270, h: 132, color: col, rx: 14, strip: 'left' });
-    medFitBoxText(milG, hd, lx + 16, 526, 240, { size: 18, fill: col, weight: 800, minSize: 11, maxLines: 2 });
-    medFitBoxText(milG, txt, lx + 16, 574, 240, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  lieux.forEach(([hd, txt, boxCls, hdCls], i) => {
+    const lx = 86 + i * 289;
+    mk('rect', { x: lx, y: 462, width: 272, height: 152, rx: 14, class: boxCls, 'stroke-width': 1.2 }, milG);
+    AT.fitText(milG, hd, lx + 20, 502, 232, { size: 17.5, weight: 700, cls: hdCls + ' at-display', maxLines: 1 });
+    AT.fitText(milG, txt, lx + 20, 554, 232, { size: 14.5, weight: 500, cls: 'at-ink2 at-sans', maxLines: 2 });
   });
   tw(milG, { o: 1, y: 0 }, m('milieux'), 0.55, out);
 
-  // Beat-synced spotlighting
   tw(colEls[0], { o: 0.36 }, m('federal'), 0.45, out);
   tw(colEls[2], { o: 0.36 }, m('federal'), 0.45, out);
   colEls.forEach((g) => tw(g, { o: 0.36 }, m('milieux'), 0.45, out));
 
-  show(medLabel(p, 'Soins à domicile = organisés par la PROVINCE (patients stables, ↓ coûts & hospitalisations)', {
-    x: 800, y: 710, size: 20, fill: GREEN, o: 0, stroke: GREEN,
-  }), m('milieux', 1.2));
+  const cap = AT.caption(p, 'Soins à domicile = organisés par la province (patients stables, réduction des coûts et hospitalisations).', 'at-good');
+  show(cap, m('milieux', 1.2));
+
+  AT.moodTrack(D, [
+    [0,            'neutral', 'Payeurs provinciaux et privés'],
+    [m('federal'), 'action',  'Programmes fédéraux (SSNA, PFSI, FAC)'],
+    [m('milieux'), 'nuance',  'Milieux de soins provinciaux'],
+  ]);
 }],
 
 ['sim_sante', 'Simulateur · Triage Payeur & Loi canadienne sur la santé', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Canadian Healthcare & Payer Triage');
+  AT.header(p, 'Simulateur payeur et conformité LCS', 'Testez un scénario clinique et vérifiez la règle de compétence');
 
-  // Top-left: Scenario Case & LCS Rule Card (y=96..392)
-  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  const scenTitle = medFitBoxText(p, 'Scénario : Chirurgie des cataractes en clinique privée', 80, 130, 700, { size: 18, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  const scenDesc  = medFitBoxText(p, 'Résident provincial · Acte nécessaire · Clinique privée', 98, 174, 664, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 1 });
+  const scenTitle = AT.fitText(p, 'Scénario : Chirurgie des cataractes en clinique privée', 86, 168, 660, { size: 17.5, weight: 700, cls: 'at-accent at-display', maxLines: 1 });
+  const scenDesc  = AT.fitText(p, 'Résident provincial · Acte nécessaire · Clinique privée', 86, 212, 660, { size: 15, weight: 500, cls: 'at-ink2 at-sans', maxLines: 1 });
+  mk('rect', { x: 86, y: 244, width: 658, height: 74, rx: 12, class: 'at-surface', 'stroke-width': 1.2 }, p);
+  const necT = AT.fitText(p, 'Nécessité médicale : OUI · Prestation : Privée · Frais : INTERDITS', 108, 286, 614, { size: 14.5, weight: 700, cls: 'at-ink at-sans', maxLines: 1 });
 
-  mk('rect', { x: 110, y: 214, width: 640, height: 74, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: BLUE, 'stroke-width': 2 }, p);
-  const necT = medFitBoxText(p, 'Nécessité médicale : OUI · Prestation : Privée · Frais : INTERDITS', 120, 256, 620, { size: 14, fill: BLUE, weight: 700, minSize: 11, maxLines: 1 });
+  const statusLbl = AT.text(p, '', { x: 86, y: 368, 'font-size': 16.5, 'font-weight': 700, cls: 'at-warn at-sans' });
+  const alertRibbon = AT.text(p, '', { x: 86, y: 398, 'font-size': 14.5, 'font-weight': 500, cls: 'at-ink2 at-sans' });
 
-  const statusLbl = medLabel(p, 'Sélectionnez le payeur exact ci-dessous', { x: 430, y: 350, size: 17, fill: GOLD, stroke: GOLD });
+  AT.rule(p, 784, 150, 784, 412, 1);
 
-  // Top-right: 4 Live Payer & LCS Compliance Meters (y=96..392)
-  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'ANALYSE DU PAYEUR & CONFORMITÉ LCS', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, minSize: 11, maxLines: 2 });
-
+  AT.text(p, 'Analyse du payeur et conformité LCS', { x: 824, y: 168, 'font-size': 18, 'font-weight': 700, cls: 'at-ink at-display' });
   const meters = [
-    { key: 'lcs',  name: 'Conformité LCS',      y: 174, col: TEAL },
-    { key: 'base', name: 'Soins de base',       y: 228, col: BLUE },
-    { key: 'rx',   name: 'Rx / Complémentaire', y: 282, col: GREEN },
-    { key: 'risk', name: 'Risque facturation',  y: 336, col: CRIM },
+    { key: 'lcs',  name: 'Conformité LCS',      y: 214 },
+    { key: 'base', name: 'Soins de base',       y: 266 },
+    { key: 'rx',   name: 'Rx / Complémentaire', y: 318 },
+    { key: 'risk', name: 'Risque facturation',  y: 370 },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 836, mt.y + 6, 235, { size: 16, fill: MED.chalk, weight: 700, maxLines: 1 });
-    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
-    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    AT.text(p, mt.name, { x: 824, y: mt.y, 'font-size': 14.5, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+    mk('rect', { x: 1054, y: mt.y - 10, width: 320, height: 10, rx: 5, class: 'at-surface2' }, p);
+    const bar = mk('rect', { x: 1054, y: mt.y - 10, width: 60, height: 10, rx: 5, class: 'at-good-fill' }, p);
+    const st  = AT.text(p, 'BASE', { x: 1514, y: mt.y, 'font-size': 14, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-ink2 at-sans' });
     return { ...mt, bar, st };
-  });
-
-  // Alert ribbon at y=424
-  const alertRibbon = medLabel(p, 'Choisissez un scénario et activez le payeur approprié pour tester la règle', {
-    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
   });
 
   const SCENARIOS = {
@@ -489,32 +400,32 @@ const BEATS = [
       desc: 'Résident provincial · Acte nécessaire · Clinique privée',
       nec: 'Nécessité médicale : OUI · Prestation : Privée · Frais : INTERDITS',
       right: 'prov',
-      okMsg: '✓ FINANCEMENT PUBLIC / PRESTATION PRIVÉE : assuré à 100 % par le régime provincial (LCS) !',
-      badMsg: '⚠ ERREUR : Le bâtiment privé ne retire pas la couverture provinciale d’un acte médicalement nécessaire !',
+      okMsg: 'Financement public / prestation privée : assuré à 100 % par le régime provincial.',
+      badMsg: 'Le bâtiment privé ne retire pas la couverture d’un acte médicalement nécessaire.',
     },
     ssna: {
       title: 'Scénario : Ordonnance d’un patient Premières Nations / Inuit',
-      desc: 'Membre inscrit admissible · Antibiotique d’ordonnance en pharmacie communautaire',
-      nec: 'Médicament ambulatoire hors LCS · Programme fédéral dédié (Services aux Autochtones)',
+      desc: 'Membre inscrit admissible · Antibiotique en pharmacie communautaire',
+      nec: 'Médicament ambulatoire hors LCS · Programme fédéral dédié',
       right: 'ssna',
-      okMsg: '✓ SSNA (NIHB) : Programme fédéral couvrant Rx, dentaire, vue et transport pour Premières Nations & Inuits !',
-      badMsg: '⚠ ERREUR : Pour un membre inscrit Premières Nations / Inuit, le payeur fédéral est le SSNA (NIHB) !',
+      okMsg: 'SSNA (NIHB) : programme fédéral couvrant Rx, dentaire, vue et transport.',
+      badMsg: 'Pour un membre inscrit Premières Nations / Inuit, le payeur est le SSNA (NIHB).',
     },
     pfsi: {
       title: 'Scénario : Demandeur d’asile / Réfugié (ordonnance urgente)',
-      desc: 'Nouvel arrivant en traitement de demande · Besoin d’insuline avant couverture provinciale',
-      nec: 'Couverture fédérale intérimaire · Copaiement 4 $ / ordonnance (30 % autres compl.)',
+      desc: 'Nouvel arrivant en demande · Insuline avant couverture provinciale',
+      nec: 'Couverture fédérale intérimaire · Copaiement 4 $ / ordonnance',
       right: 'pfsi',
-      okMsg: '✓ PFSI (IFHP) : Couverture fédérale temporaire (base + médicaments, copaiement 4 $) !',
-      badMsg: '⚠ ERREUR : Vérifiez toujours le PFSI (IFHP) en premier pour un réfugié ou demandeur d’asile !',
+      okMsg: 'PFSI (IFHP) : couverture fédérale temporaire (base + médicaments, 4 $).',
+      badMsg: 'Vérifiez toujours le PFSI (IFHP) en premier pour un réfugié ou demandeur d’asile.',
     },
     esthetique: {
-      title: 'Scénario : Rhinoplastie esthétique pure dans un hôpital public',
-      desc: 'Aucune indication reconstructrice · Réalisée dans un établissement public provincial',
-      nec: 'Nécessité médicale : NON · Un hôpital public ne rend pas un acte esthétique assuré',
+      title: 'Scénario : Rhinoplastie esthétique pure en hôpital public',
+      desc: 'Aucune indication reconstructrice · Établissement public provincial',
+      nec: 'Nécessité médicale : NON · Un hôpital public ne rend pas l’acte assuré',
       right: 'prive',
-      okMsg: '✓ PAIEMENT PRIVÉ / POCHE : Sans nécessité médicale, aucune couverture publique (même en hôpital public) !',
-      badMsg: '⚠ ERREUR : La couverture suit la nécessité médicale, pas le bâtiment public → paiement privé !',
+      okMsg: 'Paiement privé : sans nécessité médicale, aucune couverture publique.',
+      badMsg: 'La couverture suit la nécessité médicale, pas le bâtiment → paiement privé.',
     },
   };
 
@@ -529,34 +440,34 @@ const BEATS = [
       scenDesc.textContent  = sc.desc;
       necT.textContent      = sc.nec;
 
-      statusLbl.setText(match ? '✓ Payeur exact identifié — règle BEPC respectée' : '✗ Payeur inadapté pour ce scénario — réessayez', match ? GREEN : CRIM);
+      statusLbl.textContent = match ? 'Payeur exact identifié — règle BEPC respectée' : 'Payeur inadapté pour ce scénario — réessayez';
+      statusLbl.setAttribute('class', (match ? 'at-good' : 'at-bad') + ' at-sans');
 
       const vals = {
-        lcs:  [match ? 96 : 28, match ? 'CONFORME' : 'VIOLATION', match ? TEAL : CRIM],
-        base: [this.payer === 'prov' || this.payer === 'pfsi' || this.payer === 'fac' ? 92 : 30, this.payer === 'prov' ? 'PROVINCIAL' : this.payer === 'prive' ? 'HORS LCS' : 'FÉDÉRAL', this.payer === 'prive' ? GOLD : BLUE],
-        rx:   [this.payer === 'ssna' || this.payer === 'pfsi' || this.payer === 'fac' || this.payer === 'prive' ? 90 : 22, this.payer === 'prov' ? 'HORS LCS' : 'COUVERT', this.payer === 'prov' ? GOLD : GREEN],
-        risk: [match ? 12 : 88, match ? 'FAIBLE' : 'ÉLEVÉ !', match ? GREEN : CRIM],
+        lcs:  [match ? 96 : 28, match ? 'Conforme' : 'Violation', match ? 'good' : 'bad'],
+        base: [this.payer === 'prov' || this.payer === 'pfsi' || this.payer === 'fac' ? 92 : 30, this.payer === 'prov' ? 'Provincial' : this.payer === 'prive' ? 'Hors LCS' : 'Fédéral', this.payer === 'prive' ? 'warn' : 'accent'],
+        rx:   [this.payer === 'ssna' || this.payer === 'pfsi' || this.payer === 'fac' || this.payer === 'prive' ? 90 : 22, this.payer === 'prov' ? 'Hors LCS' : 'Couvert', this.payer === 'prov' ? 'warn' : 'good'],
+        risk: [match ? 12 : 88, match ? 'Faible' : 'Élevé', match ? 'good' : 'bad'],
       };
       mUI.forEach((mRow) => {
-        const [pct, txt, col] = vals[mRow.key];
-        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
-        mRow.bar.setAttribute('fill', col);
+        const [pct, txt, tone] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (3.2 * pct).toFixed(1));
+        mRow.bar.setAttribute('class', `at-${tone}-fill`);
         mRow.st.textContent = txt;
-        mRow.st.setAttribute('fill', col);
+        mRow.st.setAttribute('class', `at-${tone} at-sans`);
       });
 
       const rib = match ? sc.okMsg : sc.badMsg;
-      alertRibbon.setText(rib, match ? GREEN : CRIM);
-      if (this.liveEl) {
-        this.liveEl.textContent = `${sc.title}. ${rib}`;
-      }
+      alertRibbon.textContent = rib;
+      AT.mood(match ? 'action' : 'alert', match ? 'Conforme LCS' : 'Alerte facturation');
+      if (this.liveEl) this.liveEl.textContent = `${sc.title}. ${rib}`;
     },
     setScen(s) { this.scen = s; this.render(); },
     setPayer(py) { this.payer = py; this.render(); },
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band sim-band', maxH: 418 }, [
+  ask: (done) => quiz({ x: 80, y: 454, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-115-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quel groupe est couvert par le gouvernement fédéral pour ses médicaments'), ' ?'],
@@ -635,62 +546,68 @@ const BEATS = [
             'La couverture médicaments des aînés ≥ 65 ans (RAMQ, ODB, etc.) relève des gouvernements provinciaux.',
             'L’aide sociale est gérée et financée par chaque province, pas par le gouvernement fédéral.',
           ],
-          () => floatText('Couverture fédérale = SSNA / PFSI / FAC / ACC ✓', 800, 400, GREEN)
+          () => floatText('Couverture fédérale = SSNA / PFSI / FAC / ACC ✓', 800, 400, '#6fd39c')
         )(qBox, api);
       },
     },
   ], done, 'Simulateur · Payeurs & LCS'),
 }],
 
-// ============================================================================
-// PART 4: HÔPITAL, FORMULAIRE P&T, VISITE ACADÉMIQUE & ORGANISMES
-// ============================================================================
 ['hopital_couts', 'Hôpital : Agrément, Comité P&T, Visite académique & ASPC', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 4 · Gouvernance hospitalière & Maîtrise des coûts');
-  medBadge(p, 'exam', m('pt_form'));
+  AT.header(p, 'Gouvernance hospitalière et maîtrise des coûts', 'Agrément volontaire, comité P&T, visite académique et rôle de l’ASPC');
 
-  // 3 living columns (x=75, 567, 1060, w=465, y=135..620)
-  // Col 1: Accreditation
-  const c1 = G(p, { o: 0, y: 18 });
-  studioCard(c1, { x: 75, y: 135, w: 465, h: 485, color: TEAL, rx: 22, strip: 'top' });
-  medFitBoxText(c1, 'AGRÉMENT HOSPITALIER', 75, 178, 465, { size: 22, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medPill(c1, { x: 307, y: 238, label: 'Volontaire & non gouvernemental', color: TEAL, size: 17 });
-  medFitBoxText(c1, 'Agrément Canada évalue la qualité selon les normes HSO (auto-évaluation + visite)', 92, 306, 430, { size: 17, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
-  mk('rect', { x: 98, y: 400, width: 419, height: 190, rx: 16, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c1);
-  medFitBoxText(c1, '⚠ DISTINCTION BEPC', 98, 440, 419, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(c1, 'Normes professionnelles de qualité ≠ conformité réglementaire législative !', 112, 505, 390, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
-  tw(c1, { o: 1, y: 0 }, m('agrement'), 0.55, out);
+  const cols = [
+    {
+      x: 86, w: 454, mark: m('agrement'), icon: 'check', iconCls: 'at-good-stroke', title: 'Agrément hospitalier', titleCls: 'at-good',
+      sub: 'Volontaire et non gouvernemental',
+      desc: 'Agrément Canada évalue la qualité selon les normes HSO (auto-évaluation + visite).',
+      boxTitle: 'Distinction BEPC', boxTone: 'warn',
+      boxText: 'Normes professionnelles de qualité ≠ conformité réglementaire législative.',
+    },
+    {
+      x: 573, w: 454, mark: m('pt_form'), icon: 'pill', iconCls: 'at-accent-stroke', title: 'Comité P&T et formulaire', titleCls: 'at-accent',
+      sub: 'Pharmaciens · Médecins · Infirmières',
+      desc: 'Critères : essais cliniques, innocuité, coût total de l’épisode (≠ comité éthique).',
+      boxTitle: 'Substitution automatique', boxTone: 'bad',
+      boxText: 'Maîtrise les coûts · Risque = duplication au congé → bilan comparatif obligatoire.',
+    },
+    {
+      x: 1060, w: 454, mark: m('couts'), icon: 'spark', iconCls: 'at-ink-stroke', title: 'Coûts et ASPC', titleCls: 'at-ink',
+      sub: 'Visite académique (0 industrie)',
+      desc: 'Financée par les ministères provinciaux · Appuyée par ACMTS/AMC et DUR.',
+      boxTitle: 'ASPC (santé publique)', boxTone: 'good',
+      boxText: 'Prévention maladies chroniques et urgences · Ne gère pas l’assurance maladie.',
+    },
+  ];
 
-  // Col 2: P&T Committee & Formulary
-  const c2 = G(p, { o: 0, y: 18 });
-  studioCard(c2, { x: 567, y: 135, w: 465, h: 485, color: BLUE, rx: 22, strip: 'top' });
-  medFitBoxText(c2, 'COMITÉ P&T & FORMULAIRE', 567, 178, 465, { size: 22, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
-  medPill(c2, { x: 800, y: 238, label: 'Pharmaciens · Médecins · Infirmières', color: BLUE, size: 16 });
-  medFitBoxText(c2, 'Critères : preuves essais cliniques · innocuité · coût total de l’épisode (≠ comité éthique)', 584, 306, 430, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
-  mk('rect', { x: 590, y: 400, width: 419, height: 190, rx: 16, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c2);
-  medFitBoxText(c2, 'SUBSTITUTION AUTOMATIQUE', 590, 440, 419, { size: 18, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(c2, 'Maîtrise les coûts · Risque = duplication au congé → Bilan comparatif obligatoire !', 604, 505, 390, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
-  tw(c2, { o: 1, y: 0 }, m('pt_form'), 0.55, out);
+  const colGs = cols.map((c) => {
+    const g = G(p, { o: 0, y: 16 });
+    mk('rect', { x: c.x, y: 160, width: c.w, height: 454, rx: 14, class: 'at-surface', 'stroke-width': 1.3 }, g);
+    AT.icon(g, c.icon, c.x + 28, 200, c.iconCls);
+    AT.fitText(g, c.title, c.x + 54, 206, c.w - 72, { size: 19, weight: 700, cls: c.titleCls + ' at-display', maxLines: 1 });
+    AT.rule(g, c.x + 22, 228, c.x + c.w - 22, 228, 1);
+    AT.fitText(g, c.sub, c.x + 22, 268, c.w - 44, { size: 15.5, weight: 700, cls: 'at-ink at-sans', maxLines: 1 });
+    AT.fitText(g, c.desc, c.x + 22, 326, c.w - 44, { size: 15, weight: 500, cls: 'at-ink2 at-sans', maxLines: 3 });
 
-  // Col 3: Cost Control, Academic Detailing & PHAC
-  const c3 = G(p, { o: 0, y: 18 });
-  studioCard(c3, { x: 1060, y: 135, w: 465, h: 485, color: PURP, rx: 22, strip: 'top' });
-  medFitBoxText(c3, 'MAÎTRISE DES COÛTS & ASPC', 1060, 178, 465, { size: 22, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
-  medPill(c3, { x: 1292, y: 238, label: 'Visite académique (0 industrie)', color: PURP, size: 17 });
-  medFitBoxText(c3, 'Financée par ministères provinciaux · Appuyée par ACMTS/AMC (évaluations objectives) & DUR', 1076, 306, 430, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
-  mk('rect', { x: 1083, y: 400, width: 419, height: 190, rx: 16, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c3);
-  medFitBoxText(c3, 'ASPC (SANTÉ PUBLIQUE)', 1083, 440, 419, { size: 19, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(c3, '✓ Prévention maladies chroniques & urgences · ✗ Ne gère PAS l’assurance maladie !', 1098, 505, 390, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
-  tw(c3, { o: 1, y: 0 }, m('couts'), 0.55, out);
+    mk('rect', { x: c.x + 22, y: 422, width: c.w - 44, height: 166, rx: 12, class: c.boxTone === 'bad' ? 'at-bad-box' : c.boxTone === 'warn' ? 'at-warn-box' : 'at-good-box', 'stroke-width': 1.2 }, g);
+    AT.fitText(g, c.boxTitle, c.x + 42, 464, c.w - 84, { size: 16.5, weight: 700, cls: `at-${c.boxTone} at-display`, maxLines: 1 });
+    AT.fitText(g, c.boxText, c.x + 42, 520, c.w - 84, { size: 14.5, weight: 600, cls: 'at-ink at-sans', maxLines: 3 });
+    tw(g, { o: 1, y: 0 }, c.mark, 0.5, out);
+    return g;
+  });
 
-  // Beat-synced spotlighting
-  tw(c1, { o: 0.36 }, m('pt_form'), 0.45, out);
-  tw(c2, { o: 0.36 }, m('couts'), 0.45, out);
+  spotlight(colGs, 1, m('pt_form'));
+  spotlight(colGs, 2, m('couts'));
 
-  show(medLabel(p, 'Négocier une remise fabricant = étape commerciale (peut être omise, jamais les preuves cliniques !)', {
-    x: 800, y: 695, size: 20, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('pt_form', 1.4));
+  const cap = AT.caption(p, 'Négocier une remise fabricant est commercial : jamais au détriment des preuves cliniques.', 'at-warn');
+  show(cap, m('pt_form', 1.4));
+
+  AT.moodTrack(D, [
+    [0,             'neutral', 'Agrément Canada (volontaire)'],
+    [m('pt_form'),  'nuance',  'Comité P&T & formulaire'],
+    [m('couts'),    'action',  'Visite académique & ASPC'],
+  ]);
 }],
 
 ['grid_sante', 'Triage rapide · Principes & Payeurs', () => { panel(0); }, {
@@ -741,34 +658,18 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 115 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 115 · Synthèse finale');
-
-  const pillars = [
-    ['1. Architecture & Financement', 'Financement public (71 %), prestation privée (29 %) · Provinces = payeur #1 · TCS conditionnel vs Péréquation inconditionnelle · Acte = rétrospectif, Capitation/Hôpital = prospectif', TEAL],
-    ['2. Loi canadienne sur la santé', '5 principes GIUTA (aucun 6e !) · Retrait dollar/dollar si surfacturation · Carence max 3 mois · Nécessité médicale ≠ bâtiment · Médicaments ambulatoires hors LCS', BLUE],
-    ['3. Payeurs & Milieux de soins', 'Fédéral : SSNA (Premières Nations/Inuits), PFSI (réfugiés, 4 $), FAC, ACC, GRC, détenus · Résidence privée pour aînés ≠ milieu de soins · Hôpitaux = soins secondaires (Urgences ≠ primaire)', GOLD],
-    ['4. Hôpital, Coûts & Organismes', 'Agrément Canada = volontaire (≠ règlement) · Comité P&T = preuves essais cliniques · Visite académique = ministère provincial + ACMTS · ASPC = prévention/urgences (≠ assurance maladie)', GREEN],
-  ];
-
-  const sumEls = [];
-  pillars.forEach(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    studioCard(g, { x: 95, y, w: 1410, h: 104, color: col, rx: 18, strip: 'left' });
-    medFitBoxText(g, hd, 118, y + 36, 1364, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-    medFitBoxText(g, body, 118, y + 74, 1364, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
-    if (i > 0) {
-      tw(sumEls[i - 1], { o: 0.36 }, m('recap', i * 0.5), 0.4, out);
-    }
-    sumEls.push(g);
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe système de santé',
+    subtitle: 'Quatre automatismes essentiels pour l’examen BEPC',
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['Architecture & financement', '71 % public, 29 % privé · Provinces = payeur #1 · TCS conditionnel.', 'Acte = rétrospectif · Capitation / budget global = prospectif.'],
+      ['Loi canadienne sur la santé', '5 principes GIUTA (aucun 6e) · Retrait dollar/dollar si surfacturation.', 'Carence max 3 mois · Nécessité médicale ≠ bâtiment.'],
+      ['Payeurs & milieux de soins', 'Fédéral : SSNA, PFSI (4 $), FAC, ACC, GRC, détenus.', 'Résidence privée aînés ≠ milieu de soins · Urgences ≠ primaire.'],
+      ['Hôpital, coûts & organismes', 'Agrément Canada = volontaire (≠ loi) · Comité P&T = essais cliniques.', 'Visite académique = provincial + ACMTS · ASPC ≠ assurance maladie.'],
+    ],
   });
-  sumEls.forEach((g) => tw(g, { o: 1 }, m('end'), 0.45, out));
-
-  const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: TEAL, o: 0, stroke: TEAL,
-  }), m('end'));
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

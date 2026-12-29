@@ -23,44 +23,6 @@
 'use strict';
 
 MED.accent = '#94a3b8';
-const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const ACC   = '#94a3b8';
-const TEAL  = '#4ec9b0';
-const BLUE  = '#6ec2f7';
-const GREEN = '#6fd38a';
-const GOLD  = '#f2b84b';
-const CRIM  = '#f06565';
-const ROSE  = '#e86b7a';
-const PURP  = '#b08af5';
-
-const CARD_BG = 'rgba(15,24,21,0.92)';
-const CARD_BD = 'rgba(255,255,255,0.1)';
-const SUB_BG  = 'rgba(10,18,15,0.88)';
-const SUB_BD  = 'rgba(255,255,255,0.08)';
-const DIM_OP  = 0.36;
-
-function studioCard(parent, { x, y, w, h, accent = ACC, rx = 18, strip = 'top' }) {
-  mk('rect', { x, y, width: w, height: h, rx, fill: CARD_BG, stroke: CARD_BD, 'stroke-width': 1.5 }, parent);
-  if (strip === 'left') {
-    mk('rect', { x, y: y + 12, width: 5, height: h - 24, rx: 2.5, fill: accent }, parent);
-  } else {
-    mk('rect', { x: x + 16, y, width: w - 32, height: 4.5, rx: 2.25, fill: accent }, parent);
-  }
-}
-
-function subCard(parent, { x, y, w, h, accent, rx = 12 }) {
-  mk('rect', { x, y, width: w, height: h, rx, fill: SUB_BG, stroke: SUB_BD, 'stroke-width': 1.2 }, parent);
-  if (accent) mk('rect', { x, y: y + 8, width: 4, height: h - 16, rx: 2, fill: accent }, parent);
-}
-
-function makeSrLive(parent) {
-  const el = h('div', 'sr-only');
-  el.setAttribute('aria-live', 'polite');
-  el.style.cssText = 'position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;';
-  parent.appendChild(el);
-  return el;
-}
-
 const CHAPTER = {
   number: 120,
   label: 120,
@@ -71,11 +33,13 @@ const CHAPTER = {
 };
 
 const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
-const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
-function glowDot(p, r, fill, o = 1) {
-  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+function makeSrLive(parent) {
+  const el = h('div', 'sr-only');
+  el.setAttribute('aria-live', 'polite');
+  el.style.cssText = 'position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;';
+  parent.appendChild(el);
+  return el;
 }
 
 /* ---------- BEATS ---------- */
@@ -86,113 +50,79 @@ const BEATS = [
 // ============================================================================
 ['intro', 'Chapitre 120 : Substances désignées — classification & prescription', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.90 });
-  cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.0);
-  const w = cam.world;
-
-  // Living 4-step decision pipeline (y=465..595)
-  const nodes = [
-    { x: 90,  col: TEAL, hd: '1. COMPTER',       sub: 'Ingrédients stupéfiants & non' },
-    { x: 455, col: BLUE, hd: '2. VOIE IV / INJ.', sub: 'Parentéral = stupéfiant simple' },
-    { x: 820, col: CRIM, hd: '3. LES 5 GRANDS',   sub: 'L’emportent sur tout !' },
-    { x: 1185, col: GOLD, hd: '4. APPLIQUER',     sub: 'Fédéral, puis règle provinciale' },
-  ];
-
-  nodes.forEach((nd) => {
-    mk('rect', { x: nd.x, y: 465, width: 325, height: 130, rx: 22, fill: 'rgba(255,255,255,0.05)', stroke: nd.col, 'stroke-width': 3 }, w);
-    medFitBoxText(w, nd.hd, nd.x + 14, 510, 297, { size: 20, fill: nd.col, weight: 800, minSize: 11, maxLines: 2 });
-    medFitBoxText(w, nd.sub, nd.x + 14, 554, 297, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  AT.intro(p, D, {
+    tag: 'Droit pharmaceutique · Chapitre 120 · DORS/2025-242',
+    title: 'Substances désignées',
+    subtitle: 'LRCDAS · Classification, prescription et transferts',
+    rule1: 'Toujours nommer la classe en premier — mal classer un produit entraîne une mauvaise réponse.',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['1. Compter', 'stupéfiants & non'],
+      ['2. Voie IV / inj.', 'stupéfiant simple'],
+      ['3. Les 5 Grands', 'emportent sur tout'],
+      ['4. Appliquer', 'fédéral puis province'],
+    ],
+    rule2Mark: m('rule2'),
   });
-
-  const flowPaths = [
-    path(w, 'M419 530 H451', { stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '8 6' }),
-    path(w, 'M784 530 H816', { stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '8 6' }),
-    path(w, 'M1149 530 H1181', { stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '8 6' }),
-  ];
-  const fpLens = flowPaths.map((fp) => fp.getTotalLength());
-
-  const flowDots = Array.from({ length: 9 }, (_, i) => ({
-    el: glowDot(w, 6, i % 2 ? TEAL : CRIM, 0.9),
-    phase: (i % 3) / 3,
-    lane: Math.floor(i / 3),
-  }));
-
-  const placeFlow = (t) => {
-    for (const d of flowDots) {
-      const u = (d.phase + t * 0.45) % 1;
-      const pt = flowPaths[d.lane].getPointAtLength(u * fpLens[d.lane]);
-      put(d.el, { x: pt.x, y: pt.y });
-    }
-  };
-  placeFlow(0);
-  if (!REDUCED_MOTION) clockRun(placeFlow, D);
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'DROIT PHARMACEUTIQUE · CHAPITRE 120 · BEPC', {
-    x: 800, y: 108, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
-  });
-  T(titleG, 'Substances désignées', { x: 800, y: 198, size: 66, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'LRCDAS · Règlement DORS/2025-242 · Classification & Prescription', { x: 800, y: 266, size: 31, weight: 800, fill: TEAL, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, 'Toujours nommer la CLASSE en premier — mal classer un produit entraîne une mauvaise réponse !', {
-    x: 800, y: 374, size: 22, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Règle d’or BEPC : Règle fédérale unifiée (DORS/2025-242), puis la règle PROVINCIALE plus stricte prévaut !', {
-    x: 800, y: 688, size: 20, fill: MED.chalk, o: 0, stroke: TEAL,
-  }), m('rule2'));
 }],
 
 ['cinq_classes', 'Stupéfiants simples, Préparations, 5 Grands & Codéine exemptée', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 1 · Algorithme des Stupéfiants (Annexe 1 du Règlement)');
-  medBadge(p, 'exam', m('cinq_grands'));
+  AT.header(p, 'Algorithme des stupéfiants (Annexe 1)', 'Mnémonique : un, un+un, deux, voie IV, les 5 Grands');
 
-  // Left: Mnemonic & Big 5 (x=70..640, y=130..625)
-  const b5G = G(p, { o: 0, x: -20 });
-  studioCard(b5G, { x: 70, y: 130, w: 570, h: 495, accent: CRIM, rx: 20 });
-  medFitBoxText(b5G, 'MNÉMO : UN, UN+UN, DEUX, IV, LES 5 GRANDS', 84, 170, 542, { size: 18, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
+  const leftG = G(p, { o: 0, x: -16 });
+  mk('rect', { x: 86, y: 158, width: 590, height: 184, rx: 14, class: 'at-bad-box', 'stroke-width': 1.2 }, leftG);
+  AT.icon(leftG, 'alert', 116, 194, 'at-bad-stroke');
+  AT.fitText(leftG, 'Les 5 Grands (l’emportent sur tout)', 142, 200, 514, { size: 19, weight: 700, cls: 'at-bad at-display', maxLines: 1 });
+  AT.fitText(leftG, 'Héroïne · Hydrocodone · Méthadone · Oxycodone · Pentazocine', 110, 242, 542, { size: 16, weight: 700, cls: 'at-warn at-sans', maxLines: 2 });
+  AT.fitText(leftG, 'Peu importe le nombre de non-stupéfiants ou la voie → stupéfiant simple (ex. Percocet, sirop d’hydrocodone).', 110, 290, 542, { size: 14.5, cls: 'at-ink2 at-sans', maxLines: 2 });
 
-  subCard(b5G, { x: 96, y: 202, w: 518, h: 158, accent: CRIM, rx: 14 });
-  medFitBoxText(b5G, 'LES 5 GRANDS (L’EMPORTENT SUR TOUT !)', 114, 234, 482, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(b5G, 'Héroïne · Hydrocodone · Méthadone · Oxycodone · Pentazocine', 114, 276, 482, { size: 16, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(b5G, 'Peu importe le nombre de non-stupéfiants ou la voie → STUPÉFIANT SIMPLE (ex. Percocet, sirop d’hydrocodone)', 114, 326, 482, { size: 14, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  AT.rule(leftG, 86, 368, 676, 368, 1);
+  AT.fitText(leftG, 'Autres stupéfiants clés (Annexe 1)', 86, 404, 590, { size: 17.5, weight: 700, cls: 'at-ink at-display', maxLines: 1 });
+  AT.fitText(leftG, 'Morphine · Hydromorphone · Codéine · Tramadol (depuis 2022) · Tapentadol · Buprénorphine · Fentanyl · Kétamine · Diphénoxylate · Nabilone.', 86, 440, 590, { size: 14.5, cls: 'at-ink2 at-sans', maxLines: 3 });
 
-  subCard(b5G, { x: 96, y: 378, w: 518, h: 108, accent: BLUE, rx: 14 });
-  medFitBoxText(b5G, 'AUTRES STUPÉFIANTS CLÉS (ANNEXE 1)', 114, 408, 482, { size: 16, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(b5G, 'Morphine · Hydromorphone · Codéine · Tramadol (depuis 2022) · Tapentadol · Buprénorphine · Fentanyl · Kétamine · Diphénoxylate · Nabilone', 114, 452, 482, { size: 14, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
+  mk('rect', { x: 86, y: 522, width: 590, height: 112, rx: 14, class: 'at-good-box', 'stroke-width': 1.2 }, leftG);
+  AT.icon(leftG, 'spark', 116, 558, 'at-good-stroke');
+  AT.fitText(leftG, 'Cannabis ≠ stupéfiant (Loi sur le cannabis)', 142, 564, 514, { size: 16.5, weight: 700, cls: 'at-good at-sans', maxLines: 1 });
+  AT.fitText(leftG, 'THC, dronabinol, CBD, Sativex = Cannabis · Nabilone (Cesamet) = Stupéfiant.', 110, 602, 542, { size: 14.5, cls: 'at-ink2 at-sans', maxLines: 2 });
+  tw(leftG, { o: 1, x: 0 }, m('cinq_grands'), 0.5, out);
 
-  subCard(b5G, { x: 96, y: 504, w: 518, h: 100, accent: GREEN, rx: 14 });
-  medFitBoxText(b5G, '⚠ CANNABIS ≠ STUPÉFIANT (LOI SUR LE CANNABIS)', 114, 534, 482, { size: 16, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(b5G, 'THC, dronabinol, CBD, Sativex (nabiximols) = Cannabis · Nabilone (Cesamet) = Stupéfiant !', 114, 574, 482, { size: 14, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  tw(b5G, { o: 1, x: 0 }, m('cinq_grands'), 0.55, out);
+  AT.rule(p, 712, 154, 712, 646, 1);
 
-  // Right: 3 Narcotic Tiers (x=675..1530, y=130..625)
   const tiers = [
-    { y: 130, h: 144, col: CRIM, hd: '1. STUPÉFIANT SIMPLE (Annexe 1)',
-      txt: '• 1 stupéfiant seul · OU 1 stupéfiant + 1 seul non-stupéfiant · OU ≥2 stupéfiants\n• OU toute forme PARENTÉRALE (injectable) · OU l’un des 5 Grands', t: m('simple_prep') },
-    { y: 290, h: 144, col: GOLD, hd: '2. PRÉPARATION DE STUPÉFIANT (« Stupéfiant verbal »)',
-      txt: '• 1 stupéfiant (hors 5 Grands) + ≥2 ingrédients actifs non stupéfiants (dose thérapeutique), non injectable\n• Ex. : Tylenol No. 2 & No. 3 · Fiorinal C1/4 & C1/2 (butalbital + codéine + AAS + caféine)', t: m('simple_prep', 0.8) },
-    { y: 450, h: 175, col: TEAL, hd: '3. CODÉINE EXEMPTÉE (Sans Rx · Art. 98(2) · Annexe II)',
-      txt: 'Codéine ≤ 8 mg/cp ou ≤ 20 mg/30 mL (3,3 mg/5 mL) + ≥ 2 non-stupéfiants · Vente par PHARMACIEN SEUL (ex. Tylenol #1)', t: m('codeine_ex') },
+    { y: 160, h: 144, cls: 'at-bad', tone: 'bad', icon: 'alert', hd: '1. Stupéfiant simple (Annexe 1)',
+      l1: '1 stupéfiant seul, ou 1 + 1 seul non-stupéfiant, ou ≥ 2 stupéfiants.',
+      l2: 'Ou toute forme parentérale (injectable), ou l’un des 5 Grands.', t: m('simple_prep') },
+    { y: 326, h: 144, cls: 'at-warn', tone: 'warn', icon: 'pill', hd: '2. Préparation de stupéfiant (« verbal »)',
+      l1: '1 stupéfiant (hors 5 Grands) + ≥ 2 non-stupéfiants actifs, non injectable.',
+      l2: 'Ex. : Tylenol No. 2 & 3 · Fiorinal C1/4 & C1/2 (butalbital + codéine + AAS + caféine).', t: m('simple_prep', 0.8) },
+    { y: 492, h: 142, cls: 'at-accent', tone: 'surface', icon: 'check', hd: '3. Codéine exemptée (Sans Rx · Art. 98(2))',
+      l1: 'Codéine ≤ 8 mg/cp ou ≤ 20 mg/30 mL (3,3 mg/5 mL) + ≥ 2 non-stupéfiants.',
+      l2: 'Vente par pharmacien seul (Annexe II, ex. Tylenol No. 1).', t: m('codeine_ex') },
   ];
-
   const tierGs = tiers.map((tr) => {
-    const g = G(p, { o: 0, x: 22 });
-    studioCard(g, { x: 675, y: tr.y, w: 855, h: tr.h, accent: tr.col, rx: 16, strip: 'left' });
-    medFitBoxText(g, tr.hd, 697, tr.y + 34, 815, { size: 18, fill: tr.col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-    medFitBoxText(g, tr.txt, 697, tr.y + (tr.h > 150 ? 112 : 94), 815, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 4 });
+    const g = G(p, { o: 0, x: 18 });
+    mk('rect', { x: 748, y: tr.y, width: 766, height: tr.h, rx: 14, class: `at-${tr.tone}-box`, 'stroke-width': 1.2 }, g);
+    AT.icon(g, tr.icon, 780, tr.y + 38, tr.cls + '-stroke');
+    AT.fitText(g, tr.hd, 806, tr.y + 44, 686, { size: 18.5, weight: 700, cls: tr.cls + ' at-display', maxLines: 1 });
+    AT.fitText(g, tr.l1, 774, tr.y + 82, 718, { size: 14.5, cls: 'at-ink at-sans', maxLines: 1 });
+    AT.fitText(g, tr.l2, 774, tr.y + 114, 718, { size: 14.5, cls: 'at-ink2 at-sans', maxLines: 1 });
     tw(g, { o: 1, x: 0 }, tr.t, 0.5, out);
     return g;
   });
-  tw(b5G, { o: DIM_OP }, m('simple_prep'), 0.45, out);
-  tw(tierGs[0], { o: DIM_OP }, m('codeine_ex'), 0.45, out);
-  tw(tierGs[1], { o: DIM_OP }, m('codeine_ex'), 0.45, out);
 
-  show(medLabel(p, 'Lisez TOUJOURS les ingrédients : Fiorinal SANS codéine = Drogue contrôlée · Fiorinal C1/2 = Préparation de stupéfiant !', {
-    x: 800, y: 695, size: 19, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('simple_prep', 1.5));
+  tw(leftG,     { o: 0.36 }, m('simple_prep'), 0.45, out);
+  tw(tierGs[0], { o: 0.36 }, m('codeine_ex'),  0.45, out);
+  tw(tierGs[1], { o: 0.36 }, m('codeine_ex'),  0.45, out);
+
+  const cap = AT.caption(p, 'Lire les ingrédients : Fiorinal sans codéine = Drogue contrôlée · Fiorinal C1/2 = Préparation de stupéfiant.', 'at-warn');
+  show(cap, m('simple_prep', 1.5));
+
+  AT.moodTrack(D, [
+    [0,                'exam',   'Annexe 1 · Les 5 Grands'],
+    [m('simple_prep'), 'nuance', 'Stupéfiant simple vs préparation'],
+    [m('codeine_ex'),  'action', 'Codéine exemptée · Sans ordonnance'],
+  ]);
 }],
 
 ['q_part1', 'Questions BEPC · Classification LRCDAS, Comptage & Codéine exemptée', () => { panel(0); }, {
@@ -211,71 +141,74 @@ const BEATS = [
 // ============================================================================
 ['controlees_ciblees', 'Drogues contrôlées, Substances ciblées & Pièges non désignés', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Annexes 2 & 3 du Règlement + Pièges NON désignés');
-  medBadge(p, 'exam', m('non_designes'));
+  AT.header(p, 'Annexes 2 & 3 et pièges non désignés', 'Ne pas confondre Annexes I–V de la Loi (peines) et Annexes 1–4 du Règlement');
 
-  // Top-left: Controlled Drugs (Annexe 2, Parties 1, 2, 3) (x=70..780, y=128..422)
-  const cdG = G(p, { o: 0, x: -20 });
-  studioCard(cdG, { x: 70, y: 128, w: 710, h: 294, accent: BLUE, rx: 20 });
-  medFitBoxText(cdG, 'DROGUES CONTRÔLÉES (ANNEXE 2 · LRCDAS)', 84, 162, 682, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
+  const topG = AT.twoCol(p, {
+    leftMark: m('controlees'),
+    splitMark: m('ciblees'),
+    left: {
+      header: { icon: 'pill', title: 'Drogues contrôlées (Annexe 2)', cls: 'at-ink' },
+      rows: [
+        { title: 'Partie 1 : Stimulants, pentobarbital, sécobarbital', desc: 'Amphétamines (Adderall), méthylphénidate, lisdexamfétamine (Vyvanse).' },
+        { title: 'Partie 2 : Autres barbituriques & analgésiques', desc: 'Fiorinal sans codéine (butalbital + AAS + caféine), butorphanol, nalbuphine, phentermine.' },
+        { title: 'Partie 3 : Stéroïdes anabolisants', desc: 'Testostérone (Andriol, AndroGel, Delatestryl) et zéranol — sous LRCDAS.' },
+      ],
+    },
+    right: {
+      header: { icon: 'clock', title: 'Substances ciblées (Annexe 3)', cls: 'at-accent' },
+      rows: [
+        { title: 'Benzodiazépines & apparentés', desc: 'Lorazépam, diazépam, clonazépam, alprazolam, témazépam, triazolam.' },
+        { title: 'Autres ciblées', desc: 'Zolpidem, mazindol, méprobamate, carisoprodol (déc. 2025).' },
+      ],
+      callout: {
+        tone: 'warn', icon: 'alert', title: 'Nuances BEPC (Annexe 3)', y: 374, h: 98,
+        lines: [
+          { text: 'Flunitrazépam seul en Partie 1 · Avis de restriction stupéfiants ≠ interdit méthylphénidate.', cls: 'at-ink', weight: 600 },
+        ],
+      },
+    },
+  });
 
-  subCard(cdG, { x: 94, y: 188, w: 662, h: 70, accent: BLUE, rx: 12 });
-  medFitBoxText(cdG, 'Partie 1 : Amphétamines (Adderall), dextroamphétamine, méthylphénidate (Ritalin/Concerta), lisdexamfétamine (Vyvanse), pentobarbital & sécobarbital', 112, 223, 626, { size: 13, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  AT.rule(p, 86, 488, 1514, 488, 1);
 
-  subCard(cdG, { x: 94, y: 268, w: 662, h: 68, accent: GOLD, rx: 12 });
-  medFitBoxText(cdG, 'Partie 2 : Autres barbituriques (Fiorinal SANS codéine = butalbital+AAS+caféine), butorphanol, nalbuphine, phentermine, diéthylpropion', 112, 302, 626, { size: 13, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-
-  subCard(cdG, { x: 94, y: 346, w: 662, h: 62, accent: PURP, rx: 12 });
-  medFitBoxText(cdG, 'Partie 3 : Stéroïdes anabolisants — testostérone (Andriol, AndroGel, Delatestryl) & zéranol → sous LRCDAS !', 112, 377, 626, { size: 14, fill: PURP, weight: 700, minSize: 11, maxLines: 2 });
-  tw(cdG, { o: 1, x: 0 }, m('controlees'), 0.55, out);
-
-  // Top-right: Targeted Substances (Annexe 3) (x=810..1530, y=128..422)
-  const tsG = G(p, { o: 0, x: 20 });
-  studioCard(tsG, { x: 810, y: 128, w: 720, h: 294, accent: PURP, rx: 20 });
-  medFitBoxText(tsG, 'SUBSTANCES CIBLÉES (ANNEXE 3 · LRCDAS)', 824, 162, 692, { size: 19, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
-
-  subCard(tsG, { x: 834, y: 188, w: 672, h: 94, accent: PURP, rx: 12 });
-  medFitBoxText(tsG, 'Benzodiazépines (lorazépam, diazépam, clonazépam, alprazolam, témazépam, triazolam) · Zolpidem · Mazindol · Méprobamate · Carisoprodol (déc. 2025)', 852, 235, 636, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
-
-  subCard(tsG, { x: 834, y: 294, w: 672, h: 114, accent: GOLD, rx: 12 });
-  medFitBoxText(tsG, '⚠ Flunitrazépam seul en Partie 1 (Ann. 3) · Avis de restriction STUPÉFIANTS ≠ interdit méthylphénidate !', 852, 351, 636, { size: 15, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
-  tw(cdG, { o: DIM_OP }, m('ciblees'), 0.45, out);
-  tw(tsG, { o: 1, x: 0 }, m('ciblees'), 0.55, out);
-
-  // Bottom: NOT Controlled Substances (x=70..1530, y=444..628)
-  const ncG = G(p, { o: 0, y: 18 });
-  studioCard(ncG, { x: 70, y: 444, w: 1460, h: 184, accent: GREEN, rx: 20, strip: 'left' });
-  medFitBoxText(ncG, 'PIÈGES BEPC — NE SONT PAS DES SUBSTANCES DÉSIGNÉES (MÉDICAMENTS LDO ORDINAIRES !)', 94, 480, 1412, { size: 19, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
+  const ncG = G(p, { o: 0, y: 14 });
+  AT.icon(ncG, 'check', 98, 520, 'at-good-stroke');
+  AT.fitText(ncG, 'Pièges BEPC : médicaments LDO ordinaires (NON désignés)', 124, 526, 1360, { size: 19, weight: 700, cls: 'at-good at-display', maxLines: 1 });
 
   const nonCtrl = [
-    ['ZOPICLONE', '≠ Zolpidem (ciblée) · Écrit/verbal + renouvellements', TEAL],
-    ['PRÉGABALINE', 'Ordonnance écrite ou verbale · LDO ordinaire', BLUE],
-    ['MODAFINIL', 'Alertec · Écrit/verbal + renouvellements', GOLD],
-    ['ATOMOXÉTINE', '1re ligne TDAH non contrôlé (≠ stimulants !)', GREEN],
-    ['GUANFACINE', 'TDAH non stimulant · LDO ordinaire', PURP],
+    ['Zopiclone', '≠ Zolpidem (ciblée)'],
+    ['Prégabaline', 'LDO · écrit ou verbal'],
+    ['Modafinil', 'Alertec · LDO ordinaire'],
+    ['Atomoxétine', 'TDAH non contrôlé'],
+    ['Guanfacine', 'TDAH non stimulant'],
   ];
-  nonCtrl.forEach(([hd, txt, col], i) => {
-    const lx = 90 + i * 286;
-    subCard(ncG, { x: lx, y: 508, w: 272, h: 102, accent: col, rx: 12 });
-    medFitBoxText(ncG, hd, lx + 16, 538, 240, { size: 17, fill: col, weight: 800, minSize: 11, maxLines: 1 });
-    medFitBoxText(ncG, txt, lx + 16, 578, 240, { size: 13, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  nonCtrl.forEach(([hd, desc], i) => {
+    const x = 86 + i * 288;
+    mk('rect', { x, y: 550, width: 274, height: 82, rx: 12, class: 'at-surface', 'stroke-width': 1.1 }, ncG);
+    AT.text(ncG, hd, { x: x + 16, y: 582, 'font-size': 16.5, 'font-weight': 700, cls: 'at-good at-sans' });
+    AT.fitText(ncG, desc, x + 16, 612, 242, { size: 13.5, cls: 'at-ink2 at-sans', maxLines: 1 });
   });
-  tw(tsG, { o: DIM_OP }, m('non_designes'), 0.45, out);
-  tw(ncG, { o: 1, y: 0 }, m('non_designes'), 0.55, out);
+  tw(ncG, { o: 1, y: 0 }, m('non_designes'), 0.5, out);
+  tw(topG, { o: 0.38 }, m('non_designes'), 0.45, out);
 
-  show(medLabel(p, 'Les Annexes I à V de la Loi (infractions/peines) ≠ les Classes du Règlement (Annexes 1 à 4 pour la prescription) !', {
-    x: 800, y: 695, size: 19, fill: TEAL, o: 0, stroke: TEAL,
-  }), m('non_designes', 1.4));
+  const cap = AT.caption(p, 'Annexes I–V de la Loi (infractions) ≠ Annexes 1–4 du Règlement (prescription).', 'at-ink');
+  show(cap, m('non_designes', 1.4));
+
+  AT.moodTrack(D, [
+    [0,                 'neutral', 'Annexe 2 · Drogues contrôlées'],
+    [m('ciblees'),      'nuance',  'Annexe 3 · Substances ciblées'],
+    [m('non_designes'), 'action',  'Pièges · Médicaments LDO ordinaires'],
+  ]);
 }],
 
 ['blanks_lrcdas', 'Rappel éclair · 4 chiffres clés des substances désignées', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Repères chiffrés');
-  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'DORS/2025-242', { x: 800, y: 312, size: 19, weight: 700, fill: TEAL, anchor: 'middle' });
-  medLabel(p, 'Les 5 Grands · Non-stupéfiants requis · Délai transfert/prolongation · Perte ou vol', { x: 800, y: 440, size: 22, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Quatre chiffres clés (DORS/2025-242)',
+    subtitle: 'Les 5 Grands · Non-stupéfiants · Délai transfert · Perte ou vol',
+    bigLabel: '4 repères',
+    subLabel: 'DORS/2025-242',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -315,128 +248,122 @@ const BEATS = [
 // ============================================================================
 ['prescription_transfert', 'Qui prescrit, Verbal, Fractionnement vs Renouvellement & Transfert', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 3 · Prescripteurs, Règle fédérale (DORS/2025-242) & Transferts');
-  medBadge(p, 'exam', m('verbal_renouv'));
+  AT.header(p, 'Prescripteurs, règle unifiée et transferts', 'DORS/2025-242 : la règle provinciale plus stricte prévaut toujours');
 
-  // Top-left: Practitioners & Pharmacists (x=70..775, y=128..388)
-  const prG = G(p, { o: 0, y: 16 });
-  studioCard(prG, { x: 70, y: 128, w: 705, h: 260, accent: TEAL, rx: 20 });
-  medFitBoxText(prG, 'QUI PEUT PRESCRIRE ? (CHAMP D’EXERCICE)', 84, 162, 677, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
+  const topG = AT.twoCol(p, {
+    leftMark: m('praticiens'),
+    splitMark: m('verbal_renouv'),
+    left: {
+      header: { icon: 'user', title: 'Qui peut prescrire ?', cls: 'at-ink' },
+      rows: [
+        { title: 'Médecins, dentistes, vétérinaires (Loi)', desc: 'Infirmières praticiennes (0 exclusion fédérale), sages-femmes & podiatres (exclusions art. 154).' },
+        { title: 'Pharmaciens ≠ praticiens', desc: 'N’amorcent pas ; prolongent (art. 101, ≤ 2 ans) ou substituent (art. 100) si habilités.' },
+        { title: 'Champ d’exercice du dentiste', desc: 'Anxiété dentaire autorisée · Insomnie hors champ (refuser).' },
+      ],
+    },
+    right: {
+      header: { icon: 'check', title: 'Règle fédérale unifiée', cls: 'at-accent' },
+      rows: [
+        { title: 'Écrite ou verbale du praticien seul', desc: 'Écrite = signée et datée (télécopie = écrite) · Jamais patient, proche ou réceptionniste.' },
+        { title: 'Consignation immédiate (art. 117)', desc: 'Renouvellements selon prescripteur · Aucune échéance fédérale : la province prime.' },
+      ],
+    },
+  });
 
-  subCard(prG, { x: 94, y: 190, w: 657, h: 84, accent: BLUE, rx: 12 });
-  medFitBoxText(prG, 'Loi : Médecins, Dentistes, Vétérinaires · Art. 153 (selon province) : Infirmières praticiennes (0 exclusion fédérale), Sages-femmes & Podiatres (exclusions art. 154)', 112, 232, 621, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
+  AT.rule(p, 86, 444, 1514, 444, 1);
 
-  subCard(prG, { x: 94, y: 286, w: 657, h: 84, accent: GOLD, rx: 12 });
-  medFitBoxText(prG, 'Pharmaciens ≠ praticiens (n’amorcent pas) · Peuvent PROLONGER (art. 101, ≤2 ans) ou SUBSTITUER (art. 100) si la province habilite · Dentiste : anxiété dentaire ✓, insomnie ✗', 112, 328, 621, { size: 14, fill: GOLD, weight: 700, minSize: 11, maxLines: 3 });
-  tw(prG, { o: 1, y: 0 }, m('praticiens'), 0.55, out);
+  const botG = G(p, { o: 0, y: 14 });
+  AT.icon(botG, 'pill', 98, 480, 'at-warn-stroke');
+  AT.fitText(botG, 'Fractionné ≠ Renouvellement', 124, 486, 620, { size: 19, weight: 700, cls: 'at-warn at-display', maxLines: 1 });
+  AT.fitText(botG, 'Fractionné (part-fill) : 1 seul total divisé (« 600 cp, 150 q20j ») → inchangé.', 86, 526, 670, { size: 14.5, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(botG, 'Renouvellement : augmente le total (« répéter ×2 » ; ex. testostérone 60 × 3 = 180).', 86, 562, 670, { size: 14.5, cls: 'at-ink2 at-sans', maxLines: 2 });
 
-  // Top-right: Unified Federal Rule & Verbal Source (x=805..1530, y=128..388)
-  const vrG = G(p, { o: 0, y: 16 });
-  studioCard(vrG, { x: 805, y: 128, w: 725, h: 260, accent: BLUE, rx: 20 });
-  medFitBoxText(vrG, 'RÈGLE FÉDÉRALE UNIFIÉE (DORS/2025-242) → PUIS PROVINCE', 819, 162, 697, { size: 18, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
+  AT.rule(botG, 784, 466, 784, 620, 1);
 
-  subCard(vrG, { x: 829, y: 190, w: 677, h: 84, accent: GREEN, rx: 12 });
-  medFitBoxText(vrG, 'Écrite (signée + datée ; télécopie = écrite) OU verbale DU PRATICIEN SEULEMENT (jamais patient, proche ou réceptionniste !) · Consigner sur-le-champ (art. 117)', 847, 232, 641, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
+  AT.icon(botG, 'clock', 834, 480, 'at-good-stroke');
+  AT.fitText(botG, 'Transfert entre pharmacies (art. 102)', 860, 486, 640, { size: 19, weight: 700, cls: 'at-good at-display', maxLines: 1 });
+  AT.fitText(botG, 'Toute classe transférable dans les 2 ans de la réception (sauf règle provinciale).', 822, 526, 692, { size: 14.5, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(botG, 'De pharmacien/technicien à pharmacien/technicien (ex. diazépam entre succursales).', 822, 562, 692, { size: 14.5, cls: 'at-ink2 at-sans', maxLines: 2 });
 
-  subCard(vrG, { x: 829, y: 286, w: 677, h: 84, accent: CRIM, rx: 12 });
-  medFitBoxText(vrG, 'Renouvellements : selon prescripteur (intervalle consigné si précisé ; absence ≠ défaut) · 0 échéance fédérale → durée & limites PROVINCIALES plus strictes prévalent !', 847, 328, 641, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
-  tw(prG, { o: DIM_OP }, m('verbal_renouv'), 0.45, out);
-  tw(vrG, { o: 1, y: 0 }, m('verbal_renouv'), 0.55, out);
+  tw(topG, { o: 0.36 }, m('fract_transf'), 0.45, out);
+  tw(botG, { o: 1, y: 0 }, m('fract_transf'), 0.5, out);
 
-  // Bottom-left: Part-fill vs Refill (x=70..775, y=412..626)
-  const pfG = G(p, { o: 0, y: 18 });
-  studioCard(pfG, { x: 70, y: 412, w: 705, h: 214, accent: GOLD, rx: 18, strip: 'left' });
-  medFitBoxText(pfG, 'SERVICE FRACTIONNÉ ≠ RENOUVELLEMENT', 94, 448, 660, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(pfG, '• FRACTIONNÉ (Part-fill) : 1 seul total divisé en portions (« 600 comp., 150 q20j ») → total INCHANGÉ', 94, 502, 660, { size: 15, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(pfG, '• RENOUVELLEMENT : augmente le total (« répéter », « x3 », « plus 2 fois » ; ex. Testostérone mitte 60, renouv. x2 q1mois = 180) → consigné avec n° d’origine & date', 94, 568, 660, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 3 });
+  const cap = AT.caption(p, 'Intervalle arithmétiquement étrange (60 cp BID q21j) = question clinique à clarifier, pas invalidité.', 'at-ink');
+  show(cap, m('fract_transf', 1.4));
 
-  // Bottom-right: Transfer (x=805..1530, y=412..626)
-  studioCard(pfG, { x: 805, y: 412, w: 725, h: 214, accent: PURP, rx: 18, strip: 'left' });
-  medFitBoxText(pfG, 'TRANSFERT ENTRE PHARMACIES (ART. 102)', 829, 448, 680, { size: 19, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(pfG, '• Toute classe transférable dans les 2 ANS de la réception (sous réserve des règles provinciales plus strictes)', 829, 502, 680, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(pfG, '• De pharmacien / technicien à pharmacien / technicien (ex. transfert de diazépam entre succursales : contacter directement le pharmacien de l’autre succursale)', 829, 568, 680, { size: 14, fill: GREEN, weight: 600, anchor: 'start', minSize: 11, maxLines: 3 });
-  tw(vrG, { o: DIM_OP }, m('fract_transf'), 0.45, out);
-  tw(pfG, { o: 1, y: 0 }, m('fract_transf'), 0.55, out);
-
-  show(medLabel(p, 'Un intervalle arithmétiquement bizarre (60 comp. BID servis q21j) = question CLINIQUE à clarifier, pas invalidité !', {
-    x: 800, y: 695, size: 19, fill: TEAL, o: 0, stroke: TEAL,
-  }), m('fract_transf', 1.4));
+  AT.moodTrack(D, [
+    [0,                 'neutral', 'Champ d’exercice des prescripteurs'],
+    [m('verbal_renouv'),'action',  'Règle fédérale unifiée · DORS/2025-242'],
+    [m('fract_transf'), 'nuance',  'Fractionné vs renouvellement · Transfert'],
+  ]);
 }],
 
 ['sim_lrcdas', 'Simulateur · Validateur d’Ordonnances & Classification LRCDAS', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Audit d’ordonnance LRCDAS (DORS/2025-242)');
+  AT.header(p, 'Simulateur · Audit d’ordonnance LRCDAS', 'Choisissez un scénario et appliquez le verdict réglementaire exact');
 
-  // Top-left: Prescription case card (y=96..392)
-  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  const scenTitle = medFitBoxText(p, 'Rx : OxyNEO 15 mg q12h, mitte 56 (feuille imprimée SANS signature)', 94, 130, 672, { size: 17, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  const scenDesc  = medFitBoxText(p, 'Oxycodone (5 Grands) · Imprimée par la clinique sans signature', 94, 174, 672, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 1 });
+  const scenTitle = AT.fitText(p, 'Rx : OxyNEO 15 mg q12h, mitte 56 (feuille imprimée sans signature)', 86, 162, 670, { size: 17.5, weight: 700, cls: 'at-accent at-display', maxLines: 2 });
+  const scenDesc  = AT.fitText(p, 'Oxycodone (5 Grands) · Imprimée par la clinique sans signature', 86, 214, 670, { size: 15, cls: 'at-ink2 at-sans', maxLines: 1 });
 
-  mk('rect', { x: 110, y: 214, width: 640, height: 74, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: BLUE, 'stroke-width': 2 }, p);
-  const necT = medFitBoxText(p, 'Art. 127 : Toute ordonnance écrite doit être SIGNÉE et DATÉE', 124, 252, 612, { size: 14, fill: BLUE, weight: 700, minSize: 11, maxLines: 1 });
+  mk('rect', { x: 86, y: 244, width: 660, height: 64, rx: 12, class: 'at-surface', 'stroke-width': 1.2 }, p);
+  const necT = AT.fitText(p, 'Art. 127 : toute ordonnance écrite doit être signée et datée', 106, 282, 620, { size: 14.5, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
 
-  const statusLbl = medLabel(p, 'Sélectionnez le verdict réglementaire exact ci-dessous', { x: 430, y: 350, size: 17, fill: GOLD, stroke: GOLD });
+  const statusLbl = AT.text(p, '', { x: 86, y: 356, 'font-size': 16.5, 'font-weight': 700, cls: 'at-good at-sans' });
+  const alertRibbon = AT.text(p, '', { x: 86, y: 388, 'font-size': 14.5, 'font-weight': 500, cls: 'at-ink2 at-sans' });
 
-  // Top-right: 4 Live Compliance Meters (y=96..392)
-  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'AUDIT RÉGLEMENTAIRE & SÉCURITÉ', 824, 128, 682, { size: 18, fill: MED.dim, weight: 800, minSize: 11, maxLines: 2 });
+  AT.rule(p, 784, 150, 784, 412, 1);
 
+  AT.text(p, 'Audit réglementaire & sécurité', { x: 824, y: 162, 'font-size': 18, 'font-weight': 700, cls: 'at-ink at-display' });
   const meters = [
-    { key: 'cls',  name: 'Classe LRCDAS',    y: 174, col: PURP },
-    { key: 'val',  name: 'Validité légale',  y: 228, col: TEAL },
-    { key: 'form', name: 'Forme / Délai',    y: 282, col: BLUE },
-    { key: 'risk', name: 'Risque infraction', y: 336, col: CRIM },
+    { key: 'cls',  name: 'Classe LRCDAS',     y: 214 },
+    { key: 'val',  name: 'Validité légale',   y: 266 },
+    { key: 'form', name: 'Forme / Délai',     y: 318 },
+    { key: 'risk', name: 'Risque infraction', y: 370 },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 850, mt.y + 6, 207, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
-    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    AT.text(p, mt.name, { x: 824, y: mt.y, 'font-size': 14.5, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+    mk('rect', { x: 1054, y: mt.y - 10, width: 300, height: 10, rx: 5, class: 'at-surface2' }, p);
+    const bar = mk('rect', { x: 1054, y: mt.y - 10, width: 60, height: 10, rx: 5, class: 'at-good-fill' }, p);
+    const st  = AT.text(p, 'BASE', { x: 1514, y: mt.y, 'font-size': 13.5, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-ink at-sans' });
     return { ...mt, bar, st };
-  });
-
-  // Alert ribbon at y=424
-  const alertRibbon = medLabel(p, 'Choisissez une ordonnance et appliquez le bon verdict réglementaire', {
-    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
   });
 
   const SCENARIOS = {
     oxyneo: {
-      title: 'Rx : OxyNEO 15 mg q12h, mitte 56 (feuille imprimée SANS signature)',
+      title: 'Rx : OxyNEO 15 mg q12h, mitte 56 (feuille imprimée sans signature)',
       desc: 'Oxycodone (5 Grands) · Imprimée par la clinique sans signature',
-      nec: 'Art. 127 : Toute ordonnance écrite doit être SIGNÉE et DATÉE',
-      clsTxt: 'STUP. SIMPLE',
+      nec: 'Art. 127 : toute ordonnance écrite doit être signée et datée',
+      clsTxt: 'Stup. simple',
       right: 'invalide_appeler',
-      okMsg: '✓ INVALIDE (SANS SIGNATURE) : Ne pas servir — demander une télécopie signée ou une ordonnance verbale directe du praticien !',
-      badMsg: '⚠ ERREUR : Une ordonnance écrite non signée est INVALIDE — ne jamais servir sans confirmation du prescripteur !',
+      okMsg: 'Invalide (sans signature) : demander une télécopie signée ou une verbale directe du praticien.',
+      badMsg: 'Erreur : une ordonnance écrite non signée est invalide — ne jamais servir sans confirmation.',
     },
     fiorinal: {
-      title: 'Rx verbale du MD : Fiorinal (butalbital + AAS + caféine), renouv. x2',
-      desc: 'Sans codéine ! · Téléphonée directement par le médecin',
+      title: 'Rx verbale du MD : Fiorinal (butalbital + AAS + caféine), renouv. ×2',
+      desc: 'Sans codéine · Téléphonée directement par le médecin',
       nec: 'Drogue contrôlée Partie 2 (barbiturique hors pento/sécobarbital)',
-      clsTxt: 'CONTRÔLÉE P2',
+      clsTxt: 'Contrôlée P2',
       right: 'valide_servir',
-      okMsg: '✓ VALIDE : Fiorinal sans codéine = Drogue contrôlée Partie 2 · Verbale du MD et renouvellements autorisés, consigner art. 117 !',
-      badMsg: '⚠ ERREUR : Lisez les ingrédients ! Fiorinal sans codéine est une drogue contrôlée Partie 2 — ordonnance verbale du MD valide !',
+      okMsg: 'Valide : Fiorinal sans codéine = drogue contrôlée P2 · Verbale MD et renouv. autorisés (art. 117).',
+      badMsg: 'Erreur : lire les ingrédients — Fiorinal sans codéine est une drogue contrôlée Partie 2.',
     },
     hydrocodone: {
       title: 'Rx : Sirop composé d’hydrocodone + phényléphrine + chlorphéniramine',
       desc: '1 stupéfiant + 2 non-stupéfiants · Présentée au comptoir',
-      nec: 'Hydrocodone = l’un des 5 GRANDS → l’emporte sur le compte !',
-      clsTxt: 'STUP. SIMPLE',
+      nec: 'Hydrocodone = l’un des 5 Grands → l’emporte sur le compte.',
+      clsTxt: 'Stup. simple',
       right: 'stup_simple',
-      okMsg: '✓ STUPÉFIANT SIMPLE (5 GRANDS) : Hydrocodone l’emporte sur le compte → appliquer les règles provinciales des stupéfiants simples !',
-      badMsg: '⚠ PIÈGE DES 5 GRANDS : Malgré 2 non-stupéfiants, l’hydrocodone fait du produit un STUPÉFIANT SIMPLE !',
+      okMsg: 'Stupéfiant simple (5 Grands) : appliquer les règles provinciales des stupéfiants simples.',
+      badMsg: 'Piège des 5 Grands : malgré 2 non-stupéfiants, l’hydrocodone impose le statut stupéfiant simple.',
     },
     lorazepam26: {
       title: 'Transfert : Lorazépam 1 mg, 3 renouvellements (reçue il y a 26 mois)',
       desc: 'Substance ciblée · Demande de transfert vers une autre pharmacie',
-      nec: 'Art. 101 & 102 : Transfert et prolongation limités à 2 ANS (24 mois)',
-      clsTxt: 'CIBLÉE ANN. 3',
+      nec: 'Art. 101 & 102 : transfert et prolongation limités à 2 ans (24 mois)',
+      clsTxt: 'Ciblée Ann. 3',
       right: 'refus_2ans',
-      okMsg: '✓ REFUSER (> 2 ANS) : Au-delà de 24 mois depuis la réception, ni transfert ni prolongation — nouvelle ordonnance requise !',
-      badMsg: '⚠ ERREUR : Le plafond fédéral de transfert et prolongation est de 2 ANS (24 mois) depuis la réception !',
+      okMsg: 'Refuser (> 2 ans) : nouvelle ordonnance requise au-delà de 24 mois depuis la réception.',
+      badMsg: 'Erreur : le plafond fédéral de transfert et prolongation est de 2 ans (24 mois).',
     },
   };
 
@@ -450,23 +377,26 @@ const BEATS = [
       scenDesc.textContent  = sc.desc;
       necT.textContent      = sc.nec;
 
-      statusLbl.setText(match ? '✓ Verdict réglementaire exact — règle BEPC respectée' : '✗ Verdict inadapté pour cette ordonnance — réessayez', match ? GREEN : CRIM);
+      statusLbl.textContent = match ? 'Verdict réglementaire exact — règle BEPC respectée' : 'Verdict inadapté pour cette ordonnance — réessayez';
+      statusLbl.setAttribute('class', (match ? 'at-good' : 'at-bad') + ' at-sans');
+      alertRibbon.textContent = match ? sc.okMsg : sc.badMsg;
 
+      const formBad = this.scen === 'oxyneo' || this.scen === 'lorazepam26';
       const vals = {
-        cls:  [92, sc.clsTxt, PURP],
-        val:  [match ? 96 : 24, match ? 'CONFORME' : 'ERREUR', match ? TEAL : CRIM],
-        form: [this.scen === 'oxyneo' || this.scen === 'lorazepam26' ? 28 : 92, this.scen === 'oxyneo' ? 'NON SIGNÉE' : this.scen === 'lorazepam26' ? '> 24 MOIS' : 'VALIDE', this.scen === 'oxyneo' || this.scen === 'lorazepam26' ? CRIM : BLUE],
-        risk: [match ? 10 : 90, match ? 'FAIBLE' : 'ÉLEVÉ !', match ? GREEN : CRIM],
+        cls:  [92, sc.clsTxt, 'at-accent-fill', 'at-accent'],
+        val:  [match ? 96 : 24, match ? 'Conforme' : 'Erreur', match ? 'at-good-fill' : 'at-bad-fill', match ? 'at-good' : 'at-bad'],
+        form: [formBad ? 28 : 92, this.scen === 'oxyneo' ? 'Non signée' : this.scen === 'lorazepam26' ? '> 24 mois' : 'Valide', formBad ? 'at-bad-fill' : 'at-good-fill', formBad ? 'at-bad' : 'at-good'],
+        risk: [match ? 10 : 90, match ? 'Faible' : 'Élevé', match ? 'at-good-fill' : 'at-bad-fill', match ? 'at-good' : 'at-bad'],
       };
-      mUI.forEach((mRow) => {
-        const [pct, txt, col] = vals[mRow.key];
-        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
-        mRow.bar.setAttribute('fill', col);
-        mRow.st.textContent = txt;
-        mRow.st.setAttribute('fill', col);
+      mUI.forEach((row) => {
+        const [pct, txt, fillCls, txtCls] = vals[row.key];
+        row.bar.setAttribute('width', (3.0 * pct).toFixed(1));
+        row.bar.setAttribute('class', fillCls);
+        row.st.textContent = txt;
+        row.st.setAttribute('class', txtCls + ' at-sans');
       });
 
-      alertRibbon.setText(match ? sc.okMsg : sc.badMsg, match ? GREEN : CRIM);
+      AT.mood(match ? 'action' : 'alert', match ? 'Audit conforme' : 'Non conforme');
       if (this.srLive) this.srLive.textContent = `${sc.title}. ${match ? sc.okMsg : sc.badMsg}`;
     },
     setScen(s) { this.scen = s; this.render(); },
@@ -474,7 +404,7 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band sim-band', maxH: 418 }, [
+  ask: (done) => quiz({ x: 80, y: 454, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-120-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Pourquoi le sirop composé d’hydrocodone (+ 2 non-stupéfiants) est-il un stupéfiant simple'), ' ?'],
@@ -546,7 +476,7 @@ const BEATS = [
             'Seule la voie parentérale (injectable) impose le statut de stupéfiant simple — pas la forme sirop orale.',
             'Deux ingrédients non stupéfiants suffisent normalement (hors 5 Grands et hors injectable), comme dans Tylenol No. 3.',
           ],
-          () => floatText('5 Grands = Stupéfiant simple ✓', 800, 400, GREEN)
+          () => floatText('5 Grands = Stupéfiant simple', 800, 400, '#6fd39c')
         )(qBox, api);
       },
     },
@@ -558,52 +488,54 @@ const BEATS = [
 // ============================================================================
 ['invalide_stock_securite', 'Ordonnances invalides, Sécurité opioïdes & Gestion du stock', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 4 · Fraude, Sécurité clinique & Commandes / Pertes');
-  medBadge(p, 'exam', m('securite'));
+  AT.header(p, 'Fraude, sécurité clinique et gestion du stock', 'Inspecter chaque livraison, consigner et enquêter sur tout écart');
 
-  // 3 living columns (x=75, 567, 1060, w=465, y=130..620)
-  // Col 1: Invalid / Forged Rx
-  const c1 = G(p, { o: 0, y: 18 });
-  studioCard(c1, { x: 75, y: 130, w: 465, h: 490, accent: CRIM, rx: 20 });
-  medFitBoxText(c1, 'ORDONNANCE INVALIDE / FALSIFIÉE', 89, 174, 437, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  medPill(c1, { x: 307, y: 234, label: 'Ne pas servir · Appeler le MD', color: CRIM, size: 16 });
-  medFitBoxText(c1, '• Non signée ou sans quantité (ex. Hydromorphone walk-in sans quantité) → appeler le médecin pour confirmer formellement', 89, 314, 437, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 3 });
-  subCard(c1, { x: 96, y: 406, w: 423, h: 188, accent: GOLD, rx: 14 });
-  medFitBoxText(c1, '⚠ DRAPEAUX ROUGES FRAUDE', 114, 444, 387, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(c1, '• Télécopie du LIEU DE TRAVAIL du patient · Verbale d’un proche', 114, 496, 387, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c1, '• Répétition refusée (province) : 1re quantité souvent valide', 114, 548, 387, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(c1, { o: 1, y: 0 }, m('invalide'), 0.55, out);
+  const cols = [
+    { x: 86, col: 'at-bad', tone: 'bad', icon: 'alert', hd: 'Ordonnance invalide / fraude', mark: m('invalide'),
+      items: [
+        'Non signée ou sans quantité (ex. hydromorphone walk-in) : ne pas servir, appeler le MD.',
+        'Drapeaux rouges : télécopie du lieu de travail du patient, verbale d’un proche.',
+        'Répétition refusée (province) : la 1re quantité demeure souvent valide.',
+      ] },
+    { x: 572, col: 'at-warn', tone: 'warn', icon: 'ban', hd: 'Sécurité clinique opioïdes', mark: m('securite'),
+      items: [
+        'Timbre de fentanyl : contre-indiqué chez tout patient naïf aux opioïdes.',
+        'Opioïde + benzodiazépine : risque majeur de dépression respiratoire.',
+        'Oxycodone + BZD + Tylenol #3 : refuser et appeler le prescripteur.',
+      ] },
+    { x: 1058, col: 'at-good', tone: 'surface', icon: 'check', hd: 'Stock, kétamine et pertes', mark: m('stock'),
+      items: [
+        'Commande (art. 57) : écrite, signée et datée par le pharmacien.',
+        'Hôpital : kétamine (stupéfiant) sous clé + inventaire strict.',
+        'Perte/vol (art. 109) : rapport écrit ≤ 10 j · Registres conservés 2 ans.',
+      ] },
+  ];
 
-  // Col 2: Clinical Safety (Opioids & Benzos)
-  const c2 = G(p, { o: 0, y: 18 });
-  studioCard(c2, { x: 567, y: 130, w: 465, h: 490, accent: GOLD, rx: 20 });
-  medFitBoxText(c2, 'SÉCURITÉ CLINIQUE OPIOÏDES', 581, 174, 437, { size: 20, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medPill(c2, { x: 800, y: 234, label: 'Prévention surdose fatale', color: GOLD, size: 16 });
-  medFitBoxText(c2, '• TIMBRE DE FENTANYL : formellement CONTRE-INDIQUÉ chez un patient naïf aux opioïdes !', 581, 314, 437, { size: 15, fill: CRIM, weight: 700, anchor: 'start', minSize: 11, maxLines: 3 });
-  subCard(c2, { x: 588, y: 406, w: 423, h: 188, accent: ROSE, rx: 14 });
-  medFitBoxText(c2, 'OPIOÏDE + BENZODIAZÉPINE', 606, 444, 387, { size: 17, fill: ROSE, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(c2, 'Risque majeur de DÉPRESSION RESPIRATOIRE :', 606, 492, 387, { size: 14, fill: ROSE, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c2, 'Oxycodone + BZD + Tylenol #3 → refuser et appeler prescripteur !', 606, 542, 387, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(c1, { o: DIM_OP }, m('securite'), 0.45, out);
-  tw(c2, { o: 1, y: 0 }, m('securite'), 0.55, out);
+  const colGs = cols.map((c) => {
+    const g = G(p, { o: 0, y: 14 });
+    mk('rect', { x: c.x, y: 162, width: 456, height: 468, rx: 16, class: `at-${c.tone}-box`, 'stroke-width': 1.2 }, g);
+    AT.icon(g, c.icon, c.x + 34, 204, c.col + '-stroke');
+    AT.fitText(g, c.hd, c.x + 60, 210, 376, { size: 19, weight: 700, cls: c.col + ' at-display', maxLines: 1 });
+    AT.rule(g, c.x + 24, 240, c.x + 432, 240, 1);
+    c.items.forEach((txt, i) => {
+      AT.fitText(g, txt, c.x + 26, 286 + i * 106, 404, { size: 15.5, cls: 'at-ink at-sans', maxLines: 3 });
+      if (i < 2) AT.rule(g, c.x + 26, 360 + i * 106, c.x + 430, 360 + i * 106, 1);
+    });
+    tw(g, { o: 1, y: 0 }, c.mark, 0.5, out);
+    return g;
+  });
 
-  // Col 3: Ordering, Hospital Security, Loss/Theft & Records
-  const c3 = G(p, { o: 0, y: 18 });
-  studioCard(c3, { x: 1060, y: 130, w: 465, h: 490, accent: TEAL, rx: 20 });
-  medFitBoxText(c3, 'STOCK, KÉTAMINE & PERTES', 1074, 174, 437, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medPill(c3, { x: 1292, y: 234, label: 'Art. 57 · 109 · 111 · 123', color: TEAL, size: 16 });
-  medFitBoxText(c3, '• Commande (art. 57) : écrite, signée et datée par pharmacien', 1074, 294, 437, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c3, '• Hôpital : KÉTAMINE (stupéfiant) sous clé + inventaire strict !', 1074, 344, 437, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-  subCard(c3, { x: 1081, y: 406, w: 423, h: 188, accent: GREEN, rx: 14 });
-  medFitBoxText(c3, 'PERTE / VOL & REGISTRES', 1099, 444, 387, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(c3, '• Perte/vol (art. 109) : rapport ÉCRIT Santé Canada ≤ 10 JOURS', 1099, 496, 387, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c3, '• Registres (commandes, réceptions, Rx) : conservés 2 ANS', 1099, 548, 387, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(c2, { o: DIM_OP }, m('stock'), 0.45, out);
-  tw(c3, { o: 1, y: 0 }, m('stock'), 0.55, out);
+  tw(colGs[0], { o: 0.38 }, m('securite'), 0.45, out);
+  tw(colGs[1], { o: 0.38 }, m('stock'),    0.45, out);
 
-  show(medLabel(p, 'À la réception d’un envoi : inspecter immédiatement, consigner (pharmacien/technicien) et enquêter sur tout écart !', {
-    x: 800, y: 695, size: 19, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('stock', 1.4));
+  const cap = AT.caption(p, 'À la réception : inspecter immédiatement, consigner (pharmacien/technicien) et enquêter sur tout écart.', 'at-warn');
+  show(cap, m('stock', 1.4));
+
+  AT.moodTrack(D, [
+    [0,             'alert',  'Fraude · Ordonnances invalides'],
+    [m('securite'), 'alert',  'Sécurité · Opioïdes & benzodiazépines'],
+    [m('stock'),    'action', 'Stock · Art. 57, 109, 111, 123'],
+  ]);
 }],
 
 ['grid_lrcdas', 'Triage rapide · Classer les substances (LRCDAS vs LDO)', () => { panel(0); }, {
@@ -653,28 +585,18 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 120 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 120 · Synthèse finale');
-
-  const pillars = [
-    ['1. Stupéfiants & 5 Grands', 'Un, un+un, deux, IV, les 5 Grands (héroïne, hydrocodone, méthadone, oxycodone, pentazocine) · Préparation = 1 stupéfiant + ≥2 non-stupéfiants non IV · Codéine exemptée : ≤8 mg/comp ou ≤20 mg/30 mL (3,3 mg/5 mL) + ≥2 non-stupéfiants · Tramadol & kétamine = stupéfiants · THC/CBD = cannabis', CRIM],
-    ['2. Contrôlées, Ciblées & LDO', 'Contrôlées : P1 stimulants/pento/séco, P2 autres barbituriques (Fiorinal sans codéine), P3 testostérone · Ciblées : BZD, zolpidem, mazindol, carisoprodol · NON désignés : zopiclone, prégabaline, modafinil, atomoxétine, guanfacine · Restriction stupéfiants ≠ méthylphénidate', BLUE],
-    ['3. Prescription & Transfert', 'DORS/2025-242 : écrite (signée/datée, fax OK) ou verbale du PRATICIEN seul · Fractionné (total fixe) ≠ Renouvellement (total augmente) · Prolonger ou transférer ≤ 2 ans (pharmacien/tech à pharmacien/tech) · La règle provinciale plus stricte prévaut toujours', GOLD],
-    ['4. Fraude, Sécurité & Stock', 'Ne pas servir si non signée, sans quantité ou faxée du travail du patient · Fentanyl timbre contre-indiqué si naïf aux opioïdes · Opioïde + BZD = dépression respiratoire · Kétamine sous clé · Commande écrite (art. 57) · Perte/vol : rapport écrit 10 jours · Registres 2 ans', GREEN],
-  ];
-
-  pillars.forEach(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    studioCard(g, { x: 95, y, w: 1410, h: 104, accent: col, rx: 16, strip: 'left' });
-    medFitBoxText(g, hd, 118, y + 34, 1364, { size: 20, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-    medFitBoxText(g, body, 118, y + 74, 1364, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe · Substances désignées',
+    subtitle: 'Quatre automatismes essentiels pour l’examen BEPC',
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['Stupéfiants & 5 Grands', 'Héroïne, hydrocodone, méthadone, oxycodone, pentazocine = simple.', 'Préparation : 1 + ≥ 2 non-stupéfiants non IV · Codéine ≤ 8 mg/cp.'],
+      ['Contrôlées, Ciblées & LDO', 'P1 stimulants, P2 Fiorinal sans codéine, P3 testostérone.', 'Ciblées : BZD, zolpidem · LDO : zopiclone, prégabaline, modafinil, atomoxétine.'],
+      ['Prescription & Transfert', 'Écrite (signée/datée, fax OK) ou verbale du praticien seul.', 'Fractionné (total fixe) ≠ Renouvellement · Transfert ≤ 2 ans (province prime).'],
+      ['Fraude, Sécurité & Stock', 'Refuser si non signée/sans qté · Timbre fentanyl CI si naïf.', 'Opioïde + BZD = dépression resp. · Perte/vol : BSC ≤ 10 j · Registres 2 ans.'],
+    ],
   });
-
-  const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: ACC, o: 0, stroke: ACC,
-  }), m('end'));
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

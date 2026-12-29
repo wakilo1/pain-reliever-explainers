@@ -23,16 +23,6 @@
 'use strict';
 
 MED.accent = '#f472b6';
-const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const EMER  = '#f472b6';
-const CRIM  = '#f06565';
-const ROSE  = '#e86b7a';
-const GOLD  = '#f2b84b';
-const BLUE  = '#6ec2f7';
-const GREEN = '#6fd38a';
-const PURP  = '#b08af5';
-const TEAL  = '#4ec9b0';
-
 const CHAPTER = {
   number: 34,
   label: 34,
@@ -46,221 +36,183 @@ const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
-/* ---------- Reusable vector primitives for Chapter 34 ---------- */
-
-function glowDot(p, r, fill, o = 1) {
-  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
-}
-
-// Reusable Vaginal Ecosystem + pH Scale + Microscopy Stage
+/* ---------- Bespoke Vaginal Ecosystem + pH Scale + Microscopy Stage ---------- */
 function vaginalEcosystemStage(w) {
   const g = G(w);
 
-  // 1. Top-left: Vaginal Epithelium & Lactobacillus Acid Shield (x=85..820, y=155..395)
-  mk('rect', { x: 85, y: 155, width: 735, height: 240, rx: 26, fill: 'rgba(112,212,126,0.07)', stroke: EMER, 'stroke-width': 3 }, g);
-  medFitBoxText(g, 'ÉCOSYSTÈME VAGINAL · BOUCLIER ACIDE (pH 3,5–5,5)', 85, 192, 735, { size: 19, fill: EMER, weight: 800 });
+  // Top-left: Epithelium & Lactobacillus Acid Shield
+  const leftG = G(g);
+  AT.fitText(leftG, 'Écosystème vaginal · Bouclier acide (pH 3,5–5,5)', 86, 168, 720, { size: 19, weight: 600, cls: 'at-good at-display', maxLines: 1 });
+  mk('rect', { x: 86, y: 192, width: 720, height: 196, rx: 16, class: 'at-surface', 'stroke-width': 1.2 }, leftG);
+  path(leftG, 'M116 230 Q260 218 404 230 T692 230 T776 230', { class: 'at-accent-stroke', 'stroke-width': 4.5, fill: 'none', 'stroke-linecap': 'round' });
+  path(leftG, 'M116 334 Q260 346 404 334 T692 334 T776 334', { class: 'at-accent-stroke', 'stroke-width': 4.5, fill: 'none', 'stroke-linecap': 'round' });
+  AT.fitText(leftG, 'Œstrogène → glycogène épithélial → Lactobacillus → acide lactique (H+)', 116, 370, 660, { size: 14.5, weight: 600, cls: 'at-ink2 at-sans', maxLines: 1 });
 
-  // Epithelial wave walls
-  path(g, 'M115 225 Q260 212 405 225 T695 225 T790 225', { stroke: ROSE, 'stroke-width': 6, fill: 'none', 'stroke-linecap': 'round' });
-  path(g, 'M115 340 Q260 353 405 340 T695 340 T790 340', { stroke: ROSE, 'stroke-width': 6, fill: 'none', 'stroke-linecap': 'round' });
-  medFitBoxText(g, 'Œstrogène → Glycogène épithélial → Lactobacillus → Acide lactique (H⁺)', 85, 376, 735, { size: 16, fill: MED.chalk, weight: 700, maxLines: 1 });
-
-  // Animated Lactobacillus rods + H+ ions
-  const lactos = Array.from({ length: 10 }, (_, i) => {
-    const rod = mk('rect', { x: -11, y: -4, width: 22, height: 8, rx: 4, fill: EMER, opacity: 0.9 }, g);
-    return { el: rod, phase: i / 10, lane: (i % 3) - 1 };
-  });
+  const lactos = Array.from({ length: 10 }, (_, i) => ({
+    el: mk('rect', { x: -10, y: -3.5, width: 20, height: 7, rx: 3.5, class: 'at-good-fill', opacity: 0.9 }, leftG),
+    phase: i / 10,
+    lane: (i % 3) - 1,
+  }));
   const ions = Array.from({ length: 8 }, (_, i) => ({
-    el: glowDot(g, 5, TEAL, 0.85),
+    el: mk('circle', { cx: 0, cy: 0, r: 4.5, class: 'at-accent-fill', opacity: 0.85 }, leftG),
     phase: (i + 0.5) / 8,
     lane: (i % 2) ? 1 : -1,
   }));
 
-  // 2. Bottom-left: 4-Cause Animated Microscopy Strip (x=85..820, y=418..620)
+  // Bottom-left: 4-Cause Microscopy Strip
   const cells = [
-    { x: 85,  w: 174, title: 'CANDIDOSE',    sub: 'pH < 4,5',  col: BLUE },
-    { x: 272, w: 174, title: 'VAGINOSE (VB)', sub: 'pH 5–6',   col: GOLD },
-    { x: 459, w: 174, title: 'TRICHOMONASE', sub: 'pH élevé',  col: CRIM },
-    { x: 646, w: 174, title: 'ATROPHIE',     sub: 'pH 7',      col: PURP },
+    { x: 86,  w: 168, title: 'Candidose',    sub: 'pH < 4,5',  cls: 'at-ink' },
+    { x: 270, w: 168, title: 'Vaginose (VB)', sub: 'pH 5–6',   cls: 'at-warn' },
+    { x: 454, w: 168, title: 'Trichomonase', sub: 'pH élevé',  cls: 'at-bad' },
+    { x: 638, w: 168, title: 'Atrophie',     sub: 'pH ≈ 7',    cls: 'at-ink2' },
   ];
   cells.forEach((c) => {
-    mk('rect', { x: c.x, y: 418, width: c.w, height: 202, rx: 18, fill: 'rgba(18,28,24,0.88)', stroke: c.col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, c.title, c.x, 448, c.w, { size: 15, fill: c.col, weight: 800, maxLines: 1 });
-    medFitBoxText(g, c.sub, c.x, 600, c.w, { size: 15, fill: MED.chalk, weight: 800, maxLines: 1 });
+    mk('rect', { x: c.x, y: 410, width: c.w, height: 196, rx: 14, class: 'at-surface', 'stroke-width': 1.2 }, leftG);
+    AT.fitText(leftG, c.title, c.x + 12, 438, c.w - 24, { size: 14.5, weight: 700, cls: c.cls + ' at-sans', maxLines: 1 });
+    AT.fitText(leftG, c.sub, c.x + 12, 588, c.w - 24, { size: 14, weight: 600, cls: 'at-ink2 at-sans', maxLines: 1 });
   });
 
-  // Candida budding hyphae icon (centered at 172, 518)
-  const candG = G(g, { x: 172, y: 518 });
-  path(candG, 'M-30 22 Q-10 -5 8 -18 M-12 6 Q12 10 28 -10 M-2 -6 Q-18 -24 -26 -30', { stroke: BLUE, 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round' });
-  mk('circle', { cx: -30, cy: 22, r: 7, fill: BLUE }, candG);
-  mk('circle', { cx: 10, cy: -20, r: 6, fill: '#b7e2ff' }, candG);
-  mk('circle', { cx: 28, cy: -10, r: 6, fill: BLUE }, candG);
+  // Candida hyphae
+  const candG = G(leftG, { x: 170, y: 508 });
+  path(candG, 'M-26 20 Q-8 -4 8 -16 M-10 4 Q10 8 24 -8 M-2 -6 Q-16 -22 -22 -26', { class: 'at-accent-stroke', 'stroke-width': 3.5, fill: 'none', 'stroke-linecap': 'round' });
+  mk('circle', { cx: -26, cy: 20, r: 6, class: 'at-accent-fill' }, candG);
+  mk('circle', { cx: 8, cy: -18, r: 5.5, class: 'at-accent-fill' }, candG);
+  mk('circle', { cx: 24, cy: -8, r: 5.5, class: 'at-accent-fill' }, candG);
 
-  // Gardnerella clue cell icon (centered at 359, 518)
-  const vbG = G(g, { x: 359, y: 518 });
-  mk('ellipse', { cx: 0, cy: 0, rx: 38, ry: 24, fill: 'rgba(242,184,75,0.18)', stroke: GOLD, 'stroke-width': 2.5, 'stroke-dasharray': '4 3' }, vbG);
-  const vbDots = [[-22,-8],[-10,12],[4,-14],[18,6],[28,-4],[-4,2],[12,-6],[-18,10],[0,14]];
-  vbDots.forEach(([dx, dy]) => mk('circle', { cx: dx, cy: dy, r: 3.5, fill: GOLD }, vbG));
+  // Gardnerella clue cell
+  const vbG = G(leftG, { x: 354, y: 508 });
+  mk('ellipse', { cx: 0, cy: 0, rx: 34, ry: 22, fill: 'rgba(242,184,75,0.12)', class: 'at-warn-stroke', 'stroke-width': 2, 'stroke-dasharray': '4 3' }, vbG);
+  [[-18,-6],[-8,10],[4,-12],[16,5],[24,-3],[-3,2],[10,-5],[-15,8],[0,12]].forEach(([dx, dy]) =>
+    mk('circle', { cx: dx, cy: dy, r: 3, class: 'at-warn-fill' }, vbG)
+  );
 
-  // Flagellated Trichomonas protozoan icon (centered at 546, 518)
-  const triG = G(g, { x: 546, y: 518 });
-  path(triG, 'M-18 -8 Q0 -24 20 -6 Q16 18 -14 14 Q-26 6 -18 -8 Z', { fill: 'rgba(240,101,101,0.32)', stroke: CRIM, 'stroke-width': 2.5 });
-  mk('circle', { cx: 4, cy: -2, r: 4, fill: '#ffd1d1' }, triG);
-  const flag1 = path(triG, 'M-20 -4 Q-36 -18 -46 -6', { stroke: CRIM, 'stroke-width': 2.5, fill: 'none' });
-  const flag2 = path(triG, 'M-20 4 Q-36 16 -46 10', { stroke: CRIM, 'stroke-width': 2.5, fill: 'none' });
+  // Flagellated Trichomonas
+  const triG = G(leftG, { x: 538, y: 508 });
+  path(triG, 'M-16 -6 Q0 -22 18 -4 Q14 16 -12 12 Q-24 5 -16 -6 Z', { fill: 'rgba(240,101,101,0.22)', class: 'at-bad-stroke', 'stroke-width': 2 });
+  mk('circle', { cx: 4, cy: -2, r: 3.5, class: 'at-bad-fill' }, triG);
+  const flag1 = path(triG, 'M-18 -4 Q-32 -16 -42 -5', { class: 'at-bad-stroke', 'stroke-width': 2, fill: 'none' });
+  const flag2 = path(triG, 'M-18 4 Q-32 14 -42 9', { class: 'at-bad-stroke', 'stroke-width': 2, fill: 'none' });
 
-  // Atrophic thin mucosa icon (centered at 733, 518)
-  const atrG = G(g, { x: 733, y: 518 });
-  path(atrG, 'M-44 -16 H44', { stroke: PURP, 'stroke-width': 3, 'stroke-dasharray': '8 5' });
-  path(atrG, 'M-44 16 H44', { stroke: PURP, 'stroke-width': 3, 'stroke-dasharray': '8 5' });
-  medFitBoxText(atrG, 'Ø Œstrogène', -58, 6, 116, { size: 13, fill: PURP, weight: 700, maxLines: 1 });
+  // Atrophic mucosa
+  const atrG = G(leftG, { x: 722, y: 508 });
+  path(atrG, 'M-40 -14 H40', { class: 'at-hairline', 'stroke-width': 2.5, 'stroke-dasharray': '7 5' });
+  path(atrG, 'M-40 14 H40', { class: 'at-hairline', 'stroke-width': 2.5, 'stroke-dasharray': '7 5' });
+  AT.text(atrG, 'Sans œstrogène', { x: 0, y: 5, 'font-size': 12, 'font-weight': 600, 'text-anchor': 'middle', cls: 'at-ink2 at-sans' });
 
-  // 3. Right: Live Vertical pH Meter Scale (x=860..1515, y=155..620)
-  mk('rect', { x: 860, y: 155, width: 655, height: 465, rx: 26, fill: 'rgba(110,194,247,0.06)', stroke: BLUE, 'stroke-width': 3 }, g);
-  medFitBoxText(g, 'LE CRITÈRE ROI : LE pH VAGINAL', 860, 196, 655, { size: 21, fill: BLUE, weight: 800 });
+  AT.rule(g, 838, 152, 838, 616, 1);
 
-  // pH bar track (x=910..1465, y=245..285) -> pH 3.5 to 7.5
-  mk('rect', { x: 910, y: 245, width: 145, height: 34, rx: 8, fill: 'rgba(110,194,247,0.35)', stroke: BLUE, 'stroke-width': 2 }, g);
-  mk('rect', { x: 1060, y: 245, width: 175, height: 34, rx: 8, fill: 'rgba(242,184,75,0.35)', stroke: GOLD, 'stroke-width': 2 }, g);
-  mk('rect', { x: 1240, y: 245, width: 125, height: 34, rx: 8, fill: 'rgba(240,101,101,0.35)', stroke: CRIM, 'stroke-width': 2 }, g);
-  mk('rect', { x: 1370, y: 245, width: 95, height: 34, rx: 8, fill: 'rgba(176,138,245,0.35)', stroke: PURP, 'stroke-width': 2 }, g);
-  medFitBoxText(g, '< 4,5', 910, 268, 145, { size: 15, fill: MED.chalk, weight: 800, maxLines: 1 });
-  medFitBoxText(g, '5 – 6', 1060, 268, 175, { size: 15, fill: MED.chalk, weight: 800, maxLines: 1 });
-  medFitBoxText(g, '> 4,5 ↑', 1240, 268, 125, { size: 15, fill: MED.chalk, weight: 800, maxLines: 1 });
-  medFitBoxText(g, '≈ 7', 1370, 268, 95, { size: 15, fill: MED.chalk, weight: 800, maxLines: 1 });
+  // Right: Live pH Meter Scale
+  const rightG = G(g);
+  AT.fitText(rightG, 'Le critère roi : le pH vaginal', 874, 168, 640, { size: 19, weight: 600, cls: 'at-ink at-display', maxLines: 1 });
 
-  const phNeedle = G(g, { x: 980, y: 232 });
-  path(phNeedle, 'M0 10 L-9 -8 L9 -8 Z', { fill: '#fff', stroke: EMER, 'stroke-width': 2 });
+  mk('rect', { x: 874, y: 218, width: 152, height: 32, rx: 6, class: 'at-surface2', 'stroke-width': 1.2 }, rightG);
+  mk('rect', { x: 1032, y: 218, width: 184, height: 32, rx: 6, class: 'at-warn-box', 'stroke-width': 1.2 }, rightG);
+  mk('rect', { x: 1222, y: 218, width: 150, height: 32, rx: 6, class: 'at-bad-box', 'stroke-width': 1.2 }, rightG);
+  mk('rect', { x: 1378, y: 218, width: 136, height: 32, rx: 6, class: 'at-surface', 'stroke-width': 1.2 }, rightG);
+  AT.text(rightG, '< 4,5', { x: 950, y: 270, 'font-size': 13.5, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-ink at-sans' });
+  AT.text(rightG, '5 – 6', { x: 1124, y: 270, 'font-size': 13.5, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-warn at-sans' });
+  AT.text(rightG, '> 4,5 ↑', { x: 1297, y: 270, 'font-size': 13.5, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-bad at-sans' });
+  AT.text(rightG, '≈ 7', { x: 1446, y: 270, 'font-size': 13.5, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-ink2 at-sans' });
 
-  const phReadout = medLabel(g, 'pH 4,1 · Flore normale / Candidose', { x: 1188, y: 342, size: 21, fill: BLUE, stroke: BLUE });
+  const phNeedle = G(rightG, { x: 950, y: 206 });
+  path(phNeedle, 'M0 10 L-8 -6 L8 -6 Z', { fill: '#f2f5f7', class: 'at-accent-stroke', 'stroke-width': 1.5 });
 
-  // Quick clinical clue card inside right panel
-  mk('rect', { x: 895, y: 392, width: 585, height: 196, rx: 18, fill: 'rgba(18,28,24,0.9)', stroke: EMER, 'stroke-width': 2 }, g);
-  const clueTitle = medFitBoxText(g, 'INTERPRÉTATION CLINIQUE', 895, 428, 585, { size: 18, fill: EMER, weight: 800, maxLines: 1 });
-  const clueLine1 = medFitBoxText(g, 'pH < 4,5 + prurit intense + pertes « fromage cottage » sans odeur', 895, 476, 585, { size: 17, fill: MED.chalk, weight: 700 });
-  const clueLine2 = medFitBoxText(g, '→ Candidose vulvovaginale (seule cause infectieuse autotraitable)', 895, 536, 585, { size: 17, fill: GREEN, weight: 800 });
+  const phReadout = AT.fitText(rightG, 'pH 3,5–5,5 · Équilibre Lactobacillus intact', 874, 326, 640, { size: 16, weight: 700, cls: 'at-good at-sans', maxLines: 1 });
+
+  mk('rect', { x: 874, y: 368, width: 640, height: 224, rx: 14, class: 'at-surface', 'stroke-width': 1.2 }, rightG);
+  const clueTitle = AT.fitText(rightG, 'Flore saine : acide lactique', 902, 412, 584, { size: 17.5, weight: 700, cls: 'at-good at-display', maxLines: 1 });
+  const clueLine1 = AT.fitText(rightG, 'Pertes normales variables selon le cycle (jamais de prurit ni brûlure).', 902, 464, 584, { size: 15, weight: 500, cls: 'at-ink at-sans', maxLines: 2 });
+  const clueLine2 = AT.fitText(rightG, 'Rupture : antibiotiques, douches vaginales, grossesse, diabète.', 902, 534, 584, { size: 15, weight: 600, cls: 'at-ink2 at-sans', maxLines: 2 });
 
   let lastMode = -1;
   g.tick = (t, mode = 0) => {
-    // Animate lactobacilli (diminish when mode >= 2)
     const lactoVis = mode >= 2 ? 0.22 : 0.92;
     for (const l of lactos) {
       const u = (l.phase + t * 0.14) % 1;
-      const x = 135 + u * 635;
-      const y = 282 + l.lane * 28 + Math.sin(t * 2.5 + l.phase * 12) * 5;
-      put(l.el, { x, y, r: Math.sin(t * 2 + l.phase * 8) * 14, o: lactoVis });
+      put(l.el, { x: 120 + u * 645, y: 282 + l.lane * 26 + Math.sin(t * 2.5 + l.phase * 12) * 5, r: Math.sin(t * 2 + l.phase * 8) * 14, o: lactoVis });
     }
     for (const h of ions) {
       const u = (h.phase + t * 0.22) % 1;
-      put(h.el, { x: 140 + u * 630, y: 282 + h.lane * 42 + Math.cos(t * 3 + h.phase * 10) * 6, o: lactoVis * 0.85 });
+      put(h.el, { x: 126 + u * 635, y: 282 + h.lane * 38 + Math.cos(t * 3 + h.phase * 10) * 5, o: lactoVis * 0.85 });
     }
-    // Micro-motion on organisms
     put(candG, { s: 1 + 0.05 * Math.sin(t * 2.2) });
-    put(vbG, { r: Math.sin(t * 1.8) * 6 });
-    put(triG, { x: 546 + Math.sin(t * 4.2) * 9, y: 518 + Math.cos(t * 3.1) * 5 });
+    put(vbG, { r: Math.sin(t * 1.8) * 5 });
+    put(triG, { x: 538 + Math.sin(t * 4.2) * 8, y: 508 + Math.cos(t * 3.1) * 4 });
     flag1.setAttribute('opacity', (0.65 + 0.35 * Math.sin(t * 10)).toFixed(2));
     flag2.setAttribute('opacity', (0.65 + 0.35 * Math.cos(t * 10)).toFixed(2));
 
-    // Move pH needle smoothly
-    const targets = [982, 982, 1148, 1302, 1418];
-    const tx = targets[mode] || 982;
-    put(phNeedle, { x: tx + Math.sin(t * 3) * 4, y: 232 });
+    const targets = [950, 950, 1124, 1297, 1446];
+    put(phNeedle, { x: (targets[mode] || 950) + Math.sin(t * 3) * 3, y: 206 });
 
     if (mode !== lastMode) {
       lastMode = mode;
       if (mode === 0) {
-        phReadout.setText('pH 3,5–5,5 · Équilibre Lactobacillus intact ✓', EMER);
-        clueTitle.textContent = 'FLORE SAINE : ACIDE LACTIQUE';
-        clueLine1.textContent = 'Pertes normales variables selon le cycle (jamais de prurit ni brûlure)';
-        clueLine2.textContent = 'Rupture : antibiotiques, douches vaginales, grossesse, diabète';
+        phReadout.textContent = 'pH 3,5–5,5 · Équilibre Lactobacillus intact';
+        phReadout.setAttribute('class', 'at-good at-sans');
+        clueTitle.textContent = 'Flore saine : acide lactique';
+        clueLine1.textContent = 'Pertes normales variables selon le cycle (jamais de prurit ni brûlure).';
+        clueLine2.textContent = 'Rupture : antibiotiques, douches vaginales, grossesse, diabète.';
       } else if (mode === 1) {
-        phReadout.setText('pH < 4,5 · Candidose vulvovaginale (CVV)', BLUE);
-        clueTitle.textContent = 'CANDIDOSE (2e CAUSE DE VAGINITE)';
-        clueLine1.textContent = 'Prurit intense · Pertes épaisses, blanches, « fromage cottage »';
-        clueLine2.textContent = 'Sans odeur · Vagin acide (< 4,5) · Autotraitable si non compliquée';
+        phReadout.textContent = 'pH < 4,5 · Candidose vulvovaginale (CVV)';
+        phReadout.setAttribute('class', 'at-ink at-sans');
+        clueTitle.textContent = 'Candidose (2e cause de vaginite)';
+        clueLine1.textContent = 'Prurit intense · Pertes épaisses, blanches, « fromage cottage ».';
+        clueLine2.textContent = 'Sans odeur · Vagin acide (< 4,5) · Autotraitable si non compliquée.';
       } else if (mode === 2) {
-        phReadout.setText('pH 5–6 · Vaginose bactérienne (VB — #1)', GOLD);
-        clueTitle.textContent = 'VAGINOSE BACTÉRIENNE (CAUSE LA PLUS FRÉQUENTE)';
-        clueLine1.textContent = 'Déficit en lactobacilles + anaérobies (Gardnerella) · Odeur de poisson';
-        clueLine2.textContent = 'Pertes fluides, crémeuses, gris-jaune · Ordonnance obligatoire (référer)';
+        phReadout.textContent = 'pH 5–6 · Vaginose bactérienne (VB — #1)';
+        phReadout.setAttribute('class', 'at-warn at-sans');
+        clueTitle.textContent = 'Vaginose bactérienne (cause la plus fréquente)';
+        clueLine1.textContent = 'Déficit en lactobacilles + anaérobies (Gardnerella) · Odeur de poisson.';
+        clueLine2.textContent = 'Pertes fluides, crémeuses, gris-jaune · Ordonnance obligatoire.';
       } else if (mode === 3) {
-        phReadout.setText('pH élevé (> 4,5) · Trichomonase (ITS)', CRIM);
-        clueTitle.textContent = 'TRICHOMONASE (PROTOZOAIRE · ITS)';
-        clueLine1.textContent = 'Pertes mousseuses, liquides, jaune-vert · Dysurie, endolorissement';
-        clueLine2.textContent = 'Métronidazole oral + TRAITER LE PARTENAIRE + dépistage des ITS';
+        phReadout.textContent = 'pH élevé (> 4,5) · Trichomonase (ITS)';
+        phReadout.setAttribute('class', 'at-bad at-sans');
+        clueTitle.textContent = 'Trichomonase (protozoaire · ITS)';
+        clueLine1.textContent = 'Pertes mousseuses, liquides, jaune-vert · Dysurie, endolorissement.';
+        clueLine2.textContent = 'Métronidazole oral + traiter le partenaire + dépistage des ITS.';
       } else {
-        phReadout.setText('pH ≈ 7 · Vaginite atrophique (post-ménopause)', PURP);
-        clueTitle.textContent = 'VAGINITE ATROPHIQUE (CARENCE ŒSTROGÉNIQUE)';
-        clueLine1.textContent = 'Pas d’œstrogène → pas de glycogène → pH neutre à 7';
-        clueLine2.textContent = 'Sécheresse, dyspareunie · Hydratants → œstrogène local';
+        phReadout.textContent = 'pH ≈ 7 · Vaginite atrophique (post-ménopause)';
+        phReadout.setAttribute('class', 'at-ink2 at-sans');
+        clueTitle.textContent = 'Vaginite atrophique (carence œstrogénique)';
+        clueLine1.textContent = 'Sans œstrogène → pas de glycogène → pH neutre à 7.';
+        clueLine2.textContent = 'Sécheresse, dyspareunie · Hydratants → œstrogène local.';
       }
     }
   };
 
-  return { g };
+  return { g, leftG, rightG };
 }
 
 /* ---------- BEATS ---------- */
 const BEATS = [
 
-// ============================================================================
-// PART 1: MENTAL MODEL, MICROBIOME, pH & RED FLAGS
-// ============================================================================
 ['intro', 'Chapitre 34 : Symptômes vaginaux et vaginites', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.88 });
-  cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.2);
-  const w = cam.world;
-
-  // Living vaginal lumen with lactobacilli & lactic acid dots
-  mk('rect', { x: 240, y: 495, width: 1120, height: 118, rx: 59, fill: 'rgba(112,212,126,0.08)', stroke: EMER, 'stroke-width': 3 }, w);
-  const rods = Array.from({ length: 14 }, (_, i) => ({
-    el: mk('rect', { x: -12, y: -4, width: 24, height: 8, rx: 4, fill: i % 3 === 0 ? TEAL : EMER, opacity: 0.88 }, w),
-    phase: i / 14,
-    lane: (i % 3) - 1,
-  }));
-  if (!REDUCED_MOTION) {
-    clockRun((t) => {
-      for (const r of rods) {
-        const u = (r.phase + t * 0.12) % 1;
-        put(r.el, { x: 280 + u * 1040, y: 554 + r.lane * 24 + Math.sin(t * 2 + r.phase * 10) * 6, r: Math.sin(t * 1.5 + r.phase * 6) * 18 });
-      }
-    }, D);
-  }
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'MALADIES INFECTIEUSES · CHAPITRE 34 · SOGC 2021', {
-    x: 800, y: 120, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  AT.intro(p, D, {
+    tag: 'Chapitre 34 · Maladies infectieuses · SOGC 2021',
+    title: 'Symptômes vaginaux et vaginites',
+    subtitle: 'pH vaginal, triage officinal, traitements et pièges BEPC',
+    rule1: 'Le pH les sépare · Seule la candidose (et atrophie légère) s’autotraite · 1er épisode = référence.',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['pH < 4,5', 'candidose (CVV)'],
+      ['pH 5–6', 'vaginose (VB)'],
+      ['≥ 4 / an', 'CVV récidivante'],
+      ['48 h', 'zéro alcool (métro)'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  T(titleG, 'Symptômes vaginaux et vaginites', { x: 800, y: 215, size: 66, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'pH vaginal, triage officinal, traitements & pièges BEPC', { x: 800, y: 286, size: 38, weight: 800, fill: EMER, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, 'Le pH les sépare · Seule la candidose (et atrophie légère) s’autotraite · 1er épisode = référence', {
-    x: 800, y: 398, size: 23, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Repères BEPC : pH < 4,5 (CVV) · pH 5–6 (VB) · Grossesse = azolé topique 7 j · Métronidazole = 0 alcool (+48 h)', {
-    x: 800, y: 705, size: 21, fill: MED.chalk, o: 0, stroke: EMER,
-  }), m('rule2'));
 }],
 
 ['microbiome_ph', 'Écosystème vaginal, lactobacilles & diagnostic par le pH', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 425, z: 0.94 });
-  const stage = vaginalEcosystemStage(cam.world);
+  AT.header(p, 'Écosystème vaginal et diagnostic par le pH', 'Le maintien du pH acide par les lactobacilles oriente instantanément le diagnostic');
+  const stage = vaginalEcosystemStage(p);
 
-  medSectionTag(p, 'Partie 1 · Physiopathologie & pH vaginal');
-  medBadge(p, 'exam', m('phhigh'));
-
-  cam.to({ x: 460, y: 280, z: 1.22 }, m('flora', 0.2), 1.2);
-  cam.to({ x: 1180, y: 380, z: 1.15 }, m('ph45', 0.2), 1.2);
-  cam.to({ x: 800, y: 425, z: 0.94 }, m('phhigh', 0.1), 1.2);
-
-  const cap1 = medLabel(p, 'Lactobacillus + glycogène → acide lactique (pH 3,5–5,5) · Douches vaginales & ATB brisent ce bouclier', { x: 800, y: 735, size: 21, fill: EMER, o: 0, stroke: EMER });
-  const cap2 = medLabel(p, 'pH < 4,5 + prurit intense + pertes « fromage cottage » sans odeur → Candidose vulvovaginale', { x: 800, y: 735, size: 21, fill: BLUE, o: 0, stroke: BLUE });
-  const cap3 = medLabel(p, 'pH 5–6 + odeur de poisson = Vaginose bactérienne (#1) · Pertes mousseuses + pH ↑ = Trichomonase (ITS)', { x: 800, y: 735, size: 21, fill: GOLD, o: 0, stroke: GOLD });
-  const cap4 = medLabel(p, 'pH ≈ 7 après la ménopause + dyspareunie / sécheresse → Vaginite atrophique', { x: 800, y: 735, size: 21, fill: PURP, o: 0, stroke: PURP });
+  const cap1 = AT.caption(p, 'Lactobacillus + glycogène → acide lactique (pH 3,5–5,5) · Douches et ATB brisent ce bouclier.', 'at-good');
+  const cap2 = AT.caption(p, 'pH < 4,5 + prurit intense + pertes « fromage cottage » sans odeur → candidose.', 'at-ink');
+  const cap3 = AT.caption(p, 'pH 5–6 + odeur de poisson = vaginose (#1) · Pertes mousseuses + pH ↑ = trichomonase (ITS).', 'at-warn');
+  const cap4 = AT.caption(p, 'pH ≈ 7 après la ménopause + dyspareunie / sécheresse → vaginite atrophique.', 'at-ink2');
 
   show(cap1, m('flora', 0.2));
   hide(cap1, m('ph45', -0.1), 0.25);
@@ -270,7 +222,15 @@ const BEATS = [
   hide(cap3, m('atrophy', -0.1), 0.25);
   show(cap4, m('atrophy', 0.15));
 
-  if (!REDUCED_MOTION) {
+  AT.moodTrack(D, [
+    [0,            'neutral', 'Flore saine · Bouclier acide'],
+    [m('ph45'),    'action',  'Candidose · pH < 4,5'],
+    [m('phhigh'),  'alert',   'Vaginose (pH 5–6) et trichomonase (ITS)'],
+    [m('atrophy'), 'nuance',  'Post-ménopause · Vaginite atrophique'],
+  ]);
+
+  stage.g.tick(0, 0);
+  if (!AT.REDUCED_MOTION) {
     clockRun((t) => {
       let mode = 0;
       if (t >= m('atrophy')) mode = 4;
@@ -279,69 +239,50 @@ const BEATS = [
       else if (t >= m('ph45')) mode = 1;
       stage.g.tick(t, mode);
     }, D);
-  } else {
-    stage.g.tick(0, 0);
   }
 }],
 
 ['differential_redflags', 'Premières questions au comptoir & Signaux d’alarme', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 1 · Évaluation officinale & critères d’orientation');
-  medBadge(p, 'exam', m('alarm'));
+  AT.header(p, 'Évaluation officinale et signaux d’alarme', 'Écarter les drapeaux rouges avant d’envisager tout antifongique MVL');
 
-  // Left: 4-Row Differential Table (x=85..790, y=135..605)
-  const tblG = G(p, { o: 1 });
-  mk('rect', { x: 85, y: 135, width: 705, height: 470, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, tblG);
-  mk('rect', { x: 107, y: 135, width: 661, height: 4, rx: 2, fill: EMER }, tblG);
-  medFitBoxText(tblG, 'TABLEAU DIFFÉRENTIEL RAPIDE (BEPC)', 85, 174, 705, { size: 20, fill: EMER, weight: 800 });
-
-  const rows = [
-    ['Candidose (CVV)', 'pH < 4,5 · Prurit intense · Pertes « fromage cottage » sans odeur', BLUE],
-    ['Vaginose (VB · #1)', 'pH 5–6 · Odeur de poisson (post-coït) · Pertes fluides gris-jaune', GOLD],
-    ['Trichomonase (ITS)', 'pH élevé · Pertes mousseuses jaune-vert · Dysurie, douleur', CRIM],
-    ['Atrophie (Ménopause)', 'pH 7 · Sécheresse, brûlure, dyspareunie, saignotements', PURP],
-  ];
-  rows.forEach(([name, desc, col], i) => {
-    const y = 204 + i * 94;
-    mk('rect', { x: 110, y, width: 655, height: 78, rx: 14, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, tblG);
-    mk('rect', { x: 110, y: y + 10, width: 5, height: 58, rx: 2.5, fill: col }, tblG);
-    medFitBoxText(tblG, name, 128, y + 30, 620, { size: 18, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(tblG, desc, 128, y + 60, 620, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+  AT.twoCol(p, {
+    leftMark: m('triage'),
+    splitMark: m('alarm'),
+    left: {
+      header: { icon: 'target', title: 'Différentiel rapide par pH', cls: 'at-accent' },
+      rows: [
+        { title: 'Candidose (pH < 4,5)', desc: 'Prurit intense · Pertes « fromage cottage » sans odeur.' },
+        { title: 'Vaginose (pH 5–6 · #1)', desc: 'Odeur de poisson (post-coït) · Pertes fluides gris-jaune.' },
+        { title: 'Trichomonase (pH élevé · ITS)', desc: 'Pertes mousseuses jaune-vert · Dysurie, douleur.' },
+        { title: 'Atrophie (pH 7 · ménopause)', desc: 'Sécheresse, brûlure, dyspareunie, saignotements.' },
+      ],
+      footer: { text: '1re question : fièvre/douleur pelvienne ? Couleur/odeur ? STOP douches vaginales.', cls: 'at-ink2' },
+    },
+    right: {
+      header: { icon: 'alert', title: 'Ne pas autotraiter — référer', cls: 'at-bad' },
+      calloutFirst: true,
+      callout: {
+        tone: 'bad', icon: 'ban', title: 'Drapeaux rouges absolus', h: 162,
+        lines: [
+          { text: '1er épisode · Grossesse · Prépubère (< 12 ans).', cls: 'at-ink', weight: 600 },
+          { text: 'Fièvre, douleur pelvienne (AIP), saignement anormal.', cls: 'at-ink2' },
+          { text: 'Odeur de poisson, pertes mousseuses, pH ↑ ou doute ITS.', cls: 'at-ink2' },
+        ],
+      },
+      rows: [
+        { title: '≥ 4 épisodes/an ou récidive < 2 mois', desc: 'Échec azolé ou diabète non maîtrisé → référence.' },
+        { title: 'Enfant prépubère (62 % non candidosique)', desc: 'Hygiène + référence médicale (pas d’antifongique).' },
+      ],
+      footer: { text: 'Toujours vérifier les facteurs modifiables : douches vaginales, irritants.', cls: 'at-warn' },
+    },
   });
 
-  // Right-top: First Questions at the Counter (x=820..1515, y=135..335)
-  const qG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 820, y: 135, width: 695, height: 200, rx: 20, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, qG);
-  mk('rect', { x: 842, y: 135, width: 651, height: 4, rx: 2, fill: BLUE }, qG);
-  medFitBoxText(qG, '1re ÉTAPE AU COMPTOIR : ÉCARTER LES DRAPEAUX ROUGES', 820, 172, 695, { size: 18, fill: BLUE, weight: 800 });
-  medFitBoxText(qG, '1) « Avez-vous de la FIÈVRE ou une douleur pelvienne ? » (écarter AIP !)', 840, 222, 655, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
-  medFitBoxText(qG, '2) « Quelle est la couleur et l’ODEUR des pertes ? » (sépare CVV vs VB/ITS)', 840, 268, 655, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
-  medFitBoxText(qG, '3) Facteur modifiable clé : STOP douches vaginales !', 840, 312, 655, { size: 17, fill: EMER, weight: 700, anchor: 'start' });
-  tw(tblG, { o: 0.36 }, m('triage'), 0.45, out);
-  tw(qG, { o: 1, x: 0 }, m('triage'), 0.55, out);
-
-  // Right-bottom: Red Flags (Do NOT Self-Treat) (x=820..1515, y=358..605)
-  const alG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 820, y: 358, width: 695, height: 247, rx: 20, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, alG);
-  mk('rect', { x: 842, y: 358, width: 651, height: 4, rx: 2, fill: CRIM }, alG);
-  const alDot = mk('circle', { cx: 855, cy: 392, r: 9, fill: CRIM }, alG);
-  medFitBoxText(alG, '🚨 NE PAS AUTOTRAITER — ORIENTER LE MÉDECIN', 820, 398, 695, { size: 19, fill: CRIM, weight: 800 });
-  medFitBoxText(alG, '• 1er épisode (jamais diagnostiqué) · Grossesse · Prépubère (< 12 ans)', 840, 444, 655, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(alG, '• Fièvre, douleur abdominale/pelvienne (AIP), saignement anormal', 840, 486, 655, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
-  medFitBoxText(alG, '• Odeur de poisson, pertes mousseuses/grisâtres, pH élevé ou doute ITS', 840, 528, 655, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(alG, '• ≥ 4 épisodes/an, récidive < 2 mois, échec azolé, diabète non maîtrisé', 840, 570, 655, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  tw(qG, { o: 0.36 }, m('alarm'), 0.45, out);
-  tw(alG, { o: 1, x: 0 }, m('alarm'), 0.55, out);
-
-  show(medLabel(p, 'Enfant prépubère : 62 % des motifs gynéco = vulvovaginite non candidosique → hygiène + référence (pas d’antifongique !)', {
-    x: 800, y: 690, size: 19, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('alarm', 1.4));
-
-  if (!REDUCED_MOTION) {
-    clockRun((t) => {
-      alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
-    }, D);
-  }
+  AT.moodTrack(D, [
+    [0,          'neutral', 'Triage · Tableau différentiel'],
+    [m('triage'),'nuance',  'Questions clés au comptoir'],
+    [m('alarm'), 'alert',   'Drapeaux rouges · Référence obligatoire'],
+  ]);
 }],
 
 ['q_part1', 'Questions BEPC · Diagnostic différentiel, Douches & Fièvre', () => { panel(0); }, {
@@ -356,12 +297,12 @@ const BEATS = [
 
 ['blanks_reperes', 'Rappel éclair · 4 repères chiffrés des vaginites', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Repères numériques BEPC');
-  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(112,212,126,0.08)', stroke: EMER, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: EMER, anchor: 'middle' });
-  medLabel(p, 'pH candidose · Seuil CVV récidivante · Fluconazole PO · Alcool + Métronidazole', { x: 800, y: 440, size: 21, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Quatre repères chiffrés à maîtriser',
+    subtitle: 'pH candidose, seuil de récidive, fluconazole oral et délai sans alcool',
+    bigLabel: '4 repères',
+    subLabel: 'pH · Récidive · Fluconazole · Alcool',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -385,54 +326,56 @@ const BEATS = [
   ], done, 'Rappel éclair · Repères Vaginites'),
 }],
 
-// ============================================================================
-// PART 2: DECISION ALGORITHM (SELF-CARE vs REFERRAL, BV vs TRICH) & SIMULATOR
-// ============================================================================
 ['triage_vb_trich', 'Autotraitement vs Ordonnance · Piège VB vs Trichomonase', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Décision du pharmacien & gestion des partenaires');
-  medBadge(p, 'exam', m('vb'));
+  AT.header(p, 'Autotraitement vs ordonnance : VB vs trichomonase', 'Seules 2 situations s’autotraitent · Distinguer la non-ITS de l’ITS');
 
-  // 3 columns (x=90, 577, 1065, width=445, y=140..605)
-  const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 140, width: 445, height: 465, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c1);
-  mk('rect', { x: 112, y: 140, width: 401, height: 4, rx: 2, fill: EMER }, c1);
-  medFitBoxText(c1, '1. AUTOTRAITABLES (MVL)', 90, 184, 445, { size: 21, fill: EMER, weight: 800 });
-  medPill(c1, { x: 312, y: 242, label: 'SEULEMENT 2 situations !', color: EMER, size: 17 });
-  medFitBoxText(c1, '✓ Candidose non compliquée (déjà diagnostiquée, < 4/an, non enceinte)', 110, 310, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(c1, '✓ Vaginite atrophique légère à modérée (hydratants + lubrifiants)', 110, 392, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
-  mk('rect', { x: 115, y: 468, width: 395, height: 108, rx: 14, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c1);
-  mk('rect', { x: 115, y: 478, width: 5, height: 88, rx: 2.5, fill: GOLD }, c1);
-  medFitBoxText(c1, '★ CVV récidivante = vérifier le DIABÈTE !', 120, 508, 384, { size: 17, fill: GOLD, weight: 800 });
-  medFitBoxText(c1, 'Pas de traitement systématique du partenaire', 120, 548, 384, { size: 15, fill: MED.dim, weight: 600 });
-  tw(c1, { o: 1, y: 0 }, m('auto'), 0.55, out);
+  const c1 = G(p, { o: 0, y: 14 });
+  AT.icon(c1, 'check', 100, 174, 'at-good-stroke');
+  AT.fitText(c1, '1. Autotraitables (MVL)', 126, 180, 390, { size: 19, weight: 700, cls: 'at-good at-display', maxLines: 1 });
+  AT.fitText(c1, 'Seulement 2 situations', 86, 224, 434, { size: 14.5, weight: 700, cls: 'at-good at-sans', maxLines: 1 });
+  AT.fitText(c1, 'Candidose non compliquée (< 4/an, non enceinte).', 86, 272, 434, { size: 15, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(c1, 'Vaginite atrophique légère à modérée.', 86, 312, 434, { size: 15, cls: 'at-ink at-sans', maxLines: 1 });
+  mk('rect', { x: 86, y: 382, width: 434, height: 140, rx: 14, class: 'at-warn-box', 'stroke-width': 1.2 }, c1);
+  AT.fitText(c1, 'CVV récidivante = vérifier le diabète', 108, 428, 390, { size: 15.5, weight: 700, cls: 'at-warn at-display', maxLines: 1 });
+  AT.fitText(c1, 'Pas de traitement systématique du partenaire.', 108, 470, 390, { size: 14, cls: 'at-ink2 at-sans', maxLines: 1 });
+  tw(c1, { o: 1, y: 0 }, m('auto'), 0.45, out);
 
-  const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 577, y: 140, width: 445, height: 465, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c2);
-  mk('rect', { x: 599, y: 140, width: 401, height: 4, rx: 2, fill: GOLD }, c2);
-  medFitBoxText(c2, '2. VAGINOSE BACTÉRIENNE', 577, 184, 445, { size: 21, fill: GOLD, weight: 800 });
-  medPill(c2, { x: 800, y: 242, label: 'ORDONNANCE · PAS une ITS !', color: GOLD, size: 17 });
-  medFitBoxText(c2, '• Métronidazole PO/vag. ou Clindamycine vaginale', 597, 306, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(c2, '✗ PAS à déclaration obligatoire (non-ITS)', 597, 372, 405, { size: 18, fill: GREEN, weight: 800, anchor: 'start' });
-  medFitBoxText(c2, '✗ PAS de traitement du partenaire masculin', 597, 428, 405, { size: 18, fill: CRIM, weight: 800, anchor: 'start' });
-  mk('rect', { x: 602, y: 478, width: 395, height: 98, rx: 14, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c2);
-  mk('rect', { x: 602, y: 488, width: 5, height: 78, rx: 2.5, fill: TEAL }, c2);
-  medFitBoxText(c2, 'Récidive fréquente → abstinence ou préservatif', 607, 514, 384, { size: 16, fill: TEAL, weight: 700 });
-  medFitBoxText(c2, 'jusqu’à la fin de la cure', 607, 548, 384, { size: 16, fill: MED.chalk, weight: 600 });
-  tw(c1, { o: 0.36 }, m('vb'), 0.45, out);
-  tw(c2, { o: 1, y: 0 }, m('vb'), 0.55, out);
+  AT.rule(p, 540, 154, 540, 560, 1);
 
-  const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1065, y: 140, width: 445, height: 465, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c3);
-  mk('rect', { x: 1087, y: 140, width: 401, height: 4, rx: 2, fill: CRIM }, c3);
-  medFitBoxText(c3, '3. TRICHOMONASE (ITS)', 1065, 184, 445, { size: 21, fill: CRIM, weight: 800 });
-  medPill(c3, { x: 1287, y: 242, label: 'Trichomonas vaginalis · Protozoaire', color: CRIM, size: 16 });
-  medFitBoxText(c3, '• Traitement de choix : Métronidazole ORAL', 1085, 312, 405, { size: 18, fill: MED.chalk, weight: 800, anchor: 'start' });
-  medFitBoxText(c3, '✓ TRAITER LE PARTENAIRE SEXUEL (obligatoire !)', 1085, 378, 405, { size: 18, fill: CRIM, weight: 800, anchor: 'start' });
-  medFitBoxText(c3, '✓ Dépister les autres ITS (chlamydia, gonorrhée…)', 1085, 444, 405, { size: 17, fill: GOLD, weight: 700, anchor: 'start' });
-  medFitBoxText(c3, '✓ Abstinence jusqu’à guérison des deux partenaires', 1085, 514, 405, { size: 17, fill: TEAL, weight: 700, anchor: 'start' });
-  tw(c2, { o: 0.36 }, m('trich'), 0.45, out);
-  tw(c3, { o: 1, y: 0 }, m('trich'), 0.55, out);
+  const c2 = G(p, { o: 0, y: 14 });
+  AT.icon(c2, 'pill', 580, 174, 'at-warn-stroke');
+  AT.fitText(c2, '2. Vaginose bactérienne', 606, 180, 410, { size: 19, weight: 700, cls: 'at-warn at-display', maxLines: 1 });
+  AT.fitText(c2, 'Ordonnance · pas une ITS', 566, 224, 458, { size: 14.5, weight: 700, cls: 'at-warn at-sans', maxLines: 1 });
+  AT.fitText(c2, 'Métronidazole PO/vag. ou clindamycine vaginale.', 566, 272, 458, { size: 15, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(c2, 'Pas à déclaration obligatoire (non-ITS).', 566, 312, 458, { size: 15, weight: 600, cls: 'at-good at-sans', maxLines: 1 });
+  AT.fitText(c2, 'Pas de traitement du partenaire masculin.', 566, 352, 458, { size: 15, weight: 700, cls: 'at-bad at-sans', maxLines: 1 });
+  mk('rect', { x: 566, y: 382, width: 458, height: 140, rx: 14, class: 'at-surface', 'stroke-width': 1.2 }, c2);
+  AT.fitText(c2, 'Récidive fréquente → abstinence ou préservatif', 588, 428, 414, { size: 14.5, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(c2, 'jusqu’à la fin de la cure.', 588, 470, 414, { size: 14, cls: 'at-ink2 at-sans', maxLines: 1 });
+  tw(c1, { o: 0.36 }, m('vb'), 0.4, out);
+  tw(c2, { o: 1, y: 0 }, m('vb'), 0.45, out);
+
+  AT.rule(p, 1052, 154, 1052, 560, 1);
+
+  const c3 = G(p, { o: 0, y: 14 });
+  AT.icon(c3, 'alert', 1092, 174, 'at-bad-stroke');
+  AT.fitText(c3, '3. Trichomonase (ITS)', 1118, 180, 390, { size: 19, weight: 700, cls: 'at-bad at-display', maxLines: 1 });
+  AT.fitText(c3, 'Trichomonas vaginalis · protozoaire', 1078, 224, 434, { size: 14.5, weight: 600, cls: 'at-bad at-sans', maxLines: 1 });
+  AT.fitText(c3, 'Traitement de choix : métronidazole oral.', 1078, 272, 434, { size: 15, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(c3, 'Traiter le partenaire sexuel (obligatoire).', 1078, 312, 434, { size: 15, weight: 700, cls: 'at-bad at-sans', maxLines: 1 });
+  AT.fitText(c3, 'Dépister les autres ITS (chlamydia, gonorrhée…).', 1078, 352, 434, { size: 14.5, weight: 600, cls: 'at-warn at-sans', maxLines: 1 });
+  mk('rect', { x: 1078, y: 382, width: 436, height: 140, rx: 14, class: 'at-bad-box', 'stroke-width': 1.2 }, c3);
+  AT.fitText(c3, 'Abstinence jusqu’à guérison', 1100, 428, 392, { size: 15.5, weight: 700, cls: 'at-bad at-display', maxLines: 1 });
+  AT.fitText(c3, 'des deux partenaires sexuels.', 1100, 470, 392, { size: 14, cls: 'at-ink at-sans', maxLines: 1 });
+  tw(c2, { o: 0.36 }, m('trich'), 0.4, out);
+  tw(c3, { o: 1, y: 0 }, m('trich'), 0.45, out);
+
+  AT.moodTrack(D, [
+    [0,          'action', 'MVL · Seulement candidose et atrophie'],
+    [m('vb'),    'nuance', 'Piège · Vaginose ≠ ITS (sans partenaire)'],
+    [m('trich'), 'alert',  'ITS · Trichomonase (traiter partenaire)'],
+  ]);
 }],
 
 ['q_part2', 'Questions BEPC · Références, Diabète & Partenaires VB', () => { panel(0); }, {
@@ -448,55 +391,44 @@ const BEATS = [
 
 ['sim_vaginite', 'Simulateur · Triage pH & Thérapeutique des Vaginites', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Vaginitis pH & Therapy Safety Builder');
+  AT.header(p, 'Simulateur clinique vaginites', 'Testez les options selon le pH vaginal, la grossesse et la warfarine');
 
-  // Top-left: Live Vaginal pH & Clinical Profile Panel (compact y=96..392)
-  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  const scenTitle = medFitBoxText(p, 'Scénario : CVV + Allaitement + Warfarine (pH 4,2)', 80, 128, 700, { size: 18, fill: EMER, weight: 800, maxLines: 1 });
+  const scenTitle = AT.fitText(p, 'CVV + allaitement + warfarine (pH 4,2)', 86, 162, 660, { size: 18, weight: 700, cls: 'at-accent at-display', maxLines: 1 });
 
-  // pH bar (scale 3.0 to 7.5)
-  T(p, 'pH vaginal mesuré', { x: 112, y: 174, size: 17, weight: 800, fill: MED.chalk });
-  const phValT = T(p, 'pH 4,2', { x: 745, y: 174, size: 22, weight: 800, fill: BLUE, anchor: 'end' });
-  mk('rect', { x: 112, y: 188, width: 633, height: 28, rx: 14, fill: 'rgba(255,255,255,0.08)' }, p);
-  const phBar = mk('rect', { x: 112, y: 188, width: 170, height: 28, rx: 14, fill: BLUE }, p);
-  const xPh45 = 112 + ((4.5 - 3.0) / 4.5) * 633;
-  path(p, `M${xPh45.toFixed(1)} 182 V222`, { stroke: GOLD, 'stroke-width': 2.5, 'stroke-dasharray': '4 3' });
-  T(p, 'Seuil 4,5', { x: xPh45, y: 240, size: 14, weight: 700, fill: GOLD, anchor: 'middle' });
+  AT.text(p, 'pH vaginal mesuré', { x: 86, y: 214, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const phValT = AT.text(p, 'pH 4,2', { x: 736, y: 214, 'font-size': 18, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-ink at-sans' });
+  mk('rect', { x: 86, y: 228, width: 650, height: 14, rx: 7, class: 'at-surface2' }, p);
+  const phBar = mk('rect', { x: 86, y: 228, width: 173, height: 14, rx: 7, class: 'at-accent-fill' }, p);
+  const xPh45 = 86 + ((4.5 - 3.0) / 4.5) * 650;
+  path(p, `M${xPh45.toFixed(1)} 222 V248`, { class: 'at-warn-stroke', 'stroke-width': 2, 'stroke-dasharray': '3 3' });
+  AT.text(p, 'Seuil 4,5', { x: xPh45, y: 266, 'font-size': 12.5, 'font-weight': 600, 'text-anchor': 'middle', cls: 'at-warn at-sans' });
 
-  // Discharge & Clinical clue box
-  mk('rect', { x: 112, y: 258, width: 633, height: 74, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: BLUE, 'stroke-width': 2 }, p);
-  const clueT = medFitBoxText(p, 'Pertes « fromage cottage » · Prurit intense · Warfarine', 112, 300, 633, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1, minSize: 11 });
+  const clueT = AT.fitText(p, 'Pertes « fromage cottage » · Prurit intense · Warfarine', 86, 314, 650, { size: 15, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
+  const statusLbl = AT.text(p, '', { x: 86, y: 368, 'font-size': 16.5, 'font-weight': 700, cls: 'at-warn at-sans' });
+  const alertRibbon = AT.text(p, '', { x: 86, y: 398, 'font-size': 14.5, 'font-weight': 500, cls: 'at-ink2 at-sans' });
 
-  const statusLbl = medLabel(p, 'Choisissez un traitement efficace SANS élever le RNI !', { x: 430, y: 368, size: 17, fill: GOLD, stroke: GOLD });
+  AT.rule(p, 784, 150, 784, 412, 1);
 
-  // Top-right: 4 Safety & Efficacy Meters (compact y=96..392)
-  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'EFFICACITÉ & SÉCURITÉ THÉRAPEUTIQUE', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
-
+  AT.text(p, 'Efficacité et sécurité', { x: 824, y: 162, 'font-size': 18, 'font-weight': 700, cls: 'at-ink at-display' });
   const meters = [
-    { key: 'eff',  name: 'Couverture ciblée',       y: 175, col: GREEN },
-    { key: 'safe', name: 'Sécurité Gross./Warfar.', y: 230, col: CRIM },
-    { key: 'part', name: 'Gestion Partenaire/ITS',  y: 285, col: GOLD },
-    { key: 'coun', name: 'Risque Latex / Alcool',   y: 340, col: PURP },
+    { key: 'eff',  name: 'Couverture ciblée',      y: 214 },
+    { key: 'safe', name: 'Sécurité gross./warfar.', y: 266 },
+    { key: 'part', name: 'Gestion partenaire/ITS', y: 318 },
+    { key: 'coun', name: 'Risque latex / alcool',  y: 370 },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 836, mt.y + 6, 235, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
-    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
-    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    AT.text(p, mt.name, { x: 824, y: mt.y, 'font-size': 14.5, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+    mk('rect', { x: 1054, y: mt.y - 10, width: 320, height: 10, rx: 5, class: 'at-surface2' }, p);
+    const bar = mk('rect', { x: 1054, y: mt.y - 10, width: 60, height: 10, rx: 5, class: 'at-good-fill' }, p);
+    const st  = AT.text(p, 'Base', { x: 1514, y: mt.y, 'font-size': 14, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-ink2 at-sans' });
     return { ...mt, bar, st };
   });
 
-  const alertRibbon = medLabel(p, 'Testez les options ci-dessous pour valider la conduite BEPC', {
-    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
-  });
-
   const SCENARIOS = {
-    cvv_warf: { name: 'Scénario : CVV + Allaitement + Warfarine (pH 4,2)', ph: 4.2, col: BLUE, clue: 'Pertes « fromage cottage » · Prurit intense · Warfarine' },
-    cvv_preg: { name: 'Scénario : Grossesse 14 sem + Diabète + CVV (pH 4,1)', ph: 4.1, col: TEAL, clue: 'Prurit intense · Pertes blanches épaisses · Grossesse 14 sem' },
-    vb_preg:  { name: 'Scénario : Grossesse 14 sem + Vaginose (pH 5,6)', ph: 5.6, col: GOLD, clue: 'Odeur de poisson · Pertes grisâtres · Risque prématurité' },
-    trich:    { name: 'Scénario : Trichomonase confirmée (pH 6,0)', ph: 6.0, col: CRIM, clue: 'Pertes mousseuses jaune-vert · Dysurie · Protozoaire (ITS)' },
+    cvv_warf: { name: 'CVV + allaitement + warfarine (pH 4,2)', ph: 4.2, phCls: 'at-accent', barCls: 'at-accent-fill', clue: 'Pertes « fromage cottage » · Prurit intense · Warfarine' },
+    cvv_preg: { name: 'Grossesse 14 sem + diabète + CVV (pH 4,1)', ph: 4.1, phCls: 'at-good', barCls: 'at-good-fill', clue: 'Prurit intense · Pertes blanches épaisses · Grossesse 14 sem' },
+    vb_preg:  { name: 'Grossesse 14 sem + vaginose (pH 5,6)', ph: 5.6, phCls: 'at-warn', barCls: 'at-warn-fill', clue: 'Odeur de poisson · Pertes grisâtres · Risque prématurité' },
+    trich:    { name: 'Trichomonase confirmée (pH 6,0)', ph: 6.0, phCls: 'at-bad', barCls: 'at-bad-fill', clue: 'Pertes mousseuses jaune-vert · Dysurie · Protozoaire (ITS)' },
   };
 
   const sim = S.vagSim = {
@@ -508,116 +440,135 @@ const BEATS = [
       const sc = SCENARIOS[this.scen];
       scenTitle.textContent = sc.name;
       phValT.textContent = `pH ${sc.ph.toFixed(1).replace('.', ',')}`;
-      phValT.setAttribute('fill', sc.col);
-      const wBar = Math.min(633, Math.max(40, ((sc.ph - 3.0) / 4.5) * 633));
-      phBar.setAttribute('width', wBar.toFixed(1));
-      phBar.setAttribute('fill', sc.col);
+      phValT.setAttribute('class', sc.phCls + ' at-sans');
+      phBar.setAttribute('width', Math.min(650, Math.max(40, ((sc.ph - 3.0) / 4.5) * 650)).toFixed(1));
+      phBar.setAttribute('class', sc.barCls);
       clueT.textContent = sc.clue;
 
       let eff = 10, safe = 15, part = 80, coun = 20;
-      let effTxt = 'AUCUN', safeTxt = 'SÛR ✓', partTxt = 'OK ✓', counTxt = 'FAIBLE';
-      let effCol = MED.dim, safeCol = GREEN, partCol = GREEN, counCol = GREEN;
+      let effTxt = 'Aucun', safeTxt = 'Sûr', partTxt = 'OK', counTxt = 'Faible';
+      let effCls = 'at-ink2', safeCls = 'at-good', partCls = 'at-good', counCls = 'at-good';
+      let mood = 'exam', stTxt = '', stCls = 'at-warn', rib = '';
 
       if (this.scen === 'cvv_warf') {
         if (this.tx === 'fluco') {
-          eff = 90; effTxt = 'EFFICACE'; effCol = GREEN;
-          safe = 100; safeTxt = 'RNI ↑↑ !'; safeCol = CRIM;
-          statusLbl.setText('🚨 INTERACTION WARFARINE : Fluconazole ↑↑ RNI !', CRIM);
-          alertRibbon.setText('🚨 ÉVITER FLUCONAZOLE PO (et miconazole vag.) sous warfarine → Clotrimazole 500 mg vaginal !', CRIM);
+          eff = 90; effTxt = 'Efficace'; effCls = 'at-good';
+          safe = 100; safeTxt = 'RNI ↑↑'; safeCls = 'at-bad';
+          mood = 'alert'; stCls = 'at-bad';
+          stTxt = 'Interaction warfarine : fluconazole ↑↑ RNI';
+          rib = 'Éviter fluconazole PO (et miconazole vag.) → clotrimazole 500 mg vaginal.';
         } else if (this.tx === 'clotri500') {
-          eff = 95; effTxt = 'OPTIMAL ✓'; effCol = GREEN;
-          safe = 12; safeTxt = 'SÛR ✓'; safeCol = GREEN;
-          coun = 65; counTxt = 'LATEX !'; counCol = GOLD;
-          statusLbl.setText('✓ Clotrimazole 500 mg vag. = choix sûr sous warfarine !', GREEN);
-          alertRibbon.setText('✓ PARFAIT : Clotrimazole 500 mg dose unique évite l’élévation du RNI (prévenir : affaiblit le latex).', GREEN);
+          eff = 95; effTxt = 'Optimal'; effCls = 'at-good';
+          safe = 12; safeTxt = 'Sûr'; safeCls = 'at-good';
+          coun = 65; counTxt = 'Latex'; counCls = 'at-warn';
+          mood = 'action'; stCls = 'at-good';
+          stTxt = 'Clotrimazole 500 mg vag. = choix sûr sous warfarine';
+          rib = 'Évite l’élévation du RNI (prévenir : affaiblit le latex).';
         } else if (this.tx === 'top7') {
-          eff = 88; effTxt = 'EFFICACE'; effCol = GREEN;
-          safe = 40; safeTxt = 'CLOTRI OK'; safeCol = GOLD;
-          coun = 65; counTxt = 'LATEX !'; counCol = GOLD;
-          statusLbl.setText('Clotrimazole topique OK (éviter miconazole sous warfarine)', GOLD);
-          alertRibbon.setText('💡 Clotrimazole topique sûr, mais attention : le miconazole vaginal peut aussi élever le RNI !', GOLD);
+          eff = 88; effTxt = 'Efficace'; effCls = 'at-good';
+          safe = 40; safeTxt = 'Clotri OK'; safeCls = 'at-warn';
+          coun = 65; counTxt = 'Latex'; counCls = 'at-warn';
+          mood = 'nuance'; stCls = 'at-warn';
+          stTxt = 'Clotrimazole topique OK (éviter miconazole)';
+          rib = 'Le miconazole vaginal peut aussi élever le RNI.';
         } else if (this.tx === 'metro') {
-          eff = 10; effTxt = 'INEFFICACE'; effCol = CRIM;
-          safe = 95; safeTxt = 'RNI ↑↑ !'; safeCol = CRIM;
-          statusLbl.setText('✗ Métronidazole inefficace sur Candida ET ↑ RNI !', CRIM);
-          alertRibbon.setText('✗ Le métronidazole ne traite pas la candidose et potentialise fortement la warfarine.', CRIM);
+          eff = 10; effTxt = 'Inefficace'; effCls = 'at-bad';
+          safe = 95; safeTxt = 'RNI ↑↑'; safeCls = 'at-bad';
+          mood = 'alert'; stCls = 'at-bad';
+          stTxt = 'Métronidazole inefficace sur Candida et ↑ RNI';
+          rib = 'Ne traite pas la candidose et potentialise fortement la warfarine.';
         } else {
-          statusLbl.setText('Sélectionnez le traitement antifongique sûr sous warfarine', GOLD);
-          alertRibbon.setText('Testez Fluconazole PO vs Clotrimazole 500 mg vaginal chez cette patiente sous warfarine.', GOLD);
+          stTxt = 'Sélectionnez l’antifongique sûr sous warfarine';
+          rib = 'Testez fluconazole PO vs clotrimazole 500 mg vaginal.';
         }
       } else if (this.scen === 'cvv_preg') {
         if (this.tx === 'fluco') {
-          eff = 85; effTxt = 'EFFICACE'; effCol = GOLD;
-          safe = 100; safeTxt = 'CI GROSS. !'; safeCol = CRIM;
-          statusLbl.setText('🚨 FLUCONAZOLE ORAL CONTRE-INDIQUÉ EN GROSSESSE !', CRIM);
-          alertRibbon.setText('🚨 GROSSESSE : Jamais de fluconazole oral → Azolé topique (miconazole/clotrimazole) pendant 7 JOURS !', CRIM);
+          eff = 85; effTxt = 'Efficace'; effCls = 'at-warn';
+          safe = 100; safeTxt = 'CI gross.'; safeCls = 'at-bad';
+          mood = 'alert'; stCls = 'at-bad';
+          stTxt = 'Fluconazole oral contre-indiqué en grossesse';
+          rib = 'Utiliser un azolé topique (clotrimazole/miconazole) pendant 7 jours.';
         } else if (this.tx === 'top7') {
-          eff = 95; effTxt = 'OPTIMAL ✓'; effCol = GREEN;
-          safe = 10; safeTxt = 'SÛR ✓'; safeCol = GREEN;
-          coun = 60; counTxt = 'LATEX !'; counCol = GOLD;
-          statusLbl.setText('✓ Azolé topique 7 jours = 1er choix en grossesse !', GREEN);
-          alertRibbon.setText('✓ PARFAIT : Clotrimazole ou miconazole vaginal 7 jours (et non 1 ou 3 jours) pendant la grossesse !', GREEN);
+          eff = 95; effTxt = 'Optimal'; effCls = 'at-good';
+          safe = 10; safeTxt = 'Sûr'; safeCls = 'at-good';
+          coun = 60; counTxt = 'Latex'; counCls = 'at-warn';
+          mood = 'action'; stCls = 'at-good';
+          stTxt = 'Azolé topique 7 jours = 1er choix en grossesse';
+          rib = 'Clotrimazole ou miconazole vaginal 7 jours (et non 1 ou 3 jours).';
         } else if (this.tx === 'clotri500') {
-          eff = 55; effTxt = 'TROP COURT'; effCol = GOLD;
-          safe = 30; safeTxt = '7 J REQUIS'; safeCol = GOLD;
-          statusLbl.setText('⚠ Cure de 1 jour insuffisante en grossesse → 7 jours !', GOLD);
-          alertRibbon.setText('⚠ Pendant la grossesse, on recommande une cure topique de 7 jours plutôt que 1 ou 3 jours.', GOLD);
+          eff = 55; effTxt = 'Trop court'; effCls = 'at-warn';
+          safe = 30; safeTxt = '7 j requis'; safeCls = 'at-warn';
+          mood = 'nuance'; stCls = 'at-warn';
+          stTxt = 'Cure de 1 jour insuffisante en grossesse → 7 jours';
+          rib = 'Une cure topique de 7 jours est recommandée pendant la grossesse.';
         } else if (this.tx === 'metro') {
-          eff = 10; effTxt = 'INEFFICACE'; effCol = CRIM;
-          statusLbl.setText('✗ Métronidazole inactif sur la candidose !', CRIM);
-          alertRibbon.setText('✗ pH < 4,5 + pertes fromage cottage = Candidose → Azolé topique 7 jours.', CRIM);
+          eff = 10; effTxt = 'Inefficace'; effCls = 'at-bad';
+          mood = 'alert'; stCls = 'at-bad';
+          stTxt = 'Métronidazole inactif sur la candidose';
+          rib = 'pH < 4,5 + pertes fromage cottage = candidose → azolé topique 7 j.';
         } else {
-          statusLbl.setText('Choisissez le schéma sécuritaire pour la grossesse', GOLD);
-          alertRibbon.setText('Grossesse + CVV : comparez Fluconazole PO, dose unique et azolé topique 7 jours.', GOLD);
+          stTxt = 'Choisissez le schéma sécuritaire en grossesse';
+          rib = 'Comparez fluconazole PO, dose unique et azolé topique 7 jours.';
         }
       } else if (this.scen === 'vb_preg') {
         if (this.tx === 'metro') {
-          eff = 95; effTxt = 'OPTIMAL ✓'; effCol = GREEN;
-          safe = 15; safeTxt = 'SÛR ✓'; safeCol = GREEN;
-          coun = 85; counTxt = '0 ALCOOL !'; counCol = CRIM;
-          part = this.partner ? 35 : 95; partTxt = this.partner ? 'INUTILE !' : 'PAS PARTEN.'; partCol = this.partner ? GOLD : GREEN;
-          statusLbl.setText(this.partner ? '✓ Métronidazole PO OK · Mais partenaire inutile en VB !' : '✓ Métronidazole 500 mg PO BID 7 j + contrôle 1 mois !', this.partner ? GOLD : GREEN);
-          alertRibbon.setText(this.partner ? '💡 VB ≠ ITS : pas besoin de traiter le partenaire ! Conseiller 0 alcool (+48 h) + test de contrôle à 1 mois.' : '✓ PARFAIT : Métronidazole 500 mg PO BID × 7 j (0 alcool +48 h, test de contrôle 1 mois, sans partenaire).', this.partner ? GOLD : GREEN);
+          eff = 95; effTxt = 'Optimal'; effCls = 'at-good';
+          safe = 15; safeTxt = 'Sûr'; safeCls = 'at-good';
+          coun = 85; counTxt = '0 alcool'; counCls = 'at-bad';
+          part = this.partner ? 35 : 95; partTxt = this.partner ? 'Inutile' : 'Pas parten.'; partCls = this.partner ? 'at-warn' : 'at-good';
+          mood = this.partner ? 'nuance' : 'action';
+          stCls = this.partner ? 'at-warn' : 'at-good';
+          stTxt = this.partner ? 'Métronidazole PO OK · partenaire inutile en VB' : 'Métronidazole 500 mg PO BID 7 j + contrôle 1 mois';
+          rib = '0 alcool (+48 h) · voie orale obligatoire + test de contrôle à 1 mois.';
         } else {
-          eff = 10; effTxt = 'INEFFICACE'; effCol = CRIM;
-          statusLbl.setText('✗ Les azolés ne traitent PAS la vaginose bactérienne !', CRIM);
-          alertRibbon.setText('✗ VB pendant la grossesse (risque prématurité) : Métronidazole 500 mg PO BID × 7 j (voie orale !).', CRIM);
+          eff = 10; effTxt = 'Inefficace'; effCls = 'at-bad';
+          mood = 'alert'; stCls = 'at-bad';
+          stTxt = 'Les azolés ne traitent pas la vaginose bactérienne';
+          rib = 'VB en grossesse : métronidazole 500 mg PO BID × 7 j.';
         }
       } else if (this.scen === 'trich') {
         if (this.tx === 'metro' && this.partner) {
-          eff = 95; effTxt = 'OPTIMAL ✓'; effCol = GREEN;
-          safe = 15; safeTxt = 'SÛR ✓'; safeCol = GREEN;
-          part = 95; partTxt = 'TRAITÉ ✓'; partCol = GREEN;
-          coun = 85; counTxt = '0 ALCOOL !'; counCol = CRIM;
-          statusLbl.setText('✓ Métronidazole PO + Partenaire traité + Dépistage ITS !', GREEN);
-          alertRibbon.setText('✓ PARFAIT : Trichomonase = ITS → Métronidazole PO + partenaire traité + 0 alcool (+48 h) + dépistage ITS.', GREEN);
+          eff = 95; effTxt = 'Optimal'; effCls = 'at-good';
+          safe = 15; safeTxt = 'Sûr'; safeCls = 'at-good';
+          part = 95; partTxt = 'Traité'; partCls = 'at-good';
+          coun = 85; counTxt = '0 alcool'; counCls = 'at-bad';
+          mood = 'action'; stCls = 'at-good';
+          stTxt = 'Métronidazole PO + partenaire traité + dépistage ITS';
+          rib = '0 alcool (+48 h) + abstinence jusqu’à guérison des deux.';
         } else if (this.tx === 'metro' && !this.partner) {
-          eff = 85; effTxt = 'INCOMPLET'; effCol = GOLD;
-          part = 15; partTxt = 'PARTENAIRE !'; partCol = CRIM;
-          coun = 85; counTxt = '0 ALCOOL !'; counCol = CRIM;
-          statusLbl.setText('⚠ Oubli critique : TRAITER LE PARTENAIRE en trichomonase !', CRIM);
-          alertRibbon.setText('⚠ Trichomonase = ITS ! Cochez « Traiter partenaire » sinon réinfection quasi certaine.', CRIM);
+          eff = 85; effTxt = 'Incomplet'; effCls = 'at-warn';
+          part = 15; partTxt = 'Partenaire'; partCls = 'at-bad';
+          coun = 85; counTxt = '0 alcool'; counCls = 'at-bad';
+          mood = 'alert'; stCls = 'at-bad';
+          stTxt = 'Oubli critique : traiter le partenaire en trichomonase';
+          rib = 'Trichomonase = ITS → cochez « Traiter partenaire ».';
         } else {
-          eff = 10; effTxt = 'INEFFICACE'; effCol = CRIM;
-          statusLbl.setText('✗ Trichomonase = protozoaire → Métronidazole PO + partenaire !', CRIM);
-          alertRibbon.setText('✗ Sélectionnez Métronidazole PO ET activez « Traiter partenaire ».', CRIM);
+          eff = 10; effTxt = 'Inefficace'; effCls = 'at-bad';
+          mood = 'alert'; stCls = 'at-bad';
+          stTxt = 'Trichomonase = protozoaire → métronidazole PO + partenaire';
+          rib = 'Sélectionnez métronidazole PO et activez « Traiter partenaire ».';
         }
       }
 
+      AT.mood(mood, mood === 'alert' ? 'Alerte clinique' : mood === 'action' ? 'Conduite optimale' : 'Simulateur clinique');
+      statusLbl.textContent = stTxt;
+      statusLbl.setAttribute('class', stCls + ' at-sans');
+      alertRibbon.textContent = rib;
+
       const vals = {
-        eff:  [eff, effTxt, effCol],
-        safe: [safe, safeTxt, safeCol],
-        part: [part, partTxt, partCol],
-        coun: [coun, counTxt, counCol],
+        eff:  [eff, effTxt, effCls],
+        safe: [safe, safeTxt, safeCls],
+        part: [part, partTxt, partCls],
+        coun: [coun, counTxt, counCls],
       };
       mUI.forEach((mRow) => {
-        const [pct, txt, col] = vals[mRow.key];
-        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
-        mRow.bar.setAttribute('fill', col);
+        const [pct, txt, cls] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (3.2 * pct).toFixed(1));
+        mRow.bar.setAttribute('class', cls === 'at-ink2' ? 'at-accent-fill' : cls + '-fill');
         mRow.st.textContent = txt;
-        mRow.st.setAttribute('fill', col);
+        mRow.st.setAttribute('class', cls + ' at-sans');
       });
-      if (this.liveEl) this.liveEl.textContent = `${sc.name}. ${statusLbl.el ? (statusLbl.el.textContent || '') : ''}`;
+      if (this.liveEl) this.liveEl.textContent = `${sc.name}. ${stTxt}`;
     },
     setScen(sc) { this.scen = sc; this.tx = 'none'; this.partner = 0; this.render(); },
     setTx(t) { this.tx = (this.tx === t) ? 'none' : t; this.render(); },
@@ -625,7 +576,7 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 462, w: 1440, cls: 'band sim-band', maxH: 418 }, [
+  ask: (done) => quiz({ x: 80, y: 454, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-34-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quel traitement antifongique recommander à une patiente allaitante sous warfarine avec CVV'), ' ?'],
@@ -708,7 +659,7 @@ const BEATS = [
             'Le fluconazole oral inhibe le CYP2C9 même en dose unique, élevant dangereusement le RNI sous warfarine.',
             'Le métronidazole ne couvre pas Candida et inhibe également le métabolisme de la warfarine.',
           ],
-          () => floatText('Clotrimazole 500 mg vag. = Sûr sous warfarine ✓', 800, 400, GREEN)
+          () => floatText('Clotrimazole 500 mg vag. = sûr sous warfarine', 800, 400, '#6fd38a')
         )(qBox, api);
       },
     },
@@ -743,59 +694,56 @@ const BEATS = [
   ], done, 'Triage rapide · Vaginites'),
 }],
 
-// ============================================================================
-// PART 3: DRUG CLASSES, DOSING, WARFARIN, PREGNANCY & RECURRENT CVV
-// ============================================================================
 ['agents_cvv_traps', 'Candidose : Azolés, Warfarine, Grossesse & Récidives', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 3 · Pharmacologie des antifongiques & pièges BEPC');
-  medBadge(p, 'exam', m('warf'));
+  AT.header(p, 'Candidose : azolés, warfarine, grossesse et récidives', 'Efficacité comparable topique vs orale, sauf terrains particuliers');
 
-  // 3 columns (x=90, 577, 1065, width=445, y=140..610)
-  const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c1);
-  mk('rect', { x: 112, y: 140, width: 401, height: 4, rx: 2, fill: BLUE }, c1);
-  medFitBoxText(c1, '1. CVV NON COMPLIQUÉE', 90, 184, 445, { size: 21, fill: BLUE, weight: 800 });
-  medPill(c1, { x: 312, y: 242, label: 'Topique = Oral (même guérison)', color: BLUE, size: 17 });
-  medFitBoxText(c1, '• Fluconazole 150 mg PO × 1 dose (préféré pour simplicité)', 110, 306, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(c1, '• Clotrimazole : 1% (7 j), 2% (3 j), 200 mg (3 j), 500 mg (1 dose)', 110, 376, 405, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start' });
-  medFitBoxText(c1, '• Miconazole : 100 mg (7 j), 400 mg (3 j), 1200 mg (1 dose)', 110, 446, 405, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start' });
-  medFitBoxText(c1, '★ La concentration fixe la durée (1 seul ovule/dose) !', 90, 540, 445, { size: 16, fill: GOLD, weight: 800 });
-  tw(c1, { o: 1, y: 0 }, m('azoles'), 0.55, out);
+  const c1 = G(p, { o: 0, y: 14 });
+  AT.icon(c1, 'pill', 100, 174, 'at-ink-stroke');
+  AT.fitText(c1, '1. CVV non compliquée', 126, 180, 390, { size: 19, weight: 700, cls: 'at-ink at-display', maxLines: 1 });
+  AT.fitText(c1, 'Topique = oral (même guérison)', 86, 224, 434, { size: 14.5, weight: 600, cls: 'at-accent at-sans', maxLines: 1 });
+  AT.fitText(c1, 'Fluconazole 150 mg PO × 1 dose.', 86, 272, 434, { size: 15, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(c1, 'Clotrimazole : 1% (7 j), 2% (3 j), 500 mg (1 j).', 86, 312, 434, { size: 14.5, cls: 'at-ink2 at-sans', maxLines: 1 });
+  AT.fitText(c1, 'Miconazole : 100 mg (7 j), 400 (3 j), 1200 (1 j).', 86, 352, 434, { size: 14.5, cls: 'at-ink2 at-sans', maxLines: 1 });
+  AT.fitText(c1, 'La concentration fixe la durée.', 86, 412, 434, { size: 15, weight: 700, cls: 'at-warn at-sans', maxLines: 1 });
+  tw(c1, { o: 1, y: 0 }, m('azoles'), 0.45, out);
 
-  const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 577, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c2);
-  mk('rect', { x: 599, y: 140, width: 401, height: 4, rx: 2, fill: CRIM }, c2);
-  medFitBoxText(c2, '2. WARFARINE & GROSSESSE', 577, 184, 445, { size: 21, fill: CRIM, weight: 800 });
+  AT.rule(p, 540, 154, 540, 560, 1);
 
-  mk('rect', { x: 602, y: 218, width: 395, height: 165, rx: 14, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c2);
-  mk('rect', { x: 602, y: 228, width: 5, height: 145, rx: 2.5, fill: CRIM }, c2);
-  medFitBoxText(c2, '⚠ SOUS WARFARINE (PIÈGE RNI)', 607, 250, 384, { size: 17, fill: CRIM, weight: 800 });
-  medFitBoxText(c2, '✗ Éviter Fluconazole PO ET Miconazole vag.', 607, 294, 384, { size: 16, fill: GOLD, weight: 700 });
-  medFitBoxText(c2, '✓ Choix sûr : Clotrimazole vaginal (ex. 500 mg)', 607, 342, 384, { size: 17, fill: GREEN, weight: 800 });
+  const c2 = G(p, { o: 0, y: 14 });
+  AT.icon(c2, 'alert', 580, 174, 'at-bad-stroke');
+  AT.fitText(c2, '2. Warfarine et grossesse', 606, 180, 410, { size: 19, weight: 700, cls: 'at-bad at-display', maxLines: 1 });
+  mk('rect', { x: 566, y: 214, width: 458, height: 144, rx: 14, class: 'at-bad-box', 'stroke-width': 1.2 }, c2);
+  AT.fitText(c2, 'Sous warfarine (piège RNI)', 588, 250, 414, { size: 15.5, weight: 700, cls: 'at-bad at-display', maxLines: 1 });
+  AT.fitText(c2, 'Éviter fluconazole PO et miconazole vag.', 588, 290, 414, { size: 14.5, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(c2, 'Choix sûr : clotrimazole vaginal (500 mg).', 588, 326, 414, { size: 14.5, weight: 700, cls: 'at-good at-sans', maxLines: 1 });
+  mk('rect', { x: 566, y: 382, width: 458, height: 144, rx: 14, class: 'at-good-box', 'stroke-width': 1.2 }, c2);
+  AT.fitText(c2, 'Grossesse et allaitement', 588, 418, 414, { size: 15.5, weight: 700, cls: 'at-good at-display', maxLines: 1 });
+  AT.fitText(c2, 'Fluconazole PO contre-indiqué en grossesse.', 588, 458, 414, { size: 14.5, weight: 600, cls: 'at-bad at-sans', maxLines: 1 });
+  AT.fitText(c2, 'Azolé topique 7 jours (allait. récid. : 10–14 j).', 588, 494, 414, { size: 14.5, cls: 'at-ink at-sans', maxLines: 1 });
+  tw(c1, { o: 0.36 }, m('warf'), 0.4, out);
+  tw(c2, { o: 1, y: 0 }, m('warf'), 0.45, out);
 
-  mk('rect', { x: 602, y: 405, width: 395, height: 175, rx: 14, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c2);
-  mk('rect', { x: 602, y: 415, width: 5, height: 155, rx: 2.5, fill: TEAL }, c2);
-  medFitBoxText(c2, '🤰 GROSSESSE & ALLAITEMENT', 607, 438, 384, { size: 17, fill: TEAL, weight: 800 });
-  medFitBoxText(c2, '✗ Fluconazole PO contre-indiqué en grossesse', 607, 482, 384, { size: 16, fill: CRIM, weight: 700 });
-  medFitBoxText(c2, '✓ Azolé topique 7 jours (allaitement récid. : 10–14 j)', 607, 534, 384, { size: 16, fill: GREEN, weight: 800 });
-  tw(c1, { o: 0.36 }, m('warf'), 0.45, out);
-  tw(c2, { o: 1, y: 0 }, m('warf'), 0.55, out);
+  AT.rule(p, 1052, 154, 1052, 560, 1);
 
-  const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1065, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c3);
-  mk('rect', { x: 1087, y: 140, width: 401, height: 4, rx: 2, fill: PURP }, c3);
-  medFitBoxText(c3, '3. CVV RÉCIDIVANTE (≥ 4/AN)', 1065, 184, 445, { size: 21, fill: PURP, weight: 800 });
-  medFitBoxText(c3, '• Attaque : Fluconazole 150 mg PO q72 h × 3 doses', 1085, 250, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(c3, '• Entretien : Fluconazole 150 mg/sem × 6 mois', 1085, 304, 405, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
-  medFitBoxText(c3, '• Topique : 7–14 j puis clotrimazole 500 mg/mois', 1085, 358, 405, { size: 16, fill: MED.dim, weight: 600, anchor: 'start' });
-  mk('rect', { x: 1090, y: 408, width: 395, height: 172, rx: 14, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c3);
-  mk('rect', { x: 1090, y: 418, width: 5, height: 152, rx: 2.5, fill: GOLD }, c3);
-  medFitBoxText(c3, '2e INTENTION : ACIDE BORIQUE', 1095, 442, 384, { size: 17, fill: GOLD, weight: 800 });
-  medFitBoxText(c3, '300–600 mg capsule vaginale × 14 j (si échec azolé)', 1095, 488, 384, { size: 15, fill: MED.chalk, weight: 700 });
-  medFitBoxText(c3, '✗ CI GROSSESSE · ☠ TOXIQUE SI AVALÉ !', 1095, 540, 384, { size: 17, fill: CRIM, weight: 800 });
-  tw(c2, { o: 0.36 }, m('recurr'), 0.45, out);
-  tw(c3, { o: 1, y: 0 }, m('recurr'), 0.55, out);
+  const c3 = G(p, { o: 0, y: 14 });
+  AT.icon(c3, 'clock', 1092, 174, 'at-warn-stroke');
+  AT.fitText(c3, '3. CVV récidivante (≥ 4/an)', 1118, 180, 390, { size: 18.5, weight: 700, cls: 'at-ink at-display', maxLines: 1 });
+  AT.fitText(c3, 'Attaque : fluconazole 150 mg q72 h × 3.', 1078, 232, 434, { size: 14.5, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(c3, 'Entretien : fluconazole 150 mg/sem × 6 m.', 1078, 272, 434, { size: 14.5, weight: 600, cls: 'at-good at-sans', maxLines: 1 });
+  AT.fitText(c3, 'Topique : 7–14 j puis clotrim. 500 mg/mois.', 1078, 312, 434, { size: 14.5, cls: 'at-ink2 at-sans', maxLines: 1 });
+  mk('rect', { x: 1078, y: 382, width: 436, height: 144, rx: 14, class: 'at-warn-box', 'stroke-width': 1.2 }, c3);
+  AT.fitText(c3, '2e intention : acide borique', 1100, 418, 392, { size: 15.5, weight: 700, cls: 'at-warn at-display', maxLines: 1 });
+  AT.fitText(c3, '300–600 mg capsule vaginale × 14 j.', 1100, 458, 392, { size: 14.5, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(c3, 'CI grossesse · toxique si avalé.', 1100, 494, 392, { size: 14.5, weight: 700, cls: 'at-bad at-sans', maxLines: 1 });
+  tw(c2, { o: 0.36 }, m('recurr'), 0.4, out);
+  tw(c3, { o: 1, y: 0 }, m('recurr'), 0.45, out);
+
+  AT.moodTrack(D, [
+    [0,           'action', 'Candidose non compliquée · Azolés'],
+    [m('warf'),   'alert',  'Pièges · Warfarine et grossesse'],
+    [m('recurr'), 'nuance', 'Récidives (≥ 4/an) et acide borique'],
+  ]);
 }],
 
 ['q_part3', 'Questions BEPC · Fluconazole, Warfarine, Grossesse & Trichomonase', () => { panel(0); }, {
@@ -809,48 +757,50 @@ const BEATS = [
   ], done, 'Questions BEPC · Choix thérapeutiques & Pièges'),
 }],
 
-// ============================================================================
-// PART 4: METRONIDAZOLE, PREGNANCY BV, ATROPHY, HYGIENE & SUMMARY
-// ============================================================================
 ['metro_atrophy_hygiene', 'Métronidazole, Atrophie & Hygiène : ce qu’il faut cesser', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 4 · Conseils officinaux, Grossesse VB & Atrophie');
-  medBadge(p, 'exam', m('metro'));
+  AT.header(p, 'Métronidazole, atrophie et hygiène intime', 'Alcool, latex, grossesse VB et surtout ce qu’il faut cesser de faire');
 
-  // Top-left: Metronidazole, Pregnancy BV & Latex (x=90..775, y=135..445)
-  const mG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 90, y: 135, width: 685, height: 310, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, mG);
-  mk('rect', { x: 112, y: 135, width: 641, height: 4, rx: 2, fill: GOLD }, mG);
-  medFitBoxText(mG, 'MÉTRONIDAZOLE, VB GROSSESSE & LATEX', 90, 174, 685, { size: 19, fill: GOLD, weight: 800 });
-  medFitBoxText(mG, '• 0 ALCOOL pendant le traitement + 48 h après (réaction disulfirame)', 112, 224, 645, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
-  medFitBoxText(mG, '• Contraception barrière (préservatif) ou abstinence jusqu’à la fin', 112, 272, 645, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(mG, '• VB + grossesse (risque prématurité) : Métronidazole 500 mg PO BID × 7 j', 112, 320, 645, { size: 16, fill: TEAL, weight: 800, anchor: 'start' });
-  medFitBoxText(mG, '  → Voie orale obligatoire + test de contrôle (test of cure) à 1 mois !', 112, 362, 645, { size: 16, fill: GREEN, weight: 700, anchor: 'start' });
-  medFitBoxText(mG, '• Clindamycine crème (huile) & azolés vaginaux AFFAIBLISSENT le latex', 112, 410, 645, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
-  tw(mG, { o: 1, x: 0 }, m('metro'), 0.55, out);
+  AT.twoCol(p, {
+    leftMark: m('metro'),
+    splitMark: m('atroph'),
+    left: {
+      header: { icon: 'alert', title: 'Métronidazole, VB grossesse et latex', cls: 'at-warn' },
+      rows: [
+        { title: 'Zéro alcool pendant + 48 h après', desc: 'Réaction disulfirame · Préservatif ou abstinence.' },
+        { title: 'VB + grossesse (risque prématurité)', desc: 'Métronidazole 500 mg PO BID × 7 j (voie orale obligatoire).' },
+        { title: 'Test de contrôle à 1 mois', desc: 'Clindamycine crème & azolés vag. affaiblissent le latex.' },
+      ],
+      callout: {
+        tone: 'bad', icon: 'ban', title: 'Hygiène : ce qu’il faut cesser', mark: m('hygiene'), y: 454, h: 162,
+        lines: [
+          { text: 'STOP douches vaginales (éliminent les lactobacilles).', cls: 'at-ink', weight: 600 },
+          { text: 'STOP savons/lingettes parfumés · Éviter vêtements serrés.', cls: 'at-ink2' },
+        ],
+      },
+    },
+    right: {
+      header: { icon: 'spark', title: 'Vaginite atrophique (pH 7 · ménopause)', cls: 'at-ink' },
+      rows: [
+        { title: '1) Hydratants bioadhésifs / 3 jours', desc: 'Soulagement continu · Lubrifiants eau/silicone pour rapports.' },
+        { title: '2) Œstrogène vaginal faible dose', desc: '2e int. · Progestatif non requis si local faible dose.' },
+        { title: '3) Alternatives sans œstrogène', desc: 'Prastérone vaginale (DHEA) ou ospémifène oral.' },
+      ],
+      callout: {
+        tone: 'good', icon: 'check', title: 'Conseils quotidiens d’hygiène', mark: m('hygiene'), y: 454, h: 162,
+        lines: [
+          { text: 'Vulve à l’eau seulement (jamais l’intérieur) · Coton.', cls: 'at-ink', weight: 600 },
+          { text: 'Essuyer avant→arrière · Vérifier glycémie si récidives.', cls: 'at-ink2' },
+        ],
+      },
+    },
+  });
 
-  // Top-right: Atrophic Vaginitis (x=815..1510, y=135..445)
-  const aG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 695, height: 310, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, aG);
-  mk('rect', { x: 837, y: 135, width: 651, height: 4, rx: 2, fill: PURP }, aG);
-  medFitBoxText(aG, 'VAGINITE ATROPHIQUE (pH 7 · MÉNOPAUSE)', 815, 174, 695, { size: 19, fill: PURP, weight: 800 });
-  medFitBoxText(aG, '1) Hydratants bioadhésifs tous les 3 jours (soulagement continu)', 835, 226, 655, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(aG, '2) Lubrifiants eau/silicone pour les rapports (PAS d’huile avec latex !)', 835, 276, 655, { size: 17, fill: TEAL, weight: 700, anchor: 'start' });
-  medFitBoxText(aG, '3) 2e int. : Œstrogène vaginal faible dose (progestatif non requis)', 835, 326, 655, { size: 17, fill: GREEN, weight: 800, anchor: 'start' });
-  medFitBoxText(aG, '4) Alternatives : Prastérone vaginale (DHEA) ou Ospémifène oral', 835, 376, 655, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start' });
-  medFitBoxText(aG, '✗ Éviter lubrifiants parfumés / chauffants (salicylate de méthyle)', 835, 418, 655, { size: 15, fill: CRIM, weight: 700, anchor: 'start' });
-  tw(mG, { o: 0.36 }, m('atroph'), 0.45, out);
-  tw(aG, { o: 1, x: 0 }, m('atroph'), 0.55, out);
-
-  // Bottom: Hygiene Banner (x=90..1510, y=475..640)
-  const hG = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 475, width: 1420, height: 165, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, hG);
-  mk('rect', { x: 90, y: 489, width: 6, height: 137, rx: 3, fill: EMER }, hG);
-  medFitBoxText(hG, 'CONSEILS D’HYGIÈNE : SURTOUT CE QU’IL FAUT CESSER DE FAIRE', 100, 514, 1400, { size: 20, fill: EMER, weight: 800 });
-  medFitBoxText(hG, '✗ STOP douches vaginales (éliminent les lactobacilles !) · ✗ STOP savons, lingettes, déodorants parfumés · ✗ Éviter vêtements serrés / humides', 100, 562, 1400, { size: 17, fill: MED.chalk, weight: 700 });
-  medFitBoxText(hG, '✓ Laver la vulve à l’eau seulement (jamais l’intérieur) · Sous-vêtements de coton · Essuyer avant→arrière · Vérifier glycémie si CVV récidivante', 100, 608, 1400, { size: 17, fill: GOLD, weight: 800 });
-  tw(aG, { o: 0.36 }, m('hygiene'), 0.45, out);
-  tw(hG, { o: 1, y: 0 }, m('hygiene'), 0.55, out);
+  AT.moodTrack(D, [
+    [0,            'alert',  'Vigilance · Métronidazole, alcool et latex'],
+    [m('atroph'),  'nuance', 'Post-ménopause · Vaginite atrophique'],
+    [m('hygiene'), 'action', 'Conseils · Hygiène intime'],
+  ]);
 }],
 
 ['q_part4', 'Questions BEPC · Métronidazole, Alcool, VB Grossesse & Suivi', () => { panel(0); }, {
@@ -865,33 +815,18 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 34 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 34 · Synthèse finale');
-
-  const pillars = [
-    ['1. Le pH sépare les 4 causes', 'CVV < 4,5 (fromage cottage, prurit) · VB 5–6 (odeur poisson, #1) · Trichomonase pH ↑ (mousseux, ITS) · Atrophie pH 7', EMER],
-    ['2. Qui ne PAS autotraiter', '1er épisode · Grossesse · Prépubère · Fièvre/douleur pelvienne (AIP) · Odeur poisson/mousseux · ≥ 4/an (vérifier diabète !)', CRIM],
-    ['3. Pièges Candidose (CVV)', 'Topique = Fluconazole 150 mg PO · Grossesse = topique 7 j (jamais PO) · Warfarine = Clotrimazole vaginal · Acide borique CI grossesse', BLUE],
-    ['4. VB, Trichomonase & Hygiène', 'VB ≠ ITS (sans partenaire) · Grossesse VB = Métronidazole PO 7 j + contrôle 1 mois · Trich. = traiter partenaire · 0 alcool (+48 h) · STOP douches', GOLD],
-  ];
-
-  const pGroups = [];
-  pillars.forEach(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, g);
-    mk('rect', { x: 95, y: y + 12, width: 6, height: 78, rx: 3, fill: col }, g);
-    medFitBoxText(g, hd, 120, y + 38, 1364, { size: 22, fill: col, weight: 800, anchor: 'start' });
-    medFitBoxText(g, body, 120, y + 76, 1364, { size: 19, fill: MED.chalk, weight: 600, anchor: 'start' });
-    if (i > 0) tw(pGroups[i - 1], { o: 0.36 }, m('recap', i * 0.5), 0.4, out);
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
-    pGroups.push(g);
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe vaginites',
+    subtitle: 'Quatre automatismes essentiels pour l’examen BEPC',
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['Le pH sépare les 4 causes', 'CVV < 4,5 (fromage cottage, prurit) · VB 5–6 (odeur poisson, #1).', 'Trichomonase pH ↑ (mousseux, ITS) · Atrophie pH 7.'],
+      ['Qui ne pas autotraiter', '1er épisode, grossesse, prépubère, fièvre / douleur pelvienne (AIP).', 'Odeur poisson / mousseux · ≥ 4/an (vérifier le diabète).'],
+      ['Pièges candidose (CVV)', 'Topique = fluconazole 150 mg PO · Grossesse = topique 7 j (jamais PO).', 'Warfarine = clotrimazole vaginal · Acide borique CI grossesse.'],
+      ['VB, trichomonase et hygiène', 'VB ≠ ITS (sans partenaire) · Grossesse VB = métro PO 7 j + contrôle.', 'Trichomonase = traiter partenaire · 0 alcool (+48 h) · STOP douches.'],
+    ],
   });
-  pGroups.forEach((g) => tw(g, { o: 1 }, m('end'), 0.45, out));
-
-  const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: EMER, o: 0, stroke: EMER,
-  }), m('end'));
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
