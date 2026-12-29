@@ -31,6 +31,7 @@ const BLUE  = '#6ec2f7';
 const GREEN = '#6fd38a';
 const PURP  = '#b08af5';
 const TEAL  = '#4ec9b0';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const CHAPTER = {
   number: 36,
@@ -51,24 +52,53 @@ function glowDot(p, r, fill, o = 1) {
   return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
 }
 
+function glassCard(p, { x, y, w, h, rx = 20, accent = EMER }) {
+  const g = G(p);
+  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, g);
+  mk('rect', { x: x + 16, y: y + 1, width: Math.max(0, w - 32), height: 4, rx: 2, fill: accent, opacity: 0.92 }, g);
+  return g;
+}
+
+function runSpotlight(cards, D, extraTick, allOnAt) {
+  clockRun((t) => {
+    const showAll = allOnAt !== undefined && t >= allOnAt;
+    let activeT = -Infinity;
+    if (!showAll) {
+      for (const [, st] of cards) {
+        if (st <= t && st > activeT) activeT = st;
+      }
+    }
+    for (const [el, st] of cards) {
+      if (st <= t) {
+        const o = showAll || Math.abs(st - activeT) < 0.001 ? 1 : 0.36;
+        if (el._spotO !== o) {
+          el._spotO = o;
+          put(el, { o });
+        }
+      }
+    }
+    if (extraTick) extraTick(t);
+  }, D);
+}
+
 // Animated Heart Valve Vegetation, Regurgitation & Septic Emboli Stage
 function valveVegetationStage(w) {
   const g = G(w);
 
   // Left: Valve Chamber & Vegetation (x=80..860, y=135..600)
-  mk('rect', { x: 80, y: 135, width: 780, height: 465, rx: 26, fill: 'rgba(112,212,126,0.06)', stroke: EMER, 'stroke-width': 3 }, g);
-  medFitBoxText(g, 'VALVE CARDIAQUE · VÉGÉTATION & EMBOLIES SEPTIQUES', 80, 174, 780, { size: 19, fill: EMER, weight: 800, maxLines: 1 });
+  const cValve = glassCard(g, { x: 80, y: 135, w: 780, h: 465, rx: 26, accent: EMER });
+  medFitBoxText(cValve, 'VALVE CARDIAQUE · VÉGÉTATION & EMBOLIES SEPTIQUES', 80, 174, 780, { size: 19, fill: EMER, weight: 800, maxLines: 1 });
 
   // Endocardial chamber walls
-  path(g, 'M130 230 H810', { stroke: ROSE, 'stroke-width': 8, fill: 'none', 'stroke-linecap': 'round' });
-  path(g, 'M130 430 H810', { stroke: ROSE, 'stroke-width': 8, fill: 'none', 'stroke-linecap': 'round' });
+  path(cValve, 'M130 230 H810', { stroke: ROSE, 'stroke-width': 8, fill: 'none', 'stroke-linecap': 'round' });
+  path(cValve, 'M130 430 H810', { stroke: ROSE, 'stroke-width': 8, fill: 'none', 'stroke-linecap': 'round' });
 
   // Valve leaflets (upper & lower)
-  const leafTop = path(g, 'M370 234 Q430 286 485 322', { stroke: GOLD, 'stroke-width': 9, fill: 'none', 'stroke-linecap': 'round' });
-  const leafBot = path(g, 'M370 426 Q430 374 485 338', { stroke: GOLD, 'stroke-width': 9, fill: 'none', 'stroke-linecap': 'round' });
+  const leafTop = path(cValve, 'M370 234 Q430 286 485 322', { stroke: GOLD, 'stroke-width': 9, fill: 'none', 'stroke-linecap': 'round' });
+  const leafBot = path(cValve, 'M370 426 Q430 374 485 338', { stroke: GOLD, 'stroke-width': 9, fill: 'none', 'stroke-linecap': 'round' });
 
   // Growing fibrin-bacteria vegetation cluster on upper leaflet
-  const vegG = G(g, { x: 462, y: 312, s: 0.35 });
+  const vegG = G(cValve, { x: 462, y: 312, s: 0.35 });
   mk('ellipse', { cx: 0, cy: 0, rx: 34, ry: 22, fill: 'rgba(240,101,101,0.45)', stroke: CRIM, 'stroke-width': 3 }, vegG);
   mk('circle', { cx: -12, cy: -5, r: 7, fill: GOLD }, vegG);
   mk('circle', { cx: 10, cy: 4, r: 8, fill: CRIM }, vegG);
@@ -77,23 +107,23 @@ function valveVegetationStage(w) {
 
   // Flowing RBCs + bacterial cocci + detaching emboli
   const cells = Array.from({ length: 12 }, (_, i) => ({
-    el: glowDot(g, i % 4 === 0 ? 6 : 8, i % 4 === 0 ? GOLD : CRIM, 0.9),
+    el: glowDot(cValve, i % 4 === 0 ? 6 : 8, i % 4 === 0 ? GOLD : CRIM, 0.9),
     phase: i / 12,
     lane: (i % 3) - 1,
     isEmbolus: i % 4 === 0,
   }));
 
   // Regurgitation backflow arrow (appears when HF starts)
-  const regurgG = G(g, { o: 0 });
+  const regurgG = G(cValve, { o: 0 });
   path(regurgG, 'M520 330 C440 315, 340 315, 250 330', { stroke: CRIM, 'stroke-width': 4, 'stroke-dasharray': '10 6', fill: 'none' });
   path(regurgG, 'M268 318 L242 330 L268 342', { stroke: CRIM, 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round' });
   medFitBoxText(regurgG, 'Destruction feuillet → Fuite → INSUFFISANCE CARDIAQUE (#1 mortalité)', 105, 480, 730, { size: 17, fill: CRIM, weight: 800, maxLines: 2 });
 
-  const stateLbl = medLabel(g, 'Lésion endothéliale → Dépôt fibrine + adhérence bactérienne', { x: 470, y: 556, size: 17, fill: GOLD, stroke: GOLD });
+  const stateLbl = medLabel(cValve, 'Lésion endothéliale → Dépôt fibrine + adhérence bactérienne', { x: 470, y: 556, size: 17, fill: GOLD, stroke: GOLD });
 
   // Right: Major Pathogens Panel (x=895..1520, y=135..600)
-  mk('rect', { x: 895, y: 135, width: 625, height: 465, rx: 26, fill: 'rgba(110,194,247,0.06)', stroke: BLUE, 'stroke-width': 3 }, g);
-  medFitBoxText(g, 'MICRO-ORGANISMES CLÉS & PORTES D’ENTRÉE', 895, 174, 625, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
+  const cGerms = glassCard(g, { x: 895, y: 135, w: 625, h: 465, rx: 26, accent: BLUE });
+  medFitBoxText(cGerms, 'MICRO-ORGANISMES CLÉS & PORTES D’ENTRÉE', 895, 174, 625, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
 
   const germs = [
     ['S. aureus (~40 %)', '#1 valve native & UDVI (valve tricuspide → embolies pulmonaires)', CRIM],
@@ -105,17 +135,18 @@ function valveVegetationStage(w) {
   ];
   germs.forEach(([name, desc, col], i) => {
     const y = 198 + i * 63;
-    mk('rect', { x: 920, y, width: 575, height: 54, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, g);
-    medFitBoxText(g, `${name} — ${desc}`, 934, y + 32, 548, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+    mk('rect', { x: 920, y, width: 575, height: 54, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, cGerms);
+    medFitBoxText(cGerms, `${name} — ${desc}`, 934, y + 32, 548, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
   });
 
   let lastSt = -1;
   g.tick = (t, { vegGrow = 0, hfOn = 0 } = {}) => {
-    put(vegG, { s: 0.4 + 0.72 * vegGrow, r: Math.sin(t * 4.5) * (3 + 4 * hfOn) });
+    const animT = REDUCED_MOTION ? 0 : t;
+    put(vegG, { s: 0.4 + 0.72 * vegGrow, r: REDUCED_MOTION ? 0 : Math.sin(animT * 4.5) * (3 + 4 * hfOn) });
     put(regurgG, { o: hfOn });
     const speed = 0.24 + 0.14 * hfOn;
     for (const c of cells) {
-      const u = (c.phase + t * speed) % 1;
+      const u = (c.phase + animT * speed) % 1;
       const x = 145 + u * 645;
       const squeeze = Math.exp(-Math.pow((x - 455) / 80, 2));
       const spread = c.isEmbolus && x > 470 ? (1 + 0.65 * hfOn) : 1;
@@ -130,7 +161,7 @@ function valveVegetationStage(w) {
       else stateLbl.setText('⚠ Fuite valvulaire (IC #1) + Embolies septiques !', CRIM);
     }
   };
-  return { g };
+  return { g, cValve, cGerms };
 }
 
 /* ---------- BEATS ---------- */
@@ -148,7 +179,8 @@ const BEATS = [
   const vessel = medVessel(w, { x: 240, y: 555, w: 1120, h: 108, rbcCount: 14, o: 0.85 });
   // Valve vegetation silhouette inside intro vessel
   path(w, 'M745 505 Q800 555 855 505 Z', { fill: 'rgba(240,101,101,0.42)', stroke: CRIM, 'stroke-width': 3 });
-  clockRun((t) => vessel.tick(t, 0.25), D);
+  vessel.tick(0, 0.25);
+  if (!REDUCED_MOTION) clockRun((t) => vessel.tick(t, 0.25), D);
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'MALADIES INFECTIEUSES · CHAPITRE 36 · AHA 2021 / IDSA', {
@@ -190,12 +222,17 @@ const BEATS = [
   hide(cap2, m('germs', -0.1), 0.25);
   show(cap3, m('germs', 0.15));
 
-  clockRun((t) => {
-    stage.g.tick(t, {
-      vegGrow: ramp(t, m('veg'), m('veg', 2.0)),
-      hfOn: ramp(t, m('hf'), m('hf', 1.5)),
-    });
-  }, D);
+  runSpotlight(
+    [[stage.cValve, m('veg')], [stage.cGerms, m('germs')]],
+    D,
+    (t) => {
+      stage.g.tick(t, {
+        vegGrow: ramp(t, m('veg'), m('veg', 2.0)),
+        hfOn: ramp(t, m('hf'), m('hf', 1.5)),
+      });
+    },
+    m('germs', 5.5)
+  );
 }],
 
 ['duke_signs', 'Hémocultures, Critères de Duke & Janeway vs Osler', (m, D) => {
@@ -204,14 +241,14 @@ const BEATS = [
   medBadge(p, 'exam', m('signs'));
 
   // Left: Blood Cultures & Modified Duke (x=80..775, y=130..610)
-  mk('rect', { x: 80, y: 130, width: 695, height: 480, rx: 22, fill: 'rgba(112,212,126,0.06)', stroke: EMER, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'HÉMOCULTURES & CRITÈRES DE DUKE MODIFIÉS', 80, 168, 695, { size: 19, fill: EMER, weight: 800, maxLines: 1 });
+  const cDuke = glassCard(p, { x: 80, y: 130, w: 695, h: 480, rx: 22, accent: EMER });
+  medFitBoxText(cDuke, 'HÉMOCULTURES & CRITÈRES DE DUKE MODIFIÉS', 80, 168, 695, { size: 19, fill: EMER, weight: 800, maxLines: 1 });
 
-  mk('rect', { x: 108, y: 192, width: 640, height: 112, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, '≥ 3 séries (sites distincts, 30–40 mL total) AVANT les antibiotiques !', 108, 228, 640, { size: 17, fill: GOLD, weight: 800, maxLines: 2 });
-  medFitBoxText(p, '✗ Piège : 1 seul flacon à Staph. coagulase nég. (S. epidermidis) = contaminant exclu !', 108, 276, 640, { size: 15, fill: CRIM, weight: 700, maxLines: 2 });
+  mk('rect', { x: 108, y: 192, width: 640, height: 112, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 2.5 }, cDuke);
+  medFitBoxText(cDuke, '≥ 3 séries (sites distincts, 30–40 mL total) AVANT les antibiotiques !', 108, 228, 640, { size: 17, fill: GOLD, weight: 800, maxLines: 2 });
+  medFitBoxText(cDuke, '✗ Piège : 1 seul flacon à Staph. coagulase nég. (S. epidermidis) = contaminant exclu !', 108, 276, 640, { size: 15, fill: CRIM, weight: 700, maxLines: 2 });
 
-  const dukeG = G(p, { o: 0, y: 14 });
+  const dukeG = G(cDuke, { o: 0, y: 14 });
   mk('rect', { x: 108, y: 322, width: 640, height: 122, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: BLUE, 'stroke-width': 2 }, dukeG);
   medFitBoxText(dukeG, '2 MAJEURS : ① Hémocultures typiques (≥ 2)  ② Écho (végétation / abcès / fuite)', 122, 360, 612, { size: 16, fill: BLUE, weight: 800, anchor: 'start', maxLines: 2 });
   medFitBoxText(dukeG, '5 MINEURS : Prédisposition · Fièvre > 38 °C · Vasculaire · Immunologique · Micro.', 122, 412, 612, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
@@ -223,38 +260,38 @@ const BEATS = [
 
   // Right-top: Janeway vs Osler (x=810..1520, y=130..405)
   const signG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 810, y: 130, width: 710, height: 275, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.5 }, signG);
-  medFitBoxText(signG, 'PAIRE CLASSIQUE BEPC : JANEWAY vs OSLER', 810, 168, 710, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
+  const cSigns = glassCard(signG, { x: 810, y: 130, w: 710, h: 275, rx: 22, accent: GOLD });
+  medFitBoxText(cSigns, 'PAIRE CLASSIQUE BEPC : JANEWAY vs OSLER', 810, 168, 710, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
 
-  mk('rect', { x: 836, y: 194, width: 320, height: 186, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2.5 }, signG);
-  medFitBoxText(signG, 'Lésions de JANEWAY', 836, 228, 320, { size: 18, fill: TEAL, weight: 800, maxLines: 1 });
-  medFitBoxText(signG, 'INDOLORES', 836, 266, 320, { size: 19, fill: EMER, weight: 800, maxLines: 1 });
-  medFitBoxText(signG, 'Paumes & plantes', 836, 304, 320, { size: 16, fill: MED.chalk, weight: 700, maxLines: 1 });
-  medFitBoxText(signG, 'Critère : VASCULAIRE', 836, 348, 320, { size: 16, fill: GOLD, weight: 800, maxLines: 1 });
+  mk('rect', { x: 836, y: 194, width: 320, height: 186, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2.5 }, cSigns);
+  medFitBoxText(cSigns, 'Lésions de JANEWAY', 836, 228, 320, { size: 18, fill: TEAL, weight: 800, maxLines: 1 });
+  medFitBoxText(cSigns, 'INDOLORES', 836, 266, 320, { size: 19, fill: EMER, weight: 800, maxLines: 1 });
+  medFitBoxText(cSigns, 'Paumes & plantes', 836, 304, 320, { size: 16, fill: MED.chalk, weight: 700, maxLines: 1 });
+  medFitBoxText(cSigns, 'Critère : VASCULAIRE', 836, 348, 320, { size: 16, fill: GOLD, weight: 800, maxLines: 1 });
 
-  mk('rect', { x: 1174, y: 194, width: 320, height: 186, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2.5 }, signG);
-  medFitBoxText(signG, 'Nodules d’OSLER', 1174, 228, 320, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(signG, 'DOULOUREUX ("Ouch")', 1174, 266, 320, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(signG, 'Pulpe doigts & orteils', 1174, 304, 320, { size: 16, fill: MED.chalk, weight: 700, maxLines: 1 });
-  medFitBoxText(signG, 'Critère : IMMUNOLOGIQUE', 1174, 348, 320, { size: 16, fill: PURP, weight: 800, maxLines: 1 });
+  mk('rect', { x: 1174, y: 194, width: 320, height: 186, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2.5 }, cSigns);
+  medFitBoxText(cSigns, 'Nodules d’OSLER', 1174, 228, 320, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(cSigns, 'DOULOUREUX ("Ouch")', 1174, 266, 320, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(cSigns, 'Pulpe doigts & orteils', 1174, 304, 320, { size: 16, fill: MED.chalk, weight: 700, maxLines: 1 });
+  medFitBoxText(cSigns, 'Critère : IMMUNOLOGIQUE', 1174, 348, 320, { size: 16, fill: PURP, weight: 800, maxLines: 1 });
   tw(signG, { o: 1, x: 0 }, m('signs'), 0.55, out);
 
   // Right-bottom: Red Flags (x=810..1520, y=428..610)
   const alG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 810, y: 428, width: 710, height: 182, rx: 20, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, alG);
-  const alDot = mk('circle', { cx: 846, cy: 462, r: 9, fill: CRIM }, alG);
-  medFitBoxText(alG, '🚨 SIGNAUX D’ALARME — ORIENTER D’URGENCE', 810, 468, 710, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(alG, '• Fièvre + souffle nouveau, valve prothétique ou usage de drogues IV', 834, 514, 665, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(alG, '• Embolies (AVC, rate, rein, poumon), IC aiguë ou hémocultures persistantes', 834, 566, 665, { size: 16, fill: GOLD, weight: 700, anchor: 'start', maxLines: 2 });
+  const cAlarm = glassCard(alG, { x: 810, y: 428, w: 710, h: 182, rx: 20, accent: CRIM });
+  const alDot = mk('circle', { cx: 846, cy: 462, r: 9, fill: CRIM }, cAlarm);
+  medFitBoxText(cAlarm, '🚨 SIGNAUX D’ALARME — ORIENTER D’URGENCE', 810, 468, 710, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(cAlarm, '• Fièvre + souffle nouveau, valve prothétique ou usage de drogues IV', 834, 514, 665, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(cAlarm, '• Embolies (AVC, rate, rein, poumon), IC aiguë ou hémocultures persistantes', 834, 566, 665, { size: 16, fill: GOLD, weight: 700, anchor: 'start', maxLines: 2 });
   tw(alG, { o: 1, x: 0 }, m('signs', 1.2), 0.55, out);
 
   show(medLabel(p, 'Janeway (vasculaire) + Osler (immunologique) = 2 critères mineurs distincts ! (+ Taches de Roth = immuno)', {
     x: 800, y: 695, size: 20, fill: MED.chalk, o: 0, stroke: EMER,
   }), m('signs', 2.0));
 
-  clockRun((t) => {
-    alDot.setAttribute('r', (7 + 3.5 * Math.abs(Math.sin(t * 4))).toFixed(1));
-  }, D);
+  runSpotlight([[cDuke, m('duke')], [cSigns, m('signs')], [cAlarm, m('signs', 1.2)]], D, (t) => {
+    if (!REDUCED_MOTION) alDot.setAttribute('r', (7 + 3.5 * Math.abs(Math.sin(t * 4))).toFixed(1));
+  });
 }],
 
 ['q_part1', 'Questions BEPC · Pathogènes, UDVI & Complications', () => { panel(0); }, {
@@ -274,7 +311,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: EMER, anchor: 'middle' });
   medLabel(p, 'Hémocultures · Durée Staph · Creux Vancomycine · Amoxicilline prophylaxie', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -308,59 +345,63 @@ const BEATS = [
 
   // Left: Empiric & Native Valve (x=80..770, y=135..530)
   const natG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 80, y: 135, width: 690, height: 395, rx: 22, fill: 'rgba(110,194,247,0.07)', stroke: BLUE, 'stroke-width': 3 }, natG);
-  medFitBoxText(natG, '1. EMPIRIQUE & VALVE NATIVE (STAPHYLOCOQUE)', 80, 174, 690, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
+  const natSpot = glassCard(natG, { x: 80, y: 135, w: 690, h: 395, rx: 22, accent: BLUE });
+  medFitBoxText(natSpot, '1. EMPIRIQUE & VALVE NATIVE (STAPHYLOCOQUE)', 80, 174, 690, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
 
-  mk('rect', { x: 108, y: 200, width: 634, height: 86, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 2 }, natG);
-  medFitBoxText(natG, 'Empirique IV (UDVI / suspicion) : VANCOMYCINE (couvre SARM)', 108, 232, 634, { size: 17, fill: GOLD, weight: 800, maxLines: 1 });
-  medFitBoxText(natG, 'Toujours après ≥ 3 séries d’hémocultures · Réajuster dès l’antibiogramme', 108, 266, 634, { size: 15, fill: MED.chalk, weight: 600, maxLines: 1 });
+  mk('rect', { x: 108, y: 200, width: 634, height: 86, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 2 }, natSpot);
+  medFitBoxText(natSpot, 'Empirique IV (UDVI / suspicion) : VANCOMYCINE (couvre SARM)', 108, 232, 634, { size: 17, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(natSpot, 'Toujours après ≥ 3 séries d’hémocultures · Réajuster dès l’antibiogramme', 108, 266, 634, { size: 15, fill: MED.chalk, weight: 600, maxLines: 1 });
 
-  mk('rect', { x: 108, y: 304, width: 634, height: 96, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: EMER, 'stroke-width': 2.5 }, natG);
-  medFitBoxText(natG, 'SASM natif → Désescalader : CLOXACILLINE ou CÉFAZOLINE (6 sem.)', 108, 338, 634, { size: 17, fill: EMER, weight: 800, maxLines: 1 });
-  medFitBoxText(natG, 'Supérieures à la vanco (SASM) · SARM natif → Vancomycine (6 sem.)', 108, 376, 634, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1, minSize: 11 });
+  mk('rect', { x: 108, y: 304, width: 634, height: 96, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: EMER, 'stroke-width': 2.5 }, natSpot);
+  medFitBoxText(natSpot, 'SASM natif → Désescalader : CLOXACILLINE ou CÉFAZOLINE (6 sem.)', 108, 338, 634, { size: 17, fill: EMER, weight: 800, maxLines: 1 });
+  medFitBoxText(natSpot, 'Supérieures à la vanco (SASM) · SARM natif → Vancomycine (6 sem.)', 108, 376, 634, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1, minSize: 11 });
 
-  mk('rect', { x: 108, y: 418, width: 634, height: 84, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2.5 }, natG);
-  medFitBoxText(natG, '✗ PAS DE GENTAMICINE sur valve native à S. aureus !', 108, 452, 634, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(natG, 'Ajoutait de la néphrotoxicité sans bénéfice clinique démontré', 108, 484, 634, { size: 15, fill: MED.chalk, weight: 600, maxLines: 1 });
+  mk('rect', { x: 108, y: 418, width: 634, height: 84, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2.5 }, natSpot);
+  medFitBoxText(natSpot, '✗ PAS DE GENTAMICINE sur valve native à S. aureus !', 108, 452, 634, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(natSpot, 'Ajoutait de la néphrotoxicité sans bénéfice clinique démontré', 108, 484, 634, { size: 15, fill: MED.chalk, weight: 600, maxLines: 1 });
   tw(natG, { o: 1, x: 0 }, m('empiric'), 0.55, out);
 
   // Right: Prosthetic Valve Biofilm Animated Penetration (x=805..1520, y=135..530)
   const proG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 805, y: 135, width: 715, height: 395, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, proG);
-  medFitBoxText(proG, '2. VALVE PROTHÉTIQUE : BIOFILM & TRITHÉRAPIE (≥ 6 SEM.)', 805, 174, 715, { size: 19, fill: PURP, weight: 800, maxLines: 1 });
+  const proSpot = glassCard(proG, { x: 805, y: 135, w: 715, h: 395, rx: 22, accent: PURP });
+  medFitBoxText(proSpot, '2. VALVE PROTHÉTIQUE : BIOFILM & TRITHÉRAPIE (≥ 6 SEM.)', 805, 174, 715, { size: 19, fill: PURP, weight: 800, maxLines: 1 });
 
   // Biofilm visual layer
-  mk('rect', { x: 840, y: 206, width: 645, height: 130, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: PURP, 'stroke-width': 2 }, proG);
-  mk('rect', { x: 855, y: 274, width: 615, height: 48, rx: 10, fill: 'rgba(176,138,245,0.22)', stroke: PURP, 'stroke-width': 2, 'stroke-dasharray': '8 4' }, proG);
-  medFitBoxText(proG, 'Couche de BIOFILM sur prothèse (S. aureus / S. epidermidis)', 855, 304, 615, { size: 15, fill: PURP, weight: 800, maxLines: 1 });
+  mk('rect', { x: 840, y: 206, width: 645, height: 130, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: PURP, 'stroke-width': 2 }, proSpot);
+  mk('rect', { x: 855, y: 274, width: 615, height: 48, rx: 10, fill: 'rgba(176,138,245,0.22)', stroke: PURP, 'stroke-width': 2, 'stroke-dasharray': '8 4' }, proSpot);
+  medFitBoxText(proSpot, 'Couche de BIOFILM sur prothèse (S. aureus / S. epidermidis)', 855, 304, 615, { size: 15, fill: PURP, weight: 800, maxLines: 1 });
   const rifDots = Array.from({ length: 6 }, (_, i) => ({
-    el: glowDot(proG, 7, GOLD, 0.95),
+    el: glowDot(proSpot, 7, GOLD, 0.95),
     x: 910 + i * 100,
     phase: i * 0.16,
   }));
-  medFitBoxText(proG, 'RIFAMPINE pénètre le biofilm ↓', 855, 240, 615, { size: 16, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(proSpot, 'RIFAMPINE pénètre le biofilm ↓', 855, 240, 615, { size: 16, fill: GOLD, weight: 800, maxLines: 1 });
 
-  mk('rect', { x: 840, y: 356, width: 645, height: 70, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: EMER, 'stroke-width': 2 }, proG);
-  medFitBoxText(proG, 'SASM prothèse : Cloxacilline/Céfazoline + Rifampine (≥ 6 sem.) + Genta (2 sem.)', 852, 396, 622, { size: 15, fill: MED.chalk, weight: 700, maxLines: 2 });
+  mk('rect', { x: 840, y: 356, width: 645, height: 70, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: EMER, 'stroke-width': 2 }, proSpot);
+  medFitBoxText(proSpot, 'SASM prothèse : Cloxacilline/Céfazoline + Rifampine (≥ 6 sem.) + Genta (2 sem.)', 852, 396, 622, { size: 15, fill: MED.chalk, weight: 700, maxLines: 2 });
 
-  mk('rect', { x: 840, y: 440, width: 645, height: 70, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2.5 }, proG);
-  medFitBoxText(proG, 'SARM prothèse : VANCOMYCINE + RIFAMPINE (≥ 6 sem.) + GENTAMICINE (2 sem.)', 852, 480, 622, { size: 15, fill: GOLD, weight: 800, maxLines: 2 });
+  mk('rect', { x: 840, y: 440, width: 645, height: 70, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2.5 }, proSpot);
+  medFitBoxText(proSpot, 'SARM prothèse : VANCOMYCINE + RIFAMPINE (≥ 6 sem.) + GENTAMICINE (2 sem.)', 852, 480, 622, { size: 15, fill: GOLD, weight: 800, maxLines: 2 });
   tw(proG, { o: 1, x: 0 }, m('biofilm'), 0.55, out);
 
   // Bottom: Day 0 Clock Rule (x=80..1520, y=560..695)
   const clkG = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 80, y: 560, width: 1440, height: 135, rx: 20, fill: 'rgba(242,184,75,0.09)', stroke: GOLD, 'stroke-width': 2.5 }, clkG);
-  medFitBoxText(clkG, '⏱ RÈGLE DU JOUR ZÉRO — PIÈGE CLASSIQUE D’EXAMEN', 80, 598, 1440, { size: 20, fill: GOLD, weight: 800, maxLines: 1 });
-  medFitBoxText(clkG, 'Compter les 4–6 semaines à partir du 1er JOUR D’HÉMOCULTURE NÉGATIVE (et NON du 1er jour d’antibiotique !)', 80, 640, 1440, { size: 18, fill: MED.chalk, weight: 800, maxLines: 1 });
-  medFitBoxText(clkG, 'Répéter les hémocultures toutes les 24–72 h sous traitement pour confirmer la clairance de la bactériémie', 80, 676, 1440, { size: 16, fill: TEAL, weight: 700, maxLines: 1 });
+  const clkSpot = glassCard(clkG, { x: 80, y: 560, w: 1440, h: 135, rx: 20, accent: GOLD });
+  medFitBoxText(clkSpot, '⏱ RÈGLE DU JOUR ZÉRO — PIÈGE CLASSIQUE D’EXAMEN', 80, 598, 1440, { size: 20, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(clkSpot, 'Compter les 4–6 semaines à partir du 1er JOUR D’HÉMOCULTURE NÉGATIVE (et NON du 1er jour d’antibiotique !)', 80, 640, 1440, { size: 18, fill: MED.chalk, weight: 800, maxLines: 1 });
+  medFitBoxText(clkSpot, 'Répéter les hémocultures toutes les 24–72 h sous traitement pour confirmer la clairance de la bactériémie', 80, 676, 1440, { size: 16, fill: TEAL, weight: 700, maxLines: 1 });
   tw(clkG, { o: 1, y: 0 }, m('clock'), 0.55, out);
 
-  clockRun((t) => {
+  const drawRif = (t) => {
     for (const d of rifDots) {
       const u = (t * 0.45 + d.phase) % 1;
       put(d.el, { x: d.x, y: 248 + u * 64 });
     }
-  }, D);
+  };
+  drawRif(0);
+  runSpotlight([[natSpot, m('empiric')], [proSpot, m('biofilm')], [clkSpot, m('clock')]], D, (t) => {
+    if (!REDUCED_MOTION) drawRif(t);
+  });
 }],
 
 ['sim_endocardite', 'Simulateur · Antibiothérapie & Prophylaxie EI', (m, D) => {
@@ -368,7 +409,7 @@ const BEATS = [
   medSectionTag(p, 'Simulateur interactif · Endocarditis Regimen & Prophylaxis Builder');
 
   // Top-left: Clinical Case Monitor (y=96..392)
-  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  glassCard(p, { x: 80, y: 96, w: 700, h: 296, rx: 20, accent: EMER });
   const scenTitle = medFitBoxText(p, 'Cas : Valve prothétique · Hémocultures positives au SARM', 80, 130, 700, { size: 18, fill: EMER, weight: 800, maxLines: 1 });
 
   mk('rect', { x: 110, y: 156, width: 640, height: 84, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: BLUE, 'stroke-width': 2 }, p);
@@ -380,7 +421,7 @@ const BEATS = [
   const statusLbl = medLabel(p, 'Sélectionnez le schéma optimal ci-dessous', { x: 430, y: 362, size: 17, fill: GOLD, stroke: GOLD });
 
   // Top-right: 4 Live Clinical Meters (y=96..392)
-  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  glassCard(p, { x: 810, y: 96, w: 710, h: 296, rx: 20, accent: GOLD });
   medFitBoxText(p, 'ÉRADICATION, BIOFILM & SÉCURITÉ RÉNALE', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
 
   const meters = [
@@ -511,6 +552,8 @@ const BEATS = [
       });
       statusLbl.setText(sTxt, sCol);
       alertRibbon.setText(aTxt, aCol);
+      const live = document.getElementById('simLive');
+      if (live) live.textContent = `${sc.title}. ${sTxt}. ${aTxt}`;
     },
     setScen(sc) {
       this.scen = sc;
@@ -524,12 +567,16 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 462, w: 1440, maxH: 418, cls: 'band sim-band' }, [
     {
       id: 'c-36-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quel schéma bactéricide choisir pour une EI à E. faecalis avec ClCr 38 mL/min'), ' ?'],
       build(body, api) {
         const sim = S.endoSim;
+        const gridEl = h('div', 'sim-grid');
+        const left = h('div', 'sim-panel');
+        const right = h('div', 'sim-panel sim-q-wrap');
+
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['proth_sarm', 'Prothèse SARM'],
@@ -538,12 +585,18 @@ const BEATS = [
           ['proph_pip',  'Prophylaxie + Pip-Tazo'],
         ];
         const sBtns = [];
+        const syncScens = () => sBtns.forEach(([kk, bb]) => {
+          const on = sim.scen === kk;
+          bb.className = 'sim-btn' + (on ? ' on warn' : '');
+          bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.scen === k ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            syncScens();
             syncDrugs();
           };
           sBtns.push([k, b]);
@@ -562,19 +615,29 @@ const BEATS = [
         ];
         const dBtns = [];
         const syncDrugs = () => dBtns.forEach(([kk, bb]) => {
-          bb.className = 'sim-btn' + (sim.drugs[kk] ? ' on safe' : '');
+          const on = !!sim.drugs[kk];
+          bb.className = 'sim-btn' + (on ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
         drugList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.drugs[k] ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.drugs[k] ? 'true' : 'false');
           b.onclick = () => { sim.toggle(k); syncDrugs(); };
           dBtns.push([k, b]);
           row2.appendChild(b);
         });
 
-        body.append(row1, row2);
-        const qBox = h('div', '');
-        body.appendChild(qBox);
+        if (!document.getElementById('simLive')) {
+          const lv = h('div', 'sr-only');
+          lv.id = 'simLive';
+          lv.setAttribute('aria-live', 'polite');
+          left.appendChild(lv);
+        }
+        left.append(row1, row2);
+        gridEl.append(left, right);
+        body.appendChild(gridEl);
+        sim.render();
         return choice(
           [
             ['Ampicilline + Ceftriaxone IV pendant 6 semaines (synergie sans aminoside)'],
@@ -589,7 +652,7 @@ const BEATS = [
             'E. faecalis est intrinsèquement résistant à la ceftriaxone seule : elle ne fonctionne qu’en synergie avec l’ampicilline.',
           ],
           () => floatText('Synergie sans aminoside ✓', 800, 400, EMER)
-        )(qBox, api);
+        )(right, api);
       },
     },
   ], done, 'Simulateur · Endocardite infectieuse'),
@@ -640,15 +703,15 @@ const BEATS = [
 
   // Left: Enterococcus PBP Synergy Diagram (x=80..775, y=135..595)
   const entG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 80, y: 135, width: 695, height: 460, rx: 22, fill: 'rgba(112,212,126,0.07)', stroke: EMER, 'stroke-width': 3 }, entG);
-  medFitBoxText(entG, 'ENTÉROCOQUES (E. FAECALIS) : SYNERGIE OBLIGATOIRE', 80, 174, 695, { size: 19, fill: EMER, weight: 800, maxLines: 1 });
-  medPill(entG, { x: 427, y: 230, label: 'Tolérance intrinsèque aux bêta-lactamines seules !', color: GOLD, size: 17 });
+  const entSpot = glassCard(entG, { x: 80, y: 135, w: 695, h: 460, rx: 22, accent: EMER });
+  medFitBoxText(entSpot, 'ENTÉROCOQUES (E. FAECALIS) : SYNERGIE OBLIGATOIRE', 80, 174, 695, { size: 19, fill: EMER, weight: 800, maxLines: 1 });
+  medPill(entSpot, { x: 427, y: 230, label: 'Tolérance intrinsèque aux bêta-lactamines seules !', color: GOLD, size: 17 });
 
-  mk('rect', { x: 108, y: 274, width: 638, height: 112, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: BLUE, 'stroke-width': 2 }, entG);
-  medFitBoxText(entG, 'Option 1 (Classique) : AMPICILLINE + GENTAMICINE', 108, 308, 638, { size: 18, fill: BLUE, weight: 800, maxLines: 1 });
-  medFitBoxText(entG, '4 sem. (native < 3 mois de symptômes) · 6 sem. (≥ 3 mois ou prothèse)', 108, 352, 638, { size: 15, fill: MED.chalk, weight: 700, maxLines: 2 });
+  mk('rect', { x: 108, y: 274, width: 638, height: 112, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: BLUE, 'stroke-width': 2 }, entSpot);
+  medFitBoxText(entSpot, 'Option 1 (Classique) : AMPICILLINE + GENTAMICINE', 108, 308, 638, { size: 18, fill: BLUE, weight: 800, maxLines: 1 });
+  medFitBoxText(entSpot, '4 sem. (native < 3 mois de symptômes) · 6 sem. (≥ 3 mois ou prothèse)', 108, 352, 638, { size: 15, fill: MED.chalk, weight: 700, maxLines: 2 });
 
-  const cefBox = G(entG, { o: 0, y: 12 });
+  const cefBox = G(entSpot, { o: 0, y: 12 });
   mk('rect', { x: 108, y: 406, width: 638, height: 162, rx: 16, fill: 'rgba(112,212,126,0.12)', stroke: EMER, 'stroke-width': 2.5 }, cefBox);
   medFitBoxText(cefBox, '★ Option 2 (ClCr < 50 ou sujet âgé) : AMPICILLINE + CEFTRIAXONE', 108, 442, 638, { size: 17, fill: EMER, weight: 800, maxLines: 1 });
   medFitBoxText(cefBox, 'Ampicilline (PLP 4) + Ceftriaxone (PLP 2 & 3) → double saturation bactéricide !', 108, 488, 638, { size: 16, fill: MED.chalk, weight: 700, maxLines: 2 });
@@ -658,25 +721,27 @@ const BEATS = [
 
   // Right: Viridans, S. gallolyticus & Candida (x=810..1520, y=135..595)
   const spG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 810, y: 135, width: 710, height: 460, rx: 22, fill: 'rgba(110,194,247,0.07)', stroke: BLUE, 'stroke-width': 3 }, spG);
-  medFitBoxText(spG, 'STREPTOCOQUES VIRIDANS, S. GALLOLYTICUS & CANDIDA', 810, 174, 710, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
+  const spSpot = glassCard(spG, { x: 810, y: 135, w: 710, h: 460, rx: 22, accent: BLUE });
+  medFitBoxText(spSpot, 'STREPTOCOQUES VIRIDANS, S. GALLOLYTICUS & CANDIDA', 810, 174, 710, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
 
-  mk('rect', { x: 838, y: 204, width: 654, height: 112, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: TEAL, 'stroke-width': 2 }, spG);
-  medFitBoxText(spG, 'Streptocoques viridans (sensibles, valve native)', 838, 236, 654, { size: 17, fill: TEAL, weight: 800, maxLines: 1 });
-  medFitBoxText(spG, 'Pénicilline G ou Ceftriaxone 4 sem. (ou 2 sem. + Gentamicine si AUCUN abcès)', 838, 280, 654, { size: 15, fill: MED.chalk, weight: 700, maxLines: 2 });
+  mk('rect', { x: 838, y: 204, width: 654, height: 112, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: TEAL, 'stroke-width': 2 }, spSpot);
+  medFitBoxText(spSpot, 'Streptocoques viridans (sensibles, valve native)', 838, 236, 654, { size: 17, fill: TEAL, weight: 800, maxLines: 1 });
+  medFitBoxText(spSpot, 'Pénicilline G ou Ceftriaxone 4 sem. (ou 2 sem. + Gentamicine si AUCUN abcès)', 838, 280, 654, { size: 15, fill: MED.chalk, weight: 700, maxLines: 2 });
 
-  mk('rect', { x: 838, y: 334, width: 654, height: 102, rx: 14, fill: 'rgba(242,184,75,0.10)', stroke: GOLD, 'stroke-width': 2.5 }, spG);
-  medFitBoxText(spG, '★ Streptococcus gallolyticus (anciennement S. bovis)', 838, 368, 654, { size: 17, fill: GOLD, weight: 800, maxLines: 1 });
-  medFitBoxText(spG, 'Signal d’alarme tumoral → COLOSCOPIE obligatoire (cancer colorectal / polypes)', 838, 408, 654, { size: 15, fill: MED.chalk, weight: 700, maxLines: 2 });
+  mk('rect', { x: 838, y: 334, width: 654, height: 102, rx: 14, fill: 'rgba(242,184,75,0.10)', stroke: GOLD, 'stroke-width': 2.5 }, spSpot);
+  medFitBoxText(spSpot, '★ Streptococcus gallolyticus (anciennement S. bovis)', 838, 368, 654, { size: 17, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(spSpot, 'Signal d’alarme tumoral → COLOSCOPIE obligatoire (cancer colorectal / polypes)', 838, 408, 654, { size: 15, fill: MED.chalk, weight: 700, maxLines: 2 });
 
-  mk('rect', { x: 838, y: 454, width: 654, height: 116, rx: 14, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 2.5 }, spG);
-  medFitBoxText(spG, 'Endocardite fongique à CANDIDA (ECMM 2025)', 838, 488, 654, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(spG, 'Antifongique + chirurgie précoce (≥ 6 sem. post-chir.) · Si prothèse non retirable : suppression à vie par FLUCONAZOLE', 838, 534, 654, { size: 15, fill: MED.chalk, weight: 700, maxLines: 2 });
+  mk('rect', { x: 838, y: 454, width: 654, height: 116, rx: 14, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 2.5 }, spSpot);
+  medFitBoxText(spSpot, 'Endocardite fongique à CANDIDA (ECMM 2025)', 838, 488, 654, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(spSpot, 'Antifongique + chirurgie précoce (≥ 6 sem. post-chir.) · Si prothèse non retirable : suppression à vie par FLUCONAZOLE', 838, 534, 654, { size: 15, fill: MED.chalk, weight: 700, maxLines: 2 });
   tw(spG, { o: 1, x: 0 }, m('special'), 0.55, out);
 
   show(medLabel(p, 'Piège ERV (entérocoque résistant à la vancomycine) : recours au linézolide ou à la daptomycine', {
     x: 800, y: 685, size: 20, fill: MED.chalk, o: 0, stroke: PURP,
   }), m('special', 2.0));
+
+  runSpotlight([[entSpot, m('entero')], [spSpot, m('special')]], D);
 }],
 
 ['vanco_genta_tox', 'Vancomycine (Rougeur vs Allergie, ASC) & Gentamicine', (m, D) => {
@@ -685,42 +750,44 @@ const BEATS = [
   medBadge(p, 'exam', m('vanco'));
 
   // Left: Vancomycin Flushing Syndrome + Animated Infusion Gauge (x=80..775, y=135..600)
-  mk('rect', { x: 80, y: 135, width: 695, height: 465, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, p);
-  medFitBoxText(p, 'SYNDROME DE ROUGEUR À LA VANCOMYCINE', 80, 174, 695, { size: 20, fill: CRIM, weight: 800, maxLines: 1 });
-  medPill(p, { x: 427, y: 230, label: 'PROBLÈME DE VITESSE ≠ ALLERGIE À IgE !', color: GOLD, size: 17 });
-  medFitBoxText(p, 'Dégranulation directe des mastocytes (histamine) dès la 1re dose → visage/cou/tronc', 96, 294, 662, { size: 16, fill: MED.chalk, weight: 700, maxLines: 2 });
+  const cFlush = glassCard(p, { x: 80, y: 135, w: 695, h: 465, rx: 22, accent: CRIM });
+  medFitBoxText(cFlush, 'SYNDROME DE ROUGEUR À LA VANCOMYCINE', 80, 174, 695, { size: 20, fill: CRIM, weight: 800, maxLines: 1 });
+  medPill(cFlush, { x: 427, y: 230, label: 'PROBLÈME DE VITESSE ≠ ALLERGIE À IgE !', color: GOLD, size: 17 });
+  medFitBoxText(cFlush, 'Dégranulation directe des mastocytes (histamine) dès la 1re dose → visage/cou/tronc', 96, 294, 662, { size: 16, fill: MED.chalk, weight: 700, maxLines: 2 });
 
   // Infusion speed bar animation
-  mk('rect', { x: 112, y: 344, width: 630, height: 108, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2 }, p);
-  medFitBoxText(p, 'CONDUITE : Ralentir la perfusion (≥ 60 min par dose) ± antihistaminique', 112, 378, 630, { size: 16, fill: EMER, weight: 800, maxLines: 1 });
-  mk('rect', { x: 145, y: 404, width: 565, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, p);
-  const infBar = mk('rect', { x: 145, y: 404, width: 120, height: 24, rx: 12, fill: EMER }, p);
+  mk('rect', { x: 112, y: 344, width: 630, height: 108, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2 }, cFlush);
+  medFitBoxText(cFlush, 'CONDUITE : Ralentir la perfusion (≥ 60 min par dose) ± antihistaminique', 112, 378, 630, { size: 16, fill: EMER, weight: 800, maxLines: 1 });
+  mk('rect', { x: 145, y: 404, width: 565, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, cFlush);
+  const infBar = mk('rect', { x: 145, y: 404, width: 120, height: 24, rx: 12, fill: EMER }, cFlush);
 
-  mk('rect', { x: 112, y: 472, width: 630, height: 104, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2 }, p);
-  medFitBoxText(p, 'Pourquoi l’étiquette compte : une fausse allergie écarte la vancomycine', 112, 506, 630, { size: 16, fill: GOLD, weight: 800, maxLines: 1 });
-  medFitBoxText(p, '→ La DAPTOMYCINE est réservée à l’hypersensibilité/intolérance VÉRITABLE !', 112, 548, 630, { size: 16, fill: MED.chalk, weight: 700, maxLines: 1 });
+  mk('rect', { x: 112, y: 472, width: 630, height: 104, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2 }, cFlush);
+  medFitBoxText(cFlush, 'Pourquoi l’étiquette compte : une fausse allergie écarte la vancomycine', 112, 506, 630, { size: 16, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(cFlush, '→ La DAPTOMYCINE est réservée à l’hypersensibilité/intolérance VÉRITABLE !', 112, 548, 630, { size: 16, fill: MED.chalk, weight: 700, maxLines: 1 });
 
   // Right: TDM Vancomycin & Gentamicin (x=810..1520, y=135..600)
   const tdmG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 810, y: 135, width: 710, height: 215, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, tdmG);
-  medFitBoxText(tdmG, 'SURVEILLANCE VANCOMYCINE (CONSENSUS 2020)', 810, 174, 710, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
-  medFitBoxText(tdmG, '★ Privilégiée : ASC₂₄/CMI = 400–600 mg·h/L (SARM grave)', 835, 224, 660, { size: 17, fill: EMER, weight: 800, anchor: 'start', maxLines: 1 });
-  medFitBoxText(tdmG, '• Alternative si ASC impossible : creux 10–15 mg/L', 835, 268, 660, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(tdmG, '⚠ Éviter creux > 15 mg/L : risque de néphrotoxicité (↑ créatinine) !', 835, 314, 660, { size: 16, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
+  const tdmSpot = glassCard(tdmG, { x: 810, y: 135, w: 710, h: 215, rx: 22, accent: BLUE });
+  medFitBoxText(tdmSpot, 'SURVEILLANCE VANCOMYCINE (CONSENSUS 2020)', 810, 174, 710, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
+  medFitBoxText(tdmSpot, '★ Privilégiée : ASC₂₄/CMI = 400–600 mg·h/L (SARM grave)', 835, 224, 660, { size: 17, fill: EMER, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(tdmSpot, '• Alternative si ASC impossible : creux 10–15 mg/L', 835, 268, 660, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(tdmSpot, '⚠ Éviter creux > 15 mg/L : risque de néphrotoxicité (↑ créatinine) !', 835, 314, 660, { size: 16, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
   tw(tdmG, { o: 1, x: 0 }, m('tdm'), 0.55, out);
 
   const gntG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 810, y: 375, width: 710, height: 225, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, gntG);
-  medFitBoxText(gntG, 'SURVEILLANCE GENTAMICINE & RÔLE OPAT', 810, 414, 710, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
-  medFitBoxText(gntG, '• Cibles synergie EI : Pic 3–4 mg/L · Creux < 1 mg/L', 835, 464, 660, { size: 18, fill: EMER, weight: 800, anchor: 'start', maxLines: 1 });
-  medFitBoxText(gntG, '• Double toxicité : NÉPHROTOXICITÉ (créatinine) + OTOTOXICITÉ', 835, 510, 660, { size: 17, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
-  medFitBoxText(gntG, '• Pharmacien OPAT : soins du cathéter, TDM, créatinine & jour 0 !', 835, 558, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  const gntSpot = glassCard(gntG, { x: 810, y: 375, w: 710, h: 225, rx: 22, accent: GOLD });
+  medFitBoxText(gntSpot, 'SURVEILLANCE GENTAMICINE & RÔLE OPAT', 810, 414, 710, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(gntSpot, '• Cibles synergie EI : Pic 3–4 mg/L · Creux < 1 mg/L', 835, 464, 660, { size: 18, fill: EMER, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(gntSpot, '• Double toxicité : NÉPHROTOXICITÉ (créatinine) + OTOTOXICITÉ', 835, 510, 660, { size: 17, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(gntSpot, '• Pharmacien OPAT : soins du cathéter, TDM, créatinine & jour 0 !', 835, 558, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
   tw(gntG, { o: 1, x: 0 }, m('genta'), 0.55, out);
 
-  clockRun((t) => {
-    const u = (t * 0.16) % 1;
-    infBar.setAttribute('width', (40 + u * 525).toFixed(1));
-  }, D);
+  runSpotlight([[cFlush, m('vanco')], [tdmSpot, m('tdm')], [gntSpot, m('genta')]], D, (t) => {
+    if (!REDUCED_MOTION) {
+      const u = (t * 0.16) % 1;
+      infBar.setAttribute('width', (40 + u * 525).toFixed(1));
+    }
+  });
 }],
 
 ['q_part3', 'Questions BEPC · Entérocoques & Synergie sans aminoside', () => { panel(0); }, {
@@ -742,43 +809,45 @@ const BEATS = [
 
   // 3 columns (x=80, 565, 1050, width=470, y=135..600)
   const c1 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 80, y: 135, width: 470, height: 465, rx: 22, fill: 'rgba(112,212,126,0.07)', stroke: EMER, 'stroke-width': 3 }, c1);
-  medFitBoxText(c1, 'CASE 1 : 4 AFFECTIONS ADMISSIBLES', 80, 174, 470, { size: 19, fill: EMER, weight: 800, maxLines: 1 });
-  medFitBoxText(c1, '✓ Valve prothétique / anneau / DAVG', 100, 224, 430, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(c1, '✓ Antécédent d’endocardite (à tout moment)', 100, 266, 430, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(c1, '✓ Cardiopathie congénitale cyanogène non corrigée (ou 6 prem. mois post-prothèse)', 100, 314, 430, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(c1, '✓ Greffe cardiaque avec valvulopathie', 100, 368, 430, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  mk('rect', { x: 102, y: 406, width: 426, height: 168, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2 }, c1);
-  medFitBoxText(c1, '✗ EXCLUS (ZÉRO PROPHYLAXIE) :', 102, 438, 426, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(c1, 'Prolapsus mitral · Bicuspidie aortique · HVG · Pontage (PAC) · Stimulateur / DCI · Souffle', 114, 496, 402, { size: 16, fill: MED.chalk, weight: 700, maxLines: 3 });
+  const c1Spot = glassCard(c1, { x: 80, y: 135, w: 470, h: 465, rx: 22, accent: EMER });
+  medFitBoxText(c1Spot, 'CASE 1 : 4 AFFECTIONS ADMISSIBLES', 80, 174, 470, { size: 19, fill: EMER, weight: 800, maxLines: 1 });
+  medFitBoxText(c1Spot, '✓ Valve prothétique / anneau / DAVG', 100, 224, 430, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(c1Spot, '✓ Antécédent d’endocardite (à tout moment)', 100, 266, 430, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(c1Spot, '✓ Cardiopathie congénitale cyanogène non corrigée (ou 6 prem. mois post-prothèse)', 100, 314, 430, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(c1Spot, '✓ Greffe cardiaque avec valvulopathie', 100, 368, 430, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  mk('rect', { x: 102, y: 406, width: 426, height: 168, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2 }, c1Spot);
+  medFitBoxText(c1Spot, '✗ EXCLUS (ZÉRO PROPHYLAXIE) :', 102, 438, 426, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(c1Spot, 'Prolapsus mitral · Bicuspidie aortique · HVG · Pontage (PAC) · Stimulateur / DCI · Souffle', 114, 496, 402, { size: 16, fill: MED.chalk, weight: 700, maxLines: 3 });
   tw(c1, { o: 1, y: 0 }, m('boxes'), 0.55, out);
 
   const c2 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 565, y: 135, width: 470, height: 465, rx: 22, fill: 'rgba(110,194,247,0.07)', stroke: BLUE, 'stroke-width': 3 }, c2);
-  medFitBoxText(c2, 'CASE 2 : GESTES ADMISSIBLES', 565, 174, 470, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
-  medFitBoxText(c2, '✓ Dentaires manipulant gencive, région périapicale ou perforation muqueuse (détartrage, extraction)', 585, 240, 430, { size: 16, fill: EMER, weight: 700, anchor: 'start', maxLines: 3 });
-  medFitBoxText(c2, '✓ Historiques : incision muqueuse respiratoire (amygdalectomie) ou peau/tissus infectés', 585, 336, 430, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 3 });
-  mk('rect', { x: 587, y: 406, width: 426, height: 168, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2 }, c2);
-  medFitBoxText(c2, '✗ GESTES NON ADMISSIBLES :', 587, 438, 426, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(c2, 'Radiographies dentaires · Orthodontie · Chute dent de lait · Coloscopie / GI · Uro / GU', 599, 496, 402, { size: 16, fill: MED.chalk, weight: 700, maxLines: 3 });
+  const c2Spot = glassCard(c2, { x: 565, y: 135, w: 470, h: 465, rx: 22, accent: BLUE });
+  medFitBoxText(c2Spot, 'CASE 2 : GESTES ADMISSIBLES', 565, 174, 470, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
+  medFitBoxText(c2Spot, '✓ Dentaires manipulant gencive, région périapicale ou perforation muqueuse (détartrage, extraction)', 585, 240, 430, { size: 16, fill: EMER, weight: 700, anchor: 'start', maxLines: 3 });
+  medFitBoxText(c2Spot, '✓ Historiques : incision muqueuse respiratoire (amygdalectomie) ou peau/tissus infectés', 585, 336, 430, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 3 });
+  mk('rect', { x: 587, y: 406, width: 426, height: 168, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2 }, c2Spot);
+  medFitBoxText(c2Spot, '✗ GESTES NON ADMISSIBLES :', 587, 438, 426, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(c2Spot, 'Radiographies dentaires · Orthodontie · Chute dent de lait · Coloscopie / GI · Uro / GU', 599, 496, 402, { size: 16, fill: MED.chalk, weight: 700, maxLines: 3 });
   tw(c2, { o: 1, y: 0 }, m('proc'), 0.55, out);
 
   const c3 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 1050, y: 135, width: 470, height: 465, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, c3);
-  medFitBoxText(c3, 'SCHÉMA (30–60 MIN AVANT)', 1050, 174, 470, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
-  medFitBoxText(c3, '1re int. : Amoxicilline 2 g PO (50 mg/kg enf.)', 1070, 224, 430, { size: 16, fill: EMER, weight: 800, anchor: 'start', maxLines: 1 });
-  medFitBoxText(c3, 'Allergie non-IgE : Céphalexine 2 g PO', 1070, 266, 430, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(c3, 'Allergie sévère OU déjà sous pénicilline :', 1070, 314, 430, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 1 });
-  medFitBoxText(c3, '→ Azithro/Clarithro 500 mg ou Doxy 100 mg', 1070, 352, 430, { size: 16, fill: BLUE, weight: 800, anchor: 'start', maxLines: 1 });
-  mk('rect', { x: 1072, y: 406, width: 426, height: 168, rx: 14, fill: 'rgba(240,101,101,0.14)', stroke: CRIM, 'stroke-width': 2.5 }, c3);
-  medFitBoxText(c3, '✗ CLINDAMYCINE RETIRÉE (AHA 2021)', 1072, 442, 426, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(c3, 'Risque élevé de colite à Clostridioides difficile (mortelle/non mortelle)', 1084, 494, 402, { size: 15, fill: MED.chalk, weight: 700, maxLines: 2 });
-  medFitBoxText(c3, '★ Hygiène buccodentaire > antibiotique !', 1072, 548, 426, { size: 16, fill: EMER, weight: 800, maxLines: 1 });
+  const c3Spot = glassCard(c3, { x: 1050, y: 135, w: 470, h: 465, rx: 22, accent: GOLD });
+  medFitBoxText(c3Spot, 'SCHÉMA (30–60 MIN AVANT)', 1050, 174, 470, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(c3Spot, '1re int. : Amoxicilline 2 g PO (50 mg/kg enf.)', 1070, 224, 430, { size: 16, fill: EMER, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(c3Spot, 'Allergie non-IgE : Céphalexine 2 g PO', 1070, 266, 430, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(c3Spot, 'Allergie sévère OU déjà sous pénicilline :', 1070, 314, 430, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(c3Spot, '→ Azithro/Clarithro 500 mg ou Doxy 100 mg', 1070, 352, 430, { size: 16, fill: BLUE, weight: 800, anchor: 'start', maxLines: 1 });
+  mk('rect', { x: 1072, y: 406, width: 426, height: 168, rx: 14, fill: 'rgba(240,101,101,0.14)', stroke: CRIM, 'stroke-width': 2.5 }, c3Spot);
+  medFitBoxText(c3Spot, '✗ CLINDAMYCINE RETIRÉE (AHA 2021)', 1072, 442, 426, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(c3Spot, 'Risque élevé de colite à Clostridioides difficile (mortelle/non mortelle)', 1084, 494, 402, { size: 15, fill: MED.chalk, weight: 700, maxLines: 2 });
+  medFitBoxText(c3Spot, '★ Hygiène buccodentaire > antibiotique !', 1072, 548, 426, { size: 16, fill: EMER, weight: 800, maxLines: 1 });
   tw(c3, { o: 1, y: 0 }, m('regimen'), 0.55, out);
 
   show(medLabel(p, 'Déjà sous pénicilline (ou cure récente ≤ 30–60 j) : la flore buccale est résistante → choisir un macrolide ou doxycycline !', {
     x: 800, y: 690, size: 20, fill: MED.chalk, o: 0, stroke: GOLD,
   }), m('regimen', 2.0));
+
+  runSpotlight([[c1Spot, m('boxes')], [c2Spot, m('proc')], [c3Spot, m('regimen')]], D);
 }],
 
 ['q_part4', 'Questions BEPC · Indications, Exclusions & Résistance Croisée', () => { panel(0); }, {
@@ -802,14 +871,18 @@ const BEATS = [
     ['4. Prophylaxie (2 Cases)', '4 affections cardiaques + geste gingival/périapical · Amoxicilline 2 g PO 30–60 min · Clindamycine RETIRÉE (C. diff) · Déjà sous pénicilline → Azithro/Clarithro · Hygiène dentaire #1', PURP],
   ];
 
+  const spots = [];
   pillars.forEach(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 112, y + 36, 1376, { size: 21, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(g, body, 112, y + 74, 1376, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    const sp = glassCard(g, { x: 95, y, w: 1410, h: 102, rx: 18, accent: col });
+    medFitBoxText(sp, hd, 112, y + 36, 1376, { size: 21, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(sp, body, 112, y + 74, 1376, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
+    const tCue = m('recap', i * 0.5);
+    tw(g, { o: 1, x: 0 }, tCue, 0.5, out);
+    spots.push([sp, tCue]);
   });
+  runSpotlight(spots, D, null, m('end'));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

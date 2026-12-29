@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#0f1613">
+<meta name="theme-color" content="#0b1110">
 <title>Chapitre 57 : Diabète sucré : diagnostic, cibles et surveillance — Endocrinologie (BEPC)</title>
 <link rel="stylesheet" href="../lib/engine.css">
 <link rel="stylesheet" href="../lib/book.css">
@@ -23,6 +23,7 @@
 'use strict';
 
 MED.accent = '#f0b45a';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const AMBER = '#f0b45a';
 const CRIM  = '#f06565';
 const ROSE  = '#e86b7a';
@@ -49,53 +50,94 @@ function glowDot(p, r, fill, o = 1) {
   return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
 }
 
+function glassCard(p, x, y, w, h, col, rx = 22, accentSide = 'top') {
+  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 2 }, p);
+  const inset = Math.max(18, rx);
+  if (accentSide === 'left') {
+    mk('rect', { x, y: y + inset, width: 5, height: h - inset * 2, rx: 2.5, fill: col }, p);
+  } else {
+    mk('rect', { x: x + inset, y, width: w - inset * 2, height: 5, rx: 2.5, fill: col }, p);
+  }
+}
+
+function spotByMarks(D, items, allAt = Infinity) {
+  items.forEach(({ el }) => { if (!REDUCED_MOTION) el.style.transition = 'opacity 0.35s ease'; });
+  let lastKey = '';
+  clockRun((t) => {
+    if (t >= allAt) {
+      if (lastKey !== 'ALL') {
+        lastKey = 'ALL';
+        items.forEach(({ el }) => { el.style.opacity = '1'; });
+      }
+      return;
+    }
+    let bestT = -1;
+    for (const it of items) {
+      for (const mt of it.at) {
+        if (mt <= t && mt >= bestT) bestT = mt;
+      }
+    }
+    const key = String(bestT);
+    if (key !== lastKey) {
+      lastKey = key;
+      items.forEach((it) => {
+        const on = bestT < 0 || it.at.some((mt) => mt === bestT);
+        it.el.style.opacity = on ? '1' : '0.36';
+      });
+    }
+  }, D);
+}
+
 /* ---------- Reusable Vector Stage: Glucose-Insulin & Micro/Macro Damage ---------- */
 function diabetesPathoStage(w) {
   const g = G(w);
 
   // Left: Pancreas & Insulin-Glucose Flow (x=90..770, y=145..585)
-  mk('rect', { x: 90, y: 145, width: 680, height: 440, rx: 24, fill: 'rgba(240,180,90,0.07)', stroke: AMBER, 'stroke-width': 3 }, g);
-  medFitBoxText(g, 'PHYSIOPATHOLOGIE : TYPE 1 vs TYPE 2', 90, 184, 680, { size: 20, fill: AMBER, weight: 800 });
+  const leftCard = G(g);
+  glassCard(leftCard, 90, 145, 680, 440, AMBER, 24);
+  medFitBoxText(leftCard, 'PHYSIOPATHOLOGIE : TYPE 1 vs TYPE 2', 90, 184, 680, { size: 20, fill: AMBER, weight: 800 });
 
   // Type 1 box
-  mk('rect', { x: 118, y: 212, width: 300, height: 158, rx: 16, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 2.5 }, g);
-  medFitBoxText(g, 'TYPE 1 (5–10 %) + LADA', 118, 246, 300, { size: 17, fill: CRIM, weight: 800 });
-  medFitBoxText(g, 'Destruction auto-immune β → déficit ABSOLU en insuline', 118, 290, 300, { size: 15, fill: MED.chalk, weight: 600 });
-  medFitBoxText(g, 'LADA : anti-GAD65 chez l’adulte', 118, 344, 300, { size: 14, fill: GOLD, weight: 700 });
+  glassCard(leftCard, 118, 212, 300, 158, CRIM, 16);
+  medFitBoxText(leftCard, 'TYPE 1 (5–10 %) + LADA', 118, 246, 300, { size: 17, fill: CRIM, weight: 800 });
+  medFitBoxText(leftCard, 'Destruction auto-immune β → déficit ABSOLU en insuline', 118, 290, 300, { size: 15, fill: MED.chalk, weight: 600 });
+  medFitBoxText(leftCard, 'LADA : anti-GAD65 chez l’adulte', 118, 344, 300, { size: 14, fill: GOLD, weight: 700 });
 
   // Type 2 box
-  mk('rect', { x: 442, y: 212, width: 300, height: 158, rx: 16, fill: 'rgba(110,194,247,0.10)', stroke: BLUE, 'stroke-width': 2.5 }, g);
-  medFitBoxText(g, 'TYPE 2 (90 % DES CAS)', 442, 246, 300, { size: 17, fill: BLUE, weight: 800 });
-  medFitBoxText(g, 'Résistance à l’insuline + déficit progressif en insuline', 442, 290, 300, { size: 15, fill: MED.chalk, weight: 600 });
-  medFitBoxText(g, 'Souvent asymptomatique / fortuit', 442, 344, 300, { size: 14, fill: TEAL, weight: 700 });
+  glassCard(leftCard, 442, 212, 300, 158, BLUE, 16);
+  medFitBoxText(leftCard, 'TYPE 2 (90 % DES CAS)', 442, 246, 300, { size: 17, fill: BLUE, weight: 800 });
+  medFitBoxText(leftCard, 'Résistance à l’insuline + déficit progressif en insuline', 442, 290, 300, { size: 15, fill: MED.chalk, weight: 600 });
+  medFitBoxText(leftCard, 'Souvent asymptomatique / fortuit', 442, 344, 300, { size: 14, fill: TEAL, weight: 700 });
 
   // Animated vessel strip showing hyperglycemic glucose load
-  mk('rect', { x: 118, y: 396, width: 624, height: 74, rx: 37, fill: 'rgba(240,101,101,0.12)', stroke: ROSE, 'stroke-width': 2.5 }, g);
+  mk('rect', { x: 118, y: 396, width: 624, height: 74, rx: 37, fill: 'rgba(240,101,101,0.12)', stroke: ROSE, 'stroke-width': 2.5 }, leftCard);
   const glDots = Array.from({ length: 14 }, (_, i) => ({
-    el: glowDot(g, i % 3 === 0 ? 7 : 5, i % 3 === 0 ? AMBER : CRIM, 0.92),
+    el: glowDot(leftCard, i % 3 === 0 ? 7 : 5, i % 3 === 0 ? AMBER : CRIM, 0.92),
     phase: i / 14,
     lane: (i % 3) - 1,
   }));
-  medFitBoxText(g, 'Hyperglycémie chronique → glycation des petits & gros vaisseaux', 118, 512, 624, { size: 16, fill: MED.chalk, weight: 700 });
-  medFitBoxText(g, '★ Maladie cardiaque = 1re cause de décès (glycémie seule ne suffit pas)', 118, 554, 624, { size: 16, fill: AMBER, weight: 800 });
+  medFitBoxText(leftCard, 'Hyperglycémie chronique → glycation des petits & gros vaisseaux', 118, 512, 624, { size: 16, fill: MED.chalk, weight: 700 });
+  medFitBoxText(leftCard, '★ Maladie cardiaque = 1re cause de décès (glycémie seule ne suffit pas)', 118, 554, 624, { size: 16, fill: AMBER, weight: 800 });
 
   // Right-top: Microvascular vs Macrovascular (x=810..1510, y=145..355)
-  mk('rect', { x: 810, y: 145, width: 700, height: 210, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 2.5 }, g);
-  medFitBoxText(g, 'COMPLICATIONS : MICROVASCULAIRES vs MACROVASCULAIRES', 810, 182, 700, { size: 18, fill: TEAL, weight: 800 });
-  mk('rect', { x: 836, y: 206, width: 315, height: 124, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: GREEN, 'stroke-width': 2 }, g);
-  medFitBoxText(g, 'MICROVASCULAIRES', 836, 238, 315, { size: 16, fill: GREEN, weight: 800 });
-  medFitBoxText(g, 'Rétinopathie · Néphropathie · Neuropathie (↓ par HbA1c ≤ 7 %)', 836, 286, 315, { size: 15, fill: MED.chalk, weight: 600 });
+  const microCard = G(g);
+  glassCard(microCard, 810, 145, 700, 210, TEAL, 22);
+  medFitBoxText(microCard, 'COMPLICATIONS : MICROVASCULAIRES vs MACROVASCULAIRES', 810, 182, 700, { size: 18, fill: TEAL, weight: 800 });
+  glassCard(microCard, 836, 206, 315, 124, GREEN, 14);
+  medFitBoxText(microCard, 'MICROVASCULAIRES', 836, 238, 315, { size: 16, fill: GREEN, weight: 800 });
+  medFitBoxText(microCard, 'Rétinopathie · Néphropathie · Neuropathie (↓ par HbA1c ≤ 7 %)', 836, 286, 315, { size: 15, fill: MED.chalk, weight: 600 });
 
-  mk('rect', { x: 1170, y: 206, width: 315, height: 124, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: CRIM, 'stroke-width': 2 }, g);
-  medFitBoxText(g, 'MACROVASCULAIRES', 1170, 238, 315, { size: 16, fill: CRIM, weight: 800 });
-  medFitBoxText(g, 'Infarctus · AVC · MAP (exige PA + statine + arrêt tabac)', 1170, 286, 315, { size: 15, fill: MED.chalk, weight: 600 });
+  glassCard(microCard, 1170, 206, 315, 124, CRIM, 14);
+  medFitBoxText(microCard, 'MACROVASCULAIRES', 1170, 238, 315, { size: 16, fill: CRIM, weight: 800 });
+  medFitBoxText(microCard, 'Infarctus · AVC · MAP (exige PA + statine + arrêt tabac)', 1170, 286, 315, { size: 15, fill: MED.chalk, weight: 600 });
 
   // Right-bottom: Drug-induced dysglycemia (x=810..1510, y=380..585)
-  mk('rect', { x: 810, y: 380, width: 700, height: 205, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 2.5 }, g);
-  medFitBoxText(g, 'MÉDICAMENTS HYPERGLYCÉMIANTS (PIÈGE BEPC)', 810, 418, 700, { size: 19, fill: PURP, weight: 800 });
-  medFitBoxText(g, 'Corticostéroïdes · Thiazides (HCTZ) / anse · Bêtabloquants · Statines', 810, 466, 700, { size: 16, fill: MED.chalk, weight: 700 });
-  medFitBoxText(g, 'Olanzapine/Quétiapine · Tacrolimus · Fluoroquinolones (hypo puis hyper)', 810, 506, 700, { size: 16, fill: GOLD, weight: 700 });
-  medFitBoxText(g, '★ NE PAS CESSER un médicament indiqué (ex. statine) : adapter le suivi !', 810, 552, 700, { size: 16, fill: GREEN, weight: 800 });
+  const drugsCard = G(g);
+  glassCard(drugsCard, 810, 380, 700, 205, PURP, 22);
+  medFitBoxText(drugsCard, 'MÉDICAMENTS HYPERGLYCÉMIANTS (PIÈGE BEPC)', 810, 418, 700, { size: 19, fill: PURP, weight: 800 });
+  medFitBoxText(drugsCard, 'Corticostéroïdes · Thiazides (HCTZ) / anse · Bêtabloquants · Statines', 810, 466, 700, { size: 16, fill: MED.chalk, weight: 700 });
+  medFitBoxText(drugsCard, 'Olanzapine/Quétiapine · Tacrolimus · Fluoroquinolones (hypo puis hyper)', 810, 506, 700, { size: 16, fill: GOLD, weight: 700 });
+  medFitBoxText(drugsCard, '★ NE PAS CESSER un médicament indiqué (ex. statine) : adapter le suivi !', 810, 552, 700, { size: 16, fill: GREEN, weight: 800 });
 
   g.tick = (t) => {
     for (const d of glDots) {
@@ -103,7 +145,7 @@ function diabetesPathoStage(w) {
       put(d.el, { x: 148 + u * 564, y: 433 + d.lane * 16 });
     }
   };
-  return { g };
+  return { g, leftCard, microCard, drugsCard };
 }
 
 /* ---------- BEATS ---------- */
@@ -124,13 +166,15 @@ const BEATS = [
     phase: i / 10,
     lane: (i % 3) - 1,
   }));
-  clockRun((t) => {
+  const tickIntro = (t) => {
     vessel.tick(t, 0.24);
     for (const s of sugars) {
       const u = (s.phase + t * 0.28) % 1;
       put(s.el, { x: 265 + u * 1070, y: 555 + s.lane * 22 });
     }
-  }, D);
+  };
+  tickIntro(0);
+  if (!REDUCED_MOTION) clockRun(tickIntro, D);
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'ENDOCRINOLOGIE · CHAPITRE 57 · DIABÈTE CANADA', {
@@ -172,7 +216,14 @@ const BEATS = [
   hide(cap2, m('drugs', -0.1), 0.25);
   show(cap3, m('drugs', 0.15));
 
-  clockRun((t) => stage.g.tick(t), D);
+  spotByMarks(D, [
+    { el: stage.leftCard,  at: [0, m('types')] },
+    { el: stage.microCard, at: [m('micro')] },
+    { el: stage.drugsCard, at: [m('drugs')] },
+  ], m('drugs', 2.4));
+
+  stage.g.tick(0);
+  if (!REDUCED_MOTION) clockRun((t) => stage.g.tick(t), D);
 }],
 
 ['diag_rules', 'Les 4 critères diagnostiques, confirmation & bandes de prédiabète', (m, D) => {
@@ -181,8 +232,9 @@ const BEATS = [
   medBadge(p, 'exam', m('confirm'));
 
   // Left: 4 Diagnostic Tests (x=85..775, y=135..595)
-  mk('rect', { x: 85, y: 135, width: 690, height: 460, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: AMBER, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, '4 ÉPREUVES DIAGNOSTIQUES AU CANADA (1 SEULE SUFFIT)', 85, 174, 690, { size: 19, fill: AMBER, weight: 800 });
+  const leftSpot = G(p);
+  glassCard(leftSpot, 85, 135, 690, 460, AMBER, 22);
+  medFitBoxText(leftSpot, '4 ÉPREUVES DIAGNOSTIQUES AU CANADA (1 SEULE SUFFIT)', 85, 174, 690, { size: 19, fill: AMBER, weight: 800 });
 
   const tests = [
     ['GPJ (jeûne ≥ 8 h)', '≥ 7,0 mmol/L · Répéter GPJ si asymptomatique', BLUE],
@@ -192,28 +244,36 @@ const BEATS = [
   ];
   tests.forEach(([nm, desc, col], i) => {
     const y = 204 + i * 86;
-    mk('rect', { x: 112, y, width: 636, height: 70, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2.5 }, p);
-    medFitBoxText(p, `${nm} : ${desc}`, 126, y + 40, 608, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+    glassCard(leftSpot, 112, y, 636, 70, col, 14, 'left');
+    medFitBoxText(leftSpot, `${nm} : ${desc}`, 130, y + 40, 602, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   });
-  medFitBoxText(p, '★ Dépistage DT2 : GPJ et/ou HbA1c aux 3 ans dès 40 ans (CANRISK) · Jamais DT1', 85, 574, 690, { size: 16, fill: GREEN, weight: 800 });
+  medFitBoxText(leftSpot, '★ Dépistage DT2 : GPJ et/ou HbA1c aux 3 ans dès 40 ans (CANRISK) · Jamais DT1', 85, 574, 690, { size: 16, fill: GREEN, weight: 800 });
 
   // Right-top: Confirmation & Discordance (x=815..1515, y=135..355)
   const cfG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 220, rx: 20, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 2.5 }, cfG);
-  medFitBoxText(cfG, 'RÈGLE DE CONFIRMATION & DISCORDANCE', 815, 174, 700, { size: 19, fill: CRIM, weight: 800 });
-  medFitBoxText(cfG, '• Asymptomatique → répéter LA MÊME épreuve un autre jour (sauf aléatoire)', 835, 224, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(cfG, '• GPJ 7,4 puis HbA1c 6,7 % = confirmation NON valable (répéter GPJ !)', 835, 274, 660, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
-  medFitBoxText(cfG, '• Discordantes (GPJ 6,3 + HbA1c 6,6 %) → répéter celle ≥ seuil (HbA1c)', 835, 322, 660, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
+  const cfSpot = G(cfG);
+  glassCard(cfSpot, 815, 135, 700, 220, CRIM, 20);
+  medFitBoxText(cfSpot, 'RÈGLE DE CONFIRMATION & DISCORDANCE', 815, 174, 700, { size: 19, fill: CRIM, weight: 800 });
+  medFitBoxText(cfSpot, '• Asymptomatique → répéter LA MÊME épreuve un autre jour (sauf aléatoire)', 835, 224, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(cfSpot, '• GPJ 7,4 puis HbA1c 6,7 % = confirmation NON valable (répéter GPJ !)', 835, 274, 660, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(cfSpot, '• Discordantes (GPJ 6,3 + HbA1c 6,6 %) → répéter celle ≥ seuil (HbA1c)', 835, 322, 660, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
   tw(cfG, { o: 1, x: 0 }, m('confirm'), 0.55, out);
 
   // Right-bottom: Prediabetes Bands (x=815..1515, y=380..595)
   const prG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 380, width: 700, height: 215, rx: 20, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 2.5 }, prG);
-  medFitBoxText(prG, 'BANDES DE PRÉDIABÈTE (RISQUE CV & DT2 ↑)', 815, 418, 700, { size: 19, fill: TEAL, weight: 800 });
-  medFitBoxText(prG, '• AGJ (anomalie glycémie à jeun) : GPJ 6,1 – 6,9 mmol/L', 835, 466, 660, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(prG, '• Intolérance au glucose (IG) : HGPO 75 g à 2 h = 7,8 – 11,0 mmol/L', 835, 510, 660, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(prG, '• HbA1c de prédiabète : 6,0 – 6,4 % (à risque si 5,5–5,9 %)', 835, 554, 660, { size: 17, fill: AMBER, weight: 800, anchor: 'start' });
+  const prSpot = G(prG);
+  glassCard(prSpot, 815, 380, 700, 215, TEAL, 20);
+  medFitBoxText(prSpot, 'BANDES DE PRÉDIABÈTE (RISQUE CV & DT2 ↑)', 815, 418, 700, { size: 19, fill: TEAL, weight: 800 });
+  medFitBoxText(prSpot, '• AGJ (anomalie glycémie à jeun) : GPJ 6,1 – 6,9 mmol/L', 835, 466, 660, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(prSpot, '• Intolérance au glucose (IG) : HGPO 75 g à 2 h = 7,8 – 11,0 mmol/L', 835, 510, 660, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(prSpot, '• HbA1c de prédiabète : 6,0 – 6,4 % (à risque si 5,5–5,9 %)', 835, 554, 660, { size: 17, fill: AMBER, weight: 800, anchor: 'start' });
   tw(prG, { o: 1, x: 0 }, m('prediab'), 0.55, out);
+
+  spotByMarks(D, [
+    { el: leftSpot, at: [0] },
+    { el: cfSpot,   at: [m('confirm')] },
+    { el: prSpot,   at: [m('prediab')] },
+  ], m('prediab', 1.4));
 
   show(medLabel(p, 'Suivi régulier DT2 : HbA1c, créatinine/RAC, lipides, PA — PAS la phosphatase alcaline (ALP) !', {
     x: 800, y: 690, size: 20, fill: MED.chalk, o: 0, stroke: AMBER,
@@ -227,7 +287,7 @@ const BEATS = [
   T(p, '4 seuils', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'Diabète Canada', { x: 800, y: 312, size: 19, weight: 700, fill: AMBER, anchor: 'middle' });
   medLabel(p, 'GPJ · HbA1c · Aléatoire / HGPO · Âge dépistage', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -273,8 +333,9 @@ const BEATS = [
   medBadge(p, 'exam', m('fructo'));
 
   // Left: Target Ladder (x=90..820, y=135..595)
-  mk('rect', { x: 90, y: 135, width: 730, height: 460, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: GREEN, 'stroke-width': 2.5 }, w);
-  medFitBoxText(w, 'CIBLES INDIVIDUALISÉES (DIABÈTE CANADA)', 90, 174, 730, { size: 20, fill: GREEN, weight: 800 });
+  const leftSpot = G(w);
+  glassCard(leftSpot, 90, 135, 730, 460, GREEN, 22);
+  medFitBoxText(leftSpot, 'CIBLES INDIVIDUALISÉES (DIABÈTE CANADA)', 90, 174, 730, { size: 20, fill: GREEN, weight: 800 });
 
   const tgts = [
     ['La plupart (DT1/DT2)', 'HbA1c ≤ 7,0 % · GPJ 4–7 · PP2h 5–10 mmol/L', GREEN],
@@ -284,35 +345,45 @@ const BEATS = [
   ];
   tgts.forEach(([who, val, col], i) => {
     const y = 204 + i * 86;
-    mk('rect', { x: 118, y, width: 674, height: 70, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2.5 }, w);
-    medFitBoxText(w, `${who} : ${val}`, 132, y + 40, 646, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+    glassCard(leftSpot, 118, y, 674, 70, col, 14, 'left');
+    medFitBoxText(leftSpot, `${who} : ${val}`, 136, y + 40, 640, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
   });
-  medFitBoxText(w, '★ À la cible sous schéma toléré (ex. 6,8 %) → maintenir + renforcer habitudes de vie !', 90, 574, 730, { size: 15, fill: AMBER, weight: 800 });
+  medFitBoxText(leftSpot, '★ À la cible sous schéma toléré (ex. 6,8 %) → maintenir + renforcer habitudes de vie !', 90, 574, 730, { size: 15, fill: AMBER, weight: 800 });
 
   // Right-top: Animated TIR Gauge (x=855..1510, y=135..355)
-  mk('rect', { x: 855, y: 135, width: 655, height: 220, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, w);
-  medFitBoxText(w, 'TEMPS DANS LA CIBLE (TIR · SCG)', 855, 174, 655, { size: 19, fill: BLUE, weight: 800 });
-  mk('rect', { x: 890, y: 208, width: 585, height: 32, rx: 16, fill: 'rgba(255,255,255,0.08)' }, w);
-  const tirBar = mk('rect', { x: 890, y: 208, width: 410, height: 32, rx: 16, fill: GREEN }, w);
-  medFitBoxText(w, '70 % TIR ≈ HbA1c 7,0 %', 890, 230, 410, { size: 16, fill: '#0b1411', weight: 800, maxLines: 1 });
-  medFitBoxText(w, 'Chaque ±10 % de TIR ≈ ±0,5 % d’HbA1c (capteur remplacé aux 10–14 j)', 855, 286, 655, { size: 16, fill: MED.chalk, weight: 700 });
-  medFitBoxText(w, 'Détecte les excursions et hypoglycémies invisibles sur l’HbA1c seule', 855, 328, 655, { size: 15, fill: GOLD, weight: 700 });
+  const tirSpot = G(w);
+  glassCard(tirSpot, 855, 135, 655, 220, BLUE, 20);
+  medFitBoxText(tirSpot, 'TEMPS DANS LA CIBLE (TIR · SCG)', 855, 174, 655, { size: 19, fill: BLUE, weight: 800 });
+  mk('rect', { x: 890, y: 208, width: 585, height: 32, rx: 16, fill: 'rgba(255,255,255,0.08)' }, tirSpot);
+  const tirBar = mk('rect', { x: 890, y: 208, width: 410, height: 32, rx: 16, fill: GREEN }, tirSpot);
+  medFitBoxText(tirSpot, '70 % TIR ≈ HbA1c 7,0 %', 890, 230, 410, { size: 16, fill: '#0b1411', weight: 800, maxLines: 1 });
+  medFitBoxText(tirSpot, 'Chaque ±10 % de TIR ≈ ±0,5 % d’HbA1c (capteur remplacé aux 10–14 j)', 855, 286, 655, { size: 16, fill: MED.chalk, weight: 700 });
+  medFitBoxText(tirSpot, 'Détecte les excursions et hypoglycémies invisibles sur l’HbA1c seule', 855, 328, 655, { size: 15, fill: GOLD, weight: 700 });
 
   // Right-bottom: 3 Time Windows (x=855..1510, y=380..595)
-  mk('rect', { x: 855, y: 380, width: 655, height: 215, rx: 20, fill: 'rgba(240,180,90,0.08)', stroke: AMBER, 'stroke-width': 2.5 }, w);
-  medFitBoxText(w, 'FENÊTRES TEMPORELLES DE SURVEILLANCE', 855, 418, 655, { size: 19, fill: AMBER, weight: 800 });
-  medFitBoxText(w, '• Glycémie capillaire / GPJ : effet IMMÉDIAT (semaines 1–4)', 875, 466, 615, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(w, '• Fructosamine : contrôle sur 2–4 SEMAINES (1 mois · piège BEPC !)', 875, 510, 615, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
-  medFitBoxText(w, '• HbA1c : moyenne 2–3 MOIS (120 j GR) → aux 3 mois si instable, 6 mois si stable', 875, 554, 615, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
+  const fenSpot = G(w);
+  glassCard(fenSpot, 855, 380, 655, 215, AMBER, 20);
+  medFitBoxText(fenSpot, 'FENÊTRES TEMPORELLES DE SURVEILLANCE', 855, 418, 655, { size: 19, fill: AMBER, weight: 800 });
+  medFitBoxText(fenSpot, '• Glycémie capillaire / GPJ : effet IMMÉDIAT (semaines 1–4)', 875, 466, 615, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(fenSpot, '• Fructosamine : contrôle sur 2–4 SEMAINES (1 mois · piège BEPC !)', 875, 510, 615, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(fenSpot, '• HbA1c : moyenne 2–3 MOIS (120 j GR) → aux 3 mois si instable, 6 mois si stable', 875, 554, 615, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
 
   cam.to({ x: 455, y: 365, z: 1.12 }, m('cibles', 0.2), 1.1);
   cam.to({ x: 1180, y: 485, z: 1.16 }, m('fructo', 0.2), 1.1);
   cam.to({ x: 800, y: 450, z: 0.96 }, m('fructo', 2.4), 1.0);
 
-  clockRun((t) => {
-    const wBar = 395 + 24 * Math.sin(t * 2.2);
-    tirBar.setAttribute('width', wBar.toFixed(1));
-  }, D);
+  spotByMarks(D, [
+    { el: leftSpot, at: [0, m('cibles')] },
+    { el: tirSpot,  at: [0, m('cibles')] },
+    { el: fenSpot,  at: [m('fructo')] },
+  ], m('fructo', 2.4));
+
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      const wBar = 395 + 24 * Math.sin(t * 2.2);
+      tirBar.setAttribute('width', wBar.toFixed(1));
+    }, D);
+  }
 }],
 
 ['grid_targets', 'Triage rapide · Choisir la bonne cible ou le bon test', () => { panel(0); }, {
@@ -359,36 +430,43 @@ const BEATS = [
   medBadge(p, 'exam', m('bias'));
 
   // Left: HbA1c Bias Card (x=85..775, y=135..595)
-  mk('rect', { x: 85, y: 135, width: 690, height: 460, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, p);
-  medFitBoxText(p, 'FIABILITÉ DE L’HbA1c (VIE DU GLOBULE ROUGE = 120 J)', 85, 174, 690, { size: 19, fill: CRIM, weight: 800 });
+  const biasSpot = G(p);
+  glassCard(biasSpot, 85, 135, 690, 460, CRIM, 22);
+  medFitBoxText(biasSpot, 'FIABILITÉ DE L’HbA1c (VIE DU GLOBULE ROUGE = 120 J)', 85, 174, 690, { size: 19, fill: CRIM, weight: 800 });
 
-  mk('rect', { x: 115, y: 204, width: 630, height: 112, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, '↑ FAUSSEMENT ÉLEVÉE (GR plus vieux)', 115, 238, 630, { size: 18, fill: GOLD, weight: 800 });
-  medFitBoxText(p, 'Anémie ferriprive (IDA) · Carence B12 · Érythropoïèse diminuée', 115, 284, 630, { size: 16, fill: MED.chalk, weight: 700 });
+  glassCard(biasSpot, 115, 204, 630, 112, GOLD, 14, 'left');
+  medFitBoxText(biasSpot, '↑ FAUSSEMENT ÉLEVÉE (GR plus vieux)', 115, 238, 630, { size: 18, fill: GOLD, weight: 800 });
+  medFitBoxText(biasSpot, 'Anémie ferriprive (IDA) · Carence B12 · Érythropoïèse diminuée', 115, 284, 630, { size: 16, fill: MED.chalk, weight: 700 });
 
-  mk('rect', { x: 115, y: 334, width: 630, height: 122, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, '↓ FAUSSEMENT ABAISSÉE (GR plus jeunes)', 115, 368, 630, { size: 18, fill: CRIM, weight: 800 });
-  medFitBoxText(p, 'Hémodialyse / IRC avancée · Hémolyse · Saignement aigu · Grossesse · Fer/EPO récents', 115, 420, 630, { size: 16, fill: MED.chalk, weight: 700 });
+  glassCard(biasSpot, 115, 334, 630, 122, CRIM, 14, 'left');
+  medFitBoxText(biasSpot, '↓ FAUSSEMENT ABAISSÉE (GR plus jeunes)', 115, 368, 630, { size: 18, fill: CRIM, weight: 800 });
+  medFitBoxText(biasSpot, 'Hémodialyse / IRC avancée · Hémolyse · Saignement aigu · Grossesse · Fer/EPO récents', 115, 420, 630, { size: 16, fill: MED.chalk, weight: 700 });
 
-  mk('rect', { x: 115, y: 474, width: 630, height: 92, rx: 14, fill: 'rgba(111,211,138,0.12)', stroke: GREEN, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, '✓ FIABLE : Insuffisance cardiaque stable sans anomalie hématologique', 115, 524, 630, { size: 17, fill: GREEN, weight: 800 });
+  glassCard(biasSpot, 115, 474, 630, 92, GREEN, 14, 'left');
+  medFitBoxText(biasSpot, '✓ FIABLE : Insuffisance cardiaque stable sans anomalie hématologique', 115, 524, 630, { size: 17, fill: GREEN, weight: 800 });
 
   // Right: SMBG / ASG Rules (x=815..1515, y=135..595)
   const asgG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 460, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, asgG);
-  medFitBoxText(asgG, 'AUTOSURVEILLANCE GLYCÉMIQUE (ASG)', 815, 174, 700, { size: 20, fill: BLUE, weight: 800 });
+  const asgSpot = G(asgG);
+  glassCard(asgSpot, 815, 135, 700, 460, BLUE, 22);
+  medFitBoxText(asgSpot, 'AUTOSURVEILLANCE GLYCÉMIQUE (ASG)', 815, 174, 700, { size: 20, fill: BLUE, weight: 800 });
 
-  medFitBoxText(asgG, '• Schéma basal-bolus (insuline) : minimum ≥ 3 mesures / jour', 838, 232, 654, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(asgG, '• DT2 bien contrôlé SANS insuline : PAS de routine (coût élevé)', 838, 282, 654, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(asgSpot, '• Schéma basal-bolus (insuline) : minimum ≥ 3 mesures / jour', 838, 232, 654, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(asgSpot, '• DT2 bien contrôlé SANS insuline : PAS de routine (coût élevé)', 838, 282, 654, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
 
-  mk('rect', { x: 842, y: 312, width: 646, height: 150, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2 }, asgG);
-  medFitBoxText(asgG, 'QUAND L’ASG DEVIENT PERTINENTE EN DT2 NON INSULINOTRAITÉ :', 842, 346, 646, { size: 16, fill: TEAL, weight: 800 });
-  medFitBoxText(asgG, '1) Ajout d’un sécrétagogue (sulfonylurée / répaglinide → risque hypo)', 860, 388, 610, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(asgG, '2) Changement de Rx/dose, maladie aiguë, ou intérêt alimentaire du patient', 860, 430, 610, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+  glassCard(asgSpot, 842, 312, 646, 150, TEAL, 14, 'left');
+  medFitBoxText(asgSpot, 'QUAND L’ASG DEVIENT PERTINENTE EN DT2 NON INSULINOTRAITÉ :', 842, 346, 646, { size: 16, fill: TEAL, weight: 800 });
+  medFitBoxText(asgSpot, '1) Ajout d’un sécrétagogue (sulfonylurée / répaglinide → risque hypo)', 864, 388, 606, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(asgSpot, '2) Changement de Rx/dose, maladie aiguë, ou intérêt alimentaire du patient', 864, 430, 606, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
 
-  medFitBoxText(asgG, '• Lecteur parlant : déficience visuelle / rétinopathie diabétique', 838, 502, 654, { size: 17, fill: GREEN, weight: 700, anchor: 'start' });
-  medFitBoxText(asgG, '• Bandelettes : vérifier intégrité visuelle & péremption avant chaque test', 838, 550, 654, { size: 17, fill: AMBER, weight: 700, anchor: 'start' });
+  medFitBoxText(asgSpot, '• Lecteur parlant : déficience visuelle / rétinopathie diabétique', 838, 502, 654, { size: 17, fill: GREEN, weight: 700, anchor: 'start' });
+  medFitBoxText(asgSpot, '• Bandelettes : vérifier intégrité visuelle & péremption avant chaque test', 838, 550, 654, { size: 17, fill: AMBER, weight: 700, anchor: 'start' });
   tw(asgG, { o: 1, x: 0 }, m('asg'), 0.55, out);
+
+  spotByMarks(D, [
+    { el: biasSpot, at: [0, m('bias')] },
+    { el: asgSpot,  at: [m('asg')] },
+  ], m('asg', 1.6));
 
   show(medLabel(p, 'Priorité de révision à domicile : toujours vérifier l’HYPOGLYCÉMIE avant l’hyperglycémie !', {
     x: 800, y: 690, size: 21, fill: CRIM, o: 0, stroke: CRIM,
@@ -416,35 +494,44 @@ const BEATS = [
 
   // 3 columns (x=90, 577, 1065, w=445, y=140..610)
   const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, c1);
-  medFitBoxText(c1, '1. ÉDUCATION & SUIVI', 90, 184, 445, { size: 21, fill: BLUE, weight: 800 });
-  medFitBoxText(c1, '• Habiletés de survie : glucomètre, hypo, jours de maladie, soins des pieds', 110, 240, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(c1, '✗ PAS le mélange d’insulines au début !', 110, 304, 405, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
-  medFitBoxText(c1, '• Pieds : inspecter CHAQUE JOUR avec miroir · examen annuel', 110, 360, 405, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
-  medFitBoxText(c1, '• Yeux : au diagnostic (DT2) · à 5 ans dès 15 ans (DT1)', 110, 424, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(c1, '• Exercice : 150 min aérobie + 2× résistance/sem · Vaccins grippe/COVID', 110, 492, 405, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
-  medFitBoxText(c1, '• Rétinopathie/microvasc → ajouter IECA/ARA', 110, 560, 405, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
+  const s1 = G(c1);
+  glassCard(s1, 90, 140, 445, 470, BLUE, 22);
+  medFitBoxText(s1, '1. ÉDUCATION & SUIVI', 90, 184, 445, { size: 21, fill: BLUE, weight: 800 });
+  medFitBoxText(s1, '• Habiletés de survie : glucomètre, hypo, jours de maladie, soins des pieds', 110, 240, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(s1, '✗ PAS le mélange d’insulines au début !', 110, 304, 405, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(s1, '• Pieds : inspecter CHAQUE JOUR avec miroir · examen annuel', 110, 360, 405, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
+  medFitBoxText(s1, '• Yeux : au diagnostic (DT2) · à 5 ans dès 15 ans (DT1)', 110, 424, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(s1, '• Exercice : 150 min aérobie + 2× résistance/sem · Vaccins grippe/COVID', 110, 492, 405, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
+  medFitBoxText(s1, '• Rétinopathie/microvasc → ajouter IECA/ARA', 110, 560, 405, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
   tw(c1, { o: 1, y: 0 }, m('educ'), 0.55, out);
 
   const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 577, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, c2);
-  medFitBoxText(c2, '2. PRÉVENTION & RÉMISSION', 577, 184, 445, { size: 21, fill: GREEN, weight: 800 });
-  medPill(c2, { x: 800, y: 244, label: 'DPP : Habitudes de vie −58 %', color: GREEN, size: 18 });
-  medFitBoxText(c2, 'Incidence DPP : 4,8 % (vie) vs 7,8 % (metformine) vs 11 % (placebo)', 577, 312, 445, { size: 16, fill: MED.chalk, weight: 700 });
-  medFitBoxText(c2, '• Rythme perte de poids : 0,5–1 kg/sem', 597, 382, 405, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
-  medFitBoxText(c2, '• Rémission DT2 : 0 Rx ≥ 3 mois + HbA1c < 6,0 % (normal) ou 6,0–6,4 %', 597, 444, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(c2, '★ Perte > 15 kg = meilleure chance de rémission durable (DT2 < 6 ans)', 597, 524, 405, { size: 16, fill: TEAL, weight: 800, anchor: 'start' });
+  const s2 = G(c2);
+  glassCard(s2, 577, 140, 445, 470, GREEN, 22);
+  medFitBoxText(s2, '2. PRÉVENTION & RÉMISSION', 577, 184, 445, { size: 21, fill: GREEN, weight: 800 });
+  medPill(s2, { x: 800, y: 244, label: 'DPP : Habitudes de vie −58 %', color: GREEN, size: 18 });
+  medFitBoxText(s2, 'Incidence DPP : 4,8 % (vie) vs 7,8 % (metformine) vs 11 % (placebo)', 577, 312, 445, { size: 16, fill: MED.chalk, weight: 700 });
+  medFitBoxText(s2, '• Rythme perte de poids : 0,5–1 kg/sem', 597, 382, 405, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(s2, '• Rémission DT2 : 0 Rx ≥ 3 mois + HbA1c < 6,0 % (normal) ou 6,0–6,4 %', 597, 444, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(s2, '★ Perte > 15 kg = meilleure chance de rémission durable (DT2 < 6 ans)', 597, 524, 405, { size: 16, fill: TEAL, weight: 800, anchor: 'start' });
   tw(c2, { o: 1, y: 0 }, m('prev'), 0.55, out);
 
   const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1065, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, c3);
-  medFitBoxText(c3, '3. GROSSESSE & DG', 1065, 184, 445, { size: 21, fill: PURP, weight: 800 });
-  medFitBoxText(c3, '• Acide folique 1 mg/j · AAS 81 mg (12–16 sem → accouchement)', 1085, 240, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(c3, '✗ Cesser : IECA, ARA, statines, SGLT2i, DPP-4i, GLP-1 RA', 1085, 304, 405, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
-  medFitBoxText(c3, '✓ Garder : insuline (lispro, asparte, NPH, glargine, dégludec), metformine, glyburide', 1085, 372, 405, { size: 15, fill: GREEN, weight: 700, anchor: 'start' });
-  medFitBoxText(c3, '• DG (24–28 sem) : 50 g → 7,8–11 → HGPO 75 g (≥ 5,3 / 10,6 / 9,0)', 1085, 448, 405, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
-  medFitBoxText(c3, '• Postpartum : HGPO 75 g entre 6 sem et 6 mois · Allaitement encouragé', 1085, 526, 405, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
+  const s3 = G(c3);
+  glassCard(s3, 1065, 140, 445, 470, PURP, 22);
+  medFitBoxText(s3, '3. GROSSESSE & DG', 1065, 184, 445, { size: 21, fill: PURP, weight: 800 });
+  medFitBoxText(s3, '• Acide folique 1 mg/j · AAS 81 mg (12–16 sem → accouchement)', 1085, 240, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(s3, '✗ Cesser : IECA, ARA, statines, SGLT2i, DPP-4i, GLP-1 RA', 1085, 304, 405, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(s3, '✓ Garder : insuline (lispro, asparte, NPH, glargine, dégludec), metformine, glyburide', 1085, 372, 405, { size: 15, fill: GREEN, weight: 700, anchor: 'start' });
+  medFitBoxText(s3, '• DG (24–28 sem) : 50 g → 7,8–11 → HGPO 75 g (≥ 5,3 / 10,6 / 9,0)', 1085, 448, 405, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(s3, '• Postpartum : HGPO 75 g entre 6 sem et 6 mois · Allaitement encouragé', 1085, 526, 405, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
   tw(c3, { o: 1, y: 0 }, m('preg'), 0.55, out);
+
+  spotByMarks(D, [
+    { el: s1, at: [m('educ')] },
+    { el: s2, at: [m('prev')] },
+    { el: s3, at: [m('preg')] },
+  ]);
 }],
 
 ['sim_diag', 'Simulateur · Diagnostic, Fiabilité HbA1c & Cibles', (m, D) => {
@@ -452,7 +539,7 @@ const BEATS = [
   medSectionTag(p, 'Simulateur interactif · Diagnostic, Biais HbA1c & Individualisation');
 
   // Top-left: Patient Lab & Glycemic Gauge (y=96..392)
-  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  glassCard(p, 80, 96, 700, 296, AMBER, 20);
   const scenTitle = medFitBoxText(p, 'Cas : Discordance (GPJ 6,3 mmol/L · HbA1c 6,6 % · Asympt.)', 80, 128, 700, { size: 17, fill: AMBER, weight: 800, maxLines: 1 });
 
   T(p, 'HbA1c mesurée (%)', { x: 112, y: 174, size: 17, weight: 800, fill: MED.chalk });
@@ -471,7 +558,7 @@ const BEATS = [
   const statusLbl = medLabel(p, 'Choisissez la conduite clinique adaptée ci-dessous', { x: 430, y: 368, size: 17, fill: GOLD, stroke: GOLD });
 
   // Top-right: 4 Diagnostic & Safety Meters (y=96..392)
-  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  glassCard(p, 810, 96, 710, 296, TEAL, 20);
   medFitBoxText(p, 'FIABILITÉ DU BILAN & CONFORMITÉ DIABÈTE CANADA', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
 
   const meters = [
@@ -531,37 +618,58 @@ const BEATS = [
         r.st.setAttribute('fill', col);
       });
 
+      let ribTxt = '';
       if (!this.act) {
         statusLbl.setText('Choisissez l’action clinique ci-dessous', GOLD);
-        alertRibbon.setText('Analysez le bilan : fiabilité de l’HbA1c, règle de confirmation ou cible', AMBER);
+        ribTxt = 'Analysez le bilan : fiabilité de l’HbA1c, règle de confirmation ou cible';
+        alertRibbon.setText(ribTxt, AMBER);
       } else if (ok && this.scen === 'disc') {
         statusLbl.setText('✓ Répéter l’HbA1c un autre jour !', GREEN);
-        alertRibbon.setText('✓ EXACT : En cas de discordance GPJ/HbA1c, on répète celle qui est ≥ seuil (HbA1c ≥ 6,5 %) !', GREEN);
+        ribTxt = '✓ EXACT : En cas de discordance GPJ/HbA1c, on répète celle qui est ≥ seuil (HbA1c ≥ 6,5 %) !';
+        alertRibbon.setText(ribTxt, GREEN);
       } else if (ok && this.scen === 'ida') {
         statusLbl.setText('✓ HbA1c faussement ↑ par IDA → ASG / Fructosamine', GREEN);
-        alertRibbon.setText('✓ EXACT : L’anémie ferriprive élève faussement l’HbA1c ! Suivre par GPJ/ASG ou fructosamine.', GREEN);
+        ribTxt = '✓ EXACT : L’anémie ferriprive élève faussement l’HbA1c ! Suivre par GPJ/ASG ou fructosamine.';
+        alertRibbon.setText(ribTxt, GREEN);
       } else if (ok && this.scen === 'dg') {
         statusLbl.setText('✓ Charge 50 g = 9,2 (7,8–11) → HGPO 75 g !', GREEN);
-        alertRibbon.setText('✓ EXACT : HbA1c non valide en grossesse · Charge 50 g entre 7,8–11 mène à l’HGPO 75 g !', GREEN);
+        ribTxt = '✓ EXACT : HbA1c non valide en grossesse · Charge 50 g entre 7,8–11 mène à l’HGPO 75 g !';
+        alertRibbon.setText(ribTxt, GREEN);
       } else if (ok && this.scen === 'frag') {
         statusLbl.setText('✓ Cible assouplie à 7,1–8,5 % (sécurité hypo)', GREEN);
-        alertRibbon.setText('✓ EXACT : Chez un patient âgé fragile avec hypoglycémies graves, viser 7,1–8,5 % !', GREEN);
+        ribTxt = '✓ EXACT : Chez un patient âgé fragile avec hypoglycémies graves, viser 7,1–8,5 % !';
+        alertRibbon.setText(ribTxt, GREEN);
       } else {
         statusLbl.setText('⚠ Action non optimale pour ce cas clinique', CRIM);
-        alertRibbon.setText('⚠ Réessayez : vérifiez la fiabilité de l’HbA1c, la règle de confirmation ou le risque d’hypo !', CRIM);
+        ribTxt = '⚠ Réessayez : vérifiez la fiabilité de l’HbA1c, la règle de confirmation ou le risque d’hypo !';
+        alertRibbon.setText(ribTxt, CRIM);
       }
+      const simLive = document.getElementById('simLive');
+      if (simLive) simLive.textContent = `${sc.name} — HbA1c ${sc.a1c.toFixed(1).replace('.', ',')} %, glycémie ${sc.gl.toFixed(1).replace('.', ',')} mmol/L. ${ribTxt}`;
     },
     setScen(s) { this.scen = s; this.act = ''; this.render(); },
     setAct(a)  { this.act = a; this.render(); },
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 462, w: 1440, maxH: 418, cls: 'band sim-band' }, [
     {
       id: 'c-57-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Bilan asymptomatique : GPJ 6,3 mmol/L et HbA1c 6,6 %. Quelle est la bonne étape'), ' ?'],
       build(body, api) {
         const sim = S.diagSim;
+        const gridWrap = h('div', 'sim-grid');
+        const ctrlPanel = h('div', 'sim-panel');
+        const qBox = h('div', 'sim-panel sim-q-wrap');
+
+        let liveEl = document.getElementById('simLive');
+        if (!liveEl) {
+          liveEl = h('div', 'sr-only');
+          liveEl.id = 'simLive';
+          liveEl.setAttribute('aria-live', 'polite');
+        }
+        ctrlPanel.appendChild(liveEl);
+
         const row1 = h('div', 'sim-controls');
         const scens = [
           ['disc', 'Discordance GPJ/A1c'],
@@ -571,11 +679,17 @@ const BEATS = [
         ];
         const sBtns = [];
         scens.forEach(([k, lbl]) => {
-          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          const active = sim.scen === k;
+          const b = h('button', 'sim-btn' + (active ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              const on = sim.scen === kk;
+              bb.className = 'sim-btn' + (on ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
             syncA();
           };
           sBtns.push([k, b]);
@@ -590,18 +704,25 @@ const BEATS = [
           ['cib85',  'Cible 7,1–8,5 %'],
         ];
         const aBtns = [];
-        const syncA = () => aBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.act === kk ? ' on safe' : ''));
+        const syncA = () => aBtns.forEach(([kk, bb]) => {
+          const on = sim.act === kk;
+          bb.className = 'sim-btn' + (on ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
         acts.forEach(([k, lbl]) => {
-          const b = h('button', 'sim-btn', lbl);
+          const active = sim.act === k;
+          const b = h('button', 'sim-btn' + (active ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
           b.onclick = () => { sim.setAct(k); syncA(); };
           aBtns.push([k, b]);
           row2.appendChild(b);
         });
 
-        body.append(row1, row2);
-        const qBox = h('div', '');
-        body.appendChild(qBox);
+        ctrlPanel.append(row1, row2);
+        gridWrap.append(ctrlPanel, qBox);
+        body.appendChild(gridWrap);
+        sim.render();
         return choice(
           [
             ['Répéter l’HbA1c un autre jour (l’épreuve au seuil diagnostique)'],
@@ -643,14 +764,18 @@ const BEATS = [
     ['4. Éducation, Rémission & Grossesse', 'Survie d’abord (pas mélange insulines) · Pieds : miroir/jour · DPP −58 % · Rémission > 15 kg · Grossesse : cesser IECA/ARA/statines, DG 24–28 sem', PURP],
   ];
 
+  const sSpots = [];
   pillars.forEach(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start' });
-    medFitBoxText(g, body, 110, y + 76, 1380, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start' });
+    const spotG = G(g);
+    glassCard(spotG, 95, y, 1410, 102, col, 18, 'left');
+    medFitBoxText(spotG, hd, 118, y + 38, 1370, { size: 22, fill: col, weight: 800, anchor: 'start' });
+    medFitBoxText(spotG, body, 118, y + 76, 1370, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start' });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    sSpots.push({ el: spotG, at: [m('recap', i * 0.5)] });
   });
+  spotByMarks(D, sSpots, m('end'));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

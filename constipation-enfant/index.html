@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="fr" data-system="endo">
+<html lang="fr" data-system="gi">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#0f1613">
+<meta name="theme-color" content="#0b1110">
 <title>Chapitre 53 : La constipation chez l'enfant — Gastro-entérologie (BEPC)</title>
 <link rel="stylesheet" href="../lib/engine.css">
 <link rel="stylesheet" href="../lib/book.css">
@@ -22,9 +22,10 @@
 <script>
 'use strict';
 
-MED.accent = '#f0b45a';
-const AMBER = '#f0b45a';
-const CRIM  = '#f06565';
+MED.accent = '#fb923c';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const AMBER = '#fb923c';
+const CRIM  = '#f26d6d';
 const GOLD  = '#f2b84b';
 const BLUE  = '#6ec2f7';
 const GREEN = '#6fd38a';
@@ -48,17 +49,48 @@ function glowDot(p, r, fill, o = 1) {
   return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
 }
 
+function glassCard(p, { x, y, w, h, rx = 20, accent = AMBER }) {
+  const g = G(p);
+  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, g);
+  mk('rect', { x: x + 16, y: y + 1, width: Math.max(0, w - 32), height: 4, rx: 2, fill: accent, opacity: 0.92 }, g);
+  return g;
+}
+
+function runSpotlight(cards, D, extraTick, allOnAt) {
+  clockRun((t) => {
+    const showAll = allOnAt !== undefined && t >= allOnAt;
+    let activeT = -Infinity;
+    if (!showAll) {
+      for (const [, st] of cards) {
+        if (st <= t && st > activeT) activeT = st;
+      }
+    }
+    for (const [el, st] of cards) {
+      if (st <= t) {
+        const o = showAll || Math.abs(st - activeT) < 0.001 ? 1 : 0.36;
+        if (el._spotO !== o) {
+          el._spotO = o;
+          put(el, { o });
+        }
+      }
+    }
+    if (extraTick) extraTick(t);
+  }, D);
+}
+
 /* ---------- Reusable SVG Stage: Pediatric Pain-Retention-Overflow Cycle ---------- */
 function pediatricRetentionStage(w) {
   const g = G(w);
 
   // Left: Vicious Retention Cycle (x=85..835, y=145..615)
-  mk('rect', { x: 85, y: 145, width: 750, height: 470, rx: 26, fill: 'rgba(240,180,90,0.06)', stroke: AMBER, 'stroke-width': 3 }, g);
-  medFitBoxText(g, 'CYCLE VICIEUX DE RÉTENTION & REGORGEMENT', 85, 184, 750, { size: 19, fill: AMBER, weight: 800, maxLines: 1 });
+  const cCycle = glassCard(g, { x: 85, y: 145, w: 750, h: 470, rx: 26, accent: AMBER });
+  medFitBoxText(cCycle, 'CYCLE VICIEUX DE RÉTENTION & REGORGEMENT', 85, 184, 750, { size: 19, fill: AMBER, weight: 800, maxLines: 1 });
 
-  // Orbit ring
+  // Orbit ring path
   const cx = 460, cy = 390, rx = 215, ry = 135;
-  mk('ellipse', { cx, cy, rx, ry, fill: 'none', stroke: 'rgba(240,180,90,0.35)', 'stroke-width': 4, 'stroke-dasharray': '10 8' }, g);
+  const orbPath = path(cCycle, `M${cx + rx} ${cy} A${rx} ${ry} 0 1 0 ${cx - rx} ${cy} A${rx} ${ry} 0 1 0 ${cx + rx} ${cy}`, {
+    fill: 'none', stroke: 'rgba(251,146,60,0.35)', 'stroke-width': 4, 'stroke-dasharray': '10 8',
+  });
 
   const nodes = [
     { x: 460, y: 248, w: 265, h: 58, t: '1. Selle dure & douloureuse', col: CRIM },
@@ -67,22 +99,22 @@ function pediatricRetentionStage(w) {
     { x: 245, y: 390, w: 255, h: 66, t: '4. Fuite par regorgement (« fausse diarrhée »)', col: BLUE },
   ];
   nodes.forEach((n) => {
-    mk('rect', { x: n.x - n.w / 2, y: n.y - n.h / 2, width: n.w, height: n.h, rx: 14, fill: 'rgba(18,28,24,0.94)', stroke: n.col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, n.t, n.x - n.w / 2 + 10, n.y + 5, n.w - 20, { size: 15, fill: MED.chalk, weight: 700, maxLines: 2 });
+    mk('rect', { x: n.x - n.w / 2, y: n.y - n.h / 2, width: n.w, height: n.h, rx: 14, fill: 'rgba(18,28,24,0.94)', stroke: n.col, 'stroke-width': 2.5 }, cCycle);
+    medFitBoxText(cCycle, n.t, n.x - n.w / 2 + 10, n.y + 5, n.w - 20, { size: 15, fill: MED.chalk, weight: 700, maxLines: 2 });
   });
 
   // Center status
-  const centerLbl = medFitBoxText(g, 'Objectif : briser le cycle !', 345, 396, 230, { size: 16, fill: AMBER, weight: 800, maxLines: 2 });
+  const centerLbl = medFitBoxText(cCycle, 'Objectif : briser le cycle !', 345, 396, 230, { size: 16, fill: AMBER, weight: 800, maxLines: 2 });
 
   // Orbiting indicator dots
   const orbDots = Array.from({ length: 4 }, (_, i) => ({
-    el: glowDot(g, 7, i % 2 === 0 ? CRIM : GOLD, 0.95),
-    phase: i * (Math.PI / 2),
+    el: glowDot(cCycle, 7, i % 2 === 0 ? CRIM : GOLD, 0.95),
+    phase: i / 4,
   }));
 
   // Right-top: Rome IV Pediatric Criteria (x=870..1515, y=145..410)
-  mk('rect', { x: 870, y: 145, width: 645, height: 265, rx: 24, fill: 'rgba(110,194,247,0.07)', stroke: BLUE, 'stroke-width': 2.5 }, g);
-  medFitBoxText(g, 'ROME IV PÉDIATRIQUE (≥ 2 CRITÈRES × ≥ 1 MOIS)', 870, 184, 645, { size: 18, fill: BLUE, weight: 800, maxLines: 1 });
+  const cRome = glassCard(g, { x: 870, y: 145, w: 645, h: 265, rx: 24, accent: BLUE });
+  medFitBoxText(cRome, 'ROME IV PÉDIATRIQUE (≥ 2 CRITÈRES × ≥ 1 MOIS)', 870, 184, 645, { size: 18, fill: BLUE, weight: 800, maxLines: 1 });
   const rItems = [
     '• ≤ 2 défécations par semaine',
     '• ≥ 1 épisode d’incontinence fécale / semaine',
@@ -90,28 +122,31 @@ function pediatricRetentionStage(w) {
     '• Masse fécale rectale volumineuse · Selles obstruant la toilette',
   ];
   rItems.forEach((txt, i) => {
-    medFitBoxText(g, txt, 895, 232 + i * 40, 595, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+    medFitBoxText(cRome, txt, 895, 232 + i * 40, 595, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
   });
-  medFitBoxText(g, '★ Diagnostic clinique : radiographie de routine NON recommandée', 895, 390, 595, { size: 14, fill: TEAL, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(cRome, '★ Diagnostic clinique : radiographie de routine NON recommandée', 895, 390, 595, { size: 14, fill: TEAL, weight: 700, anchor: 'start', maxLines: 1 });
 
   // Right-bottom: Overflow Diarrhea Trap (x=870..1515, y=435..615)
-  mk('rect', { x: 870, y: 435, width: 645, height: 180, rx: 24, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 2.5 }, g);
-  medFitBoxText(g, '⚠ PIÈGE : INCONTINENCE PAR REGORGEMENT', 870, 474, 645, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(g, 'Petites fuites fréquentes autour d’un fécalome = prises pour de la DIARRHÉE !', 895, 520, 595, { size: 16, fill: GOLD, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(g, '✓ Traitement : désimpaction au PEG 3350, jamais d’antidiarrhéique !', 895, 582, 595, { size: 15, fill: GREEN, weight: 800, anchor: 'start', maxLines: 1 });
+  const cOver = glassCard(g, { x: 870, y: 435, w: 645, h: 180, rx: 24, accent: CRIM });
+  medFitBoxText(cOver, '⚠ PIÈGE : INCONTINENCE PAR REGORGEMENT', 870, 474, 645, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(cOver, 'Petites fuites fréquentes autour d’un fécalome = prises pour de la DIARRHÉE !', 895, 520, 595, { size: 16, fill: GOLD, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(cOver, '✓ Traitement : désimpaction au PEG 3350, jamais d’antidiarrhéique !', 895, 582, 595, { size: 15, fill: GREEN, weight: 800, anchor: 'start', maxLines: 1 });
 
   g.tick = (t, { broken = 0 } = {}) => {
-    const speed = 1.0 - 0.65 * broken;
+    const animT = REDUCED_MOTION ? 0 : t;
+    const speed = 0.16 * (1 - 0.65 * broken);
+    const len = orbPath.getTotalLength();
     orbDots.forEach((d) => {
-      const a = d.phase + t * speed;
-      put(d.el, { x: cx + Math.cos(a) * rx, y: cy + Math.sin(a) * ry });
+      const u = (d.phase + animT * speed) % 1;
+      const pt = orbPath.getPointAtLength(u * len);
+      put(d.el, { x: pt.x, y: pt.y });
       d.el.setAttribute('fill', broken > 0.5 ? GREEN : CRIM);
     });
     centerLbl.textContent = broken > 0.5 ? '✓ Cycle brisé : selles molles !' : 'Objectif : briser le cycle !';
     centerLbl.setAttribute('fill', broken > 0.5 ? GREEN : AMBER);
   };
 
-  return { g };
+  return { g, cCycle, cRome, cOver };
 }
 
 /* ---------- BEATS ---------- */
@@ -127,17 +162,23 @@ const BEATS = [
   const w = cam.world;
 
   // Living gentle cycle animation in lower band
-  mk('ellipse', { cx: 800, cy: 555, rx: 390, ry: 58, fill: 'none', stroke: 'rgba(240,180,90,0.35)', 'stroke-width': 4, 'stroke-dasharray': '12 10' }, w);
+  const introOrb = path(w, 'M1190 555 A390 58 0 1 0 410 555 A390 58 0 1 0 1190 555', {
+    fill: 'none', stroke: 'rgba(251,146,60,0.35)', 'stroke-width': 4, 'stroke-dasharray': '12 10',
+  });
   const beads = Array.from({ length: 10 }, (_, i) => ({
     el: glowDot(w, i % 2 === 0 ? 9 : 6, i % 2 === 0 ? AMBER : TEAL, 0.9),
-    phase: (i / 10) * Math.PI * 2,
+    phase: i / 10,
   }));
-  clockRun((t) => {
+  const tickIntro = (t) => {
+    const len = introOrb.getTotalLength();
     for (const b of beads) {
-      const a = b.phase + t * 0.7;
-      put(b.el, { x: 800 + Math.cos(a) * 390, y: 555 + Math.sin(a) * 58 });
+      const u = (b.phase + t * 0.11) % 1;
+      const pt = introOrb.getPointAtLength(u * len);
+      put(b.el, { x: pt.x, y: pt.y });
     }
-  }, D);
+  };
+  tickIntro(0);
+  if (!REDUCED_MOTION) clockRun(tickIntro, D);
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'GASTRO-ENTÉROLOGIE & HÉPATOLOGIE · CHAPITRE 53', {
@@ -179,9 +220,9 @@ const BEATS = [
   hide(cap2, m('overflow', -0.1), 0.25);
   show(cap3, m('overflow', 0.15));
 
-  clockRun((t) => {
+  runSpotlight([[stage.cCycle, 0], [stage.cRome, m('rome')], [stage.cOver, m('overflow')]], D, (t) => {
     stage.g.tick(t, { broken: ramp(t, m('overflow', 4.2), m('overflow', 5.2)) });
-  }, D);
+  }, m('overflow', 4.0));
 }],
 
 ['infant_normal', 'Selles normales du nourrisson, sevrage & dyschésie', (m, D) => {
@@ -191,35 +232,37 @@ const BEATS = [
 
   // 3 columns (x=90, 577, 1065, width=445, y=145..585)
   const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 145, width: 445, height: 440, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, c1);
-  medFitBoxText(c1, '1. ALLAITEMENT EXCLUSIF', 90, 188, 445, { size: 20, fill: GREEN, weight: 800, maxLines: 1 });
-  medPill(c1, { x: 312, y: 244, label: 'Plusieurs jours sans selle = NORMAL', color: GREEN, size: 16 });
-  medFitBoxText(c1, '• De 6 selles/j au début à 2–3/j vers 3 mois', 110, 314, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(c1, '• Peut espacer de plusieurs jours sans aucun souci', 110, 380, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(c1, '✓ Aucune intervention si bébé calme & selles molles', 110, 466, 405, { size: 16, fill: TEAL, weight: 800, anchor: 'start', maxLines: 2 });
+  const s1 = glassCard(c1, { x: 90, y: 145, w: 445, h: 440, rx: 22, accent: GREEN });
+  medFitBoxText(s1, '1. ALLAITEMENT EXCLUSIF', 90, 188, 445, { size: 20, fill: GREEN, weight: 800, maxLines: 1 });
+  medPill(s1, { x: 312, y: 244, label: 'Plusieurs jours sans selle = NORMAL', color: GREEN, size: 16 });
+  medFitBoxText(s1, '• De 6 selles/j au début à 2–3/j vers 3 mois', 110, 314, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(s1, '• Peut espacer de plusieurs jours sans aucun souci', 110, 380, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(s1, '✓ Aucune intervention si bébé calme & selles molles', 110, 466, 405, { size: 16, fill: TEAL, weight: 800, anchor: 'start', maxLines: 2 });
   tw(c1, { o: 1, y: 0 }, m('breast'), 0.55, out);
 
   const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 577, y: 145, width: 445, height: 440, rx: 22, fill: 'rgba(240,180,90,0.09)', stroke: AMBER, 'stroke-width': 3 }, c2);
-  medFitBoxText(c2, '2. TRANSITION VERS FORMULE', 577, 188, 445, { size: 20, fill: AMBER, weight: 800, maxLines: 1 });
-  medPill(c2, { x: 800, y: 244, label: 'PIÈGE BEPC : 36 h sans selle !', color: GOLD, size: 17 });
-  medFitBoxText(c2, '• Passage lait maternel → formule (3–4 mois) : selles moins fréquentes & plus fermes', 597, 314, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(c2, '• Si bébé confortable & sans détresse (36 h) : RASSURER & OBSERVER', 597, 396, 405, { size: 16, fill: GREEN, weight: 800, anchor: 'start', maxLines: 2 });
-  medFitBoxText(c2, '✗ Pas de laxatif, pas de jus de pruneau, pas d’huile minérale, NE PAS diluer la formule !', 597, 480, 405, { size: 15, fill: CRIM, weight: 800, anchor: 'start', maxLines: 2 });
+  const s2 = glassCard(c2, { x: 577, y: 145, w: 445, h: 440, rx: 22, accent: AMBER });
+  medFitBoxText(s2, '2. TRANSITION VERS FORMULE', 577, 188, 445, { size: 20, fill: AMBER, weight: 800, maxLines: 1 });
+  medPill(s2, { x: 800, y: 244, label: 'PIÈGE BEPC : 36 h sans selle !', color: GOLD, size: 17 });
+  medFitBoxText(s2, '• Passage lait maternel → formule (3–4 mois) : selles moins fréquentes & plus fermes', 597, 314, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(s2, '• Si bébé confortable & sans détresse (36 h) : RASSURER & OBSERVER', 597, 396, 405, { size: 16, fill: GREEN, weight: 800, anchor: 'start', maxLines: 2 });
+  medFitBoxText(s2, '✗ Pas de laxatif, pas de jus de pruneau, pas d’huile minérale, NE PAS diluer la formule !', 597, 480, 405, { size: 15, fill: CRIM, weight: 800, anchor: 'start', maxLines: 2 });
   tw(c2, { o: 1, y: 0 }, m('transition'), 0.55, out);
 
   const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1065, y: 145, width: 445, height: 440, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, c3);
-  medFitBoxText(c3, '3. DYSCHÉSIE DU NOURRISSON', 1065, 188, 445, { size: 20, fill: BLUE, weight: 800, maxLines: 1 });
-  medPill(c3, { x: 1287, y: 244, label: 'Efforts + cris → selle MOLLE', color: BLUE, size: 17 });
-  medFitBoxText(c3, '• Le bébé pousse, pleure et rougit avant d’émettre une selle molle normale', 1085, 318, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(c3, '• Immaturité de coordination abdominale / plancher pelvien (PAS constipation !)', 1085, 396, 405, { size: 16, fill: GOLD, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(c3, '✓ Résolution spontanée : rassurer les parents', 1085, 486, 405, { size: 16, fill: GREEN, weight: 800, anchor: 'start', maxLines: 2 });
+  const s3 = glassCard(c3, { x: 1065, y: 145, w: 445, h: 440, rx: 22, accent: BLUE });
+  medFitBoxText(s3, '3. DYSCHÉSIE DU NOURRISSON', 1065, 188, 445, { size: 20, fill: BLUE, weight: 800, maxLines: 1 });
+  medPill(s3, { x: 1287, y: 244, label: 'Efforts + cris → selle MOLLE', color: BLUE, size: 17 });
+  medFitBoxText(s3, '• Le bébé pousse, pleure et rougit avant d’émettre une selle molle normale', 1085, 318, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(s3, '• Immaturité de coordination abdominale / plancher pelvien (PAS constipation !)', 1085, 396, 405, { size: 16, fill: GOLD, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(s3, '✓ Résolution spontanée : rassurer les parents', 1085, 486, 405, { size: 16, fill: GREEN, weight: 800, anchor: 'start', maxLines: 2 });
   tw(c3, { o: 1, y: 0 }, m('dyschezia'), 0.55, out);
 
   show(medLabel(p, '★ Retenez la nuance BEPC : 36 h sans selle chez un bébé confortable = observer · Vraie constipation < 2 ans = référer !', {
     x: 800, y: 678, size: 20, fill: GOLD, o: 0, stroke: GOLD,
   }), m('dyschezia', 1.2));
+
+  runSpotlight([[s1, m('breast')], [s2, m('transition')], [s3, m('dyschezia')]], D, null, m('dyschezia', 1.2));
 }],
 
 ['q_part1', 'Questions BEPC · Transition allaitement → préparation lactée', () => { panel(0); }, {
@@ -240,26 +283,26 @@ const BEATS = [
 
   // Left: Hirschsprung & Organic Causes (x=85..775, y=135..605)
   const hG = G(p, { o: 0, x: -18 });
-  mk('rect', { x: 85, y: 135, width: 690, height: 470, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, hG);
-  medFitBoxText(hG, 'CAUSES ORGANIQUES À ÉCARTER', 85, 174, 690, { size: 20, fill: PURP, weight: 800, maxLines: 1 });
+  const sH = glassCard(hG, { x: 85, y: 135, w: 690, h: 470, rx: 22, accent: PURP });
+  medFitBoxText(sH, 'CAUSES ORGANIQUES À ÉCARTER', 85, 174, 690, { size: 20, fill: PURP, weight: 800, maxLines: 1 });
 
-  mk('rect', { x: 112, y: 206, width: 636, height: 158, rx: 14, fill: 'rgba(240,101,101,0.11)', stroke: CRIM, 'stroke-width': 2.5 }, hG);
-  medFitBoxText(hG, 'Maladie de Hirschsprung (aganglionnose congénitale)', 112, 238, 636, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(hG, '• Début < 1er mois · Méconium retardé > 48 h · Selles en ruban', 128, 276, 604, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(hG, '• Retard staturopondéral · Distension sévère · Selle explosive au TR', 128, 308, 604, { size: 15, fill: GOLD, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(hG, '• Urgences : vomissements bilieux ou diarrhée sanglante', 128, 340, 580, { size: 14, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
+  mk('rect', { x: 112, y: 206, width: 636, height: 158, rx: 14, fill: 'rgba(242,109,109,0.11)', stroke: CRIM, 'stroke-width': 2.5 }, sH);
+  medFitBoxText(sH, 'Maladie de Hirschsprung (aganglionnose congénitale)', 112, 238, 636, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(sH, '• Début < 1er mois · Méconium retardé > 48 h · Selles en ruban', 128, 276, 604, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(sH, '• Retard staturopondéral · Distension sévère · Selle explosive au TR', 128, 308, 604, { size: 15, fill: GOLD, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(sH, '• Urgences : vomissements bilieux ou diarrhée sanglante', 128, 340, 580, { size: 14, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
 
-  medFitBoxText(hG, '• Moelle épinière : fossette sacrée, touffe de poils, réflexes ↓ aux jambes', 112, 412, 636, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(hG, '• Saignement rectal SANS fissure anale · Anus mal positionné / sténose', 112, 456, 636, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(hG, '• Fibrose kystique (croissance) · Hypothyroïdie (TSH si signes)', 112, 500, 610, { size: 14, fill: TEAL, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(hG, '• Médicaments : opioïdes, anticholinergiques · SCI-C si douleur dominante', 112, 544, 636, { size: 15, fill: MED.dim, weight: 600, anchor: 'start', maxLines: 1 });
+  medFitBoxText(sH, '• Moelle épinière : fossette sacrée, touffe de poils, réflexes ↓ aux jambes', 112, 412, 636, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(sH, '• Saignement rectal SANS fissure anale · Anus mal positionné / sténose', 112, 456, 636, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(sH, '• Fibrose kystique (croissance) · Hypothyroïdie (TSH si signes)', 112, 500, 610, { size: 14, fill: TEAL, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(sH, '• Médicaments : opioïdes, anticholinergiques · SCI-C si douleur dominante', 112, 544, 636, { size: 15, fill: MED.dim, weight: 600, anchor: 'start', maxLines: 1 });
   tw(hG, { o: 1, x: 0 }, m('hirsch'), 0.55, out);
 
   // Right: Strict OTC Referral Rules (x=815..1515, y=135..605)
   const rG = G(p, { o: 0, x: 18 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 470, rx: 22, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, rG);
-  const alDot = mk('circle', { cx: 850, cy: 170, r: 9, fill: CRIM }, rG);
-  medFitBoxText(rG, '🚨 ORIENTER VERS UN MÉDECIN (PAS D’OTC)', 815, 176, 700, { size: 20, fill: CRIM, weight: 800, maxLines: 1 });
+  const sR = glassCard(rG, { x: 815, y: 135, w: 700, h: 470, rx: 22, accent: CRIM });
+  const alDot = mk('circle', { cx: 850, cy: 170, r: 9, fill: CRIM }, sR);
+  medFitBoxText(sR, '🚨 ORIENTER VERS UN MÉDECIN (PAS D’OTC)', 815, 176, 700, { size: 20, fill: CRIM, weight: 800, maxLines: 1 });
 
   const rules = [
     ['1. ÂGE < 2 ANS avec constipation', 'Norme Santé Canada : orienter le nourrisson/bambin (ex. 6 mois après sevrage)', CRIM],
@@ -268,9 +311,9 @@ const BEATS = [
   ];
   rules.forEach(([h1, h2, col], i) => {
     const y = 216 + i * 116;
-    mk('rect', { x: 842, y, width: 646, height: 96, rx: 14, fill: 'rgba(18,28,24,0.90)', stroke: col, 'stroke-width': 2.5 }, rG);
-    medFitBoxText(rG, h1, 860, y + 34, 610, { size: 17, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(rG, h2, 860, y + 68, 610, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
+    mk('rect', { x: 842, y, width: 646, height: 96, rx: 14, fill: 'rgba(18,28,24,0.90)', stroke: col, 'stroke-width': 2.5 }, sR);
+    medFitBoxText(sR, h1, 860, y + 34, 610, { size: 17, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(sR, h2, 860, y + 68, 610, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
   });
   tw(rG, { o: 1, x: 0 }, m('otc_rules'), 0.55, out);
 
@@ -278,9 +321,9 @@ const BEATS = [
     x: 800, y: 690, size: 21, fill: GOLD, o: 0, stroke: CRIM,
   }), m('spinal'));
 
-  clockRun((t) => {
-    alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
-  }, D);
+  runSpotlight([[sH, m('hirsch')], [sR, m('otc_rules')]], D, (t) => {
+    if (!REDUCED_MOTION) alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
+  }, m('spinal'));
 }],
 
 ['q_part2', 'Questions BEPC · Drapeaux rouges, < 2 ans & > 2 semaines', () => { panel(0); }, {
@@ -299,7 +342,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'constipation enfant', { x: 800, y: 312, size: 19, weight: 700, fill: AMBER, anchor: 'middle' });
   medLabel(p, 'Fibres · Routine toilette · Délai PEG · Maintien avant sevrage', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -333,27 +376,29 @@ const BEATS = [
 
   // Left: Behavioral & No-Blame Approach (x=85..775, y=140..595)
   const bG = G(p, { o: 0, x: -18 });
-  mk('rect', { x: 85, y: 140, width: 690, height: 455, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, bG);
-  medFitBoxText(bG, '1. ATTITUDE PARENTALE & ROUTINE TOILETTE', 85, 180, 690, { size: 20, fill: GREEN, weight: 800, maxLines: 1 });
-  medFitBoxText(bG, '• AUCUN REPROCHE, aucune punition : la rétention et les fuites sont involontaires !', 112, 236, 636, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 2 });
-  medFitBoxText(bG, '• Renforcement positif (tableau de récompenses) pour s’asseoir, selle ou non', 112, 306, 636, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(bG, '• Routine fixe : max 5 min, ~30 min après repas (réflexe gastrocolique)', 112, 376, 636, { size: 16, fill: TEAL, weight: 800, anchor: 'start', maxLines: 2 });
-  medFitBoxText(bG, '• Pieds soutenus sur un PETIT BANC + Journal de selles (échelle de Bristol)', 112, 446, 636, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(bG, '★ Au-delà de 5 minutes sur la toilette, la routine devient punitive !', 112, 536, 636, { size: 16, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
+  const sB = glassCard(bG, { x: 85, y: 140, w: 690, h: 455, rx: 22, accent: GREEN });
+  medFitBoxText(sB, '1. ATTITUDE PARENTALE & ROUTINE TOILETTE', 85, 180, 690, { size: 20, fill: GREEN, weight: 800, maxLines: 1 });
+  medFitBoxText(sB, '• AUCUN REPROCHE, aucune punition : la rétention et les fuites sont involontaires !', 112, 236, 636, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 2 });
+  medFitBoxText(sB, '• Renforcement positif (tableau de récompenses) pour s’asseoir, selle ou non', 112, 306, 636, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(sB, '• Routine fixe : max 5 min, ~30 min après repas (réflexe gastrocolique)', 112, 376, 636, { size: 16, fill: TEAL, weight: 800, anchor: 'start', maxLines: 2 });
+  medFitBoxText(sB, '• Pieds soutenus sur un PETIT BANC + Journal de selles (échelle de Bristol)', 112, 446, 636, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(sB, '★ Au-delà de 5 minutes sur la toilette, la routine devient punitive !', 112, 536, 636, { size: 16, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
   tw(bG, { o: 1, x: 0 }, m('no_blame'), 0.55, out);
 
   // Right: Nutrition & CMPA Trial (x=815..1515, y=140..595)
   const dG = G(p, { o: 0, x: 18 });
-  mk('rect', { x: 815, y: 140, width: 700, height: 455, rx: 22, fill: 'rgba(240,180,90,0.08)', stroke: AMBER, 'stroke-width': 3 }, dG);
-  medFitBoxText(dG, '2. NUTRITION, FIBRES & PROTÉINES DU LAIT DE VACHE', 815, 180, 700, { size: 19, fill: AMBER, weight: 800, maxLines: 1 });
-  medPill(dG, { x: 1165, y: 244, label: 'Cible de fibres = Âge en années + 5 g/jour', color: AMBER, size: 18 });
-  medFitBoxText(dG, '• Liquides adéquats + fruits/légumes + activité physique quotidienne', 842, 314, 646, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(dG, '• Constipation légère : jus osmotiques (poire, pruneau ou pomme)', 842, 366, 646, { size: 16, fill: TEAL, weight: 700, anchor: 'start', maxLines: 1 });
-  mk('rect', { x: 842, y: 406, width: 646, height: 158, rx: 14, fill: 'rgba(18,28,24,0.90)', stroke: BLUE, 'stroke-width': 2 }, dG);
-  medFitBoxText(dG, 'Cas difficile : essai d’éviction lait de vache (2–4 semaines)', 842, 438, 646, { size: 17, fill: BLUE, weight: 800, maxLines: 1 });
-  medFitBoxText(dG, '• Nourrisson : préparation à hydrolyse poussée', 862, 480, 606, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(dG, '• Enfant > 2 ans : boisson de soya enrichie (seule équivalente en protéines)', 862, 520, 606, { size: 15, fill: GOLD, weight: 700, anchor: 'start', maxLines: 2 });
+  const sD = glassCard(dG, { x: 815, y: 140, w: 700, h: 455, rx: 22, accent: AMBER });
+  medFitBoxText(sD, '2. NUTRITION, FIBRES & PROTÉINES DU LAIT DE VACHE', 815, 180, 700, { size: 19, fill: AMBER, weight: 800, maxLines: 1 });
+  medPill(sD, { x: 1165, y: 244, label: 'Cible de fibres = Âge en années + 5 g/jour', color: AMBER, size: 18 });
+  medFitBoxText(sD, '• Liquides adéquats + fruits/légumes + activité physique quotidienne', 842, 314, 646, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(sD, '• Constipation légère : jus osmotiques (poire, pruneau ou pomme)', 842, 366, 646, { size: 16, fill: TEAL, weight: 700, anchor: 'start', maxLines: 1 });
+  mk('rect', { x: 842, y: 406, width: 646, height: 158, rx: 14, fill: 'rgba(18,28,24,0.90)', stroke: BLUE, 'stroke-width': 2 }, sD);
+  medFitBoxText(sD, 'Cas difficile : essai d’éviction lait de vache (2–4 semaines)', 842, 438, 646, { size: 17, fill: BLUE, weight: 800, maxLines: 1 });
+  medFitBoxText(sD, '• Nourrisson : préparation à hydrolyse poussée', 862, 480, 606, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(sD, '• Enfant > 2 ans : boisson de soya enrichie (seule équivalente en protéines)', 862, 520, 606, { size: 15, fill: GOLD, weight: 700, anchor: 'start', maxLines: 2 });
   tw(dG, { o: 1, x: 0 }, m('diet'), 0.55, out);
+
+  runSpotlight([[sB, m('no_blame')], [sD, m('diet')]], D);
 }],
 
 ['peg_twophase', 'Pharmacothérapie en 2 phases : PEG 3350 #1 & agents à éviter', (m, D) => {
@@ -363,33 +408,35 @@ const BEATS = [
 
   // Top-left: Phase 1 Disimpaction (x=85..775, y=135..445)
   const p1 = G(p, { o: 0, x: -18 });
-  mk('rect', { x: 85, y: 135, width: 690, height: 310, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, p1);
-  medFitBoxText(p1, 'PHASE 1 · DÉSIMPACTION (SI FÉCALOME / ENCOPRÉSIE)', 85, 174, 690, { size: 18, fill: BLUE, weight: 800, maxLines: 1 });
-  medPill(p1, { x: 430, y: 230, label: 'PEG 3350 : 1 à 1,5 g/kg/jour × 3–6 jours PO', color: BLUE, size: 17 });
-  medFitBoxText(p1, '• Non inférieur aux lavements même avec fécalome !', 110, 290, 640, { size: 16, fill: GREEN, weight: 800, anchor: 'start', maxLines: 1 });
-  medFitBoxText(p1, '• Délai d’évacuation : 24 à 48 heures (prévenir les parents !)', 110, 330, 640, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 1 });
-  medFitBoxText(p1, '• Ajouter séné ou bisacodyl si aucune selle après 3 jours d’osmotique', 110, 370, 640, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(p1, '✗ Éviter la voie rectale (suppo/lavement) : aggrave peur & rétention !', 110, 412, 640, { size: 15, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
+  const s1 = glassCard(p1, { x: 85, y: 135, w: 690, h: 310, rx: 22, accent: BLUE });
+  medFitBoxText(s1, 'PHASE 1 · DÉSIMPACTION (SI FÉCALOME / ENCOPRÉSIE)', 85, 174, 690, { size: 18, fill: BLUE, weight: 800, maxLines: 1 });
+  medPill(s1, { x: 430, y: 230, label: 'PEG 3350 : 1 à 1,5 g/kg/jour × 3–6 jours PO', color: BLUE, size: 17 });
+  medFitBoxText(s1, '• Non inférieur aux lavements même avec fécalome !', 110, 290, 640, { size: 16, fill: GREEN, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(s1, '• Délai d’évacuation : 24 à 48 heures (prévenir les parents !)', 110, 330, 640, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(s1, '• Ajouter séné ou bisacodyl si aucune selle après 3 jours d’osmotique', 110, 370, 640, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(s1, '✗ Éviter la voie rectale (suppo/lavement) : aggrave peur & rétention !', 110, 412, 640, { size: 15, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
   tw(p1, { o: 1, x: 0 }, m('disimpaction'), 0.55, out);
 
   // Top-right: Phase 2 Maintenance (x=815..1515, y=135..445)
   const p2 = G(p, { o: 0, x: 18 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 310, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, p2);
-  medFitBoxText(p2, 'PHASE 2 · ENTRETIEN & AJUSTEMENT À DOMICILE', 815, 174, 700, { size: 18, fill: GREEN, weight: 800, maxLines: 1 });
-  medPill(p2, { x: 1165, y: 230, label: 'PEG 3350 : 0,2 à 0,8 g/kg/jour PO', color: GREEN, size: 17 });
-  medFitBoxText(p2, '• Cible : selle MOLLE (non liquide) quotidienne sans fuite · Plan écrit !', 840, 290, 650, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(p2, '• Repère pratique : 17 g = 1 capuchon · Diluer dans 250 mL / 17 g', 840, 330, 650, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 1 });
-  medFitBoxText(p2, '• Brasser généreusement (poudre non dissoute = faux échec !)', 840, 370, 650, { size: 15, fill: TEAL, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(p2, '• Lactulose (1 g/kg/j) = 2e intention seulement si PEG non disponible', 840, 412, 650, { size: 15, fill: MED.dim, weight: 600, anchor: 'start', maxLines: 1 });
+  const s2 = glassCard(p2, { x: 815, y: 135, w: 700, h: 310, rx: 22, accent: GREEN });
+  medFitBoxText(s2, 'PHASE 2 · ENTRETIEN & AJUSTEMENT À DOMICILE', 815, 174, 700, { size: 18, fill: GREEN, weight: 800, maxLines: 1 });
+  medPill(s2, { x: 1165, y: 230, label: 'PEG 3350 : 0,2 à 0,8 g/kg/jour PO', color: GREEN, size: 17 });
+  medFitBoxText(s2, '• Cible : selle MOLLE (non liquide) quotidienne sans fuite · Plan écrit !', 840, 290, 650, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(s2, '• Repère pratique : 17 g = 1 capuchon · Diluer dans 250 mL / 17 g', 840, 330, 650, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(s2, '• Brasser généreusement (poudre non dissoute = faux échec !)', 840, 370, 650, { size: 15, fill: TEAL, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(s2, '• Lactulose (1 g/kg/j) = 2e intention seulement si PEG non disponible', 840, 412, 650, { size: 15, fill: MED.dim, weight: 600, anchor: 'start', maxLines: 1 });
   tw(p2, { o: 1, x: 0 }, m('maintenance'), 0.55, out);
 
   // Bottom: Avoid / Caution Box (x=85..1515, y=475..640)
   const avG = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 85, y: 475, width: 1430, height: 165, rx: 22, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 2.5 }, avG);
-  medFitBoxText(avG, '⚠ AGENTS À ÉVITER OU LIMITÉS EN PÉDIATRIE (CANADA)', 85, 514, 1430, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(avG, '• Huile minérale : moins efficace que PEG, fuites anales · CI si risque d’aspiration (RGO, neuro) → PNEUMONIE LIPOÏDE · < 2 ans → médecin', 110, 560, 1380, { size: 16, fill: GOLD, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(avG, '• Linaclotide : contre-indiqué < 6 ans et non recommandé 6–18 ans au Canada · Prucalopride & lubiprostone non suggérés', 110, 610, 1380, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  const sAv = glassCard(avG, { x: 85, y: 475, w: 1430, h: 165, rx: 22, accent: CRIM });
+  medFitBoxText(sAv, '⚠ AGENTS À ÉVITER OU LIMITÉS EN PÉDIATRIE (CANADA)', 85, 514, 1430, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(sAv, '• Huile minérale : moins efficace que PEG, fuites anales · CI si risque d’aspiration (RGO, neuro) → PNEUMONIE LIPOÏDE · < 2 ans → médecin', 110, 560, 1380, { size: 16, fill: GOLD, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(sAv, '• Linaclotide : contre-indiqué < 6 ans et non recommandé 6–18 ans au Canada · Prucalopride & lubiprostone non suggérés', 110, 610, 1380, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
   tw(avG, { o: 1, y: 0 }, m('avoid'), 0.55, out);
+
+  runSpotlight([[s1, m('disimpaction')], [s2, m('maintenance')], [sAv, m('avoid')]], D);
 }],
 
 ['q_part3', 'Question BEPC · 1re intention pharmacologique pédiatrique', () => { panel(0); }, {
@@ -407,7 +454,7 @@ const BEATS = [
   medSectionTag(p, 'Simulateur interactif · Orientation & Plan PEG 3350 pédiatrique');
 
   // Top-left: Scenario & Rectal / Safety Bars (y=96..392)
-  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  glassCard(p, { x: 80, y: 96, w: 700, h: 296, rx: 20, accent: AMBER });
   const scenTitle = medFitBoxText(p, 'Scénario : Enfant 5 ans · Encoprésie + fécalome (aucun drapeau rouge)', 80, 128, 700, { size: 18, fill: AMBER, weight: 800, maxLines: 1 });
 
   T(p, 'Distension rectale / Rétention', { x: 112, y: 174, size: 17, weight: 800, fill: MED.chalk });
@@ -423,7 +470,7 @@ const BEATS = [
   const statusLbl = medLabel(p, 'Choisissez la conduite adaptée au scénario pédiatrique', { x: 430, y: 360, size: 17, fill: GOLD, stroke: GOLD });
 
   // Top-right: 4 Live Gauges (y=96..392)
-  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  glassCard(p, { x: 810, y: 96, w: 710, h: 296, rx: 20, accent: BLUE });
   medFitBoxText(p, 'INDICATEURS CLINIQUES & SÉCURITÉ PÉDIATRIQUE', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
 
   const meters = [
@@ -527,6 +574,8 @@ const BEATS = [
 
       statusLbl.setText(sTxt, sCol);
       alertRibbon.setText(aTxt, aCol);
+      const liveEl = document.getElementById('simLive');
+      if (liveEl) liveEl.textContent = `${SCENS[this.scen]} — Distension ${dist} %, Adhésion ${conf} %. ${sTxt} — ${aTxt}`;
 
       const vals = {
         eff:  [eff, eff >= 85 ? 'OPTIMAL ✓' : eff >= 50 ? 'PARTIEL' : 'FAIBLE', eff >= 85 ? GREEN : eff >= 50 ? GOLD : CRIM],
@@ -547,12 +596,16 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 462, w: 1440, maxH: 418, cls: 'band sim-band' }, [
     {
       id: 'c-53-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Comment désimpacter un enfant de 5 ans avec encoprésie sans drapeau rouge'), ' ?'],
       build(body, api) {
         const sim = S.pedSim;
+        const gridEl = h('div', 'sim-grid');
+        const left = h('div', 'sim-panel');
+        const right = h('div', 'sim-panel sim-q-wrap');
+
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['encop', '5 ans · Encoprésie'],
@@ -561,12 +614,19 @@ const BEATS = [
           ['chr18m', '18 mois · 8 sem'],
         ];
         const sBtns = [];
+        const syncScen = () => sBtns.forEach(([kk, bb]) => {
+          const on = sim.scen === kk;
+          bb.className = 'sim-btn' + (on ? ' on warn' : '');
+          bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
         scenList.forEach(([k, lbl]) => {
-          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          const on = sim.scen === k;
+          const b = h('button', 'sim-btn' + (on ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            syncScen();
             syncPicks();
           };
           sBtns.push([k, b]);
@@ -583,19 +643,30 @@ const BEATS = [
         ];
         const pBtns = [];
         const syncPicks = () => pBtns.forEach(([kk, bb]) => {
-          bb.className = 'sim-btn' + (sim.pick === kk ? ' on safe' : '');
+          const on = sim.pick === kk;
+          bb.className = 'sim-btn' + (on ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
         pickList.forEach(([k, lbl]) => {
-          const b = h('button', 'sim-btn' + (sim.pick === k ? ' on safe' : ''), lbl);
+          const on = sim.pick === k;
+          const b = h('button', 'sim-btn' + (on ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
           b.onclick = () => { sim.setPick(k); syncPicks(); };
           pBtns.push([k, b]);
           row2.appendChild(b);
         });
 
-        body.append(row1, row2);
-        const qBox = h('div', '');
-        body.appendChild(qBox);
+        if (!document.getElementById('simLive')) {
+          const lv = h('div', 'sr-only');
+          lv.id = 'simLive';
+          lv.setAttribute('aria-live', 'polite');
+          left.appendChild(lv);
+        }
+        left.append(row1, row2);
+        gridEl.append(left, right);
+        body.appendChild(gridEl);
+        sim.render();
         return choice(
           [
             ['PEG 3350 oral à forte dose (1–1,5 g/kg/j × 3–6 j), puis entretien ≥ 1 mois'],
@@ -610,7 +681,7 @@ const BEATS = [
             'L’huile minérale n’est pas un agent de désimpaction, est moins efficace que le PEG et expose à une pneumonie lipoïde en cas d’aspiration.',
           ],
           () => floatText('PEG 3350 oral = 1er choix désimpaction & entretien ✓', 800, 400, GREEN)
-        )(qBox, api);
+        )(right, api);
       },
     },
   ], done, 'Simulateur · Constipation enfant'),
@@ -623,19 +694,19 @@ const BEATS = [
 
   // Top-left: Timeline & Weaning Rule (x=85..775, y=145..575)
   const tG = G(p, { o: 0, x: -18 });
-  mk('rect', { x: 85, y: 145, width: 690, height: 430, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, tG);
-  medFitBoxText(tG, 'DURÉE, SEVRAGE & RECHUTES', 85, 186, 690, { size: 21, fill: GREEN, weight: 800, maxLines: 1 });
-  medPill(tG, { x: 430, y: 246, label: 'Traitement : DES MOIS, VOIRE DES ANNÉES', color: AMBER, size: 17 });
-  medFitBoxText(tG, '• Ne PAS cesser le PEG dès la 1re selle molle (cause #1 d’échec !)', 110, 314, 640, { size: 16, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
-  medFitBoxText(tG, '• Maintenir amélioration complète ≥ 1 MOIS avant le sevrage graduel', 110, 368, 640, { size: 16, fill: GREEN, weight: 800, anchor: 'start', maxLines: 1 });
-  medFitBoxText(tG, '• Rechutes fréquentes : rentrée scolaire, voyage, changement d’horaire, stress', 110, 422, 640, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(tG, '• En cas de rechute : une nouvelle désimpaction au PEG peut être nécessaire', 110, 492, 640, { size: 15, fill: TEAL, weight: 700, anchor: 'start', maxLines: 2 });
+  const sT = glassCard(tG, { x: 85, y: 145, w: 690, h: 430, rx: 22, accent: GREEN });
+  medFitBoxText(sT, 'DURÉE, SEVRAGE & RECHUTES', 85, 186, 690, { size: 21, fill: GREEN, weight: 800, maxLines: 1 });
+  medPill(sT, { x: 430, y: 246, label: 'Traitement : DES MOIS, VOIRE DES ANNÉES', color: AMBER, size: 17 });
+  medFitBoxText(sT, '• Ne PAS cesser le PEG dès la 1re selle molle (cause #1 d’échec !)', 110, 314, 640, { size: 16, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(sT, '• Maintenir amélioration complète ≥ 1 MOIS avant le sevrage graduel', 110, 368, 640, { size: 16, fill: GREEN, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(sT, '• Rechutes fréquentes : rentrée scolaire, voyage, changement d’horaire, stress', 110, 422, 640, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(sT, '• En cas de rechute : une nouvelle désimpaction au PEG peut être nécessaire', 110, 492, 640, { size: 15, fill: TEAL, weight: 700, anchor: 'start', maxLines: 2 });
   tw(tG, { o: 1, x: 0 }, m('duration'), 0.55, out);
 
   // Top-right: Predictors of Slower Recovery (x=815..1515, y=145..575)
   const pG = G(p, { o: 0, x: 18 });
-  mk('rect', { x: 815, y: 145, width: 700, height: 430, rx: 22, fill: 'rgba(240,180,90,0.08)', stroke: AMBER, 'stroke-width': 3 }, pG);
-  medFitBoxText(pG, 'FACTEURS D’ÉVOLUTION PLUS LENTE / RECHUTES', 815, 186, 700, { size: 19, fill: AMBER, weight: 800, maxLines: 1 });
+  const sP = glassCard(pG, { x: 815, y: 145, w: 700, h: 430, rx: 22, accent: AMBER });
+  medFitBoxText(sP, 'FACTEURS D’ÉVOLUTION PLUS LENTE / RECHUTES', 815, 186, 700, { size: 19, fill: AMBER, weight: 800, maxLines: 1 });
 
   const preds = [
     ['Sexe masculin', 'Plus susceptible d’encoprésie'],
@@ -646,14 +717,16 @@ const BEATS = [
   ];
   preds.forEach(([k, v], i) => {
     const y = 224 + i * 64;
-    mk('rect', { x: 842, y, width: 646, height: 52, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 1.8 }, pG);
-    medFitBoxText(pG, `${k} — ${v}`, 858, y + 32, 616, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+    mk('rect', { x: 842, y, width: 646, height: 52, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 1.8 }, sP);
+    medFitBoxText(sP, `${k} — ${v}`, 858, y + 32, 616, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
   });
   tw(pG, { o: 1, x: 0 }, m('predictors'), 0.55, out);
 
   show(medLabel(p, 'Message rassurant : avec du temps, un plan écrit et du soutien, la majorité des enfants guérissent sans séquelle !', {
     x: 800, y: 668, size: 20, fill: GREEN, o: 0, stroke: GREEN,
   }), m('weaning'));
+
+  runSpotlight([[sT, m('duration')], [sP, m('predictors')]], D, null, m('weaning'));
 }],
 
 ['grid_triage', 'Triage rapide · Décision pédiatrique immédiate', () => { panel(0); }, {
@@ -692,14 +765,18 @@ const BEATS = [
     ['4. PEG 3350 en 2 phases', 'Désimpaction 1–1,5 g/kg/j × 3–6 j (24–48 h, préférer à la voie rectale) · Entretien 0,2–0,8 g/kg/j (17 g = 1 capuchon / 250 mL) · Maintenir ≥ 1 mois · Éviter huile minérale', BLUE],
   ];
 
+  const spots = [];
   pillars.forEach(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 110, y + 36, 1380, { size: 21, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(g, body, 110, y + 74, 1380, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    const sp = glassCard(g, { x: 95, y, w: 1410, h: 102, rx: 18, accent: col });
+    medFitBoxText(sp, hd, 110, y + 36, 1380, { size: 21, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(sp, body, 110, y + 74, 1380, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
+    const tCue = m('recap', i * 0.5);
+    tw(g, { o: 1, x: 0 }, tCue, 0.5, out);
+    spots.push([sp, tCue]);
   });
+  runSpotlight(spots, D, null, m('end'));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

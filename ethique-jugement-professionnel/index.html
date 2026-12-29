@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="fr" data-system="uro">
+<html lang="fr" data-system="law">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#0f1613">
+<meta name="theme-color" content="#0b1110">
 <title>Chapitre 124 : Éthique et jugement professionnel — Gestion (BEPC)</title>
 <link rel="stylesheet" href="../lib/engine.css">
 <link rel="stylesheet" href="../lib/book.css">
@@ -22,7 +22,31 @@
 <script>
 'use strict';
 
-MED.accent = '#4ec9b0';
+MED.accent = '#94a3b8';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function glassCard(parent, x, y, w, h, accentCol, rx = 22) {
+  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 2 }, parent);
+  mk('rect', { x: x + 22, y: y + 2, width: Math.max(40, w - 44), height: 4, rx: 2, fill: accentCol }, parent);
+}
+
+function spotlightCards(cards, marks, D) {
+  const sorted = [...marks].sort((a, b) => a.t - b.t);
+  clockRun((t) => {
+    if (!sorted.length || t < sorted[0].t) {
+      cards.forEach((c) => c.setAttribute('opacity', '1'));
+      return;
+    }
+    let active = sorted[0].idx;
+    for (let i = 0; i < sorted.length; i++) {
+      if (t >= sorted[i].t) active = sorted[i].idx;
+    }
+    const activeSet = Array.isArray(active) ? active : [active];
+    cards.forEach((c, i) => {
+      c.setAttribute('opacity', activeSet.includes(i) ? '1' : '0.36');
+    });
+  }, D);
+}
 const TEAL  = '#4ec9b0';
 const BLUE  = '#6ec2f7';
 const GREEN = '#6fd38a';
@@ -68,23 +92,28 @@ const BEATS = [
     [1175,'FIDÉLITÉ',        'Intérêt patient · Véracité', GOLD],
   ];
   cards.forEach(([x, hd, sub, col]) => {
-    mk('rect', { x, y: 465, width: 330, height: 130, rx: 20, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, w);
+    glassCard(w, x, 465, 330, 130, col, 20);
     medFitBoxText(w, hd, x + 14, 508, 302, { size: 19, fill: col, weight: 800, minSize: 11, maxLines: 2 });
     medFitBoxText(w, sub, x + 14, 554, 302, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
   });
 
+  const orbitGuide = path(w, 'M110 452 Q340 442 570 452 T1030 452 T1490 452', {
+    stroke: 'rgba(148,163,184,0.22)', 'stroke-width': 2, fill: 'none',
+  });
+  const orbitLen = orbitGuide.getTotalLength();
   const orbitDots = Array.from({ length: 8 }, (_, i) => ({
     el: glowDot(w, 5.5, i % 2 ? TEAL : GOLD, 0.9),
     phase: i / 8,
   }));
-
-  clockRun((t) => {
+  const updateOrbit = (t) => {
     for (const d of orbitDots) {
       const u = (d.phase + t * 0.22) % 1;
-      const x = 110 + u * 1380;
-      put(d.el, { x, y: 452 + Math.sin(u * 14) * 5 });
+      const pt = orbitGuide.getPointAtLength(u * orbitLen);
+      put(d.el, { x: pt.x, y: pt.y });
     }
-  }, D);
+  };
+  updateOrbit(0);
+  if (!REDUCED_MOTION) clockRun(updateOrbit, D);
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'PRATIQUE PROFESSIONNELLE · CHAPITRE 124 · BEPC', {
@@ -109,28 +138,31 @@ const BEATS = [
   medBadge(p, 'exam', m('distinction'));
 
   // Left: Bienfaisance (x=80..770, y=130..430)
-  const bG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 80, y: 130, width: 690, height: 300, rx: 20, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 2.5 }, bG);
+  const sB = G(p);
+  const bG = G(sB, { o: 0, x: -20 });
+  glassCard(bG, 80, 130, 690, 300, TEAL, 20);
   medFitBoxText(bG, 'BIENFAISANCE = PROCURER UN BÉNÉFICE MANQUANT', 94, 168, 662, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(bG, '• Altruisme : subordonner son intérêt personnel au bien-être du patient', 94, 240, 662, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
   medFitBoxText(bG, '• Conseiller dispositif / ajouter CSI (terbutaline) · Patients complexes', 94, 306, 662, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
   tw(bG, { o: 1, x: 0 }, m('distinction'), 0.55, out);
 
   // Right: Non-malfaisance (x=800..1520, y=130..430)
-  const nmG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 800, y: 130, width: 720, height: 300, rx: 20, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 2.5 }, nmG);
+  const sNm = G(p);
+  const nmG = G(sNm, { o: 0, x: 20 });
+  glassCard(nmG, 800, 130, 720, 300, CRIM, 20);
   medFitBoxText(nmG, 'NON-MALFAISANCE = PRÉVENIR UN PRÉJUDICE', 814, 168, 692, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(nmG, '• Refuser un médicament au formulaire sans preuves d’innocuité', 814, 240, 692, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
   medFitBoxText(nmG, '• Former stagiaires/techniciens · Vérifier dose · Dépister saignement GI', 814, 306, 692, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
   tw(nmG, { o: 1, x: 0 }, m('distinction', 0.6), 0.55, out);
 
   // Bottom: Véracité & Fidélité (y=455..625)
-  const vfG = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 80, y: 455, width: 690, height: 170, rx: 18, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, vfG);
+  const sVf = G(p);
+  const vfG = G(sVf, { o: 0, y: 18 });
+  glassCard(vfG, 80, 455, 690, 170, BLUE, 18);
   medFitBoxText(vfG, 'VÉRACITÉ (DIRE LA VÉRITÉ)', 94, 492, 662, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(vfG, 'Admettre honnêtement au patient qu’une erreur de dispensation s’est produite · Ne jamais mentir ni laisser subsister une fausse croyance', 94, 554, 662, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
 
-  mk('rect', { x: 800, y: 455, width: 720, height: 170, rx: 18, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.5 }, vfG);
+  glassCard(vfG, 800, 455, 720, 170, GOLD, 18);
   medFitBoxText(vfG, 'FIDÉLITÉ & RESPONSABILITÉ', 814, 492, 692, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(vfG, 'Obligation fiduciaire : intérêt du patient > profit, commodité ou peur du conflit · S’applique aux actes cliniques ET commerciaux (prix, stocks rappelés)', 814, 554, 692, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
   tw(vfG, { o: 1, y: 0 }, m('veracite'), 0.55, out);
@@ -140,9 +172,18 @@ const BEATS = [
   }), m('code'));
 
   const pulse = glowDot(p, 7, TEAL, 0.9);
-  clockRun((t) => {
-    put(pulse, { x: 785, y: 150 + ((t * 55) % 260) });
-  }, D);
+  put(pulse, { x: 785, y: 280 });
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      put(pulse, { x: 785, y: 150 + ((t * 55) % 260) });
+    }, D);
+  }
+  spotlightCards([sB, sNm, sVf], [
+    { t: m('distinction'), idx: 0 },
+    { t: m('distinction', 0.6), idx: 1 },
+    { t: m('veracite'), idx: 2 },
+    { t: m('code'), idx: [0, 1, 2] },
+  ], D);
 }],
 
 ['q_part1', 'Questions BEPC · Bienfaisance, Non-malfaisance & Véracité', () => { panel(0); }, {
@@ -165,37 +206,39 @@ const BEATS = [
   medBadge(p, 'exam', m('auto'));
 
   // Left: 3 conditions + 5 limites + Paternalisme (x=80..770, y=130..615)
-  const lG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 80, y: 130, width: 690, height: 485, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: TEAL, 'stroke-width': 2.5 }, lG);
+  const sL = G(p);
+  const lG = G(sL, { o: 0, x: -20 });
+  glassCard(lG, 80, 130, 690, 485, TEAL, 22);
   medFitBoxText(lG, 'AUTONOMIE : 3 CONDITIONS & 5 LIMITES', 94, 170, 662, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 106, y: 202, width: 638, height: 114, rx: 14, fill: 'rgba(78,201,176,0.09)', stroke: TEAL, 'stroke-width': 2 }, lG);
+  mk('rect', { x: 106, y: 202, width: 638, height: 114, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: TEAL, 'stroke-width': 2 }, lG);
   medFitBoxText(lG, '3 conditions : ÉCLAIRÉE · APTE · VOLONTAIRE', 120, 238, 610, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(lG, 'Expliquer risques & bénéfices de façon neutre puis laisser décider · Taire un EI viole l’autonomie !', 120, 284, 610, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 106, y: 334, width: 638, height: 118, rx: 14, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 2 }, lG);
+  mk('rect', { x: 106, y: 334, width: 638, height: 118, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: CRIM, 'stroke-width': 2 }, lG);
   medFitBoxText(lG, 'PATERNALISME = IMPOSER SON JUGEMENT', 120, 370, 610, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(lG, 'Décider et exécuter un acte sans demander l’opinion ni le consentement d’un patient apte « pour son bien »', 120, 418, 610, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 106, y: 470, width: 638, height: 120, rx: 14, fill: 'rgba(110,194,247,0.09)', stroke: BLUE, 'stroke-width': 2 }, lG);
+  mk('rect', { x: 106, y: 470, width: 638, height: 120, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: BLUE, 'stroke-width': 2 }, lG);
   medFitBoxText(lG, '5 LIMITES & TEST DU RETRAIT', 120, 506, 610, { size: 17, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(lG, 'Limites : cliniques, légales, éthiques, ressources, interdépendance · Test du retrait : pas de changement → confidentialité', 120, 554, 610, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
   tw(lG, { o: 1, x: 0 }, m('auto'), 0.55, out);
 
   // Right: Aptitude, Démence, Mineur mature & Prescripteur (x=800..1520, y=130..615)
-  const rG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 800, y: 130, width: 720, height: 485, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: PURP, 'stroke-width': 2.5 }, rG);
+  const sR = G(p);
+  const rG = G(sR, { o: 0, x: 20 });
+  glassCard(rG, 800, 130, 720, 485, PURP, 22);
   medFitBoxText(rG, 'APTITUDE, MINEUR MATURE & PRESCRIPTEUR', 814, 170, 692, { size: 19, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 826, y: 202, width: 668, height: 118, rx: 14, fill: 'rgba(176,138,245,0.09)', stroke: PURP, 'stroke-width': 2 }, rG);
+  mk('rect', { x: 826, y: 202, width: 668, height: 118, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: PURP, 'stroke-width': 2 }, rG);
   medFitBoxText(rG, 'DÉMENCE PRÉCOCE : NE JAMAIS EXCLURE !', 840, 238, 640, { size: 17, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(rG, 'L’aptitude s’évalue pour chaque décision · Suggérer respectueusement d’impliquer un proche aidant dans la discussion', 840, 286, 640, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 826, y: 338, width: 668, height: 118, rx: 14, fill: 'rgba(242,184,75,0.09)', stroke: GOLD, 'stroke-width': 2 }, rG);
+  mk('rect', { x: 826, y: 338, width: 668, height: 118, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 2 }, rG);
   medFitBoxText(rG, 'MINEUR MATURE & TEST GÉNÉTIQUE PRÉDICTIF', 840, 374, 640, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(rG, 'Aucun âge légal (repère 16 ans) · Test génétique prédictif (cancer sein, fille 13 ans) : reporter pour qu’elle décide elle-même !', 840, 422, 640, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 826, y: 474, width: 668, height: 116, rx: 14, fill: 'rgba(111,211,138,0.09)', stroke: GREEN, 'stroke-width': 2 }, rG);
+  mk('rect', { x: 826, y: 474, width: 668, height: 116, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: GREEN, 'stroke-width': 2 }, rG);
   medFitBoxText(rG, 'AUTONOMIE DU PRESCRIPTEUR', 840, 510, 640, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(rG, 'Préservée par le POUVOIR DE PRESCRIPTION indépendant · Restreinte par l’autorisation préalable des assureurs', 840, 556, 640, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
   tw(rG, { o: 1, x: 0 }, m('aptitude'), 0.55, out);
@@ -203,6 +246,12 @@ const BEATS = [
   show(medLabel(p, 'Un refus du patient ne met jamais fin au counseling · Mettre fin à la relation exige un avis écrit + continuité des soins', {
     x: 800, y: 695, size: 19, fill: GOLD, o: 0, stroke: GOLD,
   }), m('aptitude', 1.2));
+
+  spotlightCards([sL, sR], [
+    { t: m('auto'), idx: 0 },
+    { t: m('aptitude'), idx: 1 },
+    { t: m('aptitude', 1.2), idx: [0, 1] },
+  ], D);
 }],
 
 ['blanks_eth', 'Rappel éclair · 4 repères clés de l’éthique BEPC', (m, D) => {
@@ -212,7 +261,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: TEAL, anchor: 'middle' });
   medLabel(p, 'Principes du Code · Conditions autonomie · Limites · Mineur mature', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -270,20 +319,23 @@ const BEATS = [
       t: m('suicide') },
   ];
 
-  cols.forEach((c) => {
-    const g = G(p, { o: 0, y: 18 });
-    mk('rect', { x: c.x, y: 130, width: c.w, height: 325, rx: 20, fill: 'rgba(255,255,255,0.035)', stroke: c.col, 'stroke-width': 2.5 }, g);
+  const colSlots = cols.map((c) => {
+    const slot = G(p);
+    const g = G(slot, { o: 0, y: 18 });
+    glassCard(g, c.x, 130, c.w, 325, c.col, 20);
     medFitBoxText(g, c.title, c.x + 14, 168, c.w - 28, { size: 18, fill: c.col, weight: 800, minSize: 11, maxLines: 2 });
     mk('rect', { x: c.x + 18, y: 204, width: c.w - 36, height: 108, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: c.col, 'stroke-width': 1.5 }, g);
     medFitBoxText(g, c.b1, c.x + 32, 248, c.w - 64, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
     mk('rect', { x: c.x + 18, y: 326, width: c.w - 36, height: 110, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: MED.dim, 'stroke-width': 1.5 }, g);
     medFitBoxText(g, c.b2, c.x + 32, 370, c.w - 64, { size: 15, fill: MED.dim, weight: 600, minSize: 11, maxLines: 3 });
     tw(g, { o: 1, y: 0 }, c.t, 0.5, out);
+    return slot;
   });
 
   // Bottom strip: Additional classic PEBC conflict pairs (y=480..625)
-  const bG = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 75, y: 480, width: 1450, height: 145, rx: 18, fill: 'rgba(78,201,176,0.07)', stroke: TEAL, 'stroke-width': 2.5 }, bG);
+  const sBot = G(p);
+  const bG = G(sBot, { o: 0, y: 16 });
+  glassCard(bG, 75, 480, 1450, 145, TEAL, 18);
   medFitBoxText(bG, 'PAIRES CLASSIQUES BEPC (NOMMER LES DEUX PRINCIPES !)', 89, 514, 1422, { size: 18, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(bG, '• Refus de chimio par adulte apte (parents insistent) : Autonomie vs Bienfaisance · • Conjointe demandant si mari prend ARV VIH : Confidentialité vs Non-malfaisance\n• Renouvellement anticipé lorazépam / pilote : Bienfaisance vs Non-malfaisance (aborder directement, jamais appeler l’employeur !)', 89, 574, 1422, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
   tw(bG, { o: 1, y: 0 }, m('suicide', 0.8), 0.5, out);
@@ -291,6 +343,13 @@ const BEATS = [
   show(medLabel(p, 'Patient sans moyens : Alternative moins chère / aide fabricant / échantillon MD — Jamais l’assurance d’autrui !', {
     x: 800, y: 700, size: 18, fill: GOLD, o: 0, stroke: GOLD,
   }), m('justice', 1.2));
+
+  spotlightCards([...colSlots, sBot], [
+    { t: m('justice'), idx: 0 },
+    { t: m('conflit'), idx: 1 },
+    { t: m('suicide'), idx: 2 },
+    { t: m('suicide', 0.8), idx: [2, 3] },
+  ], D);
 }],
 
 ['sim_ethique', 'Simulateur · Dilemmes éthiques & Jugement professionnel', (m, D) => {
@@ -298,7 +357,7 @@ const BEATS = [
   medSectionTag(p, 'Simulateur interactif · Ethical Dilemma & Principle Triage');
 
   // Top-left: Scenario card (y=96..392)
-  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  glassCard(p, 80, 96, 700, 296, MED.accent, 20);
   const scenTitle = medFitBoxText(p, 'Cas : Formulaire hospitalier refuse un nouveau médicament', 94, 132, 672, { size: 18, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
   const scenDesc  = medFitBoxText(p, 'Absence d’études cliniques rigoureuses démontrant son innocuité', 94, 178, 672, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
 
@@ -308,7 +367,7 @@ const BEATS = [
   const statusLbl = medLabel(p, 'Choisissez le principe ou la conduite exacte ci-dessous', { x: 430, y: 350, size: 17, fill: GOLD, stroke: GOLD });
 
   // Top-right: 4 Live Ethical Alignment Meters (y=96..392)
-  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  glassCard(p, 810, 96, 710, 296, MED.dim, 20);
   medFitBoxText(p, 'ANALYSE DÉONTOLOGIQUE EN DIRECT', 824, 128, 682, { size: 18, fill: MED.dim, weight: 800, minSize: 11, maxLines: 2 });
 
   const meters = [
@@ -392,19 +451,34 @@ const BEATS = [
         mRow.st.setAttribute('fill', col);
       });
 
-      alertRibbon.setText(match ? sc.okMsg : sc.badMsg, match ? GREEN : CRIM);
+      const ribTxt = match ? sc.okMsg : sc.badMsg;
+      alertRibbon.setText(ribTxt, match ? GREEN : CRIM);
+      const simLive = document.getElementById('simLive');
+      if (simLive) simLive.textContent = `${sc.title} — ${ribTxt}`;
     },
     setScen(s) { this.scen = s; this.render(); },
     setAct(a) { this.act = a; this.render(); },
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 462, w: 1440, maxH: 418, cls: 'band sim-band' }, [
     {
       id: 'c-124-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quelle situation autorise à rompre la confidentialité immédiatement'), ' ?'],
       build(body, api) {
         const sim = S.ethSim;
+        const gridWrap = h('div', 'sim-grid');
+        const ctrlPanel = h('div', 'sim-panel');
+        const qBox = h('div', 'sim-panel sim-q-wrap');
+
+        let liveEl = document.getElementById('simLive');
+        if (!liveEl) {
+          liveEl = h('div', 'sr-only');
+          liveEl.id = 'simLive';
+          liveEl.setAttribute('aria-live', 'polite');
+          ctrlPanel.appendChild(liveEl);
+        }
+
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['form', 'Refus formulaire (sécurité)'],
@@ -414,11 +488,17 @@ const BEATS = [
         ];
         const sBtns = [];
         scenList.forEach(([k, lbl]) => {
-          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          const active = sim.scen === k;
+          const b = h('button', 'sim-btn' + (active ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              const on = sim.scen === kk;
+              bb.className = 'sim-btn' + (on ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
           };
           sBtns.push([k, b]);
           row1.appendChild(b);
@@ -433,19 +513,26 @@ const BEATS = [
         ];
         const aBtns = [];
         actList.forEach(([k, lbl]) => {
-          const b = h('button', 'sim-btn' + (sim.act === k ? ' on safe' : ''), lbl);
+          const active = sim.act === k;
+          const b = h('button', 'sim-btn' + (active ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
           b.onclick = () => {
             sim.setAct(k);
-            aBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.act === kk ? ' on safe' : ''));
+            aBtns.forEach(([kk, bb]) => {
+              const on = sim.act === kk;
+              bb.className = 'sim-btn' + (on ? ' on safe' : '');
+              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
           };
           aBtns.push([k, b]);
           row2.appendChild(b);
         });
 
-        body.append(row1, row2);
-        const qBox = h('div', '');
-        body.appendChild(qBox);
+        ctrlPanel.append(row1, row2);
+        gridWrap.append(ctrlPanel, qBox);
+        body.appendChild(gridWrap);
+        sim.render();
         return choice(
           [
             ['Un patient confie des pensées suicidaires récurrentes avec un plan précis pour mettre fin à ses jours'],
@@ -485,8 +572,9 @@ const BEATS = [
   medBadge(p, 'exam', m('obj'));
 
   // Col 1: Objection de conscience & Agression sexuelle (x=75..540, y=130..620)
-  const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 75, y: 130, width: 465, height: 490, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 3 }, c1);
+  const s1 = G(p);
+  const c1 = G(s1, { o: 0, y: 18 });
+  glassCard(c1, 75, 130, 465, 490, TEAL, 22);
   medFitBoxText(c1, 'OBJECTION DE CONSCIENCE', 89, 172, 437, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(c1, '1. Constante sur le SERVICE (jamais sur un patient)', 95, 240, 425, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
   medFitBoxText(c1, '2. Ne jamais bloquer l’accès : orienter (jamais refuser l’info !)', 95, 310, 425, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
@@ -496,8 +584,9 @@ const BEATS = [
   tw(c1, { o: 1, y: 0 }, m('obj'), 0.55, out);
 
   // Col 2: Aide médicale à mourir (AMM) (x=567..1032, y=130..620)
-  const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 567, y: 130, width: 465, height: 490, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, c2);
+  const s2 = G(p);
+  const c2 = G(s2, { o: 0, y: 18 });
+  glassCard(c2, 567, 130, 465, 490, PURP, 22);
   medFitBoxText(c2, 'AIDE MÉDICALE À MOURIR (AMM)', 581, 172, 437, { size: 20, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(c2, '• Adulte apte · Grave & irrémédiable · Demande volontaire', 587, 240, 425, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
   medFitBoxText(c2, '• Maladie mentale seule exclue (17 mars 2027) · Info fin visée', 587, 310, 425, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
@@ -508,8 +597,9 @@ const BEATS = [
   tw(c2, { o: 1, y: 0 }, m('amm'), 0.55, out);
 
   // Col 3: Hors indication & Jugement comptoir (x=1060..1525, y=130..620)
-  const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1060, y: 130, width: 465, height: 490, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, c3);
+  const s3 = G(p);
+  const c3 = G(s3, { o: 0, y: 18 });
+  glassCard(c3, 1060, 130, 465, 490, GOLD, 22);
   medFitBoxText(c3, 'HORS INDICATION & COMPTOIR', 1074, 172, 437, { size: 20, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(c3, '• Hors indication : licite · Décalage Rx (finastéride) → MD', 1080, 240, 425, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
   medFitBoxText(c3, '• Boissons énergisantes ≥18 ans · Rx MD pour animal → vétérinaire', 1080, 310, 425, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
@@ -522,6 +612,12 @@ const BEATS = [
   show(medLabel(p, 'Refus de servir : documenter uniquement des FAITS OBJECTIFS · Vol dans la caisse par un pharmacien = faute professionnelle à signaler à l’Ordre', {
     x: 800, y: 698, size: 18, fill: GOLD, o: 0, stroke: GOLD,
   }), m('comptoir', 1.2));
+
+  spotlightCards([s1, s2, s3], [
+    { t: m('obj'), idx: 0 },
+    { t: m('amm'), idx: 1 },
+    { t: m('comptoir'), idx: 2 },
+  ], D);
 }],
 
 ['grid_ch124', 'Triage rapide · Nommer le principe éthique', () => { panel(0); }, {
@@ -570,19 +666,30 @@ const BEATS = [
     ['4. Objection, Agression, AMM & Comptoir', 'Objection : constante + orienter sans bloquer l’accès · Agression Plan B : servir + ressources d’aide · AMM : vérifier admissibilité confirmée par 2 médecins · Pseudoéphédrine vrac : douanes ≠ rôle pharmacien', GREEN],
   ];
 
+  const slots = [];
   pillars.forEach(([hd, body, col], i) => {
     const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 104, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    const slot = G(p);
+    const g = G(slot, { o: 0, x: -20 });
+    glassCard(g, 95, y, 1410, 104, col, 18);
     medFitBoxText(g, hd, 110, y + 36, 1380, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
     medFitBoxText(g, body, 110, y + 74, 1380, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    slots.push(slot);
   });
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: TEAL, o: 0, stroke: TEAL,
+    x: 800, y: 690, size: 24, fill: MED.accent, o: 0, stroke: MED.accent,
   }), m('end'));
+
+  spotlightCards(slots, [
+    { t: m('recap', 0), idx: 0 },
+    { t: m('recap', 0.5), idx: 1 },
+    { t: m('recap', 1.0), idx: 2 },
+    { t: m('recap', 1.5), idx: 3 },
+    { t: m('end'), idx: [0, 1, 2, 3] },
+  ], D);
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

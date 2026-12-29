@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#0f1613">
+<meta name="theme-color" content="#0b1110">
 <title>Chapitre 58 : Diabète de type 2 : traitement antihyperglycémiant — Endocrinologie (BEPC)</title>
 <link rel="stylesheet" href="../lib/engine.css">
 <link rel="stylesheet" href="../lib/book.css">
@@ -23,6 +23,7 @@
 'use strict';
 
 MED.accent = '#f0b45a';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const AMBER = '#f0b45a';
 const CRIM  = '#f06565';
 const ROSE  = '#e86b7a';
@@ -49,13 +50,52 @@ function glowDot(p, r, fill, o = 1) {
   return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
 }
 
+function glassCard(p, x, y, w, h, col, rx = 22, accentSide = 'top') {
+  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 2 }, p);
+  const inset = Math.max(18, rx);
+  if (accentSide === 'left') {
+    mk('rect', { x, y: y + inset, width: 5, height: h - inset * 2, rx: 2.5, fill: col }, p);
+  } else {
+    mk('rect', { x: x + inset, y, width: w - inset * 2, height: 5, rx: 2.5, fill: col }, p);
+  }
+}
+
+function spotByMarks(D, items, allAt = Infinity) {
+  items.forEach(({ el }) => { if (!REDUCED_MOTION) el.style.transition = 'opacity 0.35s ease'; });
+  let lastKey = '';
+  clockRun((t) => {
+    if (t >= allAt) {
+      if (lastKey !== 'ALL') {
+        lastKey = 'ALL';
+        items.forEach(({ el }) => { el.style.opacity = '1'; });
+      }
+      return;
+    }
+    let bestT = -1;
+    for (const it of items) {
+      for (const mt of it.at) {
+        if (mt <= t && mt >= bestT) bestT = mt;
+      }
+    }
+    const key = String(bestT);
+    if (key !== lastKey) {
+      lastKey = key;
+      items.forEach((it) => {
+        const on = bestT < 0 || it.at.some((mt) => mt === bestT);
+        it.el.style.opacity = on ? '1' : '0.36';
+      });
+    }
+  }, D);
+}
+
 /* ---------- Reusable Stage 1: Metformin & Initial T2DM Strategy ---------- */
 function metformineStage(w) {
   const g = G(w);
 
   // Left: 3 Initial Branches (x=90..775, y=140..590)
-  mk('rect', { x: 90, y: 140, width: 685, height: 450, rx: 24, fill: 'rgba(240,180,90,0.07)', stroke: AMBER, 'stroke-width': 3 }, g);
-  medFitBoxText(g, 'STRATÉGIE INITIALE (DIABÈTE CANADA 2024)', 90, 178, 685, { size: 19, fill: AMBER, weight: 800 });
+  const leftCard = G(g);
+  glassCard(leftCard, 90, 140, 685, 450, AMBER, 24);
+  medFitBoxText(leftCard, 'STRATÉGIE INITIALE (DIABÈTE CANADA 2024)', 90, 178, 685, { size: 19, fill: AMBER, weight: 800 });
 
   const steps = [
     ['1. Metformine d’abord', 'Si cible non atteinte en 3 mois d’habitudes de vie · Optimiser à 1000 mg BID', GREEN],
@@ -65,32 +105,33 @@ function metformineStage(w) {
   ];
   steps.forEach(([hd, bd, col], i) => {
     const y = 208 + i * 90;
-    mk('rect', { x: 118, y, width: 629, height: 76, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, `${hd} : ${bd}`, 132, y + 43, 601, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+    glassCard(leftCard, 118, y, 629, 76, col, 14, 'left');
+    medFitBoxText(leftCard, `${hd} : ${bd}`, 136, y + 43, 595, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
   });
 
   // Right: Metformin Renal & Interaction Guardrails (x=810..1510, y=140..590)
-  mk('rect', { x: 810, y: 140, width: 700, height: 450, rx: 24, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, g);
-  medFitBoxText(g, 'METFORMINE : REIN, CONTRASTE & INTERACTIONS', 810, 178, 700, { size: 19, fill: BLUE, weight: 800 });
+  const rightCard = G(g);
+  glassCard(rightCard, 810, 140, 700, 450, BLUE, 24);
+  medFitBoxText(rightCard, 'METFORMINE : REIN, CONTRASTE & INTERACTIONS', 810, 178, 700, { size: 19, fill: BLUE, weight: 800 });
 
   // Animated renal filtration bar
-  mk('rect', { x: 840, y: 208, width: 640, height: 54, rx: 27, fill: 'rgba(78,201,176,0.12)', stroke: TEAL, 'stroke-width': 2 }, g);
+  mk('rect', { x: 840, y: 208, width: 640, height: 54, rx: 27, fill: 'rgba(78,201,176,0.12)', stroke: TEAL, 'stroke-width': 2 }, rightCard);
   const renalDots = Array.from({ length: 10 }, (_, i) => ({
-    el: glowDot(g, 6, i % 2 === 0 ? TEAL : BLUE, 0.92),
+    el: glowDot(rightCard, 6, i % 2 === 0 ? TEAL : BLUE, 0.92),
     phase: i / 10,
     lane: (i % 3) - 1,
   }));
-  medFitBoxText(g, '↓ Glucose hépatique · Max efficace ≈ 2000 mg/j · Ne pas écraser LP', 840, 294, 640, { size: 15, fill: MED.chalk, weight: 700 });
+  medFitBoxText(rightCard, '↓ Glucose hépatique · Max efficace ≈ 2000 mg/j · Ne pas écraser LP', 840, 294, 640, { size: 15, fill: MED.chalk, weight: 700 });
 
-  mk('rect', { x: 840, y: 318, width: 640, height: 118, rx: 14, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 2.5 }, g);
-  medFitBoxText(g, 'SEUILS RÉNAUX & CONTRASTE IODÉ', 840, 350, 640, { size: 17, fill: CRIM, weight: 800 });
-  medFitBoxText(g, '• ClCr < 45 : réduire dose · DFGe < 30 : CI monographie (DC 2024 : < 15)', 858, 386, 604, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(g, '• Suspendre avant contraste iodé (DFGe < 30 / IRA) & jours de maladie !', 858, 418, 604, { size: 15, fill: GOLD, weight: 800, anchor: 'start' });
+  glassCard(rightCard, 840, 318, 640, 118, CRIM, 14, 'left');
+  medFitBoxText(rightCard, 'SEUILS RÉNAUX & CONTRASTE IODÉ', 840, 350, 640, { size: 17, fill: CRIM, weight: 800 });
+  medFitBoxText(rightCard, '• ClCr < 45 : réduire dose · DFGe < 30 : CI monographie (DC 2024 : < 15)', 862, 386, 598, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(rightCard, '• Suspendre avant contraste iodé (DFGe < 30 / IRA) & jours de maladie !', 862, 418, 598, { size: 15, fill: GOLD, weight: 800, anchor: 'start' });
 
-  mk('rect', { x: 840, y: 452, width: 640, height: 112, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: PURP, 'stroke-width': 2.5 }, g);
-  medFitBoxText(g, 'PIÈGES BEPC : B12 & COMPÉTITION TUBULAIRE', 840, 484, 640, { size: 17, fill: PURP, weight: 800 });
-  medFitBoxText(g, '• Carence vitamine B12 à long terme (fatigue / paresthésies ≠ neuropathie)', 858, 518, 604, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(g, '• Céfalexine, cimétidine, triméthoprime ↑ taux metformine (compétition rénale)', 858, 548, 604, { size: 15, fill: AMBER, weight: 800, anchor: 'start' });
+  glassCard(rightCard, 840, 452, 640, 112, PURP, 14, 'left');
+  medFitBoxText(rightCard, 'PIÈGES BEPC : B12 & COMPÉTITION TUBULAIRE', 840, 484, 640, { size: 17, fill: PURP, weight: 800 });
+  medFitBoxText(rightCard, '• Carence vitamine B12 à long terme (fatigue / paresthésies ≠ neuropathie)', 862, 518, 598, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(rightCard, '• Céfalexine, cimétidine, triméthoprime ↑ taux metformine (compétition rénale)', 862, 548, 598, { size: 15, fill: AMBER, weight: 800, anchor: 'start' });
 
   g.tick = (t) => {
     for (const d of renalDots) {
@@ -98,7 +139,7 @@ function metformineStage(w) {
       put(d.el, { x: 868 + u * 584, y: 235 + d.lane * 11 });
     }
   };
-  return { g };
+  return { g, leftCard, rightCard };
 }
 
 /* ---------- Reusable Stage 2: SGLT2i Organ Protection & Safety ---------- */
@@ -106,30 +147,32 @@ function sglt2Stage(w) {
   const g = G(w);
 
   // Left: Nephron glycosuria + Cardiorenal protection (x=90..775, y=140..590)
-  mk('rect', { x: 90, y: 140, width: 685, height: 450, rx: 24, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 3 }, g);
-  medFitBoxText(g, 'INHIBITEURS DU SGLT2 : PROTECTION CARDIORÉNALE', 90, 178, 685, { size: 19, fill: TEAL, weight: 800 });
+  const leftCard = G(g);
+  glassCard(leftCard, 90, 140, 685, 450, TEAL, 24);
+  medFitBoxText(leftCard, 'INHIBITEURS DU SGLT2 : PROTECTION CARDIORÉNALE', 90, 178, 685, { size: 19, fill: TEAL, weight: 800 });
 
   // Animated proximal tubule glycosuria track
-  mk('rect', { x: 120, y: 206, width: 625, height: 70, rx: 35, fill: 'rgba(110,194,247,0.10)', stroke: BLUE, 'stroke-width': 2.5 }, g);
+  mk('rect', { x: 120, y: 206, width: 625, height: 70, rx: 35, fill: 'rgba(110,194,247,0.10)', stroke: BLUE, 'stroke-width': 2.5 }, leftCard);
   const gDots = Array.from({ length: 12 }, (_, i) => ({
-    el: glowDot(g, 6, i % 3 === 0 ? AMBER : GREEN, 0.92),
+    el: glowDot(leftCard, 6, i % 3 === 0 ? AMBER : GREEN, 0.92),
     phase: i / 12,
     lane: (i % 3) - 1,
   }));
-  medFitBoxText(g, 'Empagliflozine · Dapagliflozine · Canagliflozine → glycosurie + ↓ poids + ↓ PA', 120, 306, 625, { size: 15, fill: MED.chalk, weight: 700 });
+  medFitBoxText(leftCard, 'Empagliflozine · Dapagliflozine · Canagliflozine → glycosurie + ↓ poids + ↓ PA', 120, 306, 625, { size: 15, fill: MED.chalk, weight: 700 });
 
-  mk('rect', { x: 120, y: 330, width: 625, height: 112, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GREEN, 'stroke-width': 2.5 }, g);
-  medFitBoxText(g, 'ESSAIS CLÉS (INDÉPENDANTS DE L’HbA1c)', 120, 362, 625, { size: 17, fill: GREEN, weight: 800 });
-  medFitBoxText(g, '• MACE ↓ : EMPA-REG (empa) · CANVAS (cana) · DECLARE (dapa : non-inférieur)', 136, 396, 593, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(g, '• IC (FEr & FEp, ± diabète) : DAPA-HF, EMPEROR · Rein : DAPA-CKD, CREDENCE, EMPA-KIDNEY', 136, 426, 593, { size: 14, fill: TEAL, weight: 700, anchor: 'start' });
+  glassCard(leftCard, 120, 330, 625, 112, GREEN, 14, 'left');
+  medFitBoxText(leftCard, 'ESSAIS CLÉS (INDÉPENDANTS DE L’HbA1c)', 120, 362, 625, { size: 17, fill: GREEN, weight: 800 });
+  medFitBoxText(leftCard, '• MACE ↓ : EMPA-REG (empa) · CANVAS (cana) · DECLARE (dapa : non-inférieur)', 140, 396, 587, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(leftCard, '• IC (FEr & FEp, ± diabète) : DAPA-HF, EMPEROR · Rein : DAPA-CKD, CREDENCE, EMPA-KIDNEY', 140, 426, 587, { size: 14, fill: TEAL, weight: 700, anchor: 'start' });
 
-  mk('rect', { x: 120, y: 458, width: 625, height: 108, rx: 14, fill: 'rgba(242,184,75,0.10)', stroke: GOLD, 'stroke-width': 2.5 }, g);
-  medFitBoxText(g, '★ HAUSSE INITIALE DE LA CRÉATININE = NORMALE !', 120, 492, 625, { size: 17, fill: GOLD, weight: 800 });
-  medFitBoxText(g, 'Effet hémodynamique réversible (PAS une lésion rénale) → POURSUIVRE pour protéger le rein !', 120, 536, 625, { size: 15, fill: MED.chalk, weight: 700 });
+  glassCard(leftCard, 120, 458, 625, 108, GOLD, 14, 'left');
+  medFitBoxText(leftCard, '★ HAUSSE INITIALE DE LA CRÉATININE = NORMALE !', 120, 492, 625, { size: 17, fill: GOLD, weight: 800 });
+  medFitBoxText(leftCard, 'Effet hémodynamique réversible (PAS une lésion rénale) → POURSUIVRE pour protéger le rein !', 140, 536, 587, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
 
   // Right: Safety & DKA Guardrails (x=810..1510, y=140..590)
-  mk('rect', { x: 810, y: 140, width: 700, height: 450, rx: 24, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, g);
-  medFitBoxText(g, 'EFFETS INDÉSIRABLES & PRÉCAUTIONS iSGLT2', 810, 178, 700, { size: 19, fill: CRIM, weight: 800 });
+  const rightCard = G(g);
+  glassCard(rightCard, 810, 140, 700, 450, CRIM, 24);
+  medFitBoxText(rightCard, 'EFFETS INDÉSIRABLES & PRÉCAUTIONS iSGLT2', 810, 178, 700, { size: 19, fill: CRIM, weight: 800 });
 
   const warns = [
     ['Infections génito-urinaires', 'Mycoses génitales (candidose) & ITU = EI #1 · Hygiène locale', GOLD],
@@ -139,8 +182,8 @@ function sglt2Stage(w) {
   ];
   warns.forEach(([hd, bd, col], i) => {
     const y = 208 + i * 90;
-    mk('rect', { x: 838, y, width: 644, height: 76, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, `${hd} : ${bd}`, 852, y + 43, 616, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+    glassCard(rightCard, 838, y, 644, 76, col, 14, 'left');
+    medFitBoxText(rightCard, `${hd} : ${bd}`, 856, y + 43, 610, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
   });
 
   g.tick = (t) => {
@@ -149,7 +192,7 @@ function sglt2Stage(w) {
       put(d.el, { x: 150 + u * 565, y: 241 + d.lane * 15 });
     }
   };
-  return { g };
+  return { g, leftCard, rightCard };
 }
 
 /* ---------- BEATS ---------- */
@@ -170,13 +213,15 @@ const BEATS = [
     phase: i / 10,
     lane: (i % 3) - 1,
   }));
-  clockRun((t) => {
+  const tickIntro = (t) => {
     vessel.tick(t, 0.25);
     for (const s of ions) {
       const u = (s.phase + t * 0.30) % 1;
       put(s.el, { x: 265 + u * 1070, y: 555 + s.lane * 22 });
     }
-  }, D);
+  };
+  tickIntro(0);
+  if (!REDUCED_MOTION) clockRun(tickIntro, D);
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'ENDOCRINOLOGIE · CHAPITRE 58 · DIABÈTE CANADA 2024', {
@@ -217,7 +262,13 @@ const BEATS = [
   hide(cap2, m('inter', -0.1), 0.25);
   show(cap3, m('inter', 0.15));
 
-  clockRun((t) => stage.g.tick(t), D);
+  spotByMarks(D, [
+    { el: stage.leftCard,  at: [0, m('strat')] },
+    { el: stage.rightCard, at: [m('renal'), m('inter')] },
+  ], m('inter', 1.4));
+
+  stage.g.tick(0);
+  if (!REDUCED_MOTION) clockRun((t) => stage.g.tick(t), D);
 }],
 
 ['blanks_t2dm', 'Rappel éclair · 4 seuils clés du traitement du DT2', (m, D) => {
@@ -227,7 +278,7 @@ const BEATS = [
   T(p, '4 seuils', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'DT2 · DC 2024', { x: 800, y: 312, size: 19, weight: 700, fill: AMBER, anchor: 'middle' });
   medLabel(p, 'Bithérapie · Seuil rénal · Dose metformine · Chirurgie iSGLT2', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -284,7 +335,13 @@ const BEATS = [
   hide(cap1, m('safe', -0.1), 0.25);
   show(cap2, m('safe', 0.15));
 
-  clockRun((t) => stage.g.tick(t), D);
+  spotByMarks(D, [
+    { el: stage.leftCard,  at: [0, m('organ')] },
+    { el: stage.rightCard, at: [m('safe')] },
+  ], m('safe', 2.4));
+
+  stage.g.tick(0);
+  if (!REDUCED_MOTION) clockRun((t) => stage.g.tick(t), D);
 }],
 
 ['grid_second_agent', 'Triage rapide · Choisir le 2e agent selon la comorbidité', () => { panel(0); }, {
@@ -331,35 +388,42 @@ const BEATS = [
   medBadge(p, 'exam', m('ci'));
 
   // Left: GLP-1 RA & Tirzepatide (x=85..775, y=135..595)
-  mk('rect', { x: 85, y: 135, width: 690, height: 460, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, p);
-  medFitBoxText(p, 'AGONISTES GLP-1 & TIRZÉPATIDE (GIP/GLP-1)', 85, 174, 690, { size: 19, fill: BLUE, weight: 800 });
+  const glpSpot = G(p);
+  glassCard(glpSpot, 85, 135, 690, 460, BLUE, 22);
+  medFitBoxText(glpSpot, 'AGONISTES GLP-1 & TIRZÉPATIDE (GIP/GLP-1)', 85, 174, 690, { size: 19, fill: BLUE, weight: 800 });
 
-  medFitBoxText(p, '• Effet pharmacologique : ↑ insuline, ↓ glucagon, ↓ vidange gastrique, ↓ poids', 108, 224, 644, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(p, '• MACE ↓ : Liraglutide, Sémaglutide SC, Dulaglutide · FLOW (séma SC) : rein −24 %', 108, 272, 644, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
-  medFitBoxText(p, '• Sémaglutide oral : À JEUN au réveil, peu d’eau, RIEN pendant 30 min !', 108, 320, 644, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
-  medFitBoxText(p, '• Tirzépatide : HbA1c −2 % (SURPASS-CVOT non inférieur au dulaglutide)', 108, 368, 644, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
-  medFitBoxText(p, '• Poids (Santé Canada) : IMC ≥ 30, ou ≥ 27 + comorbidité (lira, séma 2,4, tirz)', 108, 416, 644, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start' });
+  medFitBoxText(glpSpot, '• Effet pharmacologique : ↑ insuline, ↓ glucagon, ↓ vidange gastrique, ↓ poids', 108, 224, 644, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(glpSpot, '• MACE ↓ : Liraglutide, Sémaglutide SC, Dulaglutide · FLOW (séma SC) : rein −24 %', 108, 272, 644, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
+  medFitBoxText(glpSpot, '• Sémaglutide oral : À JEUN au réveil, peu d’eau, RIEN pendant 30 min !', 108, 320, 644, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(glpSpot, '• Tirzépatide : HbA1c −2 % (SURPASS-CVOT non inférieur au dulaglutide)', 108, 368, 644, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
+  medFitBoxText(glpSpot, '• Poids (Santé Canada) : IMC ≥ 30, ou ≥ 27 + comorbidité (lira, séma 2,4, tirz)', 108, 416, 644, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start' });
 
-  mk('rect', { x: 112, y: 454, width: 636, height: 118, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, '🚨 CONTRE-INDICATIONS & SIGNAUX GLP-1 / GIP', 112, 488, 636, { size: 17, fill: CRIM, weight: 800 });
-  medFitBoxText(p, '• Antécédents personnels/familiaux de CMT ou NEM-2 · Grossesse · Pancréatite aiguë', 128, 524, 604, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(p, '• Signal rétinopathie (SUSTAIN-6) si baisse trop rapide HbA1c · Nausées à la titration', 128, 554, 604, { size: 14, fill: GOLD, weight: 700, anchor: 'start' });
+  glassCard(glpSpot, 112, 454, 636, 118, CRIM, 14, 'left');
+  medFitBoxText(glpSpot, '🚨 CONTRE-INDICATIONS & SIGNAUX GLP-1 / GIP', 112, 488, 636, { size: 17, fill: CRIM, weight: 800 });
+  medFitBoxText(glpSpot, '• Antécédents personnels/familiaux de CMT ou NEM-2 · Grossesse · Pancréatite aiguë', 132, 524, 598, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(glpSpot, '• Signal rétinopathie (SUSTAIN-6) si baisse trop rapide HbA1c · Nausées à la titration', 132, 554, 598, { size: 14, fill: GOLD, weight: 700, anchor: 'start' });
 
   // Right: DPP-4i & Golden Rule (x=815..1515, y=135..595)
   const dppG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 460, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, dppG);
-  medFitBoxText(dppG, 'INHIBITEURS DE LA DPP-4 (« -GLIPTINES »)', 815, 174, 700, { size: 19, fill: GOLD, weight: 800 });
+  const dppSpot = G(dppG);
+  glassCard(dppSpot, 815, 135, 700, 460, GOLD, 22);
+  medFitBoxText(dppSpot, 'INHIBITEURS DE LA DPP-4 (« -GLIPTINES »)', 815, 174, 700, { size: 19, fill: GOLD, weight: 800 });
 
-  medFitBoxText(dppG, '• Sitagliptine · Linagliptine (0 ajustement rénal !) · Alogliptine · Saxagliptine', 838, 226, 654, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(dppG, '• HbA1c ≤ 1 % · Poids neutre · Faible hypo · NEUTRES CV (≠ nuisibles !)', 838, 278, 654, { size: 16, fill: GREEN, weight: 700, anchor: 'start' });
-  medFitBoxText(dppG, '• EI : Nasopharyngite (rhume), rares arthralgies sévères, rare pancréatite', 838, 330, 654, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(dppG, '⚠ Saxagliptine : ↑ hospitalisations IC (SAVOR-TIMI) → éviter si IC !', 838, 382, 654, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(dppSpot, '• Sitagliptine · Linagliptine (0 ajustement rénal !) · Alogliptine · Saxagliptine', 838, 226, 654, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(dppSpot, '• HbA1c ≤ 1 % · Poids neutre · Faible hypo · NEUTRES CV (≠ nuisibles !)', 838, 278, 654, { size: 16, fill: GREEN, weight: 700, anchor: 'start' });
+  medFitBoxText(dppSpot, '• EI : Nasopharyngite (rhume), rares arthralgies sévères, rare pancréatite', 838, 330, 654, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(dppSpot, '⚠ Saxagliptine : ↑ hospitalisations IC (SAVOR-TIMI) → éviter si IC !', 838, 382, 654, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
 
-  mk('rect', { x: 842, y: 424, width: 646, height: 148, rx: 14, fill: 'rgba(18,28,24,0.92)', stroke: AMBER, 'stroke-width': 2.5 }, dppG);
-  medFitBoxText(dppG, '★ RÈGLES D’OR BEPC SUR LES INCRÉTINES', 842, 458, 646, { size: 18, fill: AMBER, weight: 800 });
-  medFitBoxText(dppG, '1) CESSER l’inhibiteur DPP-4 dès qu’on amorce un agoniste GLP-1 (même voie !)', 858, 500, 614, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(dppG, '2) Pancréatite aiguë : éviter GLP-1 RA et DPP-4i · Metformine = PAS de pancréatite', 858, 542, 614, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
+  glassCard(dppSpot, 842, 424, 646, 148, AMBER, 14, 'left');
+  medFitBoxText(dppSpot, '★ RÈGLES D’OR BEPC SUR LES INCRÉTINES', 842, 458, 646, { size: 18, fill: AMBER, weight: 800 });
+  medFitBoxText(dppSpot, '1) CESSER l’inhibiteur DPP-4 dès qu’on amorce un agoniste GLP-1 (même voie !)', 862, 500, 608, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(dppSpot, '2) Pancréatite aiguë : éviter GLP-1 RA et DPP-4i · Metformine = PAS de pancréatite', 862, 542, 608, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
   tw(dppG, { o: 1, x: 0 }, m('dpp4'), 0.55, out);
+
+  spotByMarks(D, [
+    { el: glpSpot, at: [0, m('ci')] },
+    { el: dppSpot, at: [m('dpp4')] },
+  ]);
 }],
 
 ['q_part3', 'Questions BEPC · Arrêt DPP-4i, CMT/NEM-2, Pancréatite & Saxagliptine', () => { panel(0); }, {
@@ -383,33 +447,42 @@ const BEATS = [
 
   // 3 columns (x=90, 577, 1065, w=445, y=140..610)
   const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, c1);
-  medFitBoxText(c1, '1. SÉCRÉTAGOGUES', 90, 184, 445, { size: 21, fill: CRIM, weight: 800 });
-  medFitBoxText(c1, '• Sulfonylurées : Glyburide = + d’hypo (âge/IRC) · Préférer Gliclazide / Glimépiride', 110, 240, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(c1, '⚠ CYP2C9 : SMX/TMP, métronidazole, fluconazole ↑ SU → HYPOGLYCÉMIE !', 110, 314, 405, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
-  medFitBoxText(c1, '• Alcool + SU → hypo retardée (↓ néoglucogenèse) : surveiller !', 110, 386, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(c1, '• Répaglinide : 0–30 min avant repas (omettre si jeûne) · Élimination HÉPATIQUE (OK IRC)', 110, 456, 405, { size: 15, fill: TEAL, weight: 700, anchor: 'start' });
-  medFitBoxText(c1, '✗ Répaglinide CI avec Gemfibrozil & Clopidogrel !', 110, 540, 405, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
+  const s1 = G(c1);
+  glassCard(s1, 90, 140, 445, 470, CRIM, 22);
+  medFitBoxText(s1, '1. SÉCRÉTAGOGUES', 90, 184, 445, { size: 21, fill: CRIM, weight: 800 });
+  medFitBoxText(s1, '• Sulfonylurées : Glyburide = + d’hypo (âge/IRC) · Préférer Gliclazide / Glimépiride', 110, 240, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(s1, '⚠ CYP2C9 : SMX/TMP, métronidazole, fluconazole ↑ SU → HYPOGLYCÉMIE !', 110, 314, 405, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(s1, '• Alcool + SU → hypo retardée (↓ néoglucogenèse) : surveiller !', 110, 386, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(s1, '• Répaglinide : 0–30 min avant repas (omettre si jeûne) · Élimination HÉPATIQUE (OK IRC)', 110, 456, 405, { size: 15, fill: TEAL, weight: 700, anchor: 'start' });
+  medFitBoxText(s1, '✗ Répaglinide CI avec Gemfibrozil & Clopidogrel !', 110, 540, 405, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
   tw(c1, { o: 1, y: 0 }, m('secr'), 0.55, out);
 
   const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 577, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, c2);
-  medFitBoxText(c2, '2. TZD & ACARBOSE', 577, 184, 445, { size: 21, fill: PURP, weight: 800 });
-  medFitBoxText(c2, '• TZD (Pioglitazone / Rosiglitazone) : Œdème, gain poids, fractures, œdème maculaire', 597, 240, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(c2, '✗ CI en IC (NYHA III–IV) · Rosiglitazone = consentement écrit Santé Canada !', 597, 316, 405, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
-  medFitBoxText(c2, '• Rétablissent l’ovulation (SOPK) · Pioglitazone aide MASLD (foie gras)', 597, 388, 405, { size: 15, fill: GOLD, weight: 700, anchor: 'start' });
-  medFitBoxText(c2, '• Acarbose : 1re bouchée · CI SCI/MII · Flatulences', 597, 456, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(c2, '★ Hypo sous Acarbose = traiter par GLUCOSE (jamais saccharose !)', 597, 528, 405, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
+  const s2 = G(c2);
+  glassCard(s2, 577, 140, 445, 470, PURP, 22);
+  medFitBoxText(s2, '2. TZD & ACARBOSE', 577, 184, 445, { size: 21, fill: PURP, weight: 800 });
+  medFitBoxText(s2, '• TZD (Pioglitazone / Rosiglitazone) : Œdème, gain poids, fractures, œdème maculaire', 597, 240, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(s2, '✗ CI en IC (NYHA III–IV) · Rosiglitazone = consentement écrit Santé Canada !', 597, 316, 405, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(s2, '• Rétablissent l’ovulation (SOPK) · Pioglitazone aide MASLD (foie gras)', 597, 388, 405, { size: 15, fill: GOLD, weight: 700, anchor: 'start' });
+  medFitBoxText(s2, '• Acarbose : 1re bouchée · CI SCI/MII · Flatulences', 597, 456, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(s2, '★ Hypo sous Acarbose = traiter par GLUCOSE (jamais saccharose !)', 597, 528, 405, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
   tw(c2, { o: 1, y: 0 }, m('tzd'), 0.55, out);
 
   const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1065, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 3 }, c3);
-  medFitBoxText(c3, '3. SADMANS & GROSSESSE', 1065, 184, 445, { size: 21, fill: TEAL, weight: 800 });
-  medPill(c3, { x: 1287, y: 244, label: 'Jours de maladie : suspendre SADMANS', color: CRIM, size: 16 });
-  medFitBoxText(c3, 'Sulfonylurées · ACEi · Diurétiques · Metformine · ARA · NSAIDs · SGLT2i', 1085, 310, 405, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
-  medFitBoxText(c3, '✓ Poursuivre insuline & statine · Ramadan : suspendre iSGLT2, déplacer metformine', 1085, 388, 405, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(c3, '• Grossesse : garder metformine, insuline ou glyburide · Cesser IECA/ARA/statines/GLP-1/iSGLT2', 1085, 474, 405, { size: 15, fill: GREEN, weight: 700, anchor: 'start' });
+  const s3 = G(c3);
+  glassCard(s3, 1065, 140, 445, 470, TEAL, 22);
+  medFitBoxText(s3, '3. SADMANS & GROSSESSE', 1065, 184, 445, { size: 21, fill: TEAL, weight: 800 });
+  medPill(s3, { x: 1287, y: 244, label: 'Jours de maladie : suspendre SADMANS', color: CRIM, size: 16 });
+  medFitBoxText(s3, 'Sulfonylurées · ACEi · Diurétiques · Metformine · ARA · NSAIDs · SGLT2i', 1085, 310, 405, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(s3, '✓ Poursuivre insuline & statine · Ramadan : suspendre iSGLT2, déplacer metformine', 1085, 388, 405, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(s3, '• Grossesse : garder metformine, insuline ou glyburide · Cesser IECA/ARA/statines/GLP-1/iSGLT2', 1085, 474, 405, { size: 15, fill: GREEN, weight: 700, anchor: 'start' });
   tw(c3, { o: 1, y: 0 }, m('sadmans'), 0.55, out);
+
+  spotByMarks(D, [
+    { el: s1, at: [m('secr')] },
+    { el: s2, at: [m('tzd')] },
+    { el: s3, at: [m('sadmans')] },
+  ]);
 }],
 
 ['sim_t2dm', 'Simulateur · Sélecteur Cardiorénal & Sécurité DT2', (m, D) => {
@@ -417,7 +490,7 @@ const BEATS = [
   medSectionTag(p, 'Simulateur interactif · Choix du 2e agent & Sécurité DT2 (DC 2024)');
 
   // Top-left: Patient Profile & HbA1c / Cardiorenal Gauges (y=96..392)
-  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  glassCard(p, 80, 96, 700, 296, AMBER, 20);
   const scenTitle = medFitBoxText(p, 'Cas : DT2 + IRC (ClCr 54) sous Metformine · HbA1c 8,1 %', 80, 128, 700, { size: 17, fill: AMBER, weight: 800, maxLines: 1 });
 
   T(p, 'HbA1c projetée (%)', { x: 112, y: 174, size: 17, weight: 800, fill: MED.chalk });
@@ -436,7 +509,7 @@ const BEATS = [
   const statusLbl = medLabel(p, 'Sélectionnez le médicament ou réflexe clinique adapté', { x: 430, y: 368, size: 17, fill: GOLD, stroke: GOLD });
 
   // Top-right: 4 Safety & Efficacy Meters (y=96..392)
-  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  glassCard(p, 810, 96, 710, 296, TEAL, 20);
   medFitBoxText(p, 'SÉCURITÉ CARDIORÉNALE, INCRÉTINES & JOURS DE MALADIE', 810, 128, 710, { size: 17, fill: MED.dim, weight: 800, maxLines: 1 });
 
   const meters = [
@@ -505,37 +578,58 @@ const BEATS = [
         r.st.setAttribute('fill', col);
       });
 
+      let ribTxt = '';
       if (!this.act) {
         statusLbl.setText('Choisissez l’intervention clinique ci-dessous', GOLD);
-        alertRibbon.setText('Testez : Empagliflozine, Rosiglitazone, Cesser DPP-4i ou Protocole SADMANS', AMBER);
+        ribTxt = 'Testez : Empagliflozine, Rosiglitazone, Cesser DPP-4i ou Protocole SADMANS';
+        alertRibbon.setText(ribTxt, AMBER);
       } else if (hfDanger) {
         statusLbl.setText('🚨 ROSIGLITAZONE CONTRE-INDIQUÉE EN IC !', CRIM);
-        alertRibbon.setText('🚨 DANGER : Les TZD causent rétention hydrique & aggravation d’IC (NYHA III–IV) → Choisir un iSGLT2 !', CRIM);
+        ribTxt = '🚨 DANGER : Les TZD causent rétention hydrique & aggravation d’IC (NYHA III–IV) → Choisir un iSGLT2 !';
+        alertRibbon.setText(ribTxt, CRIM);
       } else if (ok && (this.scen === 'irc' || this.scen === 'ic')) {
         statusLbl.setText('✓ Empagliflozine : protection cœur + rein prouvée !', GREEN);
-        alertRibbon.setText('✓ PARFAIT : Un iSGLT2 protège l’IC (FEr/FEp) et ralentit l’IRC (hausse initiale créatinine attendue) !', GREEN);
+        ribTxt = '✓ PARFAIT : Un iSGLT2 protège l’IC (FEr/FEp) et ralentit l’IRC (hausse initiale créatinine attendue) !';
+        alertRibbon.setText(ribTxt, GREEN);
       } else if (ok && this.scen === 'lira') {
         statusLbl.setText('✓ Linagliptine cessée à l’instauration du liraglutide', GREEN);
-        alertRibbon.setText('✓ PARFAIT : Toujours cesser l’inhibiteur de la DPP-4 lorsqu’on amorce un agoniste du GLP-1 !', GREEN);
+        ribTxt = '✓ PARFAIT : Toujours cesser l’inhibiteur de la DPP-4 lorsqu’on amorce un agoniste du GLP-1 !';
+        alertRibbon.setText(ribTxt, GREEN);
       } else if (ok && this.scen === 'sick') {
         statusLbl.setText('✓ SADMANS suspendu : zéro DKA ni acidose lactique !', GREEN);
-        alertRibbon.setText('✓ PARFAIT : En cas de déshydratation/vomissements, suspendre Metformine, Empagliflozine & Gliclazide !', GREEN);
+        ribTxt = '✓ PARFAIT : En cas de déshydratation/vomissements, suspendre Metformine, Empagliflozine & Gliclazide !';
+        alertRibbon.setText(ribTxt, GREEN);
       } else {
         statusLbl.setText('⚠ Choix non optimal pour ce tableau clinique', CRIM);
-        alertRibbon.setText('⚠ Vérifiez la comorbidité prioritaire ou la règle de sécurité (SADMANS / DPP-4i / IC) !', CRIM);
+        ribTxt = '⚠ Vérifiez la comorbidité prioritaire ou la règle de sécurité (SADMANS / DPP-4i / IC) !';
+        alertRibbon.setText(ribTxt, CRIM);
       }
+      const simLive = document.getElementById('simLive');
+      if (simLive) simLive.textContent = `${sc.name} — HbA1c ${a1c.toFixed(1).replace('.', ',')} %, protection cardiorénale ${cr} %. ${ribTxt}`;
     },
     setScen(s) { this.scen = s; this.act = ''; this.render(); },
     setAct(a)  { this.act = a; this.render(); },
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 462, w: 1440, maxH: 418, cls: 'band sim-band' }, [
     {
       id: 'c-58-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Patient DT2 + IC NYHA III sous metformine : quel agent est CONTRE-INDIQUÉ et lequel est PRIVILÉGIÉ'), ' ?'],
       build(body, api) {
         const sim = S.t2dmSim;
+        const gridWrap = h('div', 'sim-grid');
+        const ctrlPanel = h('div', 'sim-panel');
+        const qBox = h('div', 'sim-panel sim-q-wrap');
+
+        let liveEl = document.getElementById('simLive');
+        if (!liveEl) {
+          liveEl = h('div', 'sr-only');
+          liveEl.id = 'simLive';
+          liveEl.setAttribute('aria-live', 'polite');
+        }
+        ctrlPanel.appendChild(liveEl);
+
         const row1 = h('div', 'sim-controls');
         const scens = [
           ['irc',  'IRC (ClCr 54)'],
@@ -545,11 +639,17 @@ const BEATS = [
         ];
         const sBtns = [];
         scens.forEach(([k, lbl]) => {
-          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          const active = sim.scen === k;
+          const b = h('button', 'sim-btn' + (active ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              const on = sim.scen === kk;
+              bb.className = 'sim-btn' + (on ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
             syncA();
           };
           sBtns.push([k, b]);
@@ -564,18 +664,25 @@ const BEATS = [
           ['sadmans', 'Suspendre SADMANS'],
         ];
         const aBtns = [];
-        const syncA = () => aBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.act === kk ? ' on safe' : ''));
+        const syncA = () => aBtns.forEach(([kk, bb]) => {
+          const on = sim.act === kk;
+          bb.className = 'sim-btn' + (on ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
         acts.forEach(([k, lbl]) => {
-          const b = h('button', 'sim-btn', lbl);
+          const active = sim.act === k;
+          const b = h('button', 'sim-btn' + (active ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
           b.onclick = () => { sim.setAct(k); syncA(); };
           aBtns.push([k, b]);
           row2.appendChild(b);
         });
 
-        body.append(row1, row2);
-        const qBox = h('div', '');
-        body.appendChild(qBox);
+        ctrlPanel.append(row1, row2);
+        gridWrap.append(ctrlPanel, qBox);
+        body.appendChild(gridWrap);
+        sim.render();
         return choice(
           [
             ['Éviter la rosiglitazone (et saxagliptine) · Privilégier un inhibiteur du SGLT2'],
@@ -618,14 +725,18 @@ const BEATS = [
     ['4. Classiques, SADMANS & Grossesse', 'CYP2C9 (SMX/TMP, métronidazole) + SU = hypo · Répaglinide hépatique (CI gemfibrozil/clopidogrel) · TZD CI IC (rosi consentement) · Acarbose hypo = glucose · SADMANS', PURP],
   ];
 
+  const sSpots = [];
   pillars.forEach(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start' });
-    medFitBoxText(g, body, 110, y + 76, 1380, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start' });
+    const spotG = G(g);
+    glassCard(spotG, 95, y, 1410, 102, col, 18, 'left');
+    medFitBoxText(spotG, hd, 118, y + 38, 1370, { size: 22, fill: col, weight: 800, anchor: 'start' });
+    medFitBoxText(spotG, body, 118, y + 76, 1370, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start' });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    sSpots.push({ el: spotG, at: [m('recap', i * 0.5)] });
   });
+  spotByMarks(D, sSpots, m('end'));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
