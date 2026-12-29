@@ -41,8 +41,28 @@ const CHAPTER = {
 };
 
 const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+function v3Card(parent, x, y, w, h, accent, opts = {}) {
+  const rx = opts.rx ?? 20;
+  const side = opts.strip ?? 'left';
+  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, parent);
+  if (side === 'top') {
+    mk('rect', { x: x + 16, y, width: w - 32, height: 4, rx: 2, fill: accent }, parent);
+  } else {
+    mk('rect', { x, y: y + 14, width: 5, height: h - 28, rx: 2.5, fill: accent }, parent);
+  }
+}
+
+function makeSrStatus(parent) {
+  const el = h('div', 'sr-only', '');
+  el.setAttribute('aria-live', 'polite');
+  el.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;';
+  parent.appendChild(el);
+  return el;
+}
 
 function glowDot(p, r, fill, o = 1) {
   return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
@@ -53,7 +73,7 @@ function neutroNadirStage(w) {
   const g = G(w);
 
   // Top-left: Definitions Card (x=80..770, y=145..410)
-  mk('rect', { x: 80, y: 145, width: 690, height: 265, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 2.5 }, g);
+  v3Card(g, 80, 145, 690, 265, CRIM, { rx: 22, strip: 'top' });
   medFitBoxText(g, 'DÉFINITIONS CLINIQUES (URGENCE ABSOLUE)', 80, 184, 690, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
 
   mk('rect', { x: 104, y: 208, width: 642, height: 84, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 2 }, g);
@@ -65,14 +85,14 @@ function neutroNadirStage(w) {
   medFitBoxText(g, 'NAN < 0,1 = risque très élevé · Durée > 7 j = haut risque (≤ 7 j = faible)', 118, 370, 614, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
 
   // Top-right: Animated Chemo Nadir Curve (x=810..1520, y=145..410)
-  mk('rect', { x: 810, y: 145, width: 710, height: 265, rx: 22, fill: 'rgba(112,212,126,0.06)', stroke: GREEN, 'stroke-width': 2.5 }, g);
+  v3Card(g, 810, 145, 710, 265, GREEN, { rx: 22, strip: 'top' });
   medFitBoxText(g, 'COURBE DU NADIR APRÈS CHIMIOTHÉRAPIE', 810, 184, 710, { size: 19, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
 
   // Threshold dashed line y=312 (NAN = 0.5)
   path(g, 'M855 312 H1475', { stroke: CRIM, 'stroke-width': 2, 'stroke-dasharray': '6 5' });
   T(g, 'NAN 0,5', { x: 1480, y: 317, size: 13, weight: 800, fill: CRIM, anchor: 'end' });
   // Nadir curve
-  path(g, 'M865 224 C960 228, 1020 368, 1150 370 C1280 372, 1345 232, 1455 224', {
+  const nadirCurve = path(g, 'M865 224 C960 228, 1020 368, 1150 370 C1280 372, 1345 232, 1455 224', {
     stroke: BLUE, 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round',
   });
   T(g, 'Chimio J1', { x: 875, y: 214, size: 14, weight: 700, fill: BLUE });
@@ -81,7 +101,7 @@ function neutroNadirStage(w) {
   const nadirDot = glowDot(g, 9, CRIM, 1);
 
   // Bottom: 5-Step Emergency Timeline (x=80..1520, y=440..615)
-  mk('rect', { x: 80, y: 440, width: 1440, height: 175, rx: 22, fill: 'rgba(110,194,247,0.07)', stroke: BLUE, 'stroke-width': 2.5 }, g);
+  v3Card(g, 80, 440, 1440, 175, BLUE, { rx: 22, strip: 'left' });
   medFitBoxText(g, 'CALENDRIER DE LA RÉPONSE — FLORE ENDOGÈNE (> 60 % BACTÉRIES) · SOUVENT AUCUN FOYER', 80, 476, 1440, { size: 18, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
 
   const steps = [
@@ -98,13 +118,12 @@ function neutroNadirStage(w) {
     medFitBoxText(g, sub, x, 568, 264, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
   });
 
+  const nadirLen = nadirCurve.getTotalLength();
   g.tick = (t, { progress = 0 } = {}) => {
     const u = Math.max(0, Math.min(1, progress));
-    const x = 865 + u * 590;
-    const dip = Math.sin(u * Math.PI);
-    const y = 224 + 146 * Math.pow(dip, 1.5);
-    put(nadirDot, { x, y });
-    nadirDot.setAttribute('fill', y > 312 ? CRIM : GREEN);
+    const pt = nadirCurve.getPointAtLength(u * nadirLen);
+    put(nadirDot, { x: pt.x, y: pt.y });
+    nadirDot.setAttribute('fill', pt.y > 312 ? CRIM : GREEN);
   };
 
   return { g };
@@ -129,13 +148,18 @@ const BEATS = [
     phase: i / 6,
     lane: (i % 3) - 1,
   }));
-  clockRun((t) => {
-    vessel.tick(t, 0.24);
-    for (const d of threatDots) {
-      const u = (d.phase + t * 0.18) % 1;
-      put(d.el, { x: 250 + u * 1100, y: 550 + d.lane * 26 });
-    }
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      vessel.tick(t, 0.24);
+      for (const d of threatDots) {
+        const u = (d.phase + t * 0.18) % 1;
+        put(d.el, { x: 250 + u * 1100, y: 550 + d.lane * 26 });
+      }
+    }, D);
+  } else {
+    vessel.tick(0.5, 0.24);
+    threatDots.forEach((d) => put(d.el, { x: 250 + d.phase * 1100, y: 550 + d.lane * 26 }));
+  }
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'MALADIES INFECTIEUSES · CHAPITRE 45 · URGENCE ONCOLOGIQUE', {
@@ -176,10 +200,14 @@ const BEATS = [
   hide(cap2, m('timeline', -0.1), 0.25);
   show(cap3, m('timeline', 0.15));
 
-  clockRun((t) => {
-    const prog = ramp(t, m('origin'), m('timeline', 4.5));
-    stage.g.tick(t, { progress: prog });
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      const prog = ramp(t, m('origin'), m('timeline', 4.5));
+      stage.g.tick(t, { progress: prog });
+    }, D);
+  } else {
+    stage.g.tick(0.5, { progress: 0.5 });
+  }
 }],
 
 ['redflags_gcsf', 'Signaux d’alarme, Rôle du pharmacien & Prévention G-CSF', (m, D) => {
@@ -189,7 +217,7 @@ const BEATS = [
 
   // Left: Red Flags & Splenectomy (x=80..775, y=135..615)
   const rfG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 80, y: 135, width: 695, height: 480, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, rfG);
+  v3Card(rfG, 80, 135, 695, 480, CRIM, { rx: 22, strip: 'top' });
   const rfDot = mk('circle', { cx: 114, cy: 170, r: 9, fill: CRIM }, rfG);
   medFitBoxText(rfG, '🚨 SIGNAUX D’ALARME = URGENCES STAT', 80, 176, 695, { size: 21, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(rfG, '• Toute fièvre ≥ 38 °C sous chimiothérapie → hôpital immédiatement !', 106, 232, 643, { size: 17, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
@@ -204,7 +232,7 @@ const BEATS = [
 
   // Right: Pharmacist Counseling & G-CSF (x=815..1520, y=135..615)
   const phG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 705, height: 480, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: GREEN, 'stroke-width': 3 }, phG);
+  v3Card(phG, 815, 135, 705, 480, GREEN, { rx: 22, strip: 'top' });
   medFitBoxText(phG, 'RÔLE DU PHARMACIEN & PROPHYLAXIE G-CSF', 815, 176, 705, { size: 20, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(phG, '✗ PAS d’acétaminophène pour dormir (masque le seul signal d’alerte !)', 840, 232, 655, { size: 17, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(phG, '✗ PAS de thermomètre rectal, suppositoire ni lavement (brèche muqueuse → bactériémie !)', 840, 294, 655, { size: 16, fill: CRIM, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
@@ -215,10 +243,13 @@ const BEATS = [
   medFitBoxText(phG, '✓ Administrer ≥ 24 h APRÈS la chimiothérapie (JAMAIS dans les 24 h avant/après !)', 858, 504, 619, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(phG, '• Effet indésirable le plus fréquent : douleur osseuse', 858, 558, 619, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
   tw(phG, { o: 1, x: 0 }, m('pharm'), 0.55, out);
+  tw(rfG, { o: 0.36 }, m('pharm'), 0.45, out);
 
-  clockRun((t) => {
-    rfDot.setAttribute('r', (7 + 3.5 * Math.abs(Math.sin(t * 4))).toFixed(1));
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      rfDot.setAttribute('r', (7 + 3.5 * Math.abs(Math.sin(t * 4))).toFixed(1));
+    }, D);
+  }
 }],
 
 ['q_part1', 'Questions BEPC · Urgence Fièvre & 1re intention IV', () => { panel(0); }, {
@@ -236,7 +267,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 18, weight: 700, fill: GREEN, anchor: 'middle' });
   medLabel(p, 'Seuil fièvre · Seuil NAN · Délai ATB IV · Score MASCC', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) { clockRun((t) => put(ring, { r: t * 14 }), D); }
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -269,9 +300,10 @@ const BEATS = [
   medBadge(p, 'exam', m('mono'));
 
   // Left: Antipseudomonal Beta-lactam Monotherapy (x=80..775, y=135..605)
-  mk('rect', { x: 80, y: 135, width: 695, height: 470, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: GREEN, 'stroke-width': 3 }, p);
-  medFitBoxText(p, '1. MONOTHÉRAPIE ANTIPSEUDOMONALE IV', 80, 176, 695, { size: 20, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
-  medPill(p, { x: 427, y: 234, label: 'Couvrir Pseudomonas aeruginosa IMMÉDIATEMENT', color: GREEN, size: 17 });
+  const monoG = G(p);
+  v3Card(monoG, 80, 135, 695, 470, GREEN, { rx: 22, strip: 'top' });
+  medFitBoxText(monoG, '1. MONOTHÉRAPIE ANTIPSEUDOMONALE IV', 80, 176, 695, { size: 20, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
+  medPill(monoG, { x: 427, y: 234, label: 'Couvrir Pseudomonas aeruginosa IMMÉDIATEMENT', color: GREEN, size: 17 });
 
   const agents = [
     ['Pipéracilline / tazobactam', 'Large spectre + couvre DÉJÀ les anaérobies', GREEN],
@@ -280,30 +312,32 @@ const BEATS = [
   ];
   agents.forEach(([ag, desc, col], i) => {
     const y = 278 + i * 74;
-    mk('rect', { x: 106, y, width: 643, height: 62, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, ag, 120, y + 25, 615, { size: 16, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(p, desc, 120, y + 48, 615, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
+    mk('rect', { x: 106, y, width: 643, height: 62, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2 }, monoG);
+    medFitBoxText(monoG, ag, 120, y + 25, 615, { size: 16, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+    medFitBoxText(monoG, desc, 120, y + 48, 615, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
   });
 
-  mk('rect', { x: 106, y: 506, width: 643, height: 76, rx: 14, fill: 'rgba(240,101,101,0.13)', stroke: CRIM, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, '✗ JAMAIS en monothérapie IV : Ceftriaxone, Céfazoline, Amox/Clav', 106, 538, 643, { size: 16, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(p, 'Aucune activité antipseudomonale → choc septique fulminant !', 106, 566, 643, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 1 });
+  mk('rect', { x: 106, y: 506, width: 643, height: 76, rx: 14, fill: 'rgba(240,101,101,0.13)', stroke: CRIM, 'stroke-width': 2.5 }, monoG);
+  medFitBoxText(monoG, '✗ JAMAIS en monothérapie IV : Ceftriaxone, Céfazoline, Amox/Clav', 106, 538, 643, { size: 16, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(monoG, 'Aucune activité antipseudomonale → choc septique fulminant !', 106, 566, 643, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 1 });
 
   // Right-top: Anaerobic Coverage Rule (x=815..1520, y=135..355)
   const anG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 705, height: 220, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, anG);
+  v3Card(anG, 815, 135, 705, 220, GOLD, { rx: 22, strip: 'left' });
   medFitBoxText(anG, '2. COUVERTURE DES ANAÉROBIES', 815, 174, 705, { size: 20, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(anG, '• Métronidazole ou Clindamycine : ajout SEULEMENT si infection anaérobie présumée (TD / peau) ET non déjà couverte !', 840, 224, 655, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(anG, '★ Pip/Tazo et Carbapénèmes couvrent DÉJÀ les anaérobies (pas de double couverture !)', 840, 304, 655, { size: 16, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   tw(anG, { o: 1, x: 0 }, m('anaer'), 0.55, out);
+  tw(monoG, { o: 0.36 }, m('anaer'), 0.45, out);
 
   // Right-bottom: Aminoglycoside Combination Trap (x=815..1520, y=385..605)
   const amG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 385, width: 705, height: 220, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, amG);
+  v3Card(amG, 815, 385, 705, 220, CRIM, { rx: 22, strip: 'left' });
   medFitBoxText(amG, '3. PIÈGE BEPC : BÊTA-LACTAMINE + AMINOSIDE', 815, 424, 705, { size: 20, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(amG, '✗ Ajouter gentamicine / tobramycine / amikacine de routine =', 840, 474, 655, { size: 17, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
   medFitBoxText(amG, 'PLUS de néphrotoxicité et d’ototoxicité, SANS avantage clair sur la survie !', 840, 520, 655, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   tw(amG, { o: 1, x: 0 }, m('amino'), 0.55, out);
+  tw(anG, { o: 0.36 }, m('amino'), 0.45, out);
 }],
 
 ['vanco_fungal', 'Vancomycine (8 déclencheurs + arrêt 48–72 h) & Antifongiques', (m, D) => {
@@ -313,7 +347,7 @@ const BEATS = [
 
   // Left: Vancomycin Triggers + Stop Rule (x=80..780, y=135..615)
   const vG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 80, y: 135, width: 700, height: 480, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, vG);
+  v3Card(vG, 80, 135, 700, 480, PURP, { rx: 22, strip: 'top' });
   medFitBoxText(vG, 'VANCOMYCINE : JAMAIS SYSTÉMATIQUE !', 80, 176, 700, { size: 21, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
   medPill(vG, { x: 430, y: 230, label: 'Ajouter UNIQUEMENT pour 1 des 8 déclencheurs :', color: GOLD, size: 17 });
 
@@ -336,21 +370,23 @@ const BEATS = [
 
   // Right-top: Persistent Fever 4-7 Days & Duration (x=820..1520, y=135..365)
   const fG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 820, y: 135, width: 700, height: 230, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, fG);
+  v3Card(fG, 820, 135, 700, 230, BLUE, { rx: 22, strip: 'left' });
   medFitBoxText(fG, 'DURÉE & FIÈVRE PERSISTANTE (4 À 7 JOURS)', 820, 174, 700, { size: 20, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(fG, '• Fièvre inexpliquée : poursuivre jusqu’à afébrile + remontée des neutrophiles', 844, 224, 652, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(fG, '• Fièvre persistant 4 à 7 jours (haut risque / neutropénie prolongée) :', 844, 280, 652, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
   medFitBoxText(fG, '  → Rechercher infection fongique invasive & envisager antifongique empirique', 844, 322, 652, { size: 16, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   tw(fG, { o: 1, x: 0 }, m('fungal'), 0.55, out);
+  tw(vG, { o: 0.36 }, m('fungal'), 0.45, out);
 
   // Right-bottom: Candida Site Decides Route (x=820..1520, y=395..615)
   const cG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 820, y: 395, width: 700, height: 220, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 3 }, cG);
+  v3Card(cG, 820, 395, 700, 220, TEAL, { rx: 22, strip: 'left' });
   medFitBoxText(cG, 'CANDIDA EN ONCOLOGIE : LE SITE DÉCIDE LA VOIE', 820, 434, 700, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(cG, '• Candidose buccale (non neutropénique) : Nystatine topique (non absorbée)', 844, 484, 652, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(cG, '• Candidose œsophagienne : Fluconazole oral systémique (ou itra/posa/vori)', 844, 540, 652, { size: 16, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(cG, '  (Une suspension gargarisée ne reste pas assez en contact avec l’œsophage !)', 844, 588, 652, { size: 14, fill: MED.dim, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
   tw(cG, { o: 1, x: 0 }, m('candida'), 0.55, out);
+  tw(fG, { o: 0.36 }, m('candida'), 0.45, out);
 }],
 
 ['q_part2', 'Questions BEPC · Choix Empirique & Distracteurs Classiques', () => { panel(0); }, {
@@ -479,6 +515,7 @@ const BEATS = [
         statusLbl.setText('Sélectionnez le schéma adapté à ce patient', GOLD);
         alertRibbon.setText('Activez les antibiotiques ci-dessous pour observer couverture et néphrotoxicité !', GOLD);
       }
+      if (this.srNode) this.srNode.textContent = `${sc.name}. ${statusLbl.textContent || ''} ${alertRibbon.textContent || ''}`;
     },
     setScen(sc) {
       this.scen = sc;
@@ -495,12 +532,13 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 462, w: 1440, maxH: 418, cls: 'band sim-band' }, [
     {
       id: 'c-45-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quel schéma empirique choisir pour une NF stable sans foyer ni déclencheur Gram+'), ' ?'],
       build(body, api) {
         const sim = S.nfSim;
+        sim.srNode = makeSrStatus(body);
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['std', 'Haut risque sans foyer'],
@@ -512,9 +550,13 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', String(sim.scen === k));
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', String(sim.scen === kk));
+            });
             syncDrugs();
           };
           sBtns.push([k, b]);
@@ -532,14 +574,17 @@ const BEATS = [
         const dBtns = [];
         const syncDrugs = () => dBtns.forEach(([kk, bb]) => {
           bb.className = 'sim-btn' + (sim.drugs[kk] ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', String(Boolean(sim.drugs[kk])));
         });
         drugList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.drugs[k] ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', String(Boolean(sim.drugs[k])));
           b.onclick = () => { sim.toggle(k); syncDrugs(); };
           dBtns.push([k, b]);
           row2.appendChild(b);
         });
+        sim.render();
 
         body.append(row1, row2);
         const qBox = h('div', '');
@@ -598,7 +643,7 @@ const BEATS = [
 
   // Left: Outpatient Management (x=80..775, y=135..620)
   const oG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 80, y: 135, width: 695, height: 485, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, oG);
+  v3Card(oG, 80, 135, 695, 485, BLUE, { rx: 22, strip: 'top' });
   medFitBoxText(oG, 'PRISE EN CHARGE AMBULATOIRE (FAIBLE RISQUE)', 80, 176, 695, { size: 20, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
   medPill(oG, { x: 427, y: 232, label: 'MASCC ≥ 21 · Neutropénie ≤ 7 j · Cancer maîtrisé', color: GREEN, size: 16 });
   medFitBoxText(oG, '• Pas de comorbidité grave (IC, MPOC, rein/foie, coag.) + soutien fiable', 106, 294, 643, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
@@ -612,7 +657,7 @@ const BEATS = [
 
   // Right: Cumulative Nephrotoxicity of Aminoglycosides (x=815..1520, y=135..620)
   const nG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 705, height: 485, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, nG);
+  v3Card(nG, 815, 135, 705, 485, CRIM, { rx: 22, strip: 'top' });
   medFitBoxText(nG, 'PRUDENCE AMINOSIDES & TOXICITÉ CUMULATIVE', 815, 176, 705, { size: 20, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
   medPill(nG, { x: 1167, y: 232, label: 'Gentamicine · Tobramycine · Amikacine', color: CRIM, size: 17 });
   medFitBoxText(nG, '• EI communs : néphrotoxicité cumulative + ototoxicité (auditive/vestibulaire) + rare paralysie neuromusculaire', 840, 294, 655, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
@@ -625,6 +670,7 @@ const BEATS = [
   medFitBoxText(nG, '★ RÔLE DU PHARMACIEN : SURVEILLANCE CONTINUE', 840, 532, 655, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(nG, 'Dosages sériques + créatinine TOUT AU LONG de la cure (départ seul insuffisant)', 840, 566, 655, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
   tw(nG, { o: 1, x: 0 }, m('nephro'), 0.55, out);
+  tw(oG, { o: 0.36 }, m('nephro'), 0.45, out);
 }],
 
 ['summary', 'Synthèse réflexe · Chapitre 45 (BEPC)', (m, D) => {
@@ -641,7 +687,7 @@ const BEATS = [
   pillars.forEach(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    v3Card(g, 95, y, 1410, 102, col, { rx: 18, strip: 'left' });
     medFitBoxText(g, hd, 112, y + 38, 1376, { size: 22, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
     medFitBoxText(g, body, 112, y + 76, 1376, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);

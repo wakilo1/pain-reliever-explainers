@@ -41,8 +41,28 @@ const CHAPTER = {
 };
 
 const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+function v3Card(parent, x, y, w, h, accent, opts = {}) {
+  const rx = opts.rx ?? 20;
+  const side = opts.strip ?? 'left';
+  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, parent);
+  if (side === 'top') {
+    mk('rect', { x: x + 16, y, width: w - 32, height: 4, rx: 2, fill: accent }, parent);
+  } else {
+    mk('rect', { x, y: y + 14, width: 5, height: h - 28, rx: 2.5, fill: accent }, parent);
+  }
+}
+
+function makeSrStatus(parent) {
+  const el = h('div', 'sr-only', '');
+  el.setAttribute('aria-live', 'polite');
+  el.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;';
+  parent.appendChild(el);
+  return el;
+}
 
 function glowDot(p, r, fill, o = 1) {
   return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
@@ -53,7 +73,7 @@ function copdAirwayStage(w) {
   const g = G(w);
 
   // Left: Post-BD Spirometry + Gold Severity + AAT (x=90..775, y=145..615)
-  mk('rect', { x: 90, y: 145, width: 685, height: 470, rx: 24, fill: 'rgba(95,180,245,0.07)', stroke: ACC, 'stroke-width': 3 }, g);
+  v3Card(g, 90, 145, 685, 470, ACC, { rx: 24, strip: 'top' });
   medFitBoxText(g, 'SPIROMÉTRIE POST-BRONCHODILATATEUR (NORME D’OR)', 90, 185, 685, { size: 19, fill: ACC, weight: 800 });
 
   // Animated flow-volume axes
@@ -62,7 +82,7 @@ function copdAirwayStage(w) {
   // Normal curve (dashed green)
   path(g, 'M135 375 C165 255, 235 230, 445 224', { stroke: GREEN, 'stroke-width': 3, 'stroke-dasharray': '7 5', fill: 'none', opacity: 0.75 });
   // COPD obstructed curve (solid amber/crimson)
-  path(g, 'M135 375 C185 330, 275 300, 445 292', { stroke: CRIM, 'stroke-width': 4, fill: 'none' });
+  const copdCurve = path(g, 'M135 375 C185 330, 275 300, 445 292', { stroke: CRIM, 'stroke-width': 4, fill: 'none' });
   const flowDot = glowDot(g, 7, CRIM, 0.95);
 
   medFitBoxText(g, 'Normal', 380, 218, 90, { size: 14, fill: GREEN, weight: 800, maxLines: 1 });
@@ -90,7 +110,7 @@ function copdAirwayStage(w) {
 
   // Right: mMRC Scale + Exacerbateur Fréquent (x=815..1510, y=145..615)
   const mmrcG = G(g, { o: 0, x: 18 });
-  mk('rect', { x: 815, y: 145, width: 695, height: 285, rx: 24, fill: 'rgba(78,201,176,0.07)', stroke: TEAL, 'stroke-width': 3 }, mmrcG);
+  v3Card(mmrcG, 815, 145, 695, 285, TEAL, { rx: 24, strip: 'top' });
   medFitBoxText(mmrcG, 'ÉCHELLE mMRC · MAÎTRISE = DISTANCE DE MARCHE', 815, 185, 695, { size: 19, fill: TEAL, weight: 800 });
   const mRows = [
     ['Grade 0–1', 'Effort intense ou côte légère (symptômes légers)', GREEN],
@@ -106,16 +126,16 @@ function copdAirwayStage(w) {
 
   // Bottom-right: Frequent Exacerbator Definition
   const exG = G(g, { o: 0, y: 14 });
-  mk('rect', { x: 815, y: 452, width: 695, height: 163, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, exG);
+  v3Card(exG, 815, 452, 695, 163, CRIM, { rx: 22, strip: 'left' });
   medFitBoxText(exG, 'EXACERBATEUR FRÉQUENT (MEILLEUR PRÉDICTEUR = EXACERBATION PASSÉE)', 815, 488, 695, { size: 17, fill: CRIM, weight: 800 });
   medFitBoxText(exG, '≥ 2 exacerbations modérées (ATB ou prednisone)  OU  ≥ 1 hospitalisation / 12 mois', 815, 536, 695, { size: 18, fill: MED.chalk, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(exG, 'Ouvre l’accès à : Trithérapie (si éos ≥ 300) · Roflumilast · Azithromycine au long cours', 815, 586, 695, { size: 16, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
 
+  const copdLen = copdCurve.getTotalLength();
   g.tick = (t) => {
     const u = (t * 0.35) % 1;
-    const x = 135 + u * 310;
-    const y = 375 - 83 * Math.pow(u, 0.45);
-    put(flowDot, { x, y });
+    const pt = copdCurve.getPointAtLength(u * copdLen);
+    put(flowDot, { x: pt.x, y: pt.y });
   };
 
   return { g, aatG, mmrcG, exG };
@@ -142,15 +162,22 @@ const BEATS = [
     phase: i / 16,
     lane: (i % 3) - 1,
   }));
-  clockRun((t) => {
-    for (const d of airDots) {
-      const u = (d.phase + t * 0.28) % 1;
-      const x = 285 + u * 1030;
-      const pinch = Math.exp(-Math.pow((x - 800) / 220, 2));
-      const y = 564 + d.lane * 22 * (1 - 0.55 * pinch);
-      put(d.el, { x, y });
-    }
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      for (const d of airDots) {
+        const u = (d.phase + t * 0.28) % 1;
+        const x = 285 + u * 1030;
+        const pinch = Math.exp(-Math.pow((x - 800) / 220, 2));
+        const y = 564 + d.lane * 22 * (1 - 0.55 * pinch);
+        put(d.el, { x, y });
+      }
+    }, D);
+  } else {
+    airDots.forEach((d) => {
+      const x = 285 + d.phase * 1030;
+      put(d.el, { x, y: 564 + d.lane * 18 });
+    });
+  }
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'RESPIRATOIRE · CHAPITRE 18 · LIGNES DIRECTRICES CTS 2023 & GOLD', {
@@ -190,7 +217,11 @@ const BEATS = [
     x: 800, y: 725, size: 20, fill: MED.chalk, o: 0, stroke: ACC,
   }), m('spiro', 1.2));
 
-  clockRun((t) => stage.g.tick(t), D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => stage.g.tick(t), D);
+  } else {
+    stage.g.tick(0.5);
+  }
 }],
 
 ['asthma_vs_copd', 'La MPOC n’est pas de l’asthme : traitée presque à l’inverse', (m, D) => {
@@ -200,7 +231,7 @@ const BEATS = [
 
   // Left: Asthma (x=90..775, y=135..510)
   const astG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 90, y: 135, width: 685, height: 375, rx: 24, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, astG);
+  v3Card(astG, 90, 135, 685, 375, PURP, { rx: 24, strip: 'top' });
   medFitBoxText(astG, 'ASTHME (RÉVERSIBLE · ÉOSINOPHILIQUE)', 90, 176, 685, { size: 21, fill: PURP, weight: 800 });
   medFitBoxText(astG, '• Obstruction variable, réversible (↑ VEMS ≥ 12 % et ≥ 200 mL)', 115, 232, 635, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(astG, '• Socle absolu : Corticostéroïde inhalé (CSI)', 115, 290, 635, { size: 18, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
@@ -211,7 +242,7 @@ const BEATS = [
 
   // Right: COPD (x=815..1510, y=135..510)
   const copdG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 695, height: 375, rx: 24, fill: 'rgba(95,180,245,0.09)', stroke: ACC, 'stroke-width': 3 }, copdG);
+  v3Card(copdG, 815, 135, 695, 375, ACC, { rx: 24, strip: 'top' });
   medFitBoxText(copdG, 'MPOC (PERSISTANTE · NEUTROPHILIQUE)', 815, 176, 695, { size: 21, fill: ACC, weight: 800 });
   medFitBoxText(copdG, '• Limitation persistante après BD · Début > 40 ans + tabac', 840, 232, 645, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(copdG, '• Socle absolu : LAMA ou LABA, puis LAMA + LABA', 840, 290, 645, { size: 18, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
@@ -219,19 +250,23 @@ const BEATS = [
   medFitBoxText(copdG, '• LABA sans CSI = NORME · CSI ajouté seulement si exacerbations/éos', 840, 408, 645, { size: 17, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medPill(copdG, { x: 1162, y: 472, label: 'LAMA/LABA = SOCLE · CSI seul = INTERDIT', color: ACC, size: 16 });
   tw(copdG, { o: 1, x: 0 }, m('copd'), 0.55, out);
+  tw(astG, { o: 0.36 }, m('copd'), 0.45, out);
 
   // Bottom: Beta-blocker nuance in CV comorbidity (x=90..1510, y=540..675)
   const bbG = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 90, y: 540, width: 1420, height: 135, rx: 20, fill: 'rgba(242,184,75,0.09)', stroke: GOLD, 'stroke-width': 2.5 }, bbG);
+  v3Card(bbG, 90, 540, 1420, 135, GOLD, { rx: 20, strip: 'left' });
   medFitBoxText(bbG, 'PIÈGE COMORBIDITÉ CARDIAQUE & BÊTABLOQUANTS EN MPOC', 90, 578, 1420, { size: 19, fill: GOLD, weight: 800 });
   medFitBoxText(bbG, '✓ Bisoprolol / Métoprolol (β₁-cardiosélectifs) = SÛRS si indication CV  |  ✗ Propranolol (non sélectif) = bronchospasme sévère !', 90, 618, 1420, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
   medFitBoxText(bbG, '★ Effet indésirable classique du BB en suivi : fatigue musculaire & extrémités froides (blocage vasodilatation périphérique)', 90, 654, 1420, { size: 16, fill: TEAL, weight: 700, minSize: 11, maxLines: 1 });
   tw(bbG, { o: 1, y: 0 }, m('bb'), 0.55, out);
+  tw(copdG, { o: 0.36 }, m('bb'), 0.45, out);
 
   // Living pulse between left & right cards
   const vsCircle = mk('circle', { cx: 795, cy: 322, r: 24, fill: '#141e1b', stroke: GOLD, 'stroke-width': 3 }, p);
   T(p, 'VS', { x: 795, y: 329, size: 18, weight: 800, fill: GOLD, anchor: 'middle' });
-  clockRun((t) => vsCircle.setAttribute('r', (23 + 3 * Math.abs(Math.sin(t * 3))).toFixed(1)), D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => vsCircle.setAttribute('r', (23 + 3 * Math.abs(Math.sin(t * 3))).toFixed(1)), D);
+  }
 }],
 
 ['q_part1', 'Questions BEPC · Spirométrie, α₁-Antitrypsine & mMRC', () => { panel(0); }, {
@@ -251,7 +286,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: ACC, anchor: 'middle' });
   medLabel(p, 'Spirométrie · Éosinophiles · Prednisone · Oxygénothérapie', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) { clockRun((t) => put(ring, { r: t * 14 }), D); }
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -284,8 +319,9 @@ const BEATS = [
   medBadge(p, 'exam', m('tech'));
 
   // Left: Animated CTS 2023 Step-Up Ladder (x=90..780, y=135..635)
-  mk('rect', { x: 90, y: 135, width: 690, height: 500, rx: 24, fill: 'rgba(95,180,245,0.07)', stroke: ACC, 'stroke-width': 3 }, p);
-  medFitBoxText(p, 'PALIERS D’ENTRETIEN CTS 2023 (+ SABA PRN À TOUS LES STADES)', 90, 174, 690, { size: 18, fill: ACC, weight: 800 });
+  const ladG = G(p);
+  v3Card(ladG, 90, 135, 690, 500, ACC, { rx: 24, strip: 'top' });
+  medFitBoxText(ladG, 'PALIERS D’ENTRETIEN CTS 2023 (+ SABA PRN À TOUS LES STADES)', 90, 174, 690, { size: 18, fill: ACC, weight: 800 });
 
   const steps = [
     ['Palier 1 · Léger (mMRC < 2, faible risque)', 'LAMA seul (tiotropium 18 mcg DIE) ou LABA seul', TEAL],
@@ -295,35 +331,41 @@ const BEATS = [
   ];
   steps.forEach(([hd, bd, col], i) => {
     const y = 200 + i * 104;
-    mk('rect', { x: 116, y, width: 638, height: 88, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2.5 }, p);
-    medFitBoxText(p, hd, 132, y + 32, 606, { size: 16, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(p, bd, 132, y + 66, 606, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+    mk('rect', { x: 116, y, width: 638, height: 88, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2.5 }, ladG);
+    medFitBoxText(ladG, hd, 132, y + 32, 606, { size: 16, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+    medFitBoxText(ladG, bd, 132, y + 66, 606, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   });
-  const stepBeam = glowDot(p, 8, ACC, 0.9);
+  const stepBeam = glowDot(ladG, 8, ACC, 0.9);
 
   // Top-right: Class Traps (x=815..1510, y=135..375)
   const trG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 695, height: 240, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, trG);
+  v3Card(trG, 815, 135, 695, 240, CRIM, { rx: 22, strip: 'left' });
   medFitBoxText(trG, 'PIÈGES DE PRESCRIPTION FRÉQUENTS AU BEPC', 815, 174, 695, { size: 19, fill: CRIM, weight: 800 });
   medFitBoxText(trG, '✗ JAMAIS LAMA + Ipratropium (duplication antimuscarinique !)', 838, 224, 650, { size: 17, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(trG, '✗ Ipratropium vaporisateur NASAL ≠ poumons (mauvaise forme !)', 838, 272, 650, { size: 17, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(trG, '✓ Tiotropium HandiHaler : 1 capsule DIE inhalée en 2 inspirations', 838, 320, 650, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(trG, '✓ Glycopyrronium (début plus rapide) · Formotérol (< 3 min) vs Salmétérol', 838, 356, 650, { size: 15, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
   tw(trG, { o: 1, x: 0 }, m('traps'), 0.55, out);
+  tw(ladG, { o: 0.36 }, m('traps'), 0.45, out);
 
   // Bottom-right: Inhaler Technique FIRST (x=815..1510, y=400..635)
   const tcG = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 815, y: 400, width: 695, height: 235, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, tcG);
+  v3Card(tcG, 815, 400, 695, 235, GREEN, { rx: 22, strip: 'left' });
   medFitBoxText(tcG, '1er RÉFLEXE AVANT D’ESCALADER : TECHNIQUE D’INHALATION !', 815, 438, 695, { size: 19, fill: GREEN, weight: 800 });
   medFitBoxText(tcG, '• IPS (Diskus, Turbuhaler, HandiHaler) : inspiration RAPIDE & PROFONDE', 838, 490, 650, { size: 17, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(tcG, '• Aérosol-doseur (MDI) : inspiration LENTE & régulière + chambre d’espacement', 838, 540, 650, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(tcG, '• Après tout CSI : RINCER et CRACHER (prévient candidose & dysphonie)', 838, 592, 650, { size: 17, fill: TEAL, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   tw(tcG, { o: 1, y: 0 }, m('tech'), 0.55, out);
+  tw(trG, { o: 0.36 }, m('tech'), 0.45, out);
 
-  clockRun((t) => {
-    const u = (t * 0.25) % 1;
-    put(stepBeam, { x: 105, y: 215 + u * 370 });
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      const u = (t * 0.25) % 1;
+      put(stepBeam, { x: 105, y: 215 + u * 370 });
+    }, D);
+  } else {
+    put(stepBeam, { x: 105, y: 310 });
+  }
 }],
 
 ['q_part2', 'Questions BEPC · CSI, Tiotropium, Forme nasale & Technique IPS', () => { panel(0); }, {
@@ -347,7 +389,7 @@ const BEATS = [
 
   // Card 1: Roflumilast (x=85..540, y=140..615)
   const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 85, y: 140, width: 455, height: 475, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, c1);
+  v3Card(c1, 85, 140, 455, 475, PURP, { rx: 22, strip: 'top' });
   medFitBoxText(c1, '1. ROFLUMILAST (Inhib. PDE4)', 85, 182, 455, { size: 20, fill: PURP, weight: 800 });
   medPill(c1, { x: 312, y: 234, label: 'Bronchite chronique + VEMS < 50 % + Exac.', color: PURP, size: 15 });
   medFitBoxText(c1, '• 500 mcg DIE PO · ↓ exacerbations (~23 %)', 106, 294, 415, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
@@ -360,7 +402,7 @@ const BEATS = [
 
   // Card 2: Long-term Azithromycin (x=572..1027, y=140..615)
   const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 572, y: 140, width: 455, height: 475, rx: 22, fill: 'rgba(95,180,245,0.08)', stroke: ACC, 'stroke-width': 3 }, c2);
+  v3Card(c2, 572, 140, 455, 475, ACC, { rx: 22, strip: 'top' });
   medFitBoxText(c2, '2. AZITHROMYCINE LONG COURS', 572, 182, 455, { size: 20, fill: ACC, weight: 800 });
   medPill(c2, { x: 800, y: 234, label: 'Prophylaxie (ex. 3×/sem) · EX-FUMEURS', color: ACC, size: 15 });
   medFitBoxText(c2, '• Prévient les exacerbations (NNT ~8 · durée 3–12 mois)', 593, 294, 415, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
@@ -370,10 +412,11 @@ const BEATS = [
   medFitBoxText(c2, '✓ Comprimés : avec OU sans nourriture !', 593, 526, 415, { size: 17, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(c2, '• N-acétylcystéine 600 mg BID : option mucolytique', 593, 578, 415, { size: 15, fill: MED.dim, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
   tw(c2, { o: 1, y: 0 }, m('azithro'), 0.55, out);
+  tw(c1, { o: 0.36 }, m('azithro'), 0.45, out);
 
   // Card 3: Theophylline & Action Plan (x=1060..1515, y=140..615)
   const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1060, y: 140, width: 455, height: 475, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, c3);
+  v3Card(c3, 1060, 140, 455, 475, GREEN, { rx: 22, strip: 'top' });
   medFitBoxText(c3, '3. THÉOPHYLLINE & PLAN D’ACTION', 1060, 182, 455, { size: 20, fill: GREEN, weight: 800 });
   medPill(c3, { x: 1287, y: 234, label: 'Indice étroit · Taux ×2 si arrêt tabac !', color: GOLD, size: 15 });
   medFitBoxText(c3, '• Théophylline : option si dépression CI roflumilast', 1081, 294, 415, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
@@ -383,6 +426,7 @@ const BEATS = [
   medFitBoxText(c3, '✓ ATB de réserve (voyage) = traitement empirique rapide si EAMPOC', 1100, 482, 376, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(c3, '★ Éducation SEULE ≠ réduit exac. : associer à la GESTION DE CAS !', 1100, 544, 376, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   tw(c3, { o: 1, y: 0 }, m('action'), 0.55, out);
+  tw(c2, { o: 0.36 }, m('action'), 0.45, out);
 }],
 
 ['q_part3', 'Questions BEPC · Roflumilast, Théophylline, Rifampicine & Plan d’action', () => { panel(0); }, {
@@ -406,7 +450,7 @@ const BEATS = [
 
   // Top-left: Acute Triade (x=90..775, y=135..410)
   const stG = G(p, { o: 0, x: -18 });
-  mk('rect', { x: 90, y: 135, width: 685, height: 275, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, stG);
+  v3Card(stG, 90, 135, 685, 275, GOLD, { rx: 22, strip: 'left' });
   medFitBoxText(stG, 'PRISE EN CHARGE AIGUË (EAMPOC)', 90, 174, 685, { size: 20, fill: GOLD, weight: 800 });
   medFitBoxText(stG, '1) Bronchodilatateurs : SABA + Ipratropium (doses/fréquence ↑)', 112, 224, 645, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(stG, '2) Prednisone 30–40 mg PO × 5 jours · SANS sevrage · PO = IV', 112, 276, 645, { size: 17, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
@@ -416,13 +460,14 @@ const BEATS = [
 
   // Top-right: Anthonisen + 3-month rule (x=815..1510, y=135..410)
   const anG = G(p, { o: 0, x: 18 });
-  mk('rect', { x: 815, y: 135, width: 695, height: 275, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, anG);
+  v3Card(anG, 815, 135, 695, 275, CRIM, { rx: 22, strip: 'left' });
   medFitBoxText(anG, 'CRITÈRES D’ANTHONISEN (QUAND PRESCRIRE UN ATB ?)', 815, 174, 695, { size: 19, fill: CRIM, weight: 800 });
   medFitBoxText(anG, '≥ 2 signes cardinaux dont PURULENCE (ou ventilation mécanique) :', 838, 224, 650, { size: 17, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(anG, '  ① ↑ Dyspnée   ② ↑ Volume expectorations   ③ ↑ PURULENCE ★', 838, 272, 650, { size: 17, fill: MED.chalk, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(anG, '• Règle des 3 mois : CHANGER de classe si ATB pris < 3 mois !', 838, 324, 650, { size: 17, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(anG, '• Réévaluer à 24–36 h · Suivi RNI si warfarine · Espacer cations (doxy/FQ)', 838, 374, 650, { size: 16, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   tw(anG, { o: 1, x: 0 }, m('anthonisen'), 0.55, out);
+  tw(stG, { o: 0.36 }, m('anthonisen'), 0.45, out);
 
   // Bottom: 3-tier Antibiotic Matrix (x=90..1510, y=435..665)
   const abG = G(p, { o: 0, y: 18 });
@@ -433,11 +478,12 @@ const BEATS = [
   ];
   tiers.forEach(([hd, bd, col], i) => {
     const x = 90 + i * 480;
-    mk('rect', { x, y: 435, width: 460, height: 225, rx: 20, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2.5 }, abG);
+    v3Card(abG, x, 435, 460, 225, col, { rx: 20, strip: 'top' });
     medFitBoxText(abG, hd, x + 12, 474, 436, { size: 16, fill: col, weight: 800, minSize: 11, maxLines: 2 });
     medFitBoxText(abG, bd, x + 14, 548, 432, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
   });
   tw(abG, { o: 1, y: 0 }, m('choices'), 0.55, out);
+  tw(anG, { o: 0.36 }, m('choices'), 0.45, out);
 }],
 
 ['mortality_vaccines', 'Ce qui prolonge la vie, Réadaptation & Vaccins', (m, D) => {
@@ -447,7 +493,7 @@ const BEATS = [
 
   // Left: Mortality-Reducing Interventions (x=90..775, y=140..595)
   const svG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 90, y: 140, width: 685, height: 455, rx: 24, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, svG);
+  v3Card(svG, 90, 140, 685, 455, GREEN, { rx: 24, strip: 'top' });
   medFitBoxText(svG, 'INTERVENTIONS QUI PROLONGENT LA SURVIE', 90, 182, 685, { size: 21, fill: GREEN, weight: 800 });
 
   const survRows = [
@@ -465,23 +511,27 @@ const BEATS = [
 
   // Top-right: Pulmonary Rehab (x=815..1510, y=140..340)
   const rhG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 140, width: 695, height: 200, rx: 22, fill: 'rgba(95,180,245,0.08)', stroke: ACC, 'stroke-width': 3 }, rhG);
+  v3Card(rhG, 815, 140, 695, 200, ACC, { rx: 22, strip: 'left' });
   medFitBoxText(rhG, 'RÉADAPTATION PULMONAIRE (PRIORITÉ POST-CONGÉ)', 815, 180, 695, { size: 19, fill: ACC, weight: 800 });
   medFitBoxText(rhG, '★ Amorcer dans les 4 SEMAINES suivant une exacerbation !', 815, 234, 695, { size: 20, fill: GOLD, weight: 800 });
   medFitBoxText(rhG, 'Brise la spirale dyspnée → déconditionnement · Réduit les réhospitalisations', 815, 286, 695, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
   tw(rhG, { o: 1, x: 0 }, m('rehab'), 0.55, out);
+  tw(svG, { o: 0.36 }, m('rehab'), 0.45, out);
 
   // Bottom-right: Vaccines & Red Flags (x=815..1510, y=365..595)
   const vxG = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 815, y: 365, width: 695, height: 230, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, vxG);
+  v3Card(vxG, 815, 365, 695, 230, CRIM, { rx: 22, strip: 'left' });
   medFitBoxText(vxG, 'VACCINATION & SIGNAUX D’ALARME (URGENCE)', 815, 404, 695, { size: 19, fill: CRIM, weight: 800 });
   medFitBoxText(vxG, '✓ Vaccins : Grippe (annuel) · Pneumocoque · VRS · COVID-19 · dcaT · Zona', 838, 456, 650, { size: 17, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(vxG, '🚨 Urgence : Confusion, somnolence, astérixis (hypercapnie !), cyanose,', 838, 512, 650, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(vxG, '    œdème périphérique (cœur pulmonaire) ou échec du secours à domicile', 838, 558, 650, { size: 16, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   tw(vxG, { o: 1, y: 0 }, m('vax'), 0.55, out);
+  tw(rhG, { o: 0.36 }, m('vax'), 0.45, out);
 
   const pulse = mk('circle', { cx: 850, cy: 398, r: 8, fill: CRIM }, vxG);
-  clockRun((t) => pulse.setAttribute('r', (6 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1)), D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => pulse.setAttribute('r', (6 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1)), D);
+  }
 }],
 
 ['sim_mpoc', 'Simulateur clinique · Prescrire sans piège dans la MPOC', (m, D) => {
@@ -618,6 +668,7 @@ const BEATS = [
         mRow.st.textContent = txt;
         mRow.st.setAttribute('fill', col);
       });
+      if (this.srNode) this.srNode.textContent = `${sc.name}. ${stTxt}. ${ribTxt}`;
     },
     setScen(sc) {
       this.scen = sc;
@@ -633,12 +684,13 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 462, w: 1440, maxH: 418, cls: 'band sim-band' }, [
     {
       id: 'c-18-sim',
       prompt: ['Simulateur MPOC · ', h('b', '', 'Quel schéma pour un exacerbateur fréquent (≥ 2/an) avec éosinophiles à 380/µL sous LAMA + LABA'), ' ?'],
       build(body, api) {
         const sim = S.mpocSim;
+        sim.srNode = makeSrStatus(body);
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['mod', 'Modérée (Éos 80)'],
@@ -650,9 +702,13 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', String(sim.scen === k));
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', String(sim.scen === kk));
+            });
             syncDrugs();
           };
           sBtns.push([k, b]);
@@ -670,14 +726,17 @@ const BEATS = [
         const dBtns = [];
         const syncDrugs = () => dBtns.forEach(([kk, bb]) => {
           bb.className = 'sim-btn' + (sim.drugs[kk] ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', String(Boolean(sim.drugs[kk])));
         });
         drugList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.drugs[k] ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', String(Boolean(sim.drugs[k])));
           b.onclick = () => { sim.toggle(k); syncDrugs(); };
           dBtns.push([k, b]);
           row2.appendChild(b);
         });
+        sim.render();
 
         body.append(row1, row2);
         const qBox = h('div', '');
@@ -752,7 +811,7 @@ const BEATS = [
   pillars.forEach(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    v3Card(g, 95, y, 1410, 102, col, { rx: 18, strip: 'left' });
     medFitBoxText(g, hd, 112, y + 36, 1376, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
     medFitBoxText(g, body, 112, y + 74, 1376, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);

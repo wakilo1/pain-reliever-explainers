@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" data-system="id">
+<html lang="fr" data-system="ent">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,7 +22,9 @@
 <script>
 'use strict';
 
-MED.accent = '#70d47e';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+MED.accent = '#67e8f9';
+const ACC   = '#67e8f9';
 const GREEN = '#70d47e';
 const TEAL  = '#4ec9b0';
 const BLUE  = '#6ec2f7';
@@ -48,6 +50,17 @@ const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
 function glowDot(p, r, fill, o = 1) {
   return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+function v3Card(parent, { x, y, w, h, col = ACC, rx = 20, strip = 'left' }) {
+  const g = G(parent);
+  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, g);
+  if (strip === 'top') {
+    mk('rect', { x: x + 18, y: y + 1, width: Math.max(24, w - 36), height: 4.5, rx: 2.25, fill: col }, g);
+  } else {
+    mk('rect', { x: x + 1, y: y + 18, width: 5.5, height: Math.max(24, h - 36), rx: 2.75, fill: col }, g);
+  }
+  return g;
 }
 
 // Living Throat / Tonsil + SGA Chain vs Viral Particles Stage
@@ -155,14 +168,18 @@ const BEATS = [
     phase: i / 18,
     row: i % 3,
   }));
-  clockRun((t) => {
-    for (const b of beads) {
-      const u = (b.phase + t * 0.12) % 1;
-      const x = 180 + u * 1240;
-      const y = 525 + b.row * 34 + Math.sin(t * 2.4 + b.phase * 10) * 14;
-      put(b.el, { x, y });
-    }
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      for (const b of beads) {
+        const u = (b.phase + t * 0.12) % 1;
+        const x = 180 + u * 1240;
+        const y = 525 + b.row * 34 + Math.sin(t * 2.4 + b.phase * 10) * 14;
+        put(b.el, { x, y });
+      }
+    }, D);
+  } else {
+    beads.forEach((b) => put(b.el, { x: 180 + b.phase * 1240, y: 525 + b.row * 34 }));
+  }
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'MALADIES INFECTIEUSES I · CHAPITRE 20 · SCP 2021 · IDSA 2025', {
@@ -203,12 +220,16 @@ const BEATS = [
   hide(cap2, m('raa', -0.1), 0.25);
   show(cap3, m('raa', 0.15));
 
-  clockRun((t) => {
-    stage.g.tick(t, {
-      sga: ramp(t, m('carriage'), m('carriage', 1.3)),
-      raa: ramp(t, m('raa'), m('raa', 1.3)),
-    });
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      stage.g.tick(t, {
+        sga: ramp(t, m('carriage'), m('carriage', 1.3)),
+        raa: ramp(t, m('raa'), m('raa', 1.3)),
+      });
+    }, D);
+  } else {
+    stage.g.tick(0.5, { sga: 1, raa: 1 });
+  }
 }],
 
 // ============================================================================
@@ -220,8 +241,9 @@ const BEATS = [
   medBadge(p, 'exam', m('tests'));
 
   // Left: Modified Centor Score Table (x=80..750, y=135..610)
-  mk('rect', { x: 80, y: 135, width: 670, height: 475, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: GOLD, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'SCORE DE CENTOR MODIFIÉ (McISAAC)', 94, 174, 642, { size: 20, fill: GOLD, weight: 800, maxLines: 1 });
+  const cenG = G(p, { o: 1 });
+  v3Card(cenG, { x: 80, y: 135, w: 670, h: 475, col: GOLD, rx: 22 });
+  medFitBoxText(cenG, 'SCORE DE CENTOR MODIFIÉ (McISAAC)', 100, 174, 632, { size: 20, fill: GOLD, weight: 800, maxLines: 1 });
 
   const rows = [
     ['+1', 'Température > 38 °C', TEAL],
@@ -232,38 +254,44 @@ const BEATS = [
   ];
   rows.forEach(([pts, desc, col], i) => {
     const y = 200 + i * 64;
-    mk('rect', { x: 102, y, width: 626, height: 52, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, `${pts}   ${desc}`, 118, y + 32, 594, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+    mk('rect', { x: 102, y, width: 626, height: 52, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, cenG);
+    medFitBoxText(cenG, `${pts}   ${desc}`, 118, y + 32, 594, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
   });
-  mk('rect', { x: 102, y: 526, width: 626, height: 64, rx: 12, fill: 'rgba(112,212,126,0.12)', stroke: GREEN, 'stroke-width': 2 }, p);
-  medFitBoxText(p, '0–2 (RAA faible) : PAS de test/ATB · ≥ 3 : TESTER (décide qui tester, pas qui traiter)', 116, 563, 598, { size: 16, fill: GREEN, weight: 800, maxLines: 2 });
+  mk('rect', { x: 102, y: 526, width: 626, height: 64, rx: 12, fill: 'rgba(112,212,126,0.12)', stroke: GREEN, 'stroke-width': 2 }, cenG);
+  medFitBoxText(cenG, '0–2 (RAA faible) : PAS de test/ATB · ≥ 3 : TESTER (décide qui tester, pas qui traiter)', 116, 563, 598, { size: 16, fill: GREEN, weight: 800, maxLines: 2 });
 
   // Right-top: Diagnostic Tests (x=790..1520, y=135..365)
-  const tstG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 790, y: 135, width: 730, height: 230, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, tstG);
-  medFitBoxText(tstG, 'CHOISIR LE BON TEST', 804, 172, 702, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
-  medFitBoxText(tstG, '• TRDA : spécificité ~95 % (positif = confirmé) · sensibilité ~80 % → négatif suivi d’une culture chez l’enfant ou risque RAA élevé', 808, 218, 694, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(tstG, '• Culture (référence) : sensibilité 90–95 % · ≥ 24 h · antibiogramme si allergie β-lactame', 808, 280, 694, { size: 16, fill: GREEN, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(tstG, '• Sérologie (ASLO / anti-DNase B) : AUCUN rôle en phase aiguë · Ne pas tester < 3 ans en routine ni contrôle de guérison', 808, 334, 694, { size: 16, fill: CRIM, weight: 800, anchor: 'start', maxLines: 2 });
+  const tstG = G(p, { o: 0.36, x: 20 });
+  v3Card(tstG, { x: 790, y: 135, w: 730, h: 230, col: BLUE, rx: 20 });
+  medFitBoxText(tstG, 'CHOISIR LE BON TEST', 810, 172, 690, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
+  medFitBoxText(tstG, '• TRDA : spécificité ~95 % (positif = confirmé) · sensibilité ~80 % → négatif suivi d’une culture chez l’enfant ou risque RAA élevé', 814, 218, 682, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(tstG, '• Culture (référence) : sensibilité 90–95 % · ≥ 24 h · antibiogramme si allergie β-lactame', 814, 280, 682, { size: 16, fill: GREEN, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(tstG, '• Sérologie (ASLO / anti-DNase B) : AUCUN rôle en phase aiguë · Ne pas tester < 3 ans en routine ni contrôle de guérison', 814, 334, 682, { size: 16, fill: CRIM, weight: 800, anchor: 'start', maxLines: 2 });
   tw(tstG, { o: 1, x: 0 }, m('tests'), 0.55, out);
+  tw(cenG, { o: 0.36 }, m('tests'), 0.35, out);
 
   // Right-bottom: Red Flags (x=790..1520, y=388..610)
-  const rfG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 790, y: 388, width: 730, height: 222, rx: 20, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, rfG);
+  const rfG = G(p, { o: 0.36, x: 20 });
+  v3Card(rfG, { x: 790, y: 388, w: 730, h: 222, col: CRIM, rx: 20 });
   const rfDot = mk('circle', { cx: 825, cy: 424, r: 9, fill: CRIM }, rfG);
-  medFitBoxText(rfG, '🚨 SIGNAUX D’ALARME → ÉVALUATION LE JOUR MÊME', 840, 430, 666, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(rfG, '• Salivation abondante, difficulté à avaler sa salive, voix étouffée (abcès / épiglottite)', 808, 474, 694, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(rfG, '• Trismus, amygdale asymétrique avec déviation de la luette, stridor ou détresse', 808, 524, 694, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 2 });
-  medFitBoxText(rfG, '• Raideur de la nuque, aspect toxique, aggravation secondaire ou persistance > 2 sem.', 808, 574, 694, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(rfG, '🚨 SIGNAUX D’ALARME → ÉVALUATION LE JOUR MÊME', 842, 430, 662, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(rfG, '• Salivation abondante, difficulté à avaler sa salive, voix étouffée (abcès / épiglottite)', 814, 474, 682, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(rfG, '• Trismus, amygdale asymétrique avec déviation de la luette, stridor ou détresse', 814, 524, 682, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 2 });
+  medFitBoxText(rfG, '• Raideur de la nuque, aspect toxique, aggravation secondaire ou persistance > 2 sem.', 814, 574, 682, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
   tw(rfG, { o: 1, x: 0 }, m('alarm'), 0.55, out);
+  tw(tstG, { o: 0.36 }, m('alarm'), 0.35, out);
+  tw(cenG, { o: 1 }, m('alarm', 1.2), 0.35, out);
+  tw(tstG, { o: 1 }, m('alarm', 1.2), 0.35, out);
 
   show(medLabel(p, 'Tester sans égard au score si : antécédent RAA, communauté autochtone/nordique, contact domiciliaire SGA', {
     x: 800, y: 695, size: 20, fill: GOLD, o: 0, stroke: GOLD,
   }), m('alarm', 1.2));
 
-  clockRun((t) => {
-    rfDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      rfDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
+    }, D);
+  }
 }],
 
 ['sim_centor', 'Simulateur · Score Centor/McIsaac & Décision Antibiotique', (m, D) => {
@@ -377,24 +405,33 @@ const BEATS = [
       oUI[2].val.textContent = drugTxt;
       oUI[3].val.textContent = extraTxt;
       alertRibbon.setText(ribbonTxt, ribbonCol);
+      if (this.liveEl) {
+        this.liveEl.textContent = `Score Centor ${score}, probabilité ${probTxt}, décision : ${testTxt}.`;
+      }
     },
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 458, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-20-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Adulte de 52 ans, fièvre 38,5 °C, exsudat, adénopathies, SANS toux, anaphylaxie pénicilline : quel score et quelle conduite'), ' ?'],
       build(body, api) {
         const sim = S.strepSim;
+        const live = h('div', 'sr-only');
+        live.setAttribute('aria-live', 'polite');
+        live.setAttribute('role', 'status');
+        sim.liveEl = live;
         const row1 = h('div', 'sim-controls');
         const critBtns = [];
         [['fever', 'Fièvre >38°C (+1)'], ['noCough', 'Pas de toux (+1)'], ['nodes', 'Ganglions (+1)'], ['exudate', 'Exsudat (+1)'], ['raaHigh', 'Risque RAA élevé']].forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim[k] ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim[k] ? 'true' : 'false');
           b.onclick = () => {
             sim[k] = sim[k] ? 0 : 1;
             b.className = 'sim-btn' + (sim[k] ? (k === 'raaHigh' ? ' on warn' : ' on safe') : '');
+            b.setAttribute('aria-pressed', sim[k] ? 'true' : 'false');
             sim.render();
           };
           critBtns.push(b);
@@ -406,9 +443,13 @@ const BEATS = [
         [['3_14', '3–14 ans (+1)'], ['15_44', '15–44 ans (0)'], ['45p', '≥45 ans (−1)']].forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.age === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.age === k ? 'true' : 'false');
           b.onclick = () => {
             sim.age = k;
-            ageBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.age === kk ? ' on warn' : ''));
+            ageBtns.forEach(([kk, bb]) => {
+              bb.className = 'sim-btn' + (sim.age === kk ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', sim.age === kk ? 'true' : 'false');
+            });
             sim.render();
           };
           ageBtns.push([k, b]);
@@ -418,16 +459,20 @@ const BEATS = [
         [['none', 'Sans allergie'], ['non_ana', 'Allergie non-ana.'], ['ana', 'Anaphylaxie'], ['rec', 'Récidive 12 j']].forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.allergy === k ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.allergy === k ? 'true' : 'false');
           b.onclick = () => {
             sim.allergy = k;
-            algBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.allergy === kk ? ' on safe' : ''));
+            algBtns.forEach(([kk, bb]) => {
+              bb.className = 'sim-btn' + (sim.allergy === kk ? ' on safe' : '');
+              bb.setAttribute('aria-pressed', sim.allergy === kk ? 'true' : 'false');
+            });
             sim.render();
           };
           algBtns.push([k, b]);
           row2.appendChild(b);
         });
 
-        body.append(row1, row2);
+        body.append(live, row1, row2);
         const qBox = h('div', '');
         body.appendChild(qBox);
         return choice(
@@ -457,7 +502,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: GREEN, anchor: 'middle' });
   medLabel(p, 'Fenêtre RAA · Cure pénicilline V · Fin contagion · Sensibilité TRDA', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -490,20 +535,20 @@ const BEATS = [
   medBadge(p, 'exam', m('recur'));
 
   // 3 columns (x=90, 577, 1065, width=445, y=140..570)
-  const c1 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 90, y: 140, width: 445, height: 430, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: GREEN, 'stroke-width': 3 }, c1);
-  medFitBoxText(c1, '1. PREMIÈRE INTENTION', 104, 184, 417, { size: 21, fill: GREEN, weight: 800, maxLines: 1 });
+  const c1 = G(p, { o: 0.36, y: 16 });
+  v3Card(c1, { x: 90, y: 140, w: 445, h: 430, col: GREEN, rx: 22 });
+  medFitBoxText(c1, '1. PREMIÈRE INTENTION', 110, 184, 405, { size: 21, fill: GREEN, weight: 800, maxLines: 1 });
   medPill(c1, { x: 312, y: 240, label: '0 % de résistance du SGA !', color: GREEN, size: 17 });
-  medFitBoxText(c1, '• Pénicilline V × 10 jours complets (300 mg ≤27 kg · 600 mg >27 kg)', 108, 304, 409, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(c1, '• Amoxicilline 50 mg/kg/j DIE (max 1 g) × 10 j (préférée en pédiatrie)', 108, 374, 409, { size: 16, fill: TEAL, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(c1, '• Pénicilline V × 10 jours complets (300 mg ≤27 kg · 600 mg >27 kg)', 114, 304, 397, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(c1, '• Amoxicilline 50 mg/kg/j DIE (max 1 g) × 10 j (préférée en pédiatrie)', 114, 374, 397, { size: 16, fill: TEAL, weight: 700, anchor: 'start', maxLines: 2 });
   mk('rect', { x: 112, y: 432, width: 401, height: 112, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, c1);
   medFitBoxText(c1, '★ BUT DES 10 JOURS = PRÉVENIR LE RAA', 126, 470, 373, { size: 17, fill: GOLD, weight: 800, maxLines: 1 });
   medFitBoxText(c1, 'Les 5 derniers jours éradiquent la bactérie (complication immunologique cardiaque)', 126, 514, 373, { size: 15, fill: MED.chalk, weight: 600, maxLines: 2 });
   tw(c1, { o: 1, y: 0 }, m('first'), 0.55, out);
 
-  const c2 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 577, y: 140, width: 445, height: 430, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, c2);
-  medFitBoxText(c2, '2. ALLERGIE PÉNICILLINE', 591, 184, 417, { size: 21, fill: BLUE, weight: 800, maxLines: 1 });
+  const c2 = G(p, { o: 0.36, y: 16 });
+  v3Card(c2, { x: 577, y: 140, w: 445, h: 430, col: BLUE, rx: 22 });
+  medFitBoxText(c2, '2. ALLERGIE PÉNICILLINE', 597, 184, 405, { size: 21, fill: BLUE, weight: 800, maxLines: 1 });
   mk('rect', { x: 599, y: 214, width: 401, height: 138, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2 }, c2);
   medFitBoxText(c2, 'Non anaphylactique :', 613, 248, 373, { size: 17, fill: TEAL, weight: 800, maxLines: 1 });
   medFitBoxText(c2, 'Céphalexine ou Céfadroxil (1G) × 10 j (ou test provocation amoxicilline)', 613, 296, 373, { size: 16, fill: MED.chalk, weight: 700, maxLines: 2 });
@@ -512,10 +557,11 @@ const BEATS = [
   medFitBoxText(c2, 'Clarithromycine / Clindamycine × 10 j ou Azithromycine × 5 j (12 mg/kg)', 613, 456, 373, { size: 16, fill: MED.chalk, weight: 700, maxLines: 2 });
   medFitBoxText(c2, '⚠ Résistance macrolides → culture utile !', 613, 514, 373, { size: 15, fill: GOLD, weight: 800, maxLines: 1 });
   tw(c2, { o: 1, y: 0 }, m('allergy'), 0.55, out);
+  tw(c1, { o: 0.36 }, m('allergy'), 0.35, out);
 
-  const c3 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 1065, y: 140, width: 445, height: 430, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, c3);
-  medFitBoxText(c3, '3. RÉCIDIVE & PORTAGE', 1079, 184, 417, { size: 21, fill: GOLD, weight: 800, maxLines: 1 });
+  const c3 = G(p, { o: 0.36, y: 16 });
+  v3Card(c3, { x: 1065, y: 140, w: 445, h: 430, col: GOLD, rx: 22 });
+  medFitBoxText(c3, '3. RÉCIDIVE & PORTAGE', 1085, 184, 405, { size: 21, fill: GOLD, weight: 800, maxLines: 1 });
   mk('rect', { x: 1087, y: 214, width: 401, height: 174, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, c3);
   medFitBoxText(c3, 'Échec / Récidive précoce (ex. J12) :', 1101, 248, 373, { size: 17, fill: GOLD, weight: 800, maxLines: 1 });
   medFitBoxText(c3, 'Amox-clav ou C1G (céfadroxil / céphalexine) ou Clindamycine × 10 j', 1101, 294, 373, { size: 16, fill: MED.chalk, weight: 700, maxLines: 2 });
@@ -524,6 +570,9 @@ const BEATS = [
   medFitBoxText(c3, '✗ NE PAS TRAITER LES PORTEURS', 1101, 444, 373, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
   medFitBoxText(c3, 'Ni les contacts asymptomatiques ! Enfant (+) à chaque rhume = porteur probable', 1101, 494, 373, { size: 15, fill: MED.chalk, weight: 600, maxLines: 2 });
   tw(c3, { o: 1, y: 0 }, m('recur'), 0.55, out);
+  tw(c2, { o: 0.36 }, m('recur'), 0.35, out);
+  tw(c1, { o: 1 }, m('recur', 1.4), 0.35, out);
+  tw(c2, { o: 1 }, m('recur', 1.4), 0.35, out);
 
   show(medLabel(p, 'Glomérulonéphrite post-streptococcique : prévention par antibiotique NON démontrée (contrairement au RAA)', {
     x: 800, y: 665, size: 20, fill: MED.chalk, o: 0, stroke: PURP,
@@ -547,33 +596,35 @@ const BEATS = [
   medBadge(p, 'exam', m('dex'));
 
   // Top-left: Analgesia & Benzydamine (x=90..775, y=140..465)
-  const anG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 90, y: 140, width: 685, height: 325, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: GREEN, 'stroke-width': 3 }, anG);
-  medFitBoxText(anG, 'ANALGÉSIE & SOINS DE SOUTIEN', 104, 180, 657, { size: 20, fill: GREEN, weight: 800, maxLines: 1 });
-  medFitBoxText(anG, '• Acétaminophène ou ibuprofène : base du soulagement (résultats équivalents)', 110, 232, 645, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(anG, '• Pastilles / sprays : soulagement modeste (ne remplacent pas une analgésie bien dosée)', 110, 294, 645, { size: 17, fill: MED.dim, weight: 600, anchor: 'start', maxLines: 2 });
+  const anG = G(p, { o: 0.36, x: -20 });
+  v3Card(anG, { x: 90, y: 140, w: 685, h: 325, col: GREEN, rx: 22 });
+  medFitBoxText(anG, 'ANALGÉSIE & SOINS DE SOUTIEN', 110, 180, 645, { size: 20, fill: GREEN, weight: 800, maxLines: 1 });
+  medFitBoxText(anG, '• Acétaminophène ou ibuprofène : base du soulagement (résultats équivalents)', 116, 232, 635, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(anG, '• Pastilles / sprays : soulagement modeste (ne remplacent pas une analgésie bien dosée)', 116, 294, 635, { size: 17, fill: MED.dim, weight: 600, anchor: 'start', maxLines: 2 });
   mk('rect', { x: 112, y: 344, width: 641, height: 98, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2 }, anG);
   medFitBoxText(anG, 'Rince-bouche benzydamine 0,15 % (ado / adulte) :', 126, 378, 613, { size: 17, fill: TEAL, weight: 800, maxLines: 1 });
   medFitBoxText(anG, '15 mL × 30 s q 1,5–3 h · diluer 1:1 si picotement · TOUJOURS CRACHER !', 126, 418, 613, { size: 16, fill: MED.chalk, weight: 700, maxLines: 1 });
   tw(anG, { o: 1, x: 0 }, m('analg'), 0.55, out);
 
   // Top-right: Single-dose Dexamethasone (x=815..1510, y=140..465)
-  const dxG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 140, width: 695, height: 325, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, dxG);
-  medFitBoxText(dxG, 'DOSE UNIQUE DE DEXAMÉTHASONE', 829, 180, 667, { size: 20, fill: GOLD, weight: 800, maxLines: 1 });
+  const dxG = G(p, { o: 0.36, x: 20 });
+  v3Card(dxG, { x: 815, y: 140, w: 695, h: 325, col: GOLD, rx: 22 });
+  medFitBoxText(dxG, 'DOSE UNIQUE DE DEXAMÉTHASONE', 835, 180, 655, { size: 20, fill: GOLD, weight: 800, maxLines: 1 });
   medPill(dxG, { x: 1162, y: 238, label: 'NON recommandée systématiquement', color: CRIM, size: 18 });
-  medFitBoxText(dxG, '• Bénéfice modeste : +12 % résolution à 24 h (délai ~11 h), gain moyen 1,3 / 10', 835, 304, 655, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(dxG, '• Raisonnable au cas par cas dans une douleur SÉVÈRE (avec analgésie)', 835, 366, 655, { size: 17, fill: GOLD, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(dxG, '• Ne remplace JAMAIS l’antibiotique si SGA confirmé !', 835, 424, 655, { size: 17, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(dxG, '• Bénéfice modeste : +12 % résolution à 24 h (délai ~11 h), gain moyen 1,3 / 10', 841, 304, 645, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(dxG, '• Raisonnable au cas par cas dans une douleur SÉVÈRE (avec analgésie)', 841, 366, 645, { size: 17, fill: GOLD, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(dxG, '• Ne remplace JAMAIS l’antibiotique si SGA confirmé !', 841, 424, 645, { size: 17, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
   tw(dxG, { o: 1, x: 0 }, m('dex'), 0.55, out);
+  tw(anG, { o: 0.36 }, m('dex'), 0.35, out);
 
   // Bottom: Pharmacist Counseling Banner (x=90..1510, y=495..660)
-  const coG = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 495, width: 1420, height: 165, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, coG);
-  medFitBoxText(coG, 'CONSEILS CLÉS DU PHARMACIEN AU COMPTOIR', 104, 534, 1392, { size: 20, fill: BLUE, weight: 800, maxLines: 1 });
-  medFitBoxText(coG, '1) Demander d’abord toux/coryza  ·  2) Expliquer pourquoi on ne teste pas si score bas  ·  3) Insister sur les 10 jours complets (RAA)', 104, 582, 1392, { size: 17, fill: MED.chalk, weight: 700, maxLines: 2 });
-  medFitBoxText(coG, '4) Retour école/travail après 24 h d’ATB + défervescence  ·  5) Changer la brosse à dents à 24–48 h  ·  6) Consignes retour (salivation, trismus, luette)', 104, 630, 1392, { size: 17, fill: GREEN, weight: 800, maxLines: 2 });
+  const coG = G(p, { o: 0.36, y: 18 });
+  v3Card(coG, { x: 90, y: 495, w: 1420, h: 165, col: ACC, rx: 22 });
+  medFitBoxText(coG, 'CONSEILS CLÉS DU PHARMACIEN AU COMPTOIR', 110, 534, 1380, { size: 20, fill: ACC, weight: 800, maxLines: 1 });
+  medFitBoxText(coG, '1) Demander d’abord toux/coryza  ·  2) Expliquer pourquoi on ne teste pas si score bas  ·  3) Insister sur les 10 jours complets (RAA)', 110, 582, 1380, { size: 17, fill: MED.chalk, weight: 700, maxLines: 2 });
+  medFitBoxText(coG, '4) Retour école/travail après 24 h d’ATB + défervescence  ·  5) Changer la brosse à dents à 24–48 h  ·  6) Consignes retour (salivation, trismus, luette)', 110, 630, 1380, { size: 17, fill: GREEN, weight: 800, maxLines: 2 });
   tw(coG, { o: 1, y: 0 }, m('counsel'), 0.55, out);
+  tw(dxG, { o: 0.36 }, m('counsel'), 0.35, out);
 }],
 
 ['grid_triage', 'Triage rapide · Décision clinique immédiate (SGA)', () => { panel(0); }, {
@@ -613,13 +664,18 @@ const BEATS = [
     ['4. Portage, Soutien & Alarmes', 'Ne jamais traiter les porteurs (10,9 % ≤14 ans) · Retour 24 h d’ATB · Dexaméthasone non systématique · Trismus / salivation / luette = urgence', CRIM],
   ];
 
-  pillars.forEach(([hd, body, col], i) => {
+  const pillarGs = pillars.map(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 112, y + 38, 1376, { size: 22, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(g, body, 112, y + 76, 1376, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+    v3Card(g, { x: 95, y, w: 1410, h: 102, col, rx: 18 });
+    medFitBoxText(g, hd, 118, y + 38, 1364, { size: 22, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, body, 118, y + 76, 1364, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    return g;
+  });
+  pillarGs.forEach((g, i) => {
+    if (i > 0) tw(pillarGs[i - 1], { o: 0.36 }, m('recap', i * 0.5), 0.35, out);
+    tw(g, { o: 1 }, m('end'), 0.4, out);
   });
 
   const stats = pebcBankStats();

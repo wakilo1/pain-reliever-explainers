@@ -42,8 +42,27 @@ const CHAPTER = {
 };
 
 const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const GLASS_BG = 'rgba(15,24,21,0.92)';
+const GLASS_BD = 'rgba(255,255,255,0.1)';
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+function v3Card(p, x, y, w, h, accent, { rx = 18, strip = 'left' } = {}) {
+  const r = mk('rect', { x, y, width: w, height: h, rx, fill: GLASS_BG, stroke: GLASS_BD, 'stroke-width': 1.5 }, p);
+  if (strip === 'top') {
+    mk('rect', { x: x + 16, y, width: Math.max(24, w - 32), height: 4.5, rx: 2.25, fill: accent }, p);
+  } else {
+    mk('rect', { x, y: y + 14, width: 5.5, height: Math.max(18, h - 28), rx: 2.75, fill: accent }, p);
+  }
+  return r;
+}
+
+function spotlight(items, activeIdx, t, dur = 0.38) {
+  items.forEach((el, i) => {
+    tw(el, { o: i === activeIdx ? 1 : 0.36 }, t, dur, out);
+  });
+}
 
 /* ---------- Reusable vector primitives for Chapter 38 ---------- */
 
@@ -66,7 +85,9 @@ function lymeTransmissionStage(w) {
   medFitBoxText(g, 'Intestin moyen', 120, 250, 205, { size: 17, fill: GOLD, weight: 800, maxLines: 1 });
   medFitBoxText(g, 'Repos (0 h)', 120, 286, 205, { size: 15, fill: MED.dim, weight: 600, maxLines: 1 });
 
-  // Migration duct
+  // Migration duct (with full path for getPointAtLength)
+  const spiroTrack = path(g, 'M155 273 H745', { stroke: 'none', fill: 'none' });
+  const spiroLen = spiroTrack.getTotalLength();
   path(g, 'M335 273 H468', { stroke: EMER, 'stroke-width': 5, 'stroke-dasharray': '10 8' });
   path(g, 'M458 263 L472 273 L458 283', { stroke: EMER, 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round' });
 
@@ -137,10 +158,9 @@ function lymeTransmissionStage(w) {
     const speed = 0.14 + 0.22 * hours;
     for (const s of spiros) {
       const u = (s.phase + t * speed) % 1;
-      const maxReach = 300 + 440 * hours;
-      const x = 155 + u * maxReach;
-      const y = 273 + s.lane * 18 + Math.sin(t * 5 + s.phase * 10) * 4;
-      put(s.el, { x, y, r: Math.sin(t * 4 + s.phase * 8) * 10 });
+      const frac = clamp01(u * (0.4 + 0.6 * hours));
+      const pt = spiroTrack.getPointAtLength(frac * spiroLen);
+      put(s.el, { x: pt.x, y: pt.y + s.lane * 18, r: Math.sin(t * 4 + s.phase * 8) * 10 });
     }
 
     const rOuter = 30 + 56 * emGrow + 3 * Math.sin(t * 3);
@@ -186,14 +206,19 @@ const BEATS = [
     phase: i / 8,
     yOff: ((i % 3) - 1) * 34,
   }));
-  clockRun((t) => {
+  const introTrack = path(w, 'M240 550 H1360', { stroke: 'rgba(112,212,126,0.12)', 'stroke-width': 2, fill: 'none' });
+  const introLen = introTrack.getTotalLength();
+  const drawIntro = (t) => {
     ring1.setAttribute('r', (55 + 18 * Math.sin(t * 2.1)).toFixed(1));
     ring2.setAttribute('r', (105 + 24 * Math.sin(t * 1.5)).toFixed(1));
     for (const s of spList) {
       const u = (s.phase + t * 0.16) % 1;
-      put(s.el, { x: 240 + u * 1120, y: 550 + s.yOff + Math.sin(t * 4 + s.phase * 12) * 8 });
+      const pt = introTrack.getPointAtLength(u * introLen);
+      put(s.el, { x: pt.x, y: pt.y + s.yOff });
     }
-  }, D);
+  };
+  if (!REDUCED_MOTION) clockRun(drawIntro, D);
+  else drawIntro(0);
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'MALADIES INFECTIEUSES · CHAPITRE 38 · ASPC 2026', {
@@ -234,12 +259,16 @@ const BEATS = [
   hide(cap2, m('memory', -0.1), 0.25);
   show(cap3, m('memory', 0.15));
 
-  clockRun((t) => {
-    stage.g.tick(t, {
-      hours: ramp(t, m('migrate'), m('migrate', 2.8)),
-      emGrow: ramp(t, m('em'), m('em', 2.2)),
-    });
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      stage.g.tick(t, {
+        hours: ramp(t, m('migrate'), m('migrate', 2.8)),
+        emGrow: ramp(t, m('em'), m('em', 2.2)),
+      });
+    }, D);
+  } else {
+    stage.g.tick(0, { hours: 1, emGrow: 1 });
+  }
 }],
 
 ['prevention_removal', 'Prévention (Icaridine vs DEET) & retrait correct de la tique', (m, D) => {
@@ -248,8 +277,9 @@ const BEATS = [
   medBadge(p, 'exam', m('repel'));
 
   // Left: Age-based Repellent Table (x=85..805, y=135..605)
-  mk('rect', { x: 85, y: 135, width: 720, height: 470, rx: 22, fill: 'rgba(112,212,126,0.07)', stroke: EMER, 'stroke-width': 3 }, p);
-  medFitBoxText(p, 'INSECTIFUGES HOMOLOGUÉS SELON L’ÂGE (SANTÉ CANADA)', 85, 174, 720, { size: 19, fill: EMER, weight: 800, maxLines: 1 });
+  const repG = G(p, { o: 1 });
+  v3Card(repG, 85, 135, 720, 470, EMER, { rx: 22, strip: 'top' });
+  medFitBoxText(repG, 'INSECTIFUGES HOMOLOGUÉS SELON L’ÂGE (SANTÉ CANADA)', 85, 174, 720, { size: 19, fill: EMER, weight: 800, maxLines: 1 });
 
   const ageRows = [
     ['< 6 mois', 'NI DEET NI ICARIDINE · Vêtements longs & poussette couverte', CRIM],
@@ -258,28 +288,30 @@ const BEATS = [
   ];
   ageRows.forEach(([age, txt, col], i) => {
     const y = 206 + i * 102;
-    mk('rect', { x: 112, y, width: 666, height: 86, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2.5 }, p);
-    medFitBoxText(p, `${age} : ${txt}`, 128, y + 48, 634, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+    v3Card(repG, 112, y, 666, 86, col, { rx: 14, strip: 'left' });
+    medFitBoxText(repG, `${age} : ${txt}`, 132, y + 48, 630, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
   });
 
-  medFitBoxText(p, '★ Icaridine : efficace tiques + moustiques, n’abîme pas plastiques/tissus · Loin yeux/bouche !', 100, 560, 690, { size: 16, fill: GOLD, weight: 800 });
+  medFitBoxText(repG, '★ Icaridine : efficace tiques + moustiques, n’abîme pas plastiques/tissus · Loin yeux/bouche !', 100, 560, 690, { size: 16, fill: GOLD, weight: 800 });
 
   // Right: Proper Tick Removal & Post-Outing Routine (x=835..1515, y=135..605)
   const remG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 835, y: 135, width: 680, height: 265, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 3 }, remG);
+  v3Card(remG, 835, 135, 680, 265, TEAL, { rx: 22, strip: 'top' });
   medFitBoxText(remG, 'RETRAIT D’UNE TIQUE FIXÉE', 835, 174, 680, { size: 20, fill: TEAL, weight: 800, maxLines: 1 });
   medFitBoxText(remG, '1) Pince à pointes fines le plus près possible de la peau', 860, 224, 630, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(remG, '2) Tirer DROIT VERS LE HAUT, pression constante (sans tourner !)', 860, 268, 630, { size: 17, fill: EMER, weight: 800, anchor: 'start' });
   medFitBoxText(remG, '3) ✗ JAMAIS gelée de pétrole, vernis à ongles ni allumette chaude', 860, 314, 630, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
   medFitBoxText(remG, '4) Nettoyer site/mains · Noter la date · Photographier la tique', 860, 360, 630, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
   tw(remG, { o: 1, x: 0 }, m('remove'), 0.55, out);
+  tw(repG, { o: 0.36 }, m('remove'), 0.4, out);
 
   const chkG = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 835, y: 422, width: 680, height: 183, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, chkG);
+  v3Card(chkG, 835, 422, 680, 183, BLUE, { rx: 22, strip: 'top' });
   medFitBoxText(chkG, 'ROUTINES APRÈS SORTIE (LE JOUR MÊME)', 835, 460, 680, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
   medFitBoxText(chkG, '• Vêtements pâles, pantalons dans chaussettes · Douche ≤ 2 h + sécheuse chaude', 855, 508, 640, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(chkG, '• Inspecter : cuir chevelu, derrière oreilles, aisselles, aine, creux des genoux', 855, 558, 640, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
   tw(chkG, { o: 1, y: 0 }, m('check'), 0.55, out);
+  tw(remG, { o: 0.36 }, m('check'), 0.4, out);
 }],
 
 ['q_part1', 'Questions BEPC · Icaridine pédiatrique & Tique sans morsure', () => { panel(0); }, {
@@ -297,7 +329,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: EMER, anchor: 'middle' });
   medLabel(p, 'Fixation PEP · Fenêtre post-retrait · Dose PEP · Durée Érythème migrant', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -330,8 +362,9 @@ const BEATS = [
   medBadge(p, 'exam', m('serol'));
 
   // Left: 3 Criteria Checklist for PEP (x=85..775, y=135..605)
-  mk('rect', { x: 85, y: 135, width: 690, height: 470, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: EMER, 'stroke-width': 3 }, p);
-  medFitBoxText(p, 'PROPHYLAXIE : LES 3 CRITÈRES OBLIGATOIRES', 85, 174, 690, { size: 20, fill: EMER, weight: 800, maxLines: 1 });
+  const pepG = G(p, { o: 1 });
+  v3Card(pepG, 85, 135, 690, 470, EMER, { rx: 22, strip: 'top' });
+  medFitBoxText(pepG, 'PROPHYLAXIE : LES 3 CRITÈRES OBLIGATOIRES', 85, 174, 690, { size: 20, fill: EMER, weight: 800, maxLines: 1 });
 
   const crits = [
     ['Critère 1', 'Taux local d’infection des tiques > 20 % (carte santé publique à jour)', GOLD],
@@ -340,30 +373,31 @@ const BEATS = [
   ];
   crits.forEach(([k, txt, col], i) => {
     const y = 204 + i * 86;
-    mk('rect', { x: 112, y, width: 636, height: 70, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2.5 }, p);
-    medFitBoxText(p, `${k} : ${txt}`, 128, y + 40, 604, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+    v3Card(pepG, 112, y, 636, 70, col, { rx: 14, strip: 'left' });
+    medFitBoxText(pepG, `${k} : ${txt}`, 132, y + 40, 600, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   });
 
-  mk('rect', { x: 112, y: 468, width: 636, height: 112, rx: 16, fill: 'rgba(242,184,75,0.12)', stroke: GOLD, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, '+ FENÊTRE ≤ 72 H APRÈS LE RETRAIT → Doxy 200 mg × 1', 112, 504, 636, { size: 18, fill: GOLD, weight: 800, maxLines: 1 });
-  medFitBoxText(p, '4 mg/kg si < 45 kg · Décision partagée · Surveiller 30 jours même si PEP donnée !', 112, 548, 636, { size: 16, fill: MED.chalk, weight: 700 });
+  v3Card(pepG, 112, 468, 636, 112, GOLD, { rx: 16, strip: 'left' });
+  medFitBoxText(pepG, '+ FENÊTRE ≤ 72 H APRÈS LE RETRAIT → Doxy 200 mg × 1', 124, 504, 616, { size: 18, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(pepG, '4 mg/kg si < 45 kg · Décision partagée · Surveiller 30 jours même si PEP donnée !', 124, 548, 616, { size: 16, fill: MED.chalk, weight: 700 });
 
   // Right: Clinical EM vs Two-Tier Serology (x=815..1515, y=135..605)
   const serG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 470, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, serG);
+  v3Card(serG, 815, 135, 700, 470, BLUE, { rx: 22, strip: 'top' });
   medFitBoxText(serG, 'QUAND FAIRE LA SÉROLOGIE EN 2 ÉTAPES ?', 815, 174, 700, { size: 20, fill: BLUE, weight: 800, maxLines: 1 });
 
-  mk('rect', { x: 845, y: 206, width: 640, height: 120, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2.5 }, serG);
-  medFitBoxText(serG, '✗ PAS DE SÉROLOGIE POUR L’ÉRYTHÈME MIGRANT !', 845, 244, 640, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(serG, 'Anticorps souvent négatifs les 1res semaines · Traiter cliniquement sans délai', 845, 290, 640, { size: 16, fill: MED.chalk, weight: 700 });
+  v3Card(serG, 845, 206, 640, 120, CRIM, { rx: 14, strip: 'left' });
+  medFitBoxText(serG, '✗ PAS DE SÉROLOGIE POUR L’ÉRYTHÈME MIGRANT !', 855, 244, 620, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(serG, 'Anticorps souvent négatifs les 1res semaines · Traiter cliniquement sans délai', 855, 290, 620, { size: 16, fill: MED.chalk, weight: 700 });
 
-  mk('rect', { x: 845, y: 348, width: 640, height: 152, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2.5 }, serG);
-  medFitBoxText(serG, '✓ ALGORITHME EN 2 ÉTAPES (STADES DISSÉMINÉS / TARDIFS)', 845, 384, 640, { size: 17, fill: TEAL, weight: 800, maxLines: 1 });
-  medFitBoxText(serG, 'Étape 1 : Test immuno-enzymatique (EIA) sensible de dépistage', 865, 428, 600, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(serG, 'Étape 2 : Immunoblot (Western blot) spécifique si EIA positif ou équivoque', 865, 470, 600, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
+  v3Card(serG, 845, 348, 640, 152, TEAL, { rx: 14, strip: 'left' });
+  medFitBoxText(serG, '✓ ALGORITHME EN 2 ÉTAPES (STADES DISSÉMINÉS / TARDIFS)', 855, 384, 620, { size: 17, fill: TEAL, weight: 800, maxLines: 1 });
+  medFitBoxText(serG, 'Étape 1 : Test immuno-enzymatique (EIA) sensible de dépistage', 868, 428, 598, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(serG, 'Étape 2 : Immunoblot (Western blot) spécifique si EIA positif ou équivoque', 868, 470, 598, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
 
   medFitBoxText(serG, '★ Ponction lombaire : jamais de routine (neuroborréliose ciblée seulement)', 815, 558, 700, { size: 16, fill: MED.dim, weight: 700 });
   tw(serG, { o: 1, x: 0 }, m('serol'), 0.55, out);
+  tw(pepG, { o: 0.36 }, m('serol'), 0.4, out);
 }],
 
 ['sim_lyme', 'Simulateur · Décision Prophylaxie & Traitement Lyme', (m, D) => {
@@ -424,9 +458,15 @@ const BEATS = [
     em_preg:  { name: 'Scénario : Érythème migrant à 24 semaines de grossesse',       att: 48, win: 96, em: true,  preg: true,  best: 'amox14' },
   };
 
+  const liveEl = document.createElement('div');
+  liveEl.className = 'sr-only';
+  liveEl.setAttribute('aria-live', 'polite');
+  document.body.appendChild(liveEl);
+
   const sim = S.lymeSim = {
     scen: 'proph_ok',
     act: 'pep',
+    liveEl,
     render() {
       const sc = SCENARIOS[this.scen];
       scenTitle.textContent = sc.name;
@@ -496,6 +536,9 @@ const BEATS = [
         statusLbl.setText('Option sous-optimale pour ce scénario', GOLD);
         alertRibbon.setText('Comparez les 4 conduites ci-dessous selon la fixation, la fenêtre et la grossesse', GOLD);
       }
+      if (this.liveEl) {
+        this.liveEl.textContent = `${sc.name}. ${this.act}. ${statusLbl.el ? statusLbl.el.textContent : ''}`;
+      }
     },
     setScen(sc) {
       this.scen = sc;
@@ -508,7 +551,7 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 462, w: 1440, maxH: 418, cls: 'band sim-band' }, [
     {
       id: 'c-38-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Tique Ixodes retirée après 8 h en zone > 20 % : quelle est la conduite appropriée'), ' ?'],
@@ -525,9 +568,13 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', String(sim.scen === k));
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', String(sim.scen === kk));
+            });
           };
           sBtns.push([k, b]);
           row1.appendChild(b);
@@ -544,9 +591,13 @@ const BEATS = [
         actList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.act === k ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', String(sim.act === k));
           b.onclick = () => {
             sim.setAct(k);
-            aBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.act === kk ? ' on safe' : ''));
+            aBtns.forEach(([kk, bb]) => {
+              bb.className = 'sim-btn' + (sim.act === kk ? ' on safe' : '');
+              bb.setAttribute('aria-pressed', String(sim.act === kk));
+            });
           };
           aBtns.push([k, b]);
           row2.appendChild(b);
@@ -624,15 +675,19 @@ const BEATS = [
     ['Maladie sévère (bloc AV avancé, encéphalo.)', 'Ceftriaxone IV · 14–21 jours au total', 'Alt. : Pénicilline G IV 14 j · Relais doxy PO une fois amélioration documentée', CRIM],
   ];
 
-  rows.forEach(([stage, first, note, col], i) => {
+  const rowGroups = rows.map(([stage, first, note, col], i) => {
     const y = 128 + i * 108;
     const g = G(p, { o: 0, x: -18 });
-    mk('rect', { x: 85, y, width: 1430, height: 92, rx: 16, fill: 'rgba(255,255,255,0.035)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, stage, 108, y + 36, 480, { size: 18, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    v3Card(g, 85, y, 1430, 92, col, { rx: 16, strip: 'left' });
+    medFitBoxText(g, stage, 110, y + 36, 480, { size: 18, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
     medFitBoxText(g, first, 600, y + 36, 895, { size: 19, fill: MED.chalk, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(g, note, 108, y + 72, 1385, { size: 16, fill: MED.dim, weight: 600, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, note, 110, y + 72, 1380, { size: 16, fill: MED.dim, weight: 600, anchor: 'start', maxLines: 1 });
     tw(g, { o: 1, x: 0 }, m(i < 2 ? 'em_tx' : i === 2 ? 'facial' : 'severe', (i % 2) * 0.4), 0.5, out);
+    return g;
   });
+  tw(rowGroups[0], { o: 0.36 }, m('facial'), 0.4, out);
+  tw(rowGroups[1], { o: 0.36 }, m('severe'), 0.4, out);
+  tw(rowGroups[2], { o: 0.36 }, m('severe'), 0.4, out);
 }],
 
 ['doxy_nuances', 'Doxycycline : règle pédiatrique < 8 ans & conseils essentiels', (m, D) => {
@@ -642,19 +697,19 @@ const BEATS = [
 
   // Left: Pediatric Update Card (x=90..775, y=145..595)
   const pedG = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 145, width: 685, height: 450, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: EMER, 'stroke-width': 3 }, pedG);
+  v3Card(pedG, 90, 145, 685, 450, EMER, { rx: 22, strip: 'top' });
   medFitBoxText(pedG, 'MISE À JOUR CLÉ : ENFANT < 8 ANS', 90, 190, 685, { size: 22, fill: EMER, weight: 800, maxLines: 1 });
   medPill(pedG, { x: 432, y: 252, label: '✓ Doxycycline ACCEPTABLE si cure ≤ 21 jours !', color: EMER, size: 18 });
   medFitBoxText(pedG, 'L’ancienne interdiction générale avant 8 ans NE S’APPLIQUE PLUS pour les cures courtes (≤ 21 jours) !', 115, 336, 635, { size: 18, fill: MED.chalk, weight: 700 });
-  mk('rect', { x: 120, y: 405, width: 625, height: 155, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: BLUE, 'stroke-width': 2.5 }, pedG);
-  medFitBoxText(pedG, 'AUTRES AVANTAGES DE LA DOXYCYCLINE', 120, 444, 625, { size: 18, fill: BLUE, weight: 800, maxLines: 1 });
-  medFitBoxText(pedG, '• Couvre aussi les co-infections du même vecteur (ex. Anaplasma)', 140, 492, 585, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(pedG, '• Cure courte de 10 j (EM) vs 14 j pour amoxicilline / céfuroxime', 140, 534, 585, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
+  v3Card(pedG, 120, 405, 625, 155, BLUE, { rx: 16, strip: 'left' });
+  medFitBoxText(pedG, 'AUTRES AVANTAGES DE LA DOXYCYCLINE', 132, 444, 600, { size: 18, fill: BLUE, weight: 800, maxLines: 1 });
+  medFitBoxText(pedG, '• Couvre aussi les co-infections du même vecteur (ex. Anaplasma)', 142, 492, 582, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(pedG, '• Cure courte de 10 j (EM) vs 14 j pour amoxicilline / céfuroxime', 142, 534, 582, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
   tw(pedG, { o: 1, y: 0 }, m('peds'), 0.55, out);
 
   // Right: Doxycycline Counseling & Side Effects (x=815..1510, y=145..595)
   const cnsG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 145, width: 695, height: 450, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, cnsG);
+  v3Card(cnsG, 815, 145, 695, 450, GOLD, { rx: 22, strip: 'top' });
   medFitBoxText(cnsG, 'CONSEILS OFFICINAUX DOXYCYCLINE', 815, 190, 695, { size: 22, fill: GOLD, weight: 800, maxLines: 1 });
 
   const tips = [
@@ -665,10 +720,11 @@ const BEATS = [
   ];
   tips.forEach(([hd, desc, col], i) => {
     const y = 224 + i * 86;
-    mk('rect', { x: 842, y, width: 641, height: 72, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2 }, cnsG);
-    medFitBoxText(cnsG, `${hd} : ${desc}`, 858, y + 42, 609, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+    v3Card(cnsG, 842, y, 641, 72, col, { rx: 14, strip: 'left' });
+    medFitBoxText(cnsG, `${hd} : ${desc}`, 862, y + 42, 605, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   });
   tw(cnsG, { o: 1, x: 0 }, m('counsel'), 0.55, out);
+  tw(pedG, { o: 0.36 }, m('counsel'), 0.4, out);
 }],
 
 // ============================================================================
@@ -680,8 +736,9 @@ const BEATS = [
   medBadge(p, 'exam', m('preg'));
 
   // Left: Pregnancy Dose-vs-Drug Matrix (x=85..805, y=135..610)
-  mk('rect', { x: 85, y: 135, width: 720, height: 475, rx: 22, fill: 'rgba(112,212,126,0.07)', stroke: EMER, 'stroke-width': 3 }, p);
-  medFitBoxText(p, 'GROSSESSE : C’EST LA DOSE QUI SÉPARE !', 85, 174, 720, { size: 20, fill: EMER, weight: 800, maxLines: 1 });
+  const pregG = G(p, { o: 1 });
+  v3Card(pregG, 85, 135, 720, 475, EMER, { rx: 22, strip: 'top' });
+  medFitBoxText(pregG, 'GROSSESSE : C’EST LA DOSE QUI SÉPARE !', 85, 174, 720, { size: 20, fill: EMER, weight: 800, maxLines: 1 });
 
   const pRows = [
     ['Amoxicilline · Céfuroxime', 'SÉCURITAIRE', '1re intention pour maladie localisée / légère', EMER],
@@ -692,14 +749,14 @@ const BEATS = [
   ];
   pRows.forEach(([drug, tag, desc, col], i) => {
     const y = 204 + i * 76;
-    mk('rect', { x: 110, y, width: 670, height: 64, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, `${drug} [${tag}]`, 126, y + 26, 638, { size: 16, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(p, desc, 126, y + 50, 638, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+    v3Card(pregG, 110, y, 670, 64, col, { rx: 12, strip: 'left' });
+    medFitBoxText(pregG, `${drug} [${tag}]`, 128, y + 26, 634, { size: 16, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(pregG, desc, 128, y + 50, 634, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
   });
 
   // Right: Red Flags -> Urgent Referral (x=835..1515, y=135..610)
   const alG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 835, y: 135, width: 680, height: 475, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, alG);
+  v3Card(alG, 835, 135, 680, 475, CRIM, { rx: 22, strip: 'top' });
   const alDot = mk('circle', { cx: 872, cy: 172, r: 9, fill: CRIM }, alG);
   medFitBoxText(alG, '🚨 SIGNAUX D’ALARME : ORIENTER SANS DÉLAI', 835, 178, 680, { size: 20, fill: CRIM, weight: 800, maxLines: 1 });
 
@@ -712,14 +769,17 @@ const BEATS = [
   ];
   flags.forEach(([hd, desc], i) => {
     const y = 210 + i * 76;
-    mk('rect', { x: 862, y, width: 626, height: 64, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: ROSE, 'stroke-width': 2 }, alG);
-    medFitBoxText(alG, `${hd} : ${desc}`, 878, y + 36, 594, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+    v3Card(alG, 862, y, 626, 64, ROSE, { rx: 12, strip: 'left' });
+    medFitBoxText(alG, `${hd} : ${desc}`, 880, y + 36, 592, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
   });
   tw(alG, { o: 1, x: 0 }, m('alarm'), 0.55, out);
+  tw(pregG, { o: 0.36 }, m('alarm'), 0.4, out);
 
-  clockRun((t) => {
-    alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
+    }, D);
+  }
 }],
 
 ['summary', 'Synthèse réflexe · Chapitre 38 (BEPC)', (m, D) => {
@@ -733,14 +793,19 @@ const BEATS = [
     ['4. Tardif, Grossesse & Alarmes', 'Paralysie faciale : Doxy 14–21 j (0 corticoïde) · Arthrite : PO 28 j · Cardite/sévère : Ceftriaxone IV · Grossesse : cure Doxy évitée (PEP × 1 discutable)', CRIM],
   ];
 
-  pillars.forEach(([hd, body, col], i) => {
+  const sumCards = pillars.map(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(g, body, 110, y + 76, 1380, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start' });
+    v3Card(g, 95, y, 1410, 102, col, { rx: 18, strip: 'left' });
+    medFitBoxText(g, hd, 118, y + 38, 1368, { size: 22, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, body, 118, y + 76, 1368, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start' });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    return g;
   });
+  sumCards.forEach((g, i) => {
+    if (i > 0) tw(sumCards[i - 1], { o: 0.36 }, m('recap', i * 0.5), 0.35, out);
+  });
+  sumCards.forEach((g) => tw(g, { o: 1 }, m('end'), 0.4, out));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

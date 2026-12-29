@@ -22,8 +22,8 @@
 <script>
 'use strict';
 
-MED.accent = '#55c4a8';
-const TEAL  = '#55c4a8';
+MED.accent = '#38bdf8';
+const TEAL  = '#38bdf8';
 const GREEN = '#6fd38a';
 const BLUE  = '#6ec2f7';
 const GOLD  = '#f2b84b';
@@ -40,8 +40,21 @@ const CHAPTER = {
 };
 
 const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const GLASS_BG = 'rgba(15,24,21,0.92)';
+const GLASS_BD = 'rgba(255,255,255,0.1)';
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+function v3Card(p, x, y, w, h, accent, { rx = 18, strip = 'left' } = {}) {
+  const r = mk('rect', { x, y, width: w, height: h, rx, fill: GLASS_BG, stroke: GLASS_BD, 'stroke-width': 1.5 }, p);
+  if (strip === 'top') {
+    mk('rect', { x: x + 16, y, width: Math.max(24, w - 32), height: 4.5, rx: 2.25, fill: accent }, p);
+  } else {
+    mk('rect', { x, y: y + 14, width: 5.5, height: Math.max(18, h - 28), rx: 2.75, fill: accent }, p);
+  }
+  return r;
+}
 
 /* ---------- Reusable vector primitives for Chapter 61 ---------- */
 
@@ -73,7 +86,10 @@ function glomeruleStage(w) {
   medFitBoxText(g, 'Capillaire', 355, 298, 120, { size: 15, fill: MED.chalk, weight: 800, maxLines: 1 });
 
   // Filtrate tubule downwards
-  path(g, 'M415 411 V482 H680', { stroke: BLUE, 'stroke-width': 14, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: 0.32 });
+  const filtPath = path(g, 'M415 411 V482 H680', { stroke: BLUE, 'stroke-width': 14, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: 0.32 });
+  const filtLen = filtPath.getTotalLength();
+  const bloodPath = path(g, 'M132 275 H340 Q415 307 490 275 H757', { stroke: 'none', fill: 'none' });
+  const bloodLen = bloodPath.getTotalLength();
   medFitBoxText(g, 'Filtrat (DFGe) + Albuminurie (RAC)', 440, 468, 340, { size: 15, fill: BLUE, weight: 700, maxLines: 1 });
 
   // Animated particles: blood flow + filtrate droplets
@@ -113,17 +129,13 @@ function glomeruleStage(w) {
     const spd = 0.24;
     for (const d of bloodDots) {
       const u = (d.phase + t * spd) % 1;
-      const x = 132 + u * 625;
-      const y = 275 + (x > 340 && x < 490 ? Math.sin((x - 340) / 150 * Math.PI) * 16 : 0);
-      put(d.el, { x, y });
+      const pt = bloodPath.getPointAtLength(u * bloodLen);
+      put(d.el, { x: pt.x, y: pt.y });
     }
     for (const f of filtDots) {
       const u = (f.phase + t * 0.28) % 1;
-      if (u < 0.45) {
-        put(f.el, { x: 415, y: 395 + (u / 0.45) * 87 });
-      } else {
-        put(f.el, { x: 415 + ((u - 0.45) / 0.55) * 260, y: 482 });
-      }
+      const pt = filtPath.getPointAtLength(u * filtLen);
+      put(f.el, { x: pt.x, y: pt.y });
     }
     const pulse = 1 + (0.06 - 0.03 * protectedMode) * Math.sin(t * 4);
     put(tuft, { s: pulse });
@@ -155,7 +167,8 @@ const BEATS = [
 
   // Living renal perfusion vessel
   const vessel = medVessel(w, { x: 240, y: 555, w: 1120, h: 100, rbcCount: 14, o: 0.8 });
-  clockRun((t) => vessel.tick(t, 0.24), D);
+  if (!REDUCED_MOTION) clockRun((t) => vessel.tick(t, 0.24), D);
+  else vessel.tick(0, 0.24);
 
   const titleG = G(p, { o: 0, y: 18 });
   T(titleG, 'NÉPHROLOGIE & UROLOGIE · CHAPITRE 61 · GUIDES CANADIENS 2025', {
@@ -201,9 +214,13 @@ const BEATS = [
   medFitBoxText(stripG, 'Foie (25-OH) → Rein (1-OH active) · Insuffisance hépatique ou rénale = carence !', 1072, 646, 431, { size: 15, fill: MED.chalk, weight: 700, maxLines: 2 });
   tw(stripG, { o: 1, y: 0 }, m('ira'), 0.55, out);
 
-  clockRun((t) => {
-    stage.g.tick(t, { protectedMode: ramp(t, m('kdigo', 0.4), m('kdigo', 1.6)) });
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      stage.g.tick(t, { protectedMode: ramp(t, m('kdigo', 0.4), m('kdigo', 1.6)) });
+    }, D);
+  } else {
+    stage.g.tick(0, { protectedMode: 1 });
+  }
 }],
 
 ['blanks_reperes', 'Rappel éclair · 4 seuils clés de la MRC', (m, D) => {
@@ -213,7 +230,7 @@ const BEATS = [
   T(p, '4 seuils', { x: 800, y: 268, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'incontournables MRC', { x: 800, y: 302, size: 18, weight: 700, fill: TEAL, anchor: 'middle' });
   medLabel(p, 'Durée · DFGe anormal · Albuminurie A2 · Arrêt metformine', { x: 800, y: 430, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -263,24 +280,29 @@ const BEATS = [
     { x: 1185, col: GREEN, title: '4. GLP-1 & PA', pill: 'Sémaglutide + Cibles', lines: ['PA < 130 (Diabète < 130/80 · PKD < 110)', 'Attention diastolique < 60 mmHg', 'BCC DHP 2e choix en néphropathie diab.'], mark: 'bp' },
   ];
 
-  cols.forEach((c) => {
+  const colGroups = cols.map((c) => {
     const g = G(p, { o: 0, y: 18 });
-    mk('rect', { x: c.x, y: 130, width: 345, height: 320, rx: 20, fill: 'rgba(255,255,255,0.035)', stroke: c.col, 'stroke-width': 2.5 }, g);
+    v3Card(g, c.x, 130, 345, 320, c.col, { rx: 20, strip: 'top' });
     medFitBoxText(g, c.title, c.x + 12, 168, 321, { size: 19, fill: c.col, weight: 800, maxLines: 1 });
     medPill(g, { x: c.x + 172, y: 214, label: c.pill, color: c.col, size: 15 });
     c.lines.forEach((ln, idx) => {
       medFitBoxText(g, ln, c.x + 14, 274 + idx * 62, 317, { size: 15, fill: idx === 2 ? GOLD : MED.chalk, weight: 700, maxLines: 2, minSize: 12 });
     });
     tw(g, { o: 1, y: 0 }, m(c.mark), 0.5, out);
+    return g;
+  });
+  colGroups.forEach((g, i) => {
+    if (i > 0) tw(colGroups[i - 1], { o: 0.36 }, m(cols[i].mark), 0.38, out);
   });
 
   // Bottom banner: SADMANS Sick-Day Rules (y=480..685)
   const sadG = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 75, y: 480, width: 1455, height: 195, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 2.5 }, sadG);
-  medFitBoxText(sadG, '⚠ RÈGLES DES JOURS DE MALADIE (SADMANS) — SUSPENDRE SI DÉSHYDRATATION / VOMISSEMENTS / DIARRHÉE', 90, 520, 1425, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(sadG, 'Sulfonylurées · AINS · Diurétiques · Metformine · ARA · Inhibiteurs de l’ECA (IECA) · SGLT2i', 90, 574, 1425, { size: 21, fill: GOLD, weight: 800, maxLines: 1 });
-  medFitBoxText(sadG, '★ Reprendre dès que l’apport liquidien redevient normal · En cas d’œdèmes au stade G4 (DFGe < 30), remplacer thiazide par FUROSÉMIDE !', 90, 632, 1425, { size: 17, fill: MED.chalk, weight: 700, maxLines: 1 });
+  v3Card(sadG, 75, 480, 1455, 195, CRIM, { rx: 22, strip: 'left' });
+  medFitBoxText(sadG, '⚠ RÈGLES DES JOURS DE MALADIE (SADMANS) — SUSPENDRE SI DÉSHYDRATATION / VOMISSEMENTS / DIARRHÉE', 96, 520, 1416, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(sadG, 'Sulfonylurées · AINS · Diurétiques · Metformine · ARA · Inhibiteurs de l’ECA (IECA) · SGLT2i', 96, 574, 1416, { size: 21, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(sadG, '★ Reprendre dès que l’apport liquidien redevient normal · En cas d’œdèmes au stade G4 (DFGe < 30), remplacer thiazide par FUROSÉMIDE !', 96, 632, 1416, { size: 17, fill: MED.chalk, weight: 700, maxLines: 1 });
   tw(sadG, { o: 1, y: 0 }, m('sadmans'), 0.55, out);
+  tw(colGroups[colGroups.length - 1], { o: 0.36 }, m('sadmans'), 0.4, out);
 }],
 
 ['grid_triage', 'Triage rapide · Décision clinique en MRC', () => { panel(0); }, {
@@ -327,43 +349,45 @@ const BEATS = [
 
   // Left: CKD-MBD Chain & Phosphate Binders (x=80..800, y=130..675)
   const tmoG = G(p, { o: 0, x: -16 });
-  mk('rect', { x: 80, y: 130, width: 720, height: 545, rx: 22, fill: 'rgba(242,184,75,0.07)', stroke: GOLD, 'stroke-width': 2.5 }, tmoG);
+  v3Card(tmoG, 80, 130, 720, 545, GOLD, { rx: 22, strip: 'top' });
   medFitBoxText(tmoG, '1. TROUBLE MINÉRAL ET OSSEUX (MRC-TMO)', 94, 168, 692, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
   medPill(tmoG, { x: 440, y: 214, label: '↑ Phosphore → ↓ Calcium → ↑ PTH (Hyperparathyroïdie II)', color: CRIM, size: 15 });
 
-  mk('rect', { x: 104, y: 252, width: 672, height: 112, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: TEAL, 'stroke-width': 2 }, tmoG);
-  medFitBoxText(tmoG, 'DIÈTE (800–1000 mg/j) + CHÉLATEURS AVEC LES REPAS !', 118, 286, 644, { size: 16, fill: TEAL, weight: 800, maxLines: 1 });
-  medFitBoxText(tmoG, 'Sources de phosphore : poissons, viandes, produits laitiers, noix, colas · Pris à jeun = inefficace !', 118, 332, 644, { size: 15, fill: MED.chalk, weight: 700, maxLines: 2 });
+  v3Card(tmoG, 104, 252, 672, 112, TEAL, { rx: 14, strip: 'left' });
+  medFitBoxText(tmoG, 'DIÈTE (800–1000 mg/j) + CHÉLATEURS AVEC LES REPAS !', 120, 286, 640, { size: 16, fill: TEAL, weight: 800, maxLines: 1 });
+  medFitBoxText(tmoG, 'Sources de phosphore : poissons, viandes, produits laitiers, noix, colas · Pris à jeun = inefficace !', 120, 332, 640, { size: 15, fill: MED.chalk, weight: 700, maxLines: 2 });
 
-  mk('rect', { x: 104, y: 382, width: 672, height: 132, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: BLUE, 'stroke-width': 2 }, tmoG);
-  medFitBoxText(tmoG, 'CHOIX DU CHÉLATEUR SELON LA CALCÉMIE', 118, 414, 644, { size: 16, fill: BLUE, weight: 800, maxLines: 1 });
-  medFitBoxText(tmoG, '• Ca normal/bas → Carbonate de calcium (1er choix)', 118, 452, 644, { size: 15, fill: GREEN, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(tmoG, '• Ca élevé → Sévélamer (EI : nausées, gaz, brûlures ; ↓ LDL 30 %) ou Lanthane', 118, 488, 644, { size: 15, fill: GOLD, weight: 700, anchor: 'start', maxLines: 1 });
+  v3Card(tmoG, 104, 382, 672, 132, BLUE, { rx: 14, strip: 'left' });
+  medFitBoxText(tmoG, 'CHOIX DU CHÉLATEUR SELON LA CALCÉMIE', 120, 414, 640, { size: 16, fill: BLUE, weight: 800, maxLines: 1 });
+  medFitBoxText(tmoG, '• Ca normal/bas → Carbonate de calcium (1er choix)', 120, 452, 640, { size: 15, fill: GREEN, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(tmoG, '• Ca élevé → Sévélamer (EI : nausées, gaz, brûlures ; ↓ LDL 30 %) ou Lanthane', 120, 488, 640, { size: 15, fill: GOLD, weight: 700, anchor: 'start', maxLines: 1 });
 
-  mk('rect', { x: 104, y: 530, width: 672, height: 124, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: PURP, 'stroke-width': 2 }, tmoG);
-  medFitBoxText(tmoG, 'VITAMINE D ACTIVE & CINACALCET (SPÉCIALISTE)', 118, 562, 644, { size: 16, fill: PURP, weight: 800, maxLines: 1 });
-  medFitBoxText(tmoG, '• Calcitriol / Alfacalcidol : hyperPTH II en IRC (surveiller Ca, P, PTH)', 118, 598, 644, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(tmoG, '• Cinacalcet (dialyse) : nausées + hypoCa · CYP2D6i · Suivi Ca/P/PTH', 118, 634, 644, { size: 15, fill: CRIM, weight: 700, anchor: 'start', maxLines: 1 });
+  v3Card(tmoG, 104, 530, 672, 124, PURP, { rx: 14, strip: 'left' });
+  medFitBoxText(tmoG, 'VITAMINE D ACTIVE & CINACALCET (SPÉCIALISTE)', 120, 562, 640, { size: 16, fill: PURP, weight: 800, maxLines: 1 });
+  medFitBoxText(tmoG, '• Calcitriol / Alfacalcidol : hyperPTH II en IRC (surveiller Ca, P, PTH)', 120, 598, 640, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(tmoG, '• Cinacalcet (dialyse) : nausées + hypoCa · CYP2D6i · Suivi Ca/P/PTH', 120, 634, 640, { size: 15, fill: CRIM, weight: 700, anchor: 'start', maxLines: 1 });
   tw(tmoG, { o: 1, x: 0 }, m('binders'), 0.55, out);
 
   // Right-top: Anemia & ESAs (x=830..1520, y=130..410)
   const aneG = G(p, { o: 0, x: 16 });
-  mk('rect', { x: 830, y: 130, width: 690, height: 280, rx: 22, fill: 'rgba(240,101,101,0.07)', stroke: CRIM, 'stroke-width': 2.5 }, aneG);
+  v3Card(aneG, 830, 130, 690, 280, CRIM, { rx: 22, strip: 'top' });
   medFitBoxText(aneG, '2. ANÉMIE NORMOCYTAIRE (↓ ÉRYTHROPOÏÉTINE)', 844, 168, 662, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
   medFitBoxText(aneG, '1) Corriger d’abord la carence martiale (bilan fer + ferritine)', 848, 224, 654, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
   medFitBoxText(aneG, '2) ASE (époétine / darbépoétine) : cible Hb 100–115 g/L (max 120)', 848, 274, 654, { size: 16, fill: GOLD, weight: 700, anchor: 'start', maxLines: 1 });
-  mk('rect', { x: 854, y: 312, width: 642, height: 76, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GREEN, 'stroke-width': 2 }, aneG);
-  medFitBoxText(aneG, '★ SURVEILLANCE PRIORITAIRE DES ASE : HÉMOGLOBINE + TENSION ARTÉRIELLE !', 866, 356, 618, { size: 16, fill: GREEN, weight: 800, maxLines: 2 });
+  v3Card(aneG, 854, 312, 642, 76, GREEN, { rx: 14, strip: 'left' });
+  medFitBoxText(aneG, '★ SURVEILLANCE PRIORITAIRE DES ASE : HÉMOGLOBINE + TENSION ARTÉRIELLE !', 868, 356, 616, { size: 16, fill: GREEN, weight: 800, maxLines: 2 });
   tw(aneG, { o: 1, x: 0 }, m('anemia'), 0.55, out);
+  tw(tmoG, { o: 0.36 }, m('anemia'), 0.4, out);
 
   // Right-bottom: Metabolic Acidosis & Lipids (x=830..1520, y=435..675)
   const acG = G(p, { o: 0, x: 16 });
-  mk('rect', { x: 830, y: 435, width: 690, height: 240, rx: 22, fill: 'rgba(85,196,168,0.07)', stroke: TEAL, 'stroke-width': 2.5 }, acG);
+  v3Card(acG, 830, 435, 690, 240, TEAL, { rx: 22, strip: 'top' });
   medFitBoxText(acG, '3. ACIDOSE MÉTABOLIQUE & PROTECTION CV', 844, 474, 662, { size: 19, fill: TEAL, weight: 800, maxLines: 1 });
   medFitBoxText(acG, '• Acidose : Bicarbonate de sodium (cible HCO3- ≥ 18, max 32) · Attention Na+/œdèmes', 848, 530, 654, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
   medFitBoxText(acG, '• Statine : indiquée en MRC dès 50 ans (ou 18 ans si diabète/MCVA) · ✗ Pas de fibrates', 848, 592, 654, { size: 15, fill: BLUE, weight: 700, anchor: 'start', maxLines: 2 });
   medFitBoxText(acG, '• AAS : prévention SECONDAIRE seulement (risque hémorragique en primaire)', 848, 646, 654, { size: 15, fill: GOLD, weight: 700, anchor: 'start', maxLines: 1 });
   tw(acG, { o: 1, x: 0 }, m('acidosis'), 0.55, out);
+  tw(aneG, { o: 0.36 }, m('acidosis'), 0.4, out);
 }],
 
 ['posologie_dialyse', 'Règles de posologie, Agents à éviter G4–G5 & Hémodialyse', (m, D) => {
@@ -373,7 +397,7 @@ const BEATS = [
 
   // Left: 4 Reasons to Adjust + Key Traps (x=80..800, y=130..675)
   const pG = G(p, { o: 0, x: -16 });
-  mk('rect', { x: 80, y: 130, width: 720, height: 545, rx: 22, fill: 'rgba(110,194,247,0.07)', stroke: BLUE, 'stroke-width': 2.5 }, pG);
+  v3Card(pG, 80, 130, 720, 545, BLUE, { rx: 22, strip: 'top' });
   medFitBoxText(pG, 'POSOLOGIE EN MRC : 4 MÉCANISMES & PIÈGES', 94, 168, 692, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
 
   const rules = [
@@ -384,30 +408,31 @@ const BEATS = [
   ];
   rules.forEach(([hd, body, col], i) => {
     const y = 200 + i * 112;
-    mk('rect', { x: 104, y, width: 672, height: 96, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, pG);
-    medFitBoxText(pG, hd, 120, y + 32, 640, { size: 16, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(pG, body, 120, y + 68, 640, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+    v3Card(pG, 104, y, 672, 96, col, { rx: 14, strip: 'left' });
+    medFitBoxText(pG, hd, 122, y + 32, 636, { size: 16, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(pG, body, 122, y + 68, 636, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
   });
   tw(pG, { o: 1, x: 0 }, m('dosing'), 0.55, out);
 
   // Right: Hemodialysis Vitamins & OTC Safety (x=830..1520, y=130..675)
   const dG = G(p, { o: 0, x: 16 });
-  mk('rect', { x: 830, y: 130, width: 690, height: 545, rx: 22, fill: 'rgba(85,196,168,0.07)', stroke: TEAL, 'stroke-width': 2.5 }, dG);
+  v3Card(dG, 830, 130, 690, 545, TEAL, { rx: 22, strip: 'top' });
   medFitBoxText(dG, 'HÉMODIALYSE : VITAMINES & VENTE LIBRE', 844, 168, 662, { size: 19, fill: TEAL, weight: 800, maxLines: 1 });
 
-  mk('rect', { x: 854, y: 204, width: 642, height: 145, rx: 16, fill: 'rgba(111,211,138,0.10)', stroke: GREEN, 'stroke-width': 2.5 }, dG);
-  medFitBoxText(dG, '✓ VITAMINES HYDROSOLUBLES (PERDUES EN DIALYSE)', 868, 240, 614, { size: 17, fill: GREEN, weight: 800, maxLines: 1 });
-  medFitBoxText(dG, 'Complexe B, folate et vitamine C (plafonnée 60–100 mg/j : oxalate !) → Multivitamine rénale prescrite / référer médecin ou diététiste', 868, 298, 614, { size: 15, fill: MED.chalk, weight: 700, maxLines: 3 });
+  v3Card(dG, 854, 204, 642, 145, GREEN, { rx: 16, strip: 'left' });
+  medFitBoxText(dG, '✓ VITAMINES HYDROSOLUBLES (PERDUES EN DIALYSE)', 870, 240, 610, { size: 17, fill: GREEN, weight: 800, maxLines: 1 });
+  medFitBoxText(dG, 'Complexe B, folate et vitamine C (plafonnée 60–100 mg/j : oxalate !) → Multivitamine rénale prescrite / référer médecin ou diététiste', 870, 298, 610, { size: 15, fill: MED.chalk, weight: 700, maxLines: 3 });
 
-  mk('rect', { x: 854, y: 372, width: 642, height: 130, rx: 16, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 2.5 }, dG);
-  medFitBoxText(dG, '✗ VITAMINES LIPOSOLUBLES & MULTIVITAMINES STANDARD', 868, 408, 614, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(dG, 'Vitamine A s’accumule ! Éviter Centrum (contient K+, Mg, P, vit A).', 868, 462, 614, { size: 16, fill: MED.chalk, weight: 700, maxLines: 2 });
+  v3Card(dG, 854, 372, 642, 130, CRIM, { rx: 16, strip: 'left' });
+  medFitBoxText(dG, '✗ VITAMINES LIPOSOLUBLES & MULTIVITAMINES STANDARD', 870, 408, 610, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(dG, 'Vitamine A s’accumule ! Éviter Centrum (contient K+, Mg, P, vit A).', 870, 462, 610, { size: 16, fill: MED.chalk, weight: 700, maxLines: 2 });
 
-  mk('rect', { x: 854, y: 524, width: 642, height: 126, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, dG);
-  medFitBoxText(dG, 'CONSEILS VENTE LIBRE EN MRC', 868, 558, 614, { size: 17, fill: GOLD, weight: 800, maxLines: 1 });
-  medFitBoxText(dG, '• Douleur : Acétaminophène (dose/durée modestes) plutôt qu’ibuprofène', 868, 594, 614, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(dG, '• Antiacide sous ClCr 30 : Carbonate de calcium (éviter Mg et Al)', 868, 628, 614, { size: 15, fill: TEAL, weight: 700, anchor: 'start', maxLines: 1 });
+  v3Card(dG, 854, 524, 642, 126, GOLD, { rx: 16, strip: 'left' });
+  medFitBoxText(dG, 'CONSEILS VENTE LIBRE EN MRC', 870, 558, 610, { size: 17, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(dG, '• Douleur : Acétaminophène (dose/durée modestes) plutôt qu’ibuprofène', 870, 594, 610, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(dG, '• Antiacide sous ClCr 30 : Carbonate de calcium (éviter Mg et Al)', 870, 628, 610, { size: 15, fill: TEAL, weight: 700, anchor: 'start', maxLines: 1 });
   tw(dG, { o: 1, x: 0 }, m('dialysis'), 0.55, out);
+  tw(pG, { o: 0.36 }, m('dialysis'), 0.4, out);
 }],
 
 ['q_part3', 'Questions BEPC · Sévélamer & Vitamine D active', () => { panel(0); }, {
@@ -481,9 +506,15 @@ const BEATS = [
     hd:   { name: 'Scénario : IRT sous hémodialyse + Douleur & demande de vitamines', baseGfr: 9,  baseK: 5.0 },
   };
 
+  const liveEl = document.createElement('div');
+  liveEl.className = 'sr-only';
+  liveEl.setAttribute('aria-live', 'polite');
+  document.body.appendChild(liveEl);
+
   const sim = S.mrcSim = {
     scen: 'g3b',
     acts: { raas: 1, sglt2: 0, sadmans: 0, sevelamer: 0, hydroVit: 0 },
+    liveEl,
     render() {
       const sc = SCENARIOS[this.scen];
       const a = this.acts;
@@ -570,6 +601,9 @@ const BEATS = [
         statusLbl.setText('Activez l’intervention adaptée à ce profil MRC', GOLD);
         alertRibbon.setText('Testez les boutons ci-dessous pour observer l’impact clinique', GOLD);
       }
+      if (this.liveEl) {
+        this.liveEl.textContent = `${sc.name}. DFGe ${gfr}, K+ ${k.toFixed(1)}. ${statusLbl.el ? statusLbl.el.textContent : ''}`;
+      }
     },
     setScen(sc) {
       this.scen = sc;
@@ -588,7 +622,7 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 462, w: 1440, maxH: 418, cls: 'band sim-band' }, [
     {
       id: 'c-61-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quel chélateur privilégier en MRC G4 avec phosphorémie élevée et calcémie à 2,7 mmol/L'), ' ?'],
@@ -605,9 +639,13 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', String(sim.scen === k));
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', String(sim.scen === kk));
+            });
             syncActs();
           };
           sBtns.push([k, b]);
@@ -625,10 +663,12 @@ const BEATS = [
         const aBtns = [];
         const syncActs = () => aBtns.forEach(([kk, bb]) => {
           bb.className = 'sim-btn' + (sim.acts[kk] ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', String(Boolean(sim.acts[kk])));
         });
         actList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.acts[k] ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', String(Boolean(sim.acts[k])));
           b.onclick = () => { sim.toggle(k); syncActs(); };
           aBtns.push([k, b]);
           row2.appendChild(b);
@@ -678,14 +718,19 @@ const BEATS = [
     ['4. Posologie & Hémodialyse', 'Metformine & nitrofurantoïne stop < 30 · Furosémide dose ↑ · Hydromorphone > morphine · Dialyse : vitamines hydrosolubles (B + C max 100 mg), éviter vit A / Centrum', GREEN],
   ];
 
-  pillars.forEach(([hd, body, col], i) => {
+  const sumCards = pillars.map(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 112, y + 36, 1376, { size: 21, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(g, body, 112, y + 74, 1376, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
+    v3Card(g, 95, y, 1410, 102, col, { rx: 18, strip: 'left' });
+    medFitBoxText(g, hd, 118, y + 36, 1368, { size: 21, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, body, 118, y + 74, 1368, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    return g;
   });
+  sumCards.forEach((g, i) => {
+    if (i > 0) tw(sumCards[i - 1], { o: 0.36 }, m('recap', i * 0.5), 0.35, out);
+  });
+  sumCards.forEach((g) => tw(g, { o: 1 }, m('end'), 0.4, out));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

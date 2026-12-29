@@ -42,8 +42,21 @@ const CHAPTER = {
 };
 
 const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const GLASS_BG = 'rgba(15,24,21,0.92)';
+const GLASS_BD = 'rgba(255,255,255,0.1)';
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+function v3Card(p, x, y, w, h, accent, { rx = 18, strip = 'left' } = {}) {
+  const r = mk('rect', { x, y, width: w, height: h, rx, fill: GLASS_BG, stroke: GLASS_BD, 'stroke-width': 1.5 }, p);
+  if (strip === 'top') {
+    mk('rect', { x: x + 16, y, width: Math.max(24, w - 32), height: 4.5, rx: 2.25, fill: accent }, p);
+  } else {
+    mk('rect', { x, y: y + 14, width: 5.5, height: Math.max(18, h - 28), rx: 2.75, fill: accent }, p);
+  }
+  return r;
+}
 
 /* ---------- Reusable vector primitives for Chapter 35 ---------- */
 
@@ -142,21 +155,24 @@ function meningitisBbbStage(w) {
 
   medFitBoxText(g, '★ Coloration de Gram négative ≠ exclusion → JAMAIS retarder les ATB !', 860, 594, 655, { size: 16, fill: CRIM, weight: 800, maxLines: 1 });
 
+  // Guide paths for exact getPointAtLength motion
+  const bloodTrack = path(g, 'M130 242 H775', { stroke: 'none', fill: 'none' });
+  const bloodLen = bloodTrack.getTotalLength();
+  const breachTrack = path(g, 'M130 242 H420 L500 336 H775', { stroke: 'none', fill: 'none' });
+  const breachLen = breachTrack.getTotalLength();
+  const wbcTrack = path(g, 'M160 342 H740', { stroke: 'none', fill: 'none' });
+  const wbcLen = wbcTrack.getTotalLength();
+
   g.tick = (t, { inflame = 0 } = {}) => {
     for (const b of bugs) {
       const u = (b.phase + t * 0.18) % 1;
-      const x = 130 + u * 645;
-      let y = 242 + Math.sin(t * 3 + b.phase * 10) * 14;
-      if (b.cross && x > 420 && x < 500) {
-        y = 242 + ((x - 420) / 80) * 95;
-      } else if (b.cross && x >= 500) {
-        y = 336 + Math.sin(t * 2.5 + b.phase * 8) * 18;
-      }
-      put(b.el, { x, y });
+      const pt = b.cross ? breachTrack.getPointAtLength(u * breachLen) : bloodTrack.getPointAtLength(u * bloodLen);
+      put(b.el, { x: pt.x, y: pt.y });
     }
     for (const w of wbcs) {
       const u = (w.phase + t * 0.12) % 1;
-      put(w.el, { x: 160 + u * 580, y: 342 + Math.cos(t * 2 + w.phase * 9) * 18, o: 0.25 + 0.7 * inflame });
+      const pt = wbcTrack.getPointAtLength(u * wbcLen);
+      put(w.el, { x: pt.x, y: pt.y, o: 0.25 + 0.7 * inflame });
     }
     put(spG, { s: 1 + 0.06 * Math.sin(t * 2.5) });
     put(nmG, { s: 1 + 0.06 * Math.cos(t * 2.5) });
@@ -181,18 +197,22 @@ const BEATS = [
 
   // Living BHE & CSF flow channel
   mk('rect', { x: 240, y: 495, width: 1120, height: 118, rx: 59, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, w);
-  path(w, 'M280 554 H1320', { stroke: GOLD, 'stroke-width': 3, 'stroke-dasharray': '16 10', opacity: 0.65 });
+  const flowPath = path(w, 'M280 554 H1320', { stroke: GOLD, 'stroke-width': 3, 'stroke-dasharray': '16 10', opacity: 0.65 });
+  const flowLen = flowPath.getTotalLength();
   const cells = Array.from({ length: 14 }, (_, i) => ({
     el: glowDot(w, i % 3 === 0 ? 7 : 5, i % 2 ? CRIM : EMER, 0.9),
     phase: i / 14,
     lane: (i % 2) ? -1 : 1,
   }));
-  clockRun((t) => {
+  const drawIntro = (t) => {
     for (const c of cells) {
       const u = (c.phase + t * 0.18) % 1;
-      put(c.el, { x: 280 + u * 1040, y: 554 + c.lane * 26 + Math.sin(t * 3 + c.phase * 10) * 5 });
+      const pt = flowPath.getPointAtLength(u * flowLen);
+      put(c.el, { x: pt.x, y: pt.y + c.lane * 26 });
     }
-  }, D);
+  };
+  if (!REDUCED_MOTION) clockRun(drawIntro, D);
+  else drawIntro(0);
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'MALADIES INFECTIEUSES · CHAPITRE 35 · ÉNONCÉ SCP 2020', {
@@ -234,9 +254,13 @@ const BEATS = [
   hide(cap2, m('csf', -0.1), 0.25);
   show(cap3, m('csf', 0.15));
 
-  clockRun((t) => {
-    stage.g.tick(t, { inflame: ramp(t, m('invasion', 1.0), m('csf', 1.0)) });
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      stage.g.tick(t, { inflame: ramp(t, m('invasion', 1.0), m('csf', 1.0)) });
+    }, D);
+  } else {
+    stage.g.tick(0, { inflame: 1 });
+  }
 }],
 
 ['redflags_timeline', 'Les premières heures, Signaux d’alarme & Imagerie', (m, D) => {
@@ -245,8 +269,9 @@ const BEATS = [
   medBadge(p, 'exam', m('clock'));
 
   // Left: Golden-Hour Sequence (x=85..790, y=135..605)
-  mk('rect', { x: 85, y: 135, width: 705, height: 470, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: EMER, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'CHRONOLOGIE CRITIQUE : CE QUI NE PEUT PAS ATTENDRE', 85, 174, 705, { size: 19, fill: EMER, weight: 800 });
+  const seqG = G(p, { o: 1 });
+  v3Card(seqG, 85, 135, 705, 470, EMER, { rx: 22, strip: 'top' });
+  medFitBoxText(seqG, 'CHRONOLOGIE CRITIQUE : CE QUI NE PEUT PAS ATTENDRE', 85, 174, 705, { size: 19, fill: EMER, weight: 800 });
 
   const steps = [
     ['1. Hémocultures', 'Prélever immédiatement, puis traiter sans délai (+30 % risque/h)', GOLD],
@@ -256,32 +281,36 @@ const BEATS = [
   ];
   steps.forEach(([hd, desc, col], i) => {
     const y = 204 + i * 94;
-    mk('rect', { x: 112, y, width: 650, height: 78, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2.5 }, p);
-    medFitBoxText(p, hd, 126, y + 30, 622, { size: 18, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(p, desc, 126, y + 60, 622, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+    v3Card(seqG, 112, y, 650, 78, col, { rx: 14, strip: 'left' });
+    medFitBoxText(seqG, hd, 130, y + 30, 616, { size: 18, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(seqG, desc, 130, y + 60, 616, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
   });
 
   // Right-top: Red Flags -> Ambulance (x=820..1515, y=135..365)
   const alG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 820, y: 135, width: 695, height: 230, rx: 20, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, alG);
+  v3Card(alG, 820, 135, 695, 230, CRIM, { rx: 20, strip: 'top' });
   const alDot = mk('circle', { cx: 855, cy: 170, r: 9, fill: CRIM }, alG);
   medFitBoxText(alG, '🚨 APPELER UNE AMBULANCE AU COMPTOIR !', 820, 176, 695, { size: 19, fill: CRIM, weight: 800 });
   medFitBoxText(alG, '• Fièvre + éruption pétéchiale/purpurique NON BLANCHISSANTE (méningocoque)', 840, 224, 655, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
   medFitBoxText(alG, '• Fièvre + céphalée + raideur nuque / confusion (triade souvent incomplète)', 840, 272, 655, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(alG, '• Nourrisson irritable, boit mal, cri aigu ou fontanelle bombée', 840, 320, 655, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   tw(alG, { o: 1, x: 0 }, m('alarm'), 0.55, out);
+  tw(seqG, { o: 0.36 }, m('alarm'), 0.4, out);
 
   // Right-bottom: CT before LP Rule (x=820..1515, y=388..605)
   const ctG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 820, y: 388, width: 695, height: 217, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, ctG);
+  v3Card(ctG, 820, 388, 695, 217, BLUE, { rx: 20, strip: 'top' });
   medFitBoxText(ctG, 'PONCTION LOMBAIRE (PL) & SCANNER (TDM)', 820, 424, 695, { size: 19, fill: BLUE, weight: 800 });
   medFitBoxText(ctG, 'Reporter la PL après TDM si suspicion d’HTIC : signes focaux, convulsions nouvelles, conscience altérée ou œdème papillaire', 840, 480, 655, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(ctG, '★ Les antibiotiques passent TOUJOURS en premier (même si la PL suit) !', 840, 558, 655, { size: 17, fill: EMER, weight: 800, anchor: 'start' });
   tw(ctG, { o: 1, x: 0 }, m('ctpl'), 0.55, out);
+  tw(alG, { o: 0.36 }, m('ctpl'), 0.4, out);
 
-  clockRun((t) => {
-    alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
+    }, D);
+  }
 }],
 
 ['q_part1', 'Questions BEPC · Pathogènes, Implants cochléaires & LCR', () => { panel(0); }, {
@@ -301,7 +330,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: EMER, anchor: 'middle' });
   medLabel(p, 'Retard horaire · Fenêtre Dexaméthasone · Rapport glucose LCR · Prophylaxie contacts', { x: 800, y: 440, size: 21, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -340,13 +369,17 @@ const BEATS = [
     ['Neurochirurgie · Dérivation · Trauma (terre)', 'Staphylocoques · P. aeruginosa', 'CEFTAZIDIME (antipseudomonale LCR) + Vancomycine (± Amphotéricine B si terre)', PURP, 'neuro'],
   ];
 
-  rows.forEach(([age, bugs, rx, col, mkName], i) => {
+  const rowGroups = rows.map(([age, bugs, rx, col, mkName], i) => {
     const y = 135 + i * 132;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 85, y, width: 1430, height: 112, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, `${age}   —   ${bugs}`, 105, y + 38, 1390, { size: 19, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(g, rx, 105, y + 82, 1390, { size: 18, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+    v3Card(g, 85, y, 1430, 112, col, { rx: 18, strip: 'left' });
+    medFitBoxText(g, `${age}   —   ${bugs}`, 110, y + 38, 1380, { size: 19, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, rx, 110, y + 82, 1380, { size: 18, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
     tw(g, { o: 1, x: 0 }, m(mkName), 0.5, out);
+    return g;
+  });
+  rowGroups.forEach((g, i) => {
+    if (i > 0) tw(rowGroups[i - 1], { o: 0.36 }, m(rows[i][4]), 0.38, out);
   });
 }],
 
@@ -422,9 +455,15 @@ const BEATS = [
     },
   };
 
+  const liveEl = document.createElement('div');
+  liveEl.className = 'sr-only';
+  liveEl.setAttribute('aria-live', 'polite');
+  document.body.appendChild(liveEl);
+
   const sim = S.menSim = {
     scen: 'allergy65',
     d: { ceftri: 0, cefotax: 0, ceftaz: 0, vanco: 0, ampi: 0, tmpsmx: 0, dex: 0 },
+    liveEl,
     render() {
       const sc = SCENARIOS[this.scen];
       const d = this.d;
@@ -512,6 +551,9 @@ const BEATS = [
         mRow.st.textContent = txt;
         mRow.st.setAttribute('fill', col);
       });
+      if (this.liveEl) {
+        this.liveEl.textContent = `${sc.name}. ${statusLbl.el ? statusLbl.el.textContent : ''}`;
+      }
     },
     setScen(sc) {
       this.scen = sc;
@@ -522,7 +564,7 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 462, w: 1440, maxH: 418, cls: 'band sim-band' }, [
     {
       id: 'c-35-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quel agent couvre Listeria monocytogenes chez un patient de 65 ans avec anaphylaxie à la pénicilline'), ' ?'],
@@ -539,9 +581,13 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', String(sim.scen === k));
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', String(sim.scen === kk));
+            });
             syncDrugs();
           };
           sBtns.push([k, b]);
@@ -561,10 +607,12 @@ const BEATS = [
         const dBtns = [];
         const syncDrugs = () => dBtns.forEach(([kk, bb]) => {
           bb.className = 'sim-btn' + (sim.d[kk] ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', String(Boolean(sim.d[kk])));
         });
         drugList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn', lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', 'false');
           b.onclick = () => { sim.toggle(k); syncDrugs(); };
           dBtns.push([k, b]);
           row2.appendChild(b);
@@ -631,7 +679,7 @@ const BEATS = [
 
   // 3 columns (x=90, 577, 1065, width=445, y=140..610)
   const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, c1);
+  v3Card(c1, 90, 140, 445, 470, BLUE, { rx: 22, strip: 'top' });
   medFitBoxText(c1, '1. PIÈGES CÉPHALOSPORINES', 90, 184, 445, { size: 20, fill: BLUE, weight: 800 });
   medFitBoxText(c1, '• Ceftriaxone : PSEUDOLITHIASE BILIAIRE (précipités Ca²⁺) & CI < 1 mois', 110, 248, 405, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
   medFitBoxText(c1, '• Ceftazidime : choix LCR pour Pseudomonas (vs pip-tazo / ertapénème !)', 110, 324, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
@@ -640,24 +688,26 @@ const BEATS = [
   tw(c1, { o: 1, y: 0 }, m('ceph'), 0.55, out);
 
   const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 577, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: EMER, 'stroke-width': 3 }, c2);
+  v3Card(c2, 577, 140, 445, 470, EMER, { rx: 22, strip: 'top' });
   medFitBoxText(c2, '2. DEXAMÉTHASONE & ARRÊTS', 577, 184, 445, { size: 20, fill: EMER, weight: 800 });
   medPill(c2, { x: 800, y: 242, label: 'Avant/avec dose 1 (≤ 4 h max)', color: EMER, size: 17 });
   medFitBoxText(c2, '• Réduit séquelles (surdité, AVC, cécité) en atténuant la lyse bactérienne', 597, 306, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(c2, '• Prouvée : Hib (enfant) & S. pneumoniae (adulte) → CESSER si autre germe !', 597, 382, 405, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
-  mk('rect', { x: 602, y: 446, width: 395, height: 134, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2 }, c2);
-  medFitBoxText(c2, 'RÈGLE 36–48 H (VANCOMYCINE)', 602, 478, 395, { size: 17, fill: CRIM, weight: 800 });
-  medFitBoxText(c2, 'Cesser Vanco si culture négative ou souche sensible · Si pneumo R + Dexa → + Rifampine', 602, 530, 395, { size: 15, fill: MED.chalk, weight: 600 });
+  v3Card(c2, 602, 446, 395, 134, CRIM, { rx: 14, strip: 'left' });
+  medFitBoxText(c2, 'RÈGLE 36–48 H (VANCOMYCINE)', 614, 478, 375, { size: 17, fill: CRIM, weight: 800 });
+  medFitBoxText(c2, 'Cesser Vanco si culture négative ou souche sensible · Si pneumo R + Dexa → + Rifampine', 614, 530, 375, { size: 15, fill: MED.chalk, weight: 600 });
   tw(c2, { o: 1, y: 0 }, m('dexa'), 0.55, out);
+  tw(c1, { o: 0.36 }, m('dexa'), 0.4, out);
 
   const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1065, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, c3);
+  v3Card(c3, 1065, 140, 445, 470, PURP, { rx: 22, strip: 'top' });
   medFitBoxText(c3, '3. SUIVI LCR & CLINIQUES', 1065, 184, 445, { size: 20, fill: PURP, weight: 800 });
   medFitBoxText(c3, '• La réponse se juge d’abord CLINIQUEMENT (pas de PL de routine)', 1085, 250, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(c3, '• PL de contrôle : ↓ GB & ↓ lactate = amélioration (protéines tardent)', 1085, 326, 405, { size: 15, fill: TEAL, weight: 800, anchor: 'start', maxLines: 2, minSize: 11 });
   medFitBoxText(c3, '• Pneumonie/pleurésie + méningite = S. pneumoniae', 1085, 424, 405, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
   medFitBoxText(c3, '• Hémocultures positives seules = traiter la méningite quand même !', 1085, 496, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   tw(c3, { o: 1, y: 0 }, m('follow'), 0.55, out);
+  tw(c2, { o: 0.36 }, m('follow'), 0.4, out);
 }],
 
 ['q_part3', 'Questions BEPC · Pseudomonas, Pseudolithiase, H. influenzae & Pleurésie', () => { panel(0); }, {
@@ -681,7 +731,7 @@ const BEATS = [
 
   // Top-left: Neisseria meningitidis Prophylaxis (x=90..775, y=135..445)
   const mG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 90, y: 135, width: 685, height: 310, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, mG);
+  v3Card(mG, 90, 135, 685, 310, CRIM, { rx: 22, strip: 'top' });
   medFitBoxText(mG, 'N. MENINGITIDIS : CONTACTS ÉTROITS (< 24 H)', 90, 174, 685, { size: 19, fill: CRIM, weight: 800 });
   medFitBoxText(mG, '• Rifampine : 600 mg q12 h × 2 j = 4 DOSES (seul schéma NON dose unique !)', 112, 224, 645, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
   medFitBoxText(mG, '  → Conseils : urine/larmes/lentilles ORANGÉES · contraception d’appoint (CYP)', 112, 266, 645, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start' });
@@ -692,22 +742,24 @@ const BEATS = [
 
   // Top-right: Hib & S. pneumoniae (x=815..1510, y=135..445)
   const hG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 695, height: 310, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, hG);
+  v3Card(hG, 815, 135, 695, 310, BLUE, { rx: 22, strip: 'top' });
   medFitBoxText(hG, 'H. INFLUENZAE (Hib) vs S. PNEUMONIAE', 815, 174, 695, { size: 19, fill: BLUE, weight: 800 });
   medFitBoxText(hG, '• Hib : Rifampine (≥ 1 mois) ou Ceftriaxone (grossesse) pour tout le ménage si :', 835, 224, 655, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(hG, '  enfant < 4 ans non/mal vacciné · < 12 mois incomplet · ou enfant immunodéprimé', 835, 266, 655, { size: 15, fill: GOLD, weight: 700, anchor: 'start' });
-  mk('rect', { x: 840, y: 310, width: 645, height: 112, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: EMER, 'stroke-width': 2.5 }, hG);
-  medFitBoxText(hG, 'S. PNEUMONIAE : AUCUNE PROPHYLAXIE DES CONTACTS !', 840, 350, 645, { size: 18, fill: EMER, weight: 800 });
-  medFitBoxText(hG, 'Offrir le vaccin antipneumococcique au patient guéri (un épisode n’immunise pas)', 840, 394, 645, { size: 15, fill: MED.chalk, weight: 600 });
+  v3Card(hG, 840, 310, 645, 112, EMER, { rx: 14, strip: 'left' });
+  medFitBoxText(hG, 'S. PNEUMONIAE : AUCUNE PROPHYLAXIE DES CONTACTS !', 852, 350, 622, { size: 18, fill: EMER, weight: 800 });
+  medFitBoxText(hG, 'Offrir le vaccin antipneumococcique au patient guéri (un épisode n’immunise pas)', 852, 394, 622, { size: 15, fill: MED.chalk, weight: 600 });
   tw(hG, { o: 1, x: 0 }, m('hib_pneumo'), 0.55, out);
+  tw(mG, { o: 0.36 }, m('hib_pneumo'), 0.4, out);
 
   // Bottom: Index Case, Droplet Precautions & Vaccines (x=90..1510, y=475..640)
   const iG = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 475, width: 1420, height: 165, rx: 22, fill: 'rgba(112,212,126,0.09)', stroke: EMER, 'stroke-width': 2.5 }, iG);
-  medFitBoxText(iG, 'CAS INDEX, PRÉCAUTIONS GOUTTELETTES & VACCINATION', 90, 514, 1420, { size: 20, fill: EMER, weight: 800 });
-  medFitBoxText(iG, '• Le cas index requiert aussi une prophylaxie avant congé — SAUF s’il a été traité par Ceftriaxone ou Céfotaxime (éradique déjà le portage)', 90, 562, 1420, { size: 17, fill: MED.chalk, weight: 700 });
-  medFitBoxText(iG, '• Précautions gouttelettes 24 h après début des ATB · Après pneumocoque : rechercher fuite LCR, implant cochléaire ou asplénie + vacciner !', 90, 608, 1420, { size: 17, fill: GOLD, weight: 800 });
+  v3Card(iG, 90, 475, 1420, 165, EMER, { rx: 22, strip: 'left' });
+  medFitBoxText(iG, 'CAS INDEX, PRÉCAUTIONS GOUTTELETTES & VACCINATION', 112, 514, 1380, { size: 20, fill: EMER, weight: 800 });
+  medFitBoxText(iG, '• Le cas index requiert aussi une prophylaxie avant congé — SAUF s’il a été traité par Ceftriaxone ou Céfotaxime (éradique déjà le portage)', 112, 562, 1380, { size: 17, fill: MED.chalk, weight: 700 });
+  medFitBoxText(iG, '• Précautions gouttelettes 24 h après début des ATB · Après pneumocoque : rechercher fuite LCR, implant cochléaire ou asplénie + vacciner !', 112, 608, 1380, { size: 17, fill: GOLD, weight: 800 });
   tw(iG, { o: 1, y: 0 }, m('index_vac'), 0.55, out);
+  tw(hG, { o: 0.36 }, m('index_vac'), 0.4, out);
 }],
 
 ['q_part4', 'Questions BEPC · Dexaméthasone, Suivi LCR, Rifampine & Épidémiologie', () => { panel(0); }, {
@@ -731,14 +783,19 @@ const BEATS = [
     ['4. Prophylaxie (< 24 h)', 'Méningocoque : Rifampine (4 doses, urines orangées, CYP) / Ceftriaxone IM (grossesse) / Cipro PO (1 dose) · Hib : ménage à risque · Pneumocoque : AUCUNE · Gouttelettes 24 h', GOLD],
   ];
 
-  pillars.forEach(([hd, body, col], i) => {
+  const sumCards = pillars.map(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start' });
-    medFitBoxText(g, body, 110, y + 76, 1380, { size: 19, fill: MED.chalk, weight: 600, anchor: 'start' });
+    v3Card(g, 95, y, 1410, 102, col, { rx: 18, strip: 'left' });
+    medFitBoxText(g, hd, 118, y + 38, 1368, { size: 22, fill: col, weight: 800, anchor: 'start' });
+    medFitBoxText(g, body, 118, y + 76, 1368, { size: 19, fill: MED.chalk, weight: 600, anchor: 'start' });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    return g;
   });
+  sumCards.forEach((g, i) => {
+    if (i > 0) tw(sumCards[i - 1], { o: 0.36 }, m('recap', i * 0.5), 0.35, out);
+  });
+  sumCards.forEach((g) => tw(g, { o: 1 }, m('end'), 0.4, out));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

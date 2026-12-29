@@ -41,8 +41,21 @@ const CHAPTER = {
 };
 
 const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const GLASS_BG = 'rgba(15,24,21,0.92)';
+const GLASS_BD = 'rgba(255,255,255,0.1)';
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+function v3Card(p, x, y, w, h, accent, { rx = 18, strip = 'left' } = {}) {
+  const r = mk('rect', { x, y, width: w, height: h, rx, fill: GLASS_BG, stroke: GLASS_BD, 'stroke-width': 1.5 }, p);
+  if (strip === 'top') {
+    mk('rect', { x: x + 16, y, width: Math.max(24, w - 32), height: 4.5, rx: 2.25, fill: accent }, p);
+  } else {
+    mk('rect', { x, y: y + 14, width: 5.5, height: Math.max(18, h - 28), rx: 2.75, fill: accent }, p);
+  }
+  return r;
+}
 
 /* ---------- Reusable vector primitives for Chapter 73 ---------- */
 
@@ -63,7 +76,8 @@ function parkinsonSynapseStage(w) {
   medFitBoxText(g, 'Substance noire', 120, 344, 130, { size: 14, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
 
   // Axon tract
-  path(g, 'M229 278 H685', { stroke: 'rgba(176,138,245,0.45)', 'stroke-width': 12, fill: 'none', 'stroke-linecap': 'round' });
+  const axonPath = path(g, 'M229 278 H685', { stroke: 'rgba(176,138,245,0.45)', 'stroke-width': 12, fill: 'none', 'stroke-linecap': 'round' });
+  const axonLen = axonPath.getTotalLength();
   path(g, 'M229 278 H685', { stroke: PURP, 'stroke-width': 3, fill: 'none', 'stroke-dasharray': '10 10' });
 
   // Striatum target
@@ -109,7 +123,8 @@ function parkinsonSynapseStage(w) {
       const visible = idx < active;
       d.el.setAttribute('opacity', visible ? '0.92' : '0.14');
       const u = (d.phase + t * 0.24) % 1;
-      put(d.el, { x: 238 + u * 435, y: 278 + d.lane * 14 });
+      const pt = axonPath.getPointAtLength(u * axonLen);
+      put(d.el, { x: pt.x, y: pt.y + d.lane * 14 });
     });
     daStatus.setText(loss > 0.6 ? 'Perte > 60 % des neurones → Symptômes moteurs' : 'Déficit en dopamine → Triade motrice asymétrique', loss > 0.6 ? CRIM : GOLD);
   };
@@ -134,7 +149,8 @@ function bbbStage(w) {
   medFitBoxText(g, 'CERVEAU (STRIATUM)', 835, 188, 675, { size: 19, fill: PURP, weight: 800, minSize: 12, maxLines: 1 });
 
   // Top lane: L-dopa crossing BBB
-  path(g, 'M150 285 H1390', { stroke: 'rgba(111,211,138,0.35)', 'stroke-width': 10, fill: 'none', 'stroke-linecap': 'round' });
+  const bbbPath = path(g, 'M150 285 H1390', { stroke: 'rgba(111,211,138,0.35)', 'stroke-width': 10, fill: 'none', 'stroke-linecap': 'round' });
+  const bbbLen = bbbPath.getTotalLength();
   medPill(g, { x: 405, y: 246, label: 'Carbidopa / Bensérazide bloque DDC périphérique ✓', color: GREEN, size: 16 });
   medPill(g, { x: 1170, y: 246, label: 'Lévodopa → Dopamine centrale ✓', color: PURP, size: 17 });
 
@@ -164,9 +180,9 @@ function bbbStage(w) {
   g.tick = (t) => {
     for (const d of ldDots) {
       const u = (d.phase + t * 0.25) % 1;
-      const x = 155 + u * 1225;
-      d.el.setAttribute('fill', x > 815 ? PURP : GREEN);
-      put(d.el, { x, y: 285 });
+      const pt = bbbPath.getPointAtLength(u * bbbLen);
+      d.el.setAttribute('fill', pt.x > 815 ? PURP : GREEN);
+      put(d.el, { x: pt.x, y: pt.y });
     }
   };
 
@@ -194,9 +210,10 @@ function pulsatileWaveStage(w) {
   T(g, 'PÉRIODE « OFF » (épuisement de fin de dose / dystonie)', { x: 150, y: 498, size: 15, weight: 800, fill: GOLD });
 
   // Static pulsatile sine curve
-  path(g, 'M145 455 Q235 220 325 455 Q415 220 505 455 Q595 220 685 455 Q760 265 825 445', {
+  const wavePath = path(g, 'M145 455 Q235 220 325 455 Q415 220 505 455 Q595 220 685 455 Q760 265 825 445', {
     stroke: PURP, 'stroke-width': 4.5, fill: 'none',
   });
+  const waveLen = wavePath.getTotalLength();
   const waveDot = glowDot(g, 10, '#fff', 1);
   medFitBoxText(g, '50 % de complications motrices à 5 ans · 3 dyskinésies : pic, diphasique, dystonie off', 90, 562, 780, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
 
@@ -215,11 +232,9 @@ function pulsatileWaveStage(w) {
 
   g.tick = (t) => {
     const u = (t * 0.22) % 1;
-    const x = 145 + u * 680;
-    const phase = ((x - 145) / 180) * Math.PI * 2;
-    const y = 355 + 102 * Math.cos(phase);
-    waveDot.setAttribute('fill', y < 300 ? CRIM : y > 415 ? GOLD : GREEN);
-    put(waveDot, { x, y });
+    const pt = wavePath.getPointAtLength(u * waveLen);
+    waveDot.setAttribute('fill', pt.y < 300 ? CRIM : pt.y > 415 ? GOLD : GREEN);
+    put(waveDot, { x: pt.x, y: pt.y });
   };
 
   return { g };
@@ -241,14 +256,18 @@ const BEATS = [
   mk('rect', { x: 220, y: 505, width: 1160, height: 112, rx: 56, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, w);
   medFitBoxText(w, 'Substance noire', 235, 567, 220, { size: 19, fill: PURP, weight: 800, minSize: 12, maxLines: 1 });
   medFitBoxText(w, 'Striatum (D₂)', 1150, 567, 210, { size: 19, fill: TEAL, weight: 800, minSize: 12, maxLines: 1 });
-  path(w, 'M460 561 H1135', { stroke: 'rgba(176,138,245,0.35)', 'stroke-width': 10, fill: 'none', 'stroke-linecap': 'round' });
+  const introPath = path(w, 'M460 561 H1135', { stroke: 'rgba(176,138,245,0.35)', 'stroke-width': 10, fill: 'none', 'stroke-linecap': 'round' });
+  const introLen = introPath.getTotalLength();
   const dots = Array.from({ length: 12 }, (_, i) => ({ el: glowDot(w, 8, PURP, 0.92), phase: i / 12, lane: (i % 3) - 1 }));
-  clockRun((t) => {
+  const drawIntro = (t) => {
     for (const d of dots) {
       const u = (d.phase + t * 0.22) % 1;
-      put(d.el, { x: 470 + u * 655, y: 561 + d.lane * 16 });
+      const pt = introPath.getPointAtLength(u * introLen);
+      put(d.el, { x: pt.x, y: pt.y + d.lane * 16 });
     }
-  }, D);
+  };
+  if (!REDUCED_MOTION) clockRun(drawIntro, D);
+  else drawIntro(0);
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'NEUROLOGIE & DOULEUR · CHAPITRE 73 · PRATIQUE CANADIENNE', {
@@ -289,9 +308,13 @@ const BEATS = [
   hide(cap2, m('mimics', -0.1), 0.25);
   show(cap3, m('mimics', 0.15));
 
-  clockRun((t) => {
-    stage.g.tick(t, { loss: ramp(t, m('triad'), m('nonmotor')) });
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      stage.g.tick(t, { loss: ramp(t, m('triad'), m('nonmotor')) });
+    }, D);
+  } else {
+    stage.g.tick(0, { loss: 0.7 });
+  }
 }],
 
 ['trigger_nonpharm', 'Quand traiter ? Atteinte fonctionnelle & équipe multidisciplinaire', (m, D) => {
@@ -301,8 +324,8 @@ const BEATS = [
 
   // 3 clean vector columns (x=90, 577, 1065, width=445, y=145..605)
   const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 145, width: 445, height: 460, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, c1);
-  medFitBoxText(c1, '1. QUAND AMORCER ?', 90, 188, 445, { size: 21, fill: PURP, weight: 800, minSize: 12, maxLines: 1 });
+  v3Card(c1, 90, 145, 445, 460, PURP, { rx: 22, strip: 'top' });
+  medFitBoxText(c1, '1. SYMPTÔMES ? QUAND AMORCER', 90, 188, 445, { size: 20, fill: PURP, weight: 800, minSize: 12, maxLines: 1 });
   medPill(c1, { x: 312, y: 248, label: 'Déclencheur = Atteinte fonctionnelle', color: GOLD, size: 17 });
   medFitBoxText(c1, '• Symptômes légers NON gênants → Suivi seul (éviter EI inutiles)', 112, 320, 400, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(c1, '• Micrographie, chutes, travail à temps partiel → TRAITER DÈS MAINTENANT !', 112, 400, 400, { size: 16, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
@@ -310,24 +333,26 @@ const BEATS = [
   tw(c1, { o: 1, y: 0 }, m('trigger'), 0.55, out);
 
   const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 577, y: 145, width: 445, height: 460, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, c2);
+  v3Card(c2, 577, 145, 445, 460, GREEN, { rx: 22, strip: 'top' });
   medFitBoxText(c2, '2. NON-PHARM & PARAMÉDICAUX', 577, 188, 445, { size: 20, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
   medPill(c2, { x: 800, y: 248, label: 'Exercice régulier = ↓ chutes & ↑ QdV', color: GREEN, size: 16 });
   medFitBoxText(c2, '• Aérobie, force, équilibre, marche (danse, tai-chi, yoga)', 599, 316, 400, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(c2, '• Dysarthrie / hypophonie → ORTHOPHONISTE !', 599, 392, 400, { size: 17, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(c2, '• Observance / tremblement → Pilulier ou plaquette alvéolaire (JAMAIS réduire à 1×/j !)', 599, 476, 400, { size: 15, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   tw(c2, { o: 1, y: 0 }, m('allied'), 0.55, out);
+  tw(c1, { o: 0.36 }, m('allied'), 0.4, out);
 
   const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1065, y: 145, width: 445, height: 460, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, c3);
+  v3Card(c3, 1065, 145, 445, 460, BLUE, { rx: 22, strip: 'top' });
   medFitBoxText(c3, '3. STIMULATION CÉRÉBRALE (SCP)', 1065, 188, 445, { size: 20, fill: BLUE, weight: 800, minSize: 12, maxLines: 1 });
   medPill(c3, { x: 1287, y: 248, label: 'Patient < 70 ans · Maladie avancée', color: BLUE, size: 16 });
   medFitBoxText(c3, '• Après optimisation médicale · Cibles : NST, globus pallidus, thalamus', 1087, 316, 400, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(c3, '• Pas une guérison : atteint au mieux le meilleur état « on »', 1087, 396, 400, { size: 16, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 1090, y: 472, width: 395, height: 96, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2.5 }, c3);
-  medFitBoxText(c3, '✗ CONTRE-INDICATION : Cognition médiocre', 1090, 512, 395, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c3, '(L’instabilité posturale répond souvent mal)', 1090, 548, 395, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 1 });
+  v3Card(c3, 1090, 472, 395, 96, CRIM, { rx: 14, strip: 'left' });
+  medFitBoxText(c3, '✗ CONTRE-INDICATION : Cognition médiocre', 1102, 512, 375, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(c3, '(L’instabilité posturale répond souvent mal)', 1102, 548, 375, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 1 });
   tw(c3, { o: 1, y: 0 }, m('dbs'), 0.55, out);
+  tw(c2, { o: 0.36 }, m('dbs'), 0.4, out);
 }],
 
 ['q_part1', 'Questions BEPC · Diagnostic, Imitateurs & Déclencheur', () => { panel(0); }, {
@@ -348,7 +373,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: PURP, anchor: 'middle' });
   medLabel(p, 'Complications à 5 ans · TCI agonistes · Âge limite · Biodisponibilité CR', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -397,7 +422,8 @@ const BEATS = [
   hide(cap2, m('monitor', -0.1), 0.25);
   show(cap3, m('monitor', 0.15));
 
-  clockRun((t) => stage.g.tick(t), D);
+  if (!REDUCED_MOTION) clockRun((t) => stage.g.tick(t), D);
+  else stage.g.tick(0);
 }],
 
 ['initial_classes', 'Choix initial : IMAO-B, Agonistes dopaminergiques & Lévodopa', (m, D) => {
@@ -407,38 +433,40 @@ const BEATS = [
 
   // 3 columns (x=90, 577, 1065, width=445, y=145..610)
   const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 145, width: 445, height: 465, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 3 }, c1);
+  v3Card(c1, 90, 145, 445, 465, TEAL, { rx: 22, strip: 'top' });
   medFitBoxText(c1, '1. SYMPTÔMES LÉGERS', 90, 188, 445, { size: 21, fill: TEAL, weight: 800, minSize: 12, maxLines: 1 });
   medPill(c1, { x: 312, y: 248, label: 'IMAO-B : Rasagiline (puis Sélégiline)', color: TEAL, size: 16 });
   medFitBoxText(c1, '• Effet symptomatique modeste en monothérapie', 112, 318, 400, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(c1, '• Rasagiline & Safinamide aident contre le wearing-off', 112, 390, 400, { size: 16, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 115, y: 470, width: 395, height: 108, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, c1);
-  medFitBoxText(c1, '★ Sélégiline ≠ neuroprotectrice !', 115, 512, 395, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c1, 'Ne retarde ni dyskinésie ni fluctuations', 115, 548, 395, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 1 });
+  v3Card(c1, 115, 470, 395, 108, GOLD, { rx: 14, strip: 'left' });
+  medFitBoxText(c1, '★ Sélégiline ≠ neuroprotectrice !', 125, 512, 378, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(c1, 'Ne retarde ni dyskinésie ni fluctuations', 125, 548, 378, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 1 });
   tw(c1, { o: 1, y: 0 }, m('maob'), 0.55, out);
 
   const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 577, y: 145, width: 445, height: 465, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, c2);
+  v3Card(c2, 577, 145, 445, 465, GOLD, { rx: 22, strip: 'top' });
   medFitBoxText(c2, '2. AGONISTES DOPAMINERGIQUES', 577, 188, 445, { size: 19, fill: GOLD, weight: 800, minSize: 12, maxLines: 1 });
   medPill(c2, { x: 800, y: 248, label: 'Pramipexole · Ropinirole · Rotigotine', color: GOLD, size: 16 });
   medFitBoxText(c2, '• Sujet plus jeune (< 50–65 ans) : retarde les complications motrices', 599, 314, 400, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(c2, '• EI : Hypotension orthostatique (JAMAIS HTA !), nausées, accès de sommeil au volant', 599, 386, 400, { size: 15, fill: ROSE, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 602, y: 454, width: 395, height: 124, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2.5 }, c2);
-  medFitBoxText(c2, '⚠ TCI jusqu’à 50 % · Éviter > 70 ans !', 602, 492, 395, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c2, 'Jeu · Achats · Hypersexualité · Hyperphagie', 602, 526, 395, { size: 15, fill: GOLD, weight: 700, minSize: 11, maxLines: 1 });
-  medFitBoxText(c2, '(Bromocriptine ergotée → fibrose pulmonaire)', 602, 558, 395, { size: 14, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 1 });
+  v3Card(c2, 602, 454, 395, 124, CRIM, { rx: 14, strip: 'left' });
+  medFitBoxText(c2, '⚠ TCI jusqu’à 50 % · Éviter > 70 ans !', 614, 492, 376, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(c2, 'Jeu · Achats · Hypersexualité · Hyperphagie', 614, 526, 376, { size: 15, fill: GOLD, weight: 700, minSize: 11, maxLines: 1 });
+  medFitBoxText(c2, '(Bromocriptine ergotée → fibrose pulmonaire)', 614, 558, 376, { size: 14, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 1 });
   tw(c2, { o: 1, y: 0 }, m('agonists'), 0.55, out);
+  tw(c1, { o: 0.36 }, m('agonists'), 0.4, out);
 
   const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1065, y: 145, width: 445, height: 465, rx: 22, fill: 'rgba(176,138,245,0.09)', stroke: PURP, 'stroke-width': 3 }, c3);
+  v3Card(c3, 1065, 145, 445, 465, PURP, { rx: 22, strip: 'top' });
   medFitBoxText(c3, '3. LÉVODOPA (RÉFÉRENCE)', 1065, 188, 445, { size: 20, fill: PURP, weight: 800, minSize: 12, maxLines: 1 });
   medPill(c3, { x: 1287, y: 248, label: 'Efficacité motrice #1 (surtout > 65–70 ans)', color: PURP, size: 15 });
   medFitBoxText(c3, '• Aucune raison de retarder si symptômes moteurs gênants', 1087, 320, 400, { size: 16, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(c3, '• Meilleure tolérance cognitive & psychiatrique que les agonistes', 1087, 396, 400, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 1090, y: 470, width: 395, height: 108, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: BLUE, 'stroke-width': 2 }, c3);
-  medFitBoxText(c3, '✓ Aucune toxicité neuronale prouvée', 1090, 512, 395, { size: 17, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c3, 'Un essai diagnostique exige ≥ 1 mois à pleine dose', 1090, 548, 395, { size: 14, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 1 });
+  v3Card(c3, 1090, 470, 395, 108, BLUE, { rx: 14, strip: 'left' });
+  medFitBoxText(c3, '✓ Aucune toxicité neuronale prouvée', 1102, 512, 376, { size: 17, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(c3, 'Un essai diagnostique exige ≥ 1 mois à pleine dose', 1102, 548, 376, { size: 14, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 1 });
   tw(c3, { o: 1, y: 0 }, m('ldopa'), 0.55, out);
+  tw(c2, { o: 0.36 }, m('ldopa'), 0.4, out);
 }],
 
 ['q_part2', 'Questions BEPC · Agonistes, Nausées, Carbidopa & TA', () => { panel(0); }, {
@@ -477,7 +505,8 @@ const BEATS = [
   hide(cap2, m('adjuncts', -0.1), 0.25);
   show(cap3, m('adjuncts', 0.15));
 
-  clockRun((t) => stage.g.tick(t), D);
+  if (!REDUCED_MOTION) clockRun((t) => stage.g.tick(t), D);
+  else stage.g.tick(0);
 }],
 
 ['sim_parkinson', 'Simulateur · Complications motrices, Psychose & Sécurité MP', (m, D) => {
@@ -539,9 +568,15 @@ const BEATS = [
     stop:    { name: 'Scénario : Hospitalisation · Oubli de Lévodopa pendant 48 h',   baseDa: 58, baseBp: 118 },
   };
 
+  const liveEl = document.createElement('div');
+  liveEl.className = 'sr-only';
+  liveEl.setAttribute('aria-live', 'polite');
+  document.body.appendChild(liveEl);
+
   const sim = S.parkinsonSim = {
     scen: 'dysk',
     acts: { amant: 0, enta: 0, quet: 0, meto: 0, abrupt: 0 },
+    liveEl,
     render() {
       const sc = SCENARIOS[this.scen];
       const a = this.acts;
@@ -611,6 +646,9 @@ const BEATS = [
         statusLbl.setText('Ajustez les interventions ci-dessous', GOLD);
         alertRibbon.setText('Explorez les scénarios (Dyskinésie, Wearing-off, Psychose, Arrêt brutal)', GOLD);
       }
+      if (this.liveEl) {
+        this.liveEl.textContent = `${sc.name}. DA ${da} %, TA ${bp} mmHg. ${statusLbl.el ? statusLbl.el.textContent : ''}`;
+      }
     },
     setScen(sc) {
       this.scen = sc;
@@ -624,7 +662,7 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 462, w: 1440, maxH: 418, cls: 'band sim-band' }, [
     {
       id: 'c-73-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quel ajout cible directement la dyskinésie induite par la lévodopa'), ' ?'],
@@ -641,9 +679,13 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', String(sim.scen === k));
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', String(sim.scen === kk));
+            });
             syncActs();
           };
           sBtns.push([k, b]);
@@ -661,10 +703,12 @@ const BEATS = [
         const aBtns = [];
         const syncActs = () => aBtns.forEach(([kk, bb]) => {
           bb.className = 'sim-btn' + (sim.acts[kk] ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', String(Boolean(sim.acts[kk])));
         });
         actList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.acts[k] ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', String(Boolean(sim.acts[k])));
           b.onclick = () => { sim.toggle(k); syncActs(); };
           aBtns.push([k, b]);
           row2.appendChild(b);
@@ -737,52 +781,56 @@ const BEATS = [
 
   // Left: Psychosis Cascade (x=90..545, y=140..615)
   const g1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 140, width: 455, height: 475, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, g1);
+  v3Card(g1, 90, 140, 455, 475, BLUE, { rx: 22, strip: 'top' });
   medFitBoxText(g1, '1. PSYCHOSE DE LA MP', 90, 182, 455, { size: 20, fill: BLUE, weight: 800, minSize: 12, maxLines: 1 });
   medFitBoxText(g1, 'Ne pas traiter si hallucinations bien tolérées', 90, 224, 455, { size: 15, fill: MED.dim, weight: 700, minSize: 11, maxLines: 1 });
-  mk('rect', { x: 112, y: 252, width: 411, height: 156, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, g1);
-  medFitBoxText(g1, 'ORDRE DE RÉDUCTION / RETRAIT', 112, 282, 411, { size: 15, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(g1, '1) Anticholinergiques → 2) IMAO-B', 112, 316, 411, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-  medFitBoxText(g1, '3) Amantadine → 4) Agonistes → 5) COMT', 112, 348, 411, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-  medFitBoxText(g1, '6) Réduire Lévodopa · Réviser autres Rx', 112, 380, 411, { size: 15, fill: TEAL, weight: 700, minSize: 11, maxLines: 1 });
+  v3Card(g1, 112, 252, 411, 156, GOLD, { rx: 14, strip: 'left' });
+  medFitBoxText(g1, 'ORDRE DE RÉDUCTION / RETRAIT', 124, 282, 390, { size: 15, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(g1, '1) Anticholinergiques → 2) IMAO-B', 124, 316, 390, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
+  medFitBoxText(g1, '3) Amantadine → 4) Agonistes → 5) COMT', 124, 348, 390, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
+  medFitBoxText(g1, '6) Réduire Lévodopa · Réviser autres Rx', 124, 380, 390, { size: 15, fill: TEAL, weight: 700, minSize: 11, maxLines: 1 });
 
-  mk('rect', { x: 112, y: 426, width: 411, height: 162, rx: 14, fill: 'rgba(111,211,138,0.10)', stroke: GREEN, 'stroke-width': 2.5 }, g1);
-  medFitBoxText(g1, '✓ SEULS ANTIPSYCHOTIQUES SÛRS', 112, 460, 411, { size: 16, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(g1, '• Quétiapine : suivi simple (souvent 1re essayée)', 126, 496, 385, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(g1, '• Clozapine : meilleures données (NFS requise)', 126, 528, 385, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(g1, '✗ TOUS les autres antipsychotiques = CI !', 112, 566, 411, { size: 15, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  v3Card(g1, 112, 426, 411, 162, GREEN, { rx: 14, strip: 'left' });
+  medFitBoxText(g1, '✓ SEULS ANTIPSYCHOTIQUES SÛRS', 124, 460, 390, { size: 16, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(g1, '• Quétiapine : suivi simple (souvent 1re essayée)', 130, 496, 380, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(g1, '• Clozapine : meilleures données (NFS requise)', 130, 528, 380, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(g1, '✗ TOUS les autres antipsychotiques = CI !', 124, 566, 390, { size: 15, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
   tw(g1, { o: 1, y: 0 }, m('psych'), 0.55, out);
 
   // Center: Parkinsonism-Hyperpyrexia Emergency (x=572..1027, y=140..615)
   const g2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 572, y: 140, width: 455, height: 475, rx: 22, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, g2);
+  v3Card(g2, 572, 140, 455, 475, CRIM, { rx: 22, strip: 'top' });
   const alDot = mk('circle', { cx: 604, cy: 176, r: 9, fill: CRIM }, g2);
   medFitBoxText(g2, '2. JAMAIS D’ARRÊT BRUTAL !', 585, 182, 430, { size: 20, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
   medPill(g2, { x: 800, y: 244, label: 'Syndrome parkinsonisme-hyperpyrexie', color: CRIM, size: 16 });
   medFitBoxText(g2, '• Semblable au syndrome malin des neuroleptiques (mortel !)', 594, 314, 412, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(g2, '• Signes : Fièvre + Rigidité extrême + Altération de conscience', 594, 386, 412, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(g2, '• Causes : dose manquée, hospitalisation, dysphagie, hyponatrémie', 594, 458, 412, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 594, y: 518, width: 411, height: 70, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2 }, g2);
-  medFitBoxText(g2, '✗ Zéro « congé thérapeutique » · Sevrage toujours lent', 594, 558, 411, { size: 15, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  v3Card(g2, 594, 518, 411, 70, CRIM, { rx: 14, strip: 'left' });
+  medFitBoxText(g2, '✗ Zéro « congé thérapeutique » · Sevrage toujours lent', 606, 558, 390, { size: 15, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
   tw(g2, { o: 1, y: 0 }, m('hyper'), 0.55, out);
+  tw(g1, { o: 0.36 }, m('hyper'), 0.4, out);
 
   // Right: Non-Motor & Anticholinergic Trap (x=1055..1510, y=140..615)
   const g3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1055, y: 140, width: 455, height: 475, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, g3);
+  v3Card(g3, 1055, 140, 455, 475, PURP, { rx: 22, strip: 'top' });
   medFitBoxText(g3, '3. NON-MOTEUR & ANTICHOLIN.', 1055, 182, 455, { size: 19, fill: PURP, weight: 800, minSize: 12, maxLines: 1 });
-  mk('rect', { x: 1077, y: 214, width: 411, height: 126, rx: 14, fill: 'rgba(240,101,101,0.11)', stroke: CRIM, 'stroke-width': 2 }, g3);
-  medFitBoxText(g3, '⚠ PIÈGE BENZTROPINE / TRIHEXYPHÉNIDYLE', 1077, 246, 411, { size: 15, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(g3, 'Rétention urinaire (incontinence par regorgement !), confusion, glaucome → CESSER !', 1077, 294, 411, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  v3Card(g3, 1077, 214, 411, 126, CRIM, { rx: 14, strip: 'left' });
+  medFitBoxText(g3, '⚠ PIÈGE BENZTROPINE / TRIHEXYPHÉNIDYLE', 1089, 246, 390, { size: 15, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(g3, 'Rétention urinaire (incontinence par regorgement !), confusion, glaucome → CESSER !', 1089, 294, 390, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
 
   medFitBoxText(g3, '• Constipation : eau, fibres, exercice, PEG/lactulose', 1077, 376, 411, { size: 15, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(g3, '• TCSP : mélatonine 3–12 mg ou clonazépam 0,25–1 mg', 1077, 428, 411, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(g3, '• Urgence urinaire : mirabégron, trospium, darifénacine', 1077, 480, 411, { size: 15, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(g3, '• HypoTA : sel/eau → dompéridone/midodrine/fludro · Dépression : ISRS/IRSN', 1077, 540, 411, { size: 14, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   tw(g3, { o: 1, y: 0 }, m('nonm'), 0.55, out);
+  tw(g2, { o: 0.36 }, m('nonm'), 0.4, out);
 
-  clockRun((t) => {
-    alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
+    }, D);
+  }
 }],
 
 ['q_part4', 'Questions BEPC · Psychose, Benztropine, Orthophonie & Exercice', () => { panel(0); }, {
@@ -807,14 +855,19 @@ const BEATS = [
     ['4. Sécurité & Psychose', 'JAMAIS d’arrêt brutal (parkinsonisme-hyperpyrexie) · Psychose : réduire en cascade, seuls Quétiapine & Clozapine · Cesser benztropine si rétention/incontinence', GREEN],
   ];
 
-  pillars.forEach(([hd, body, col], i) => {
+  const sumCards = pillars.map(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
-    medFitBoxText(g, body, 110, y + 76, 1380, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    v3Card(g, 95, y, 1410, 102, col, { rx: 18, strip: 'left' });
+    medFitBoxText(g, hd, 118, y + 38, 1368, { size: 22, fill: col, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
+    medFitBoxText(g, body, 118, y + 76, 1368, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    return g;
   });
+  sumCards.forEach((g, i) => {
+    if (i > 0) tw(sumCards[i - 1], { o: 0.36 }, m('recap', i * 0.5), 0.35, out);
+  });
+  sumCards.forEach((g) => tw(g, { o: 1 }, m('end'), 0.4, out));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

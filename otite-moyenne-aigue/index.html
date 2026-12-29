@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" data-system="id">
+<html lang="fr" data-system="ent">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,7 +22,11 @@
 <script>
 'use strict';
 
-MED.accent = '#70d47e';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const GLASS = 'rgba(15,24,21,0.92)';
+const EDGE  = 'rgba(255,255,255,0.1)';
+
+MED.accent = '#67e8f9';
 const EMER  = '#70d47e';
 const CRIM  = '#f06565';
 const ROSE  = '#e86b7a';
@@ -51,12 +55,21 @@ function glowDot(p, r, fill, o = 1) {
   return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
 }
 
+function studioCard(parent, x, y, w, h, col, { rx = 20, strip = 'left', sw = 6 } = {}) {
+  mk('rect', { x, y, width: w, height: h, rx, fill: GLASS, stroke: EDGE, 'stroke-width': 1.5 }, parent);
+  if (strip === 'top') {
+    mk('rect', { x: x + 16, y, width: Math.max(24, w - 32), height: sw, rx: sw / 2, fill: col }, parent);
+  } else {
+    mk('rect', { x, y: y + 14, width: sw, height: Math.max(20, h - 28), rx: sw / 2, fill: col }, parent);
+  }
+}
+
 // Reusable Middle Ear Anatomy + Tympanic Membrane Bulge + Spontaneous Resolution Stage
 function omaEarStage(w) {
   const g = G(w);
 
   // Left: Middle Ear & Tympanic Membrane Cross-Section (x=88..858, y=150..595)
-  mk('rect', { x: 88, y: 150, width: 770, height: 445, rx: 26, fill: 'rgba(112,212,126,0.06)', stroke: EMER, 'stroke-width': 3 }, g);
+  studioCard(g, 88, 150, 770, 445, EMER, { rx: 26, strip: 'top' });
   medFitBoxText(g, 'OREILLE MOYENNE · ÉPANCHEMENT + INFLAMMATION', 100, 188, 746, { size: 19, fill: EMER, weight: 800, maxLines: 1 });
 
   // External canal (left tube)
@@ -87,7 +100,7 @@ function omaEarStage(w) {
   const critLbl = medLabel(g, '2 critères requis : Épanchement + Inflammation', { x: 473, y: 522, size: 17, fill: CRIM, stroke: CRIM });
 
   // Right: 3 Pathogens & Spontaneous Resolution Bars (x=892..1512, y=150..595)
-  mk('rect', { x: 892, y: 150, width: 620, height: 445, rx: 26, fill: 'rgba(110,194,247,0.06)', stroke: BLUE, 'stroke-width': 3 }, g);
+  studioCard(g, 892, 150, 620, 445, BLUE, { rx: 26, strip: 'top' });
   medFitBoxText(g, '3 PATHOGÈNES & RÉSOLUTION SPONTANÉE', 904, 188, 596, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
 
   const germData = [
@@ -148,20 +161,22 @@ const BEATS = [
     el: glowDot(w, 6, i % 2 === 0 ? EMER : GOLD, 0.78),
     ph: i / 12,
   }));
-  clockRun((t) => {
+  const tickIntro = (t) => {
     let d = 'M140 560';
     for (let x = 140; x <= 1460; x += 24) {
       const y = 560 + Math.sin(x * 0.014 - t * 2.6) * 26 * Math.sin(((x - 140) / 1320) * Math.PI);
       d += ` L${x} ${y.toFixed(1)}`;
     }
     wavePath.setAttribute('d', d);
+    const wLen = wavePath.getTotalLength();
     for (const pt of dots) {
       const u = (pt.ph + t * 0.12) % 1;
-      const x = 160 + u * 1280;
-      const y = 560 + Math.sin(x * 0.014 - t * 2.6) * 26 * Math.sin(u * Math.PI);
-      put(pt.el, { x, y });
+      const pnt = wavePath.getPointAtLength(u * wLen);
+      put(pt.el, { x: pnt.x, y: pnt.y });
     }
-  }, D);
+  };
+  tickIntro(0);
+  if (!REDUCED_MOTION) clockRun(tickIntro, D);
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'MALADIES INFECTIEUSES I · CHAPITRE 22 · ÉNONCÉ SCP RECONDUIT 2024', {
@@ -208,7 +223,8 @@ const BEATS = [
   hide(cap2, m('redflags', -0.1), 0.25);
   show(cap3, m('redflags', 0.15));
 
-  clockRun((t) => {
+  stage.g.tick(0, { inflame: 1, showBars: 0 });
+  if (!REDUCED_MOTION) clockRun((t) => {
     stage.g.tick(t, {
       inflame: ramp(t, m('two'), m('two', 1.4)),
       showBars: ramp(t, m('pathogens'), m('pathogens', 1.5)),
@@ -222,25 +238,26 @@ const BEATS = [
   medBadge(p, 'exam', m('watch'));
 
   // Left: Analgesia first (x=85..775, y=135..595)
-  mk('rect', { x: 85, y: 135, width: 690, height: 460, rx: 22, fill: 'rgba(112,212,126,0.07)', stroke: EMER, 'stroke-width': 3 }, p);
-  medFitBoxText(p, "1. L'ANALGÉSIE D'ABORD (TOUJOURS)", 97, 176, 666, { size: 20, fill: EMER, weight: 800, maxLines: 1 });
+  const anL = G(p);
+  studioCard(anL, 85, 135, 690, 460, EMER, { rx: 22, strip: 'top' });
+  medFitBoxText(anL, "1. L'ANALGÉSIE D'ABORD (TOUJOURS)", 97, 176, 666, { size: 20, fill: EMER, weight: 800, maxLines: 1 });
 
-  mk('rect', { x: 112, y: 204, width: 636, height: 84, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: BLUE, 'stroke-width': 2 }, p);
-  medFitBoxText(p, 'Acétaminophène : 10–15 mg/kg q4–6h', 128, 238, 604, { size: 18, fill: BLUE, weight: 800, anchor: 'start', maxLines: 1 });
-  medFitBoxText(p, 'Max 75 mg/kg/j (ne jamais dépasser 4 000 mg/j)', 128, 272, 604, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+  studioCard(anL, 112, 204, 636, 84, BLUE, { rx: 14, sw: 5 });
+  medFitBoxText(anL, 'Acétaminophène : 10–15 mg/kg q4–6h', 128, 238, 604, { size: 18, fill: BLUE, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(anL, 'Max 75 mg/kg/j (ne jamais dépasser 4 000 mg/j)', 128, 272, 604, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
 
-  mk('rect', { x: 112, y: 304, width: 636, height: 84, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: TEAL, 'stroke-width': 2 }, p);
-  medFitBoxText(p, 'Ibuprofène : 10 mg/kg q6–8h', 128, 338, 604, { size: 18, fill: TEAL, weight: 800, anchor: 'start', maxLines: 1 });
-  medFitBoxText(p, 'Max 40 mg/kg/j (ne jamais dépasser 2 400 mg/j)', 128, 372, 604, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+  studioCard(anL, 112, 304, 636, 84, TEAL, { rx: 14, sw: 5 });
+  medFitBoxText(anL, 'Ibuprofène : 10 mg/kg q6–8h', 128, 338, 604, { size: 18, fill: TEAL, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(anL, 'Max 40 mg/kg/j (ne jamais dépasser 2 400 mg/j)', 128, 372, 604, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
 
-  mk('rect', { x: 112, y: 406, width: 636, height: 164, rx: 14, fill: 'rgba(240,101,101,0.11)', stroke: CRIM, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, '✗ JAMAIS AAS (syndrome de Reye) · ✗ JAMAIS codéine < 12 ans', 124, 444, 612, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(p, '✗ Gouttes anesthésiantes, décongestionnants et antihistaminiques inutiles', 124, 492, 612, { size: 16, fill: GOLD, weight: 700, maxLines: 2 });
-  medFitBoxText(p, '✓ Compresse chaude externe OK · Rien dans le conduit si perforation possible', 124, 548, 612, { size: 16, fill: GREEN, weight: 700, maxLines: 1 });
+  studioCard(anL, 112, 406, 636, 164, CRIM, { rx: 14, sw: 5 });
+  medFitBoxText(anL, '✗ JAMAIS AAS (syndrome de Reye) · ✗ JAMAIS codéine < 12 ans', 128, 444, 604, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(anL, '✗ Gouttes anesthésiantes, décongestionnants et antihistaminiques inutiles', 128, 492, 604, { size: 16, fill: GOLD, weight: 700, maxLines: 2 });
+  medFitBoxText(anL, '✓ Compresse chaude externe OK · Rien dans le conduit si perforation possible', 128, 548, 604, { size: 16, fill: GREEN, weight: 700, maxLines: 1 });
 
   // Right: Watchful Waiting vs Immediate Antibiotic (x=815..1515, y=135..595)
   const wwG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 460, rx: 22, fill: 'rgba(242,184,75,0.07)', stroke: GOLD, 'stroke-width': 3 }, wwG);
+  studioCard(wwG, 815, 135, 700, 460, GOLD, { rx: 22, strip: 'top' });
   medFitBoxText(wwG, '2. QUI REÇOIT UN ANTIBIOTIQUE ?', 827, 176, 676, { size: 20, fill: GOLD, weight: 800, maxLines: 1 });
 
   const rows = [
@@ -251,10 +268,11 @@ const BEATS = [
   ];
   rows.forEach(([cond, act, col], i) => {
     const y = 204 + i * 94;
-    mk('rect', { x: 842, y, width: 646, height: 80, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2.5 }, wwG);
-    medFitBoxText(wwG, cond, 858, y + 32, 614, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-    medFitBoxText(wwG, `→ ${act}`, 858, y + 64, 614, { size: 17, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    studioCard(wwG, 842, y, 646, 80, col, { rx: 14, sw: 5 });
+    medFitBoxText(wwG, cond, 860, y + 32, 610, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+    medFitBoxText(wwG, `→ ${act}`, 860, y + 64, 610, { size: 17, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
   });
+  tw(anL, { o: 0.36 }, m('watch'), 0.45, out);
   tw(wwG, { o: 1, x: 0 }, m('watch'), 0.55, out);
 
   show(medLabel(p, 'Observation vigilante = révision active à 24–48 h + analgésie complète (jamais « ne rien faire »)', {
@@ -279,7 +297,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: EMER, anchor: 'middle' });
   medLabel(p, 'Âge ATB obligatoire · Échec · Durée < 2 ans · Durée ≥ 2 ans', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -312,32 +330,34 @@ const BEATS = [
   medBadge(p, 'exam', m('fail72'));
 
   // Left: Amoxicillin 1st line (x=85..775, y=135..595)
-  mk('rect', { x: 85, y: 135, width: 690, height: 460, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: EMER, 'stroke-width': 3 }, p);
-  medFitBoxText(p, '1. AMOXICILLINE : 1re INTENTION', 97, 176, 666, { size: 21, fill: EMER, weight: 800, maxLines: 1 });
-  medPill(p, { x: 430, y: 234, label: 'Dose élevée : 75–90 mg/kg/j (surmonte PBP)', color: EMER, size: 18 });
+  const amoxL = G(p);
+  studioCard(amoxL, 85, 135, 690, 460, EMER, { rx: 22, strip: 'top' });
+  medFitBoxText(amoxL, '1. AMOXICILLINE : 1re INTENTION', 97, 176, 666, { size: 21, fill: EMER, weight: 800, maxLines: 1 });
+  medPill(amoxL, { x: 430, y: 234, label: 'Dose élevée : 75–90 mg/kg/j (surmonte PBP)', color: EMER, size: 18 });
 
-  mk('rect', { x: 112, y: 278, width: 636, height: 132, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'QUAND UTILISER LA DOSE ÉLEVÉE (75–90 mg/kg/j) ?', 124, 312, 612, { size: 17, fill: GOLD, weight: 800, maxLines: 1 });
-  medFitBoxText(p, '• Antibiotique dans les 3 derniers mois · Fréquentation garderie', 128, 352, 604, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(p, '• OMA récente / récidivante · Échec thérapeutique', 128, 386, 604, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  studioCard(amoxL, 112, 278, 636, 132, GOLD, { rx: 14, sw: 5 });
+  medFitBoxText(amoxL, 'QUAND UTILISER LA DOSE ÉLEVÉE (75–90 mg/kg/j) ?', 128, 312, 604, { size: 17, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(amoxL, '• Antibiotique dans les 3 derniers mois · Fréquentation garderie', 128, 352, 604, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(amoxL, '• OMA récente / récidivante · Échec thérapeutique', 128, 386, 604, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
 
-  mk('rect', { x: 112, y: 428, width: 636, height: 142, rx: 14, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, '⚠ PIÈGE PTM BEPC : SOUS-DOSAGE À 40 mg/kg/j !', 124, 466, 612, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(p, 'Au Canada (SCP 2024), dose standard possible si 0 FDR, mais chez un enfant avec garderie ou récidive, 40 mg/kg/j = sous-dosage !', 124, 524, 612, { size: 16, fill: MED.chalk, weight: 600, maxLines: 2 });
+  studioCard(amoxL, 112, 428, 636, 142, CRIM, { rx: 14, sw: 5 });
+  medFitBoxText(amoxL, '⚠ PIÈGE PTM BEPC : SOUS-DOSAGE À 40 mg/kg/j !', 128, 466, 604, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(amoxL, 'Au Canada (SCP 2024), dose standard possible si 0 FDR, mais chez un enfant avec garderie ou récidive, 40 mg/kg/j = sous-dosage !', 128, 524, 604, { size: 16, fill: MED.chalk, weight: 600, maxLines: 2 });
 
   // Right: Failure 72h + Forbidden drugs (x=815..1515, y=135..595)
   const rG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 225, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, rG);
-  medFitBoxText(rG, '2. ÉCHEC À 72 H OU RÉCIDIVE < 30 JOURS', 827, 176, 676, { size: 20, fill: BLUE, weight: 800, maxLines: 1 });
+  studioCard(rG, 815, 135, 700, 225, BLUE, { rx: 22 });
+  medFitBoxText(rG, '2. ÉCHEC À 72 H OU RÉCIDIVE < 30 JOURS', 835, 176, 668, { size: 20, fill: BLUE, weight: 800, maxLines: 1 });
   medPill(rG, { x: 1165, y: 232, label: 'Amoxicilline-clavulanate (ratio 14:1) × 10 jours', color: BLUE, size: 17 });
-  medFitBoxText(rG, 'Le clavulanate bloque les β-lactamases (H. influenzae, M. catarrhalis)', 827, 294, 676, { size: 17, fill: MED.chalk, weight: 700, maxLines: 1 });
-  medFitBoxText(rG, 'Note : si amox il y a > 30 jours (ex. 2 mois), amox dose élevée reste valide !', 827, 336, 676, { size: 16, fill: GOLD, weight: 700, maxLines: 1 });
+  medFitBoxText(rG, 'Le clavulanate bloque les β-lactamases (H. influenzae, M. catarrhalis)', 835, 294, 668, { size: 17, fill: MED.chalk, weight: 700, maxLines: 1 });
+  medFitBoxText(rG, 'Note : si amox il y a > 30 jours (ex. 2 mois), amox dose élevée reste valide !', 835, 336, 668, { size: 16, fill: GOLD, weight: 700, maxLines: 1 });
 
-  mk('rect', { x: 815, y: 382, width: 700, height: 213, rx: 22, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, rG);
-  medFitBoxText(rG, '✗ JAMAIS RECOMMANDÉS EN OMA (PIÈGE BEPC)', 827, 422, 676, { size: 20, fill: CRIM, weight: 800, maxLines: 1 });
+  studioCard(rG, 815, 382, 700, 213, CRIM, { rx: 22 });
+  medFitBoxText(rG, '✗ JAMAIS RECOMMANDÉS EN OMA (PIÈGE BEPC)', 835, 422, 668, { size: 20, fill: CRIM, weight: 800, maxLines: 1 });
   medFitBoxText(rG, '• Cloxacilline : anti-staphylocoque uniquement (0 couverture OMA !)', 835, 472, 660, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
   medFitBoxText(rG, '• Céphalexine (C1G) : trop faible contre H. influenzae', 835, 514, 660, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
   medFitBoxText(rG, '• TMP-SMX : résistance pneumococcique beaucoup trop élevée', 835, 556, 660, { size: 17, fill: GOLD, weight: 700, anchor: 'start', maxLines: 1 });
+  tw(amoxL, { o: 0.36 }, m('fail72'), 0.45, out);
   tw(rG, { o: 1, x: 0 }, m('fail72'), 0.55, out);
 
   show(medLabel(p, '★ En pédiatrie, le GOÛT de la suspension décide de l’adhésion plus que tout autre facteur !', {
@@ -350,7 +370,7 @@ const BEATS = [
   medSectionTag(p, 'Simulateur interactif · Décision thérapeutique OMA (SCP 2024)');
 
   // Top-left: Clinical Profile & Coverage Bars (y=96..392)
-  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  studioCard(p, 80, 96, 700, 296, MED.accent, { rx: 20, strip: 'top' });
   const scenTitle = medFitBoxText(p, 'Scénario : 18 mois (11 kg) · Amox il y a 2 mois · Garderie', 92, 128, 676, { size: 18, fill: EMER, weight: 800, maxLines: 1 });
 
   T(p, 'Couverture S. pneumoniae (PBP)', { x: 112, y: 174, size: 17, weight: 800, fill: MED.chalk });
@@ -366,7 +386,7 @@ const BEATS = [
   const statusLbl = medLabel(p, 'Activez les interventions adaptées à ce patient', { x: 430, y: 360, size: 17, fill: GOLD, stroke: GOLD });
 
   // Top-right: 4 Clinical Safety & SCP Meters (y=96..392)
-  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  studioCard(p, 810, 96, 710, 296, BLUE, { rx: 20, strip: 'top' });
   medFitBoxText(p, 'CONFORMITÉ SCP 2024 & SÉCURITÉ CLINIQUE', 822, 128, 686, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
 
   const meters = [
@@ -464,6 +484,7 @@ const BEATS = [
       const okAll = analgOk && choOk && durOk && safeOk;
       statusLbl.setText(msg, okAll ? GREEN : !safeOk ? CRIM : GOLD);
       alertRibbon.setText(rib, okAll ? GREEN : !safeOk ? CRIM : GOLD);
+      if (this.onStatus) this.onStatus(`${SCENARIOS[this.scen].name} — S. pneumoniae ${sp} %, β-lactamases ${bl} %. ${rib}`);
     },
     setScen(sc) {
       this.scen = sc;
@@ -481,12 +502,16 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-22-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quel schéma pour un enfant de 18 mois traité à l’amoxicilline il y a 2 mois'), ' ?'],
       build(body, api) {
         const sim = S.omaSim;
+        const srStatus = h('div', 'sr-only');
+        srStatus.setAttribute('aria-live', 'polite');
+        srStatus.setAttribute('role', 'status');
+        sim.onStatus = (txt) => { srStatus.textContent = txt; };
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['rec18', '18 mois · Amox 2 mois'],
@@ -498,9 +523,13 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', String(sim.scen === k));
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', String(sim.scen === kk));
+            });
             syncOpts();
           };
           sBtns.push([k, b]);
@@ -519,16 +548,19 @@ const BEATS = [
         const oBtns = [];
         const syncOpts = () => oBtns.forEach(([kk, bb]) => {
           bb.className = 'sim-btn' + (sim.opts[kk] ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', String(!!sim.opts[kk]));
         });
         optList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.opts[k] ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', String(!!sim.opts[k]));
           b.onclick = () => { sim.toggle(k); syncOpts(); };
           oBtns.push([k, b]);
           row2.appendChild(b);
         });
 
-        body.append(row1, row2);
+        body.append(srStatus, row1, row2);
+        sim.render();
         const qBox = h('div', '');
         body.appendChild(qBox);
         return choice(
@@ -571,41 +603,43 @@ const BEATS = [
 
   // 3 columns (x=90, 577, 1065, width=445, y=145..610)
   const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 145, width: 445, height: 465, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, c1);
+  studioCard(c1, 90, 145, 445, 465, BLUE, { rx: 22, strip: 'top' });
   medFitBoxText(c1, '1. ALLERGIE NON SÉVÈRE', 102, 188, 421, { size: 21, fill: BLUE, weight: 800, maxLines: 1 });
   medPill(c1, { x: 312, y: 244, label: 'Céfuroxime axétil (chaîne ≠)', color: BLUE, size: 17 });
   medFitBoxText(c1, 'Plaque simple / rash sans anaphylaxie → C2G orale', 106, 310, 413, { size: 17, fill: MED.chalk, weight: 700, maxLines: 2 });
   medFitBoxText(c1, 'Cefprozil : bien absorbé, avec ou sans nourriture', 106, 376, 413, { size: 16, fill: TEAL, weight: 700, maxLines: 2 });
-  mk('rect', { x: 112, y: 428, width: 401, height: 156, rx: 16, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2.5 }, c1);
-  medFitBoxText(c1, '⚠ URTICAIRE SOUS β-LACTAMINE', 124, 466, 377, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(c1, 'Réaction IgE → CESSER et aviser le médecin (jamais antihistaminique seul !)', 124, 514, 377, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  studioCard(c1, 112, 428, 401, 156, CRIM, { rx: 16, sw: 5 });
+  medFitBoxText(c1, '⚠ URTICAIRE SOUS β-LACTAMINE', 128, 466, 370, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(c1, 'Réaction IgE → CESSER et aviser le médecin (jamais antihistaminique seul !)', 128, 514, 370, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
   tw(c1, { o: 1, y: 0 }, m('nonsev'), 0.55, out);
 
   const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 577, y: 145, width: 445, height: 465, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, c2);
+  studioCard(c2, 577, 145, 445, 465, CRIM, { rx: 22, strip: 'top' });
   medFitBoxText(c2, '2. ANAPHYLAXIE / VOMISSEMENTS', 589, 188, 421, { size: 20, fill: CRIM, weight: 800, maxLines: 1 });
   medPill(c2, { x: 800, y: 244, label: 'Angio-œdème · Sifflement · Choc', color: CRIM, size: 16 });
   medFitBoxText(c2, '✓ Azithromycine (QD 3–5 j) : meilleure adhésion, moins d’interactions', 593, 314, 413, { size: 16, fill: GREEN, weight: 700, maxLines: 2 });
   medFitBoxText(c2, '• Clindamycine : NE couvre PAS H. influenzae ni M. catarrhalis', 593, 386, 413, { size: 16, fill: GOLD, weight: 700, maxLines: 2 });
-  mk('rect', { x: 599, y: 448, width: 401, height: 136, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: PURP, 'stroke-width': 2.5 }, c2);
-  medFitBoxText(c2, 'VOMISSEMENTS / VOIE ORALE IMPOSSIBLE', 611, 484, 377, { size: 16, fill: PURP, weight: 800, maxLines: 1 });
-  medFitBoxText(c2, 'Ceftriaxone IM × 3 jours (boue biliaire réversible à l’écho)', 611, 534, 377, { size: 16, fill: MED.chalk, weight: 600, maxLines: 2 });
+  studioCard(c2, 599, 448, 401, 136, PURP, { rx: 16, sw: 5 });
+  medFitBoxText(c2, 'VOMISSEMENTS / VOIE ORALE IMPOSSIBLE', 615, 484, 370, { size: 16, fill: PURP, weight: 800, maxLines: 1 });
+  medFitBoxText(c2, 'Ceftriaxone IM × 3 jours (boue biliaire réversible à l’écho)', 615, 534, 370, { size: 16, fill: MED.chalk, weight: 600, maxLines: 2 });
+  tw(c1, { o: 0.36 }, m('anaph'), 0.45, out);
   tw(c2, { o: 1, y: 0 }, m('anaph'), 0.55, out);
 
   const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1065, y: 145, width: 445, height: 465, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, c3);
+  studioCard(c3, 1065, 145, 445, 465, GOLD, { rx: 22, strip: 'top' });
   medFitBoxText(c3, '3. PIÈGES SUSPENSIONS (BEPC)', 1077, 188, 421, { size: 20, fill: GOLD, weight: 800, maxLines: 1 });
-  mk('rect', { x: 1087, y: 218, width: 401, height: 110, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2.5 }, c3);
-  medFitBoxText(c3, 'Clarithromycine (Biaxin)', 1099, 252, 377, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(c3, 'JAMAIS au frigo (T° ambiante 14 j) · Prendre AVEC nourriture', 1099, 294, 377, { size: 16, fill: MED.chalk, weight: 700, maxLines: 2 });
+  studioCard(c3, 1087, 218, 401, 110, CRIM, { rx: 14, sw: 5 });
+  medFitBoxText(c3, 'Clarithromycine (Biaxin)', 1103, 252, 370, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(c3, 'JAMAIS au frigo (T° ambiante 14 j) · Prendre AVEC nourriture', 1103, 294, 370, { size: 16, fill: MED.chalk, weight: 700, maxLines: 2 });
 
-  mk('rect', { x: 1087, y: 344, width: 401, height: 106, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: BLUE, 'stroke-width': 2 }, c3);
-  medFitBoxText(c3, 'Cefprozil suspension', 1099, 378, 377, { size: 18, fill: BLUE, weight: 800, maxLines: 1 });
-  medFitBoxText(c3, 'AU RÉFRIGÉRATEUR (2–8 °C) · Jeter après 14 jours', 1099, 418, 377, { size: 16, fill: MED.chalk, weight: 700, maxLines: 2 });
+  studioCard(c3, 1087, 344, 401, 106, BLUE, { rx: 14, sw: 5 });
+  medFitBoxText(c3, 'Cefprozil suspension', 1103, 378, 370, { size: 18, fill: BLUE, weight: 800, maxLines: 1 });
+  medFitBoxText(c3, 'AU RÉFRIGÉRATEUR (2–8 °C) · Jeter après 14 jours', 1103, 418, 370, { size: 16, fill: MED.chalk, weight: 700, maxLines: 2 });
 
-  mk('rect', { x: 1087, y: 466, width: 401, height: 118, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GREEN, 'stroke-width': 2 }, c3);
-  medFitBoxText(c3, 'Amoxicilline capsules', 1099, 500, 377, { size: 18, fill: GREEN, weight: 800, maxLines: 1 });
-  medFitBoxText(c3, 'On peut ouvrir la capsule et mélanger à une compote (goût amer)', 1099, 544, 377, { size: 16, fill: MED.chalk, weight: 600, maxLines: 2 });
+  studioCard(c3, 1087, 466, 401, 118, GREEN, { rx: 14, sw: 5 });
+  medFitBoxText(c3, 'Amoxicilline capsules', 1103, 500, 370, { size: 18, fill: GREEN, weight: 800, maxLines: 1 });
+  medFitBoxText(c3, 'On peut ouvrir la capsule et mélanger à une compote (goût amer)', 1103, 544, 370, { size: 16, fill: MED.chalk, weight: 600, maxLines: 2 });
+  tw(c2, { o: 0.36 }, m('storage'), 0.45, out);
   tw(c3, { o: 1, y: 0 }, m('storage'), 0.55, out);
 }],
 
@@ -655,8 +689,8 @@ const BEATS = [
 
   // Top-left: 72-Hour Rule (x=90..775, y=135..410)
   const r72 = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 90, y: 135, width: 685, height: 275, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, r72);
-  medFitBoxText(r72, '1. LA RÈGLE DES 72 HEURES', 102, 176, 661, { size: 21, fill: BLUE, weight: 800, maxLines: 1 });
+  studioCard(r72, 90, 135, 685, 275, BLUE, { rx: 22 });
+  medFitBoxText(r72, '1. LA RÈGLE DES 72 HEURES', 110, 176, 653, { size: 21, fill: BLUE, weight: 800, maxLines: 1 });
   medFitBoxText(r72, '• Fièvre et otalgie régressent en 24 à 72 h sous ATB approprié', 112, 228, 641, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
   medFitBoxText(r72, '• Échec = aucune amélioration après 72 h (pas à 24 ou 48 h !)', 112, 276, 641, { size: 17, fill: GOLD, weight: 800, anchor: 'start', maxLines: 1 });
   medFitBoxText(r72, '• Terminer toute la cure (ne pas cesser dès que la fièvre tombe)', 112, 324, 641, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
@@ -665,20 +699,22 @@ const BEATS = [
 
   // Top-right: Accidental Amoxicillin Overdose (x=815..1510, y=135..410)
   const ovG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 695, height: 275, rx: 22, fill: 'rgba(242,184,75,0.09)', stroke: GOLD, 'stroke-width': 3 }, ovG);
-  medFitBoxText(ovG, '2. SURDOSAGE ACCIDENTEL D’AMOXICILLINE', 827, 176, 671, { size: 20, fill: GOLD, weight: 800, maxLines: 1 });
+  studioCard(ovG, 815, 135, 695, 275, GOLD, { rx: 22 });
+  medFitBoxText(ovG, '2. SURDOSAGE ACCIDENTEL D’AMOXICILLINE', 835, 176, 663, { size: 20, fill: GOLD, weight: 800, maxLines: 1 });
   medFitBoxText(ovG, '✓ Large marge d’innocuité : double dose / seringue en trop rarement toxique', 835, 228, 655, { size: 16, fill: GREEN, weight: 700, anchor: 'start', maxLines: 2 });
   medFitBoxText(ovG, '✓ Rassurer, appeler centre antipoison, observer 48 h (diarrhée / GI / rash)', 835, 286, 655, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
   medFitBoxText(ovG, '✗ JAMAIS de charbon activé, lavage gastrique ni vomissements provoqués !', 835, 354, 655, { size: 17, fill: CRIM, weight: 800, anchor: 'start', maxLines: 2 });
+  tw(r72, { o: 0.36 }, m('overdose'), 0.45, out);
   tw(ovG, { o: 1, x: 0 }, m('overdose'), 0.55, out);
 
   // Bottom: Prevention Banner (x=90..1510, y=440..640)
   const prG = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 440, width: 1420, height: 200, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: EMER, 'stroke-width': 3 }, prG);
+  studioCard(prG, 90, 440, 1420, 200, EMER, { rx: 22, strip: 'top' });
   medFitBoxText(prG, '3. PRÉVENTION & FACTEURS DE RISQUE', 102, 482, 1396, { size: 21, fill: EMER, weight: 800, maxLines: 1 });
   medFitBoxText(prG, '✓ Vaccin antipneumococcique conjugué (#1) + vaccin grippe · ✓ Allaitement maternel protecteur', 102, 534, 1396, { size: 18, fill: MED.chalk, weight: 700, maxLines: 1 });
   medFitBoxText(prG, '✗ Éliminer l’exposition à la fumée de tabac (seul FDR modifiable à la maison) · ✗ Ne pas caler le biberon à plat', 102, 580, 1396, { size: 18, fill: GOLD, weight: 700, maxLines: 1 });
   medFitBoxText(prG, '★ Garderie = exposition sociale majeure qui alimente les IVRS, les récidives et la résistance', 102, 622, 1396, { size: 17, fill: BLUE, weight: 800, maxLines: 1 });
+  tw(ovG, { o: 0.36 }, m('prev'), 0.45, out);
   tw(prG, { o: 1, y: 0 }, m('prev'), 0.55, out);
 }],
 
@@ -703,14 +739,17 @@ const BEATS = [
     ['4. Allergies, Suspensions & Surdosage', 'Allergie simple = céfuroxime · Urticaire β-lact = CESSER · Clarithro = T° ambiante + nourriture · Cefprozil = frigo 14 j · Surdosage amox = observer 48 h', CRIM],
   ];
 
-  pillars.forEach(([hd, body, col], i) => {
+  const pGroups = pillars.map(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 112, y + 38, 1376, { size: 22, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(g, body, 112, y + 76, 1376, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+    studioCard(g, 95, y, 1410, 102, col, { rx: 18, sw: 7 });
+    medFitBoxText(g, hd, 120, y + 38, 1368, { size: 22, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, body, 120, y + 76, 1368, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+    if (i > 0) tw(pGroups[i - 1], { o: 0.36 }, m('recap', i * 0.5), 0.4, out);
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    return g;
   });
+  pGroups.forEach((g) => tw(g, { o: 1 }, m('end'), 0.45, out));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

@@ -22,6 +22,7 @@
 <script>
 'use strict';
 
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 MED.accent = '#70d47e';
 const EMER  = '#70d47e';
 const TEAL  = '#4ec9b0';
@@ -50,6 +51,17 @@ function glowDot(p, r, fill, o = 1) {
   return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
 }
 
+function v3Card(parent, { x, y, w, h, col = EMER, rx = 20, strip = 'left' }) {
+  const g = G(parent);
+  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, g);
+  if (strip === 'top') {
+    mk('rect', { x: x + 18, y: y + 1, width: Math.max(24, w - 36), height: 4.5, rx: 2.25, fill: col }, g);
+  } else {
+    mk('rect', { x: x + 1, y: y + 18, width: 5.5, height: Math.max(24, h - 36), rx: 2.75, fill: col }, g);
+  }
+  return g;
+}
+
 // Living Diabetic Foot Neuropathy + Vascular + Probe-to-Bone Stage
 function dfiFootStage(w) {
   const g = G(w);
@@ -68,7 +80,8 @@ function dfiFootStage(w) {
   medFitBoxText(g, 'Os métatarsien', 442, 435, 206, { size: 14, fill: '#f4ece0', weight: 800, maxLines: 1 });
 
   // Compromised arterial vessel (slow flow)
-  path(g, 'M295 232 V395 Q420 402 645 415', { stroke: CRIM, 'stroke-width': 4.5, fill: 'none', 'stroke-dasharray': '10 6' });
+  const vesselPath = path(g, 'M295 232 V395 Q420 402 645 415', { stroke: CRIM, 'stroke-width': 4.5, fill: 'none', 'stroke-dasharray': '10 6' });
+  const vLen = vesselPath.getTotalLength();
   const rbcs = Array.from({ length: 6 }, (_, i) => ({
     el: glowDot(g, 5.5, CRIM, 0.9),
     phase: i / 6,
@@ -105,9 +118,8 @@ function dfiFootStage(w) {
   g.tick = (t, { probing = 0 } = {}) => {
     for (const r of rbcs) {
       const u = (r.phase + t * 0.14) % 1;
-      const x = u < 0.45 ? 295 : 295 + ((u - 0.45) / 0.55) * 350;
-      const y = u < 0.45 ? 232 + (u / 0.45) * 163 : 395 + ((u - 0.45) / 0.55) * 20;
-      put(r.el, { x, y });
+      const pt = vesselPath.getPointAtLength(u * vLen);
+      put(r.el, { x: pt.x, y: pt.y });
     }
     const dy = (1 - probing) * 28;
     put(probe, { y: dy });
@@ -132,7 +144,8 @@ const BEATS = [
   const w = cam.world;
 
   const vessel = medVessel(w, { x: 240, y: 555, w: 1120, h: 104, rbcCount: 12, o: 0.82 });
-  clockRun((t) => vessel.tick(t, 0.16), D);
+  if (!REDUCED_MOTION) clockRun((t) => vessel.tick(t, 0.16), D);
+  else vessel.tick(0.3, 0.16);
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'MALADIES INFECTIEUSES I · CHAPITRE 31 · BEPC', {
@@ -161,7 +174,11 @@ const BEATS = [
 
   tw(stage.p1, { o: 1, x: 0 }, m('triad'), 0.55, out);
   tw(stage.p2, { o: 1, x: 0 }, m('ptb'), 0.55, out);
+  tw(stage.p1, { o: 0.36 }, m('ptb'), 0.35, out);
   tw(stage.p3, { o: 1, x: 0 }, m('skin'), 0.55, out);
+  tw(stage.p2, { o: 0.36 }, m('skin'), 0.35, out);
+  tw(stage.p1, { o: 1 }, m('skin', 0.4), 0.35, out);
+  tw(stage.p2, { o: 1 }, m('skin', 0.4), 0.35, out);
 
   cam.to({ x: 540, y: 425, z: 1.18 }, m('ptb', 0.2), 1.3);
   cam.to({ x: 800, y: 410, z: 0.95 }, m('skin', 0.1), 1.2);
@@ -176,9 +193,13 @@ const BEATS = [
   hide(cap2, m('skin', -0.1), 0.25);
   show(cap3, m('skin', 0.15));
 
-  clockRun((t) => {
-    stage.g.tick(t, { probing: ramp(t, m('ptb'), m('ptb', 1.2)) });
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      stage.g.tick(t, { probing: ramp(t, m('ptb'), m('ptb', 1.2)) });
+    }, D);
+  } else {
+    stage.g.tick(0.4, { probing: 1 });
+  }
 }],
 
 ['charcot_redflags', 'Arthropathie de Charcot vs Infection & Signaux d’alarme', (m, D) => {
@@ -187,8 +208,9 @@ const BEATS = [
   medBadge(p, 'exam', m('charcot'));
 
   // Left: Infection vs Charcot Comparison (x=85..775, y=135..595)
-  mk('rect', { x: 85, y: 135, width: 690, height: 460, rx: 22, fill: 'rgba(110,194,247,0.07)', stroke: BLUE, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'INFECTION vs ARTHROPATHIE DE CHARCOT PRÉCOCE', 97, 174, 666, { size: 20, fill: BLUE, weight: 800, maxLines: 1 });
+  const chG = G(p, { o: 1 });
+  v3Card(chG, { x: 85, y: 135, w: 690, h: 460, col: BLUE, rx: 22 });
+  medFitBoxText(chG, 'INFECTION vs ARTHROPATHIE DE CHARCOT PRÉCOCE', 105, 174, 650, { size: 20, fill: BLUE, weight: 800, maxLines: 1 });
 
   const cmpRows = [
     ['Aspect du pied', 'Chaud, œdémateux, rouge DANS LES DEUX CAS !', GOLD],
@@ -198,16 +220,16 @@ const BEATS = [
   ];
   cmpRows.forEach(([k, v, col], i) => {
     const y = 206 + i * 86;
-    mk('rect', { x: 112, y, width: 636, height: 70, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2.5 }, p);
-    medFitBoxText(p, `${k} : ${v}`, 124, y + 41, 612, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+    mk('rect', { x: 112, y, width: 636, height: 70, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2.5 }, chG);
+    medFitBoxText(chG, `${k} : ${v}`, 124, y + 41, 612, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   });
-  medFitBoxText(p, '★ Pied chaud/enflé à PEAU INTACTE sans fièvre = Charcot jusqu’à preuve du contraire', 105, 574, 650, { size: 15, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(chG, '★ Pied chaud/enflé à PEAU INTACTE sans fièvre = Charcot jusqu’à preuve du contraire', 105, 574, 650, { size: 15, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
 
   // Right: Red Flags -> Urgent Surgical Referral (x=815..1515, y=135..595)
-  const rfG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 460, rx: 22, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, rfG);
+  const rfG = G(p, { o: 0.36, x: 20 });
+  v3Card(rfG, { x: 815, y: 135, w: 700, h: 460, col: CRIM, rx: 22 });
   const alDot = mk('circle', { cx: 848, cy: 170, r: 9, fill: CRIM }, rfG);
-  medFitBoxText(rfG, '🚨 SIGNAUX D’ALARME : MEMBRE MENACÉ → CHIRURGIE', 865, 176, 638, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(rfG, '🚨 SIGNAUX D’ALARME : MEMBRE MENACÉ → CHIRURGIE', 865, 176, 634, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
 
   const flags = [
     '• Os palpable au fond de l’ulcère (ostéomyélite probable)',
@@ -221,14 +243,18 @@ const BEATS = [
     medFitBoxText(rfG, txt, 838, 232 + i * 56, 654, { size: 17, fill: i === 1 || i === 3 ? GOLD : MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
   });
   tw(rfG, { o: 1, x: 0 }, m('alarm'), 0.55, out);
+  tw(chG, { o: 0.36 }, m('alarm'), 0.35, out);
+  tw(chG, { o: 1 }, m('alarm', 1.4), 0.35, out);
 
   show(medLabel(p, 'Radiographie simple du pied en 1er : gaz tissulaire, corps étranger, érosion lytique, séquestre', {
     x: 800, y: 690, size: 20, fill: MED.chalk, o: 0, stroke: BLUE,
   }), m('alarm', 1.4));
 
-  clockRun((t) => {
-    alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
+    }, D);
+  }
 }],
 
 ['q_part1', 'Questions BEPC · Microbiologie précoce & Probe-to-bone', () => { panel(0); }, {
@@ -248,7 +274,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: EMER, anchor: 'middle' });
   medLabel(p, 'Infection légère · Ostéomyélite · Amputation mineure · Examens annuels', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -281,40 +307,43 @@ const BEATS = [
   medBadge(p, 'exam', m('pseudo'));
 
   // Left: Mild vs Moderate/Severe (x=85..780, y=135..595)
-  mk('rect', { x: 85, y: 135, width: 695, height: 460, rx: 22, fill: 'rgba(112,212,126,0.07)', stroke: EMER, 'stroke-width': 3 }, p);
-  medFitBoxText(p, 'LA GRAVITÉ DÉTERMINE LA VOIE ET LE SPECTRE', 97, 174, 671, { size: 20, fill: EMER, weight: 800, maxLines: 1 });
+  const sevG = G(p, { o: 1 });
+  v3Card(sevG, { x: 85, y: 135, w: 695, h: 460, col: EMER, rx: 22 });
+  medFitBoxText(sevG, 'LA GRAVITÉ DÉTERMINE LA VOIE ET LE SPECTRE', 105, 174, 655, { size: 20, fill: EMER, weight: 800, maxLines: 1 });
 
-  mk('rect', { x: 112, y: 204, width: 641, height: 150, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: EMER, 'stroke-width': 2 }, p);
-  medFitBoxText(p, 'LÉGÈRE & LOCALISÉE (Ambulatoire · PO · 7–14 jours)', 124, 238, 617, { size: 18, fill: EMER, weight: 800, maxLines: 1 });
-  medFitBoxText(p, '• Cible : S. aureus + Streptocoques β-hémolytiques (monomicrobienne)', 124, 276, 617, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(p, '• 1er choix oral : AMOXICILLINE/CLAVULANATE (couvre aussi anaérobies !)', 124, 314, 617, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
-  medFitBoxText(p, '  Rechanges : Céphalexine, Clindamycine, Doxycycline, TMP-SMX', 124, 342, 617, { size: 15, fill: MED.dim, weight: 600, anchor: 'start', maxLines: 1 });
+  mk('rect', { x: 112, y: 204, width: 641, height: 150, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: EMER, 'stroke-width': 2 }, sevG);
+  medFitBoxText(sevG, 'LÉGÈRE & LOCALISÉE (Ambulatoire · PO · 7–14 jours)', 124, 238, 617, { size: 18, fill: EMER, weight: 800, maxLines: 1 });
+  medFitBoxText(sevG, '• Cible : S. aureus + Streptocoques β-hémolytiques (monomicrobienne)', 124, 276, 617, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(sevG, '• 1er choix oral : AMOXICILLINE/CLAVULANATE (couvre aussi anaérobies !)', 124, 314, 617, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(sevG, '  Rechanges : Céphalexine, Clindamycine, Doxycycline, TMP-SMX', 124, 342, 617, { size: 15, fill: MED.dim, weight: 600, anchor: 'start', maxLines: 1 });
 
-  mk('rect', { x: 112, y: 374, width: 641, height: 150, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2 }, p);
-  medFitBoxText(p, 'MODÉRÉE À GRAVE / ÉTENDUE (Hospitalisation · IV)', 124, 408, 617, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(p, '• Flore POLYMICROBIENNE : Gram+ + Gram− + Anaérobies', 124, 446, 617, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(p, '• Option IV habituelle : PIPÉRACILLINE/TAZOBACTAM (désescalader après cultures)', 124, 484, 617, { size: 16, fill: BLUE, weight: 800, anchor: 'start' });
-  medFitBoxText(p, '  Céfazoline IV = céphalosporine de choix ciblée pour SASM pur', 124, 512, 617, { size: 15, fill: TEAL, weight: 700, anchor: 'start', maxLines: 1 });
+  mk('rect', { x: 112, y: 374, width: 641, height: 150, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2 }, sevG);
+  medFitBoxText(sevG, 'MODÉRÉE À GRAVE / ÉTENDUE (Hospitalisation · IV)', 124, 408, 617, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(sevG, '• Flore POLYMICROBIENNE : Gram+ + Gram− + Anaérobies', 124, 446, 617, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(sevG, '• Option IV habituelle : PIPÉRACILLINE/TAZOBACTAM (désescalader après cultures)', 124, 484, 617, { size: 16, fill: BLUE, weight: 800, anchor: 'start' });
+  medFitBoxText(sevG, '  Céfazoline IV = céphalosporine de choix ciblée pour SASM pur', 124, 512, 617, { size: 15, fill: TEAL, weight: 700, anchor: 'start', maxLines: 1 });
 
-  medFitBoxText(p, '★ Antibiotique reçu dans le dernier mois → élargir aux Gram− !', 97, 572, 671, { size: 16, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(sevG, '★ Antibiotique reçu dans le dernier mois → élargir aux Gram− !', 105, 572, 655, { size: 16, fill: GOLD, weight: 800, maxLines: 1 });
 
   // Right: 3 Classic Exam Triggers (x=815..1515, y=135..595)
-  const trG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 140, rx: 18, fill: 'rgba(242,184,75,0.09)', stroke: GOLD, 'stroke-width': 2.5 }, trG);
-  medFitBoxText(trG, '1. ODEUR NAUSÉABONDE / NÉCROSE → ANAÉROBIES', 827, 172, 676, { size: 18, fill: GOLD, weight: 800, maxLines: 1 });
-  medFitBoxText(trG, 'Couvrir anaérobies (Amox-clav PO, Pip-tazo IV, Métronidazole, Clinda)', 827, 212, 676, { size: 16, fill: MED.chalk, weight: 700, maxLines: 1 });
-  medFitBoxText(trG, '+ Avis chirurgical obligatoire (ATB seuls ne retirent pas la nécrose !)', 827, 250, 676, { size: 16, fill: CRIM, weight: 800, maxLines: 1 });
+  const trG = G(p, { o: 0.36, x: 20 });
+  v3Card(trG, { x: 815, y: 135, w: 700, h: 140, col: GOLD, rx: 18 });
+  medFitBoxText(trG, '1. ODEUR NAUSÉABONDE / NÉCROSE → ANAÉROBIES', 835, 172, 660, { size: 18, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(trG, 'Couvrir anaérobies (Amox-clav PO, Pip-tazo IV, Métronidazole, Clinda)', 835, 212, 660, { size: 16, fill: MED.chalk, weight: 700, maxLines: 1 });
+  medFitBoxText(trG, '+ Avis chirurgical obligatoire (ATB seuls ne retirent pas la nécrose !)', 835, 250, 660, { size: 16, fill: CRIM, weight: 800, maxLines: 1 });
 
-  mk('rect', { x: 815, y: 295, width: 700, height: 140, rx: 18, fill: 'rgba(110,194,247,0.09)', stroke: BLUE, 'stroke-width': 2.5 }, trG);
-  medFitBoxText(trG, '2. PIED MACÉRÉ / TREMPAGE → PSEUDOMONAS', 827, 332, 676, { size: 18, fill: BLUE, weight: 800, maxLines: 1 });
-  medFitBoxText(trG, 'Rarement nécessaire d’emblée sauf macération, bains ou infection sévère', 827, 372, 676, { size: 16, fill: MED.chalk, weight: 700, maxLines: 1 });
-  medFitBoxText(trG, '✓ Pipéracilline/tazobactam (Amox-clav et Ceftriaxone = 0 effet Pseudo !)', 827, 410, 676, { size: 16, fill: EMER, weight: 800, maxLines: 1 });
+  v3Card(trG, { x: 815, y: 295, w: 700, h: 140, col: BLUE, rx: 18 });
+  medFitBoxText(trG, '2. PIED MACÉRÉ / TREMPAGE → PSEUDOMONAS', 835, 332, 660, { size: 18, fill: BLUE, weight: 800, maxLines: 1 });
+  medFitBoxText(trG, 'Rarement nécessaire d’emblée sauf macération, bains ou infection sévère', 835, 372, 660, { size: 16, fill: MED.chalk, weight: 700, maxLines: 1 });
+  medFitBoxText(trG, '✓ Pipéracilline/tazobactam (Amox-clav et Ceftriaxone = 0 effet Pseudo !)', 835, 410, 660, { size: 16, fill: EMER, weight: 800, maxLines: 1 });
 
-  mk('rect', { x: 815, y: 455, width: 700, height: 140, rx: 18, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 2.5 }, trG);
-  medFitBoxText(trG, '3. COUVERTURE SARM : AJOUTÉE, JAMAIS PRÉSUMÉE', 827, 492, 676, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(trG, 'Ni Amox-clav ni Pip-tazo ne couvrent le SARM !', 827, 532, 676, { size: 17, fill: GOLD, weight: 800, maxLines: 1 });
-  medFitBoxText(trG, 'PO : Clinda · Doxy · TMP-SMX · Linézolide | IV : Vancomycine · Dapto', 827, 570, 676, { size: 16, fill: MED.chalk, weight: 700, maxLines: 1 });
+  v3Card(trG, { x: 815, y: 455, w: 700, h: 140, col: CRIM, rx: 18 });
+  medFitBoxText(trG, '3. COUVERTURE SARM : AJOUTÉE, JAMAIS PRÉSUMÉE', 835, 492, 660, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(trG, 'Ni Amox-clav ni Pip-tazo ne couvrent le SARM !', 835, 532, 660, { size: 17, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(trG, 'PO : Clinda · Doxy · TMP-SMX · Linézolide | IV : Vancomycine · Dapto', 835, 570, 660, { size: 16, fill: MED.chalk, weight: 700, maxLines: 1 });
   tw(trG, { o: 1, x: 0 }, m('pseudo'), 0.55, out);
+  tw(sevG, { o: 0.36 }, m('pseudo'), 0.35, out);
+  tw(sevG, { o: 1 }, m('pseudo', 1.4), 0.35, out);
 
   show(medLabel(p, 'Une plaie NON infectée n’a besoin d’AUCUN antibiotique (ni topique, ni systémique) !', {
     x: 800, y: 690, size: 21, fill: EMER, o: 0, stroke: EMER,
@@ -464,6 +493,9 @@ const BEATS = [
         statusLbl.setText('Ajustez le spectre antibiotique et la chirurgie', GOLD);
         alertRibbon.setText('Vérifiez si Pseudomonas, SARM ou débridement chirurgical sont requis dans ce cas', GOLD);
       }
+      if (this.liveEl) {
+        this.liveEl.textContent = `${sc.name}. Contrôle infection ${inf} pour cent. Cicatrisation ${heal} pour cent.`;
+      }
     },
     setScen(sc) {
       this.scen = sc;
@@ -477,12 +509,16 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 458, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-31-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quel agent IV couvre Pseudomonas et les anaérobies dans une plaie macérée (sans couvrir le SARM)'), ' ?'],
       build(body, api) {
         const sim = S.dfiSim;
+        const live = h('div', 'sr-only');
+        live.setAttribute('aria-live', 'polite');
+        live.setAttribute('role', 'status');
+        sim.liveEl = live;
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['mild', 'Léger (PO)'],
@@ -494,9 +530,13 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.scen === k ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', sim.scen === kk ? 'true' : 'false');
+            });
             syncOpts();
           };
           sBtns.push([k, b]);
@@ -514,16 +554,18 @@ const BEATS = [
         const oBtns = [];
         const syncOpts = () => oBtns.forEach(([kk, bb]) => {
           bb.className = 'sim-btn' + (sim.opts[kk] ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', sim.opts[kk] ? 'true' : 'false');
         });
         optList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.opts[k] ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.opts[k] ? 'true' : 'false');
           b.onclick = () => { sim.toggle(k); syncOpts(); };
           oBtns.push([k, b]);
           row2.appendChild(b);
         });
 
-        body.append(row1, row2);
+        body.append(live, row1, row2);
         const qBox = h('div', '');
         body.appendChild(qBox);
         return choice(
@@ -555,34 +597,36 @@ const BEATS = [
   medBadge(p, 'exam', m('offload'));
 
   // 3 columns (x=90, 577, 1065, width=445, y=145..605)
-  const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 145, width: 445, height: 460, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: EMER, 'stroke-width': 3 }, c1);
-  medFitBoxText(c1, '1. MISE EN DÉCHARGE', 102, 188, 421, { size: 22, fill: EMER, weight: 800, maxLines: 1 });
+  const c1 = G(p, { o: 0.36, y: 18 });
+  v3Card(c1, { x: 90, y: 145, w: 445, h: 460, col: EMER, rx: 22 });
+  medFitBoxText(c1, '1. MISE EN DÉCHARGE', 110, 188, 405, { size: 22, fill: EMER, weight: 800, maxLines: 1 });
   medPill(c1, { x: 312, y: 248, label: 'Pierre angulaire NON pharmaco !', color: EMER, size: 17 });
-  medFitBoxText(c1, 'Plâtre de contact total · Botte amovible · Orthèses · Béquilles', 102, 322, 421, { size: 18, fill: MED.chalk, weight: 700 });
-  medFitBoxText(c1, 'Un ulcère neuropathique sur lequel on marche se reblesse plus vite qu’il ne ferme', 102, 404, 421, { size: 17, fill: GOLD, weight: 700 });
-  medFitBoxText(c1, '✗ Bas de compression CI si MAP sévère !', 102, 502, 421, { size: 17, fill: CRIM, weight: 800 });
+  medFitBoxText(c1, 'Plâtre de contact total · Botte amovible · Orthèses · Béquilles', 110, 322, 405, { size: 18, fill: MED.chalk, weight: 700 });
+  medFitBoxText(c1, 'Un ulcère neuropathique sur lequel on marche se reblesse plus vite qu’il ne ferme', 110, 404, 405, { size: 17, fill: GOLD, weight: 700 });
+  medFitBoxText(c1, '✗ Bas de compression CI si MAP sévère !', 110, 502, 405, { size: 17, fill: CRIM, weight: 800 });
   tw(c1, { o: 1, y: 0 }, m('offload'), 0.55, out);
 
-  const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 577, y: 145, width: 445, height: 460, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, c2);
-  medFitBoxText(c2, '2. DÉBRIDEMENT & PANSEMENT', 589, 188, 421, { size: 21, fill: BLUE, weight: 800, maxLines: 1 });
+  const c2 = G(p, { o: 0.36, y: 18 });
+  v3Card(c2, { x: 577, y: 145, w: 445, h: 460, col: BLUE, rx: 22 });
+  medFitBoxText(c2, '2. DÉBRIDEMENT & PANSEMENT', 597, 188, 405, { size: 21, fill: BLUE, weight: 800, maxLines: 1 });
   medPill(c2, { x: 800, y: 248, label: 'Milieu humide · Parage callosités', color: BLUE, size: 17 });
-  medFitBoxText(c2, '• Débridement retire tissus nécrotiques et abaisse la charge bactérienne', 597, 318, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(c2, '• Aucun pansement précis prouvé supérieur (y compris antimicrobiens)', 597, 396, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(c2, '• Poursuivre soins après guérison de l’infection (clinique multidisciplinaire)', 597, 474, 405, { size: 17, fill: TEAL, weight: 700, anchor: 'start' });
+  medFitBoxText(c2, '• Débridement retire tissus nécrotiques et abaisse la charge bactérienne', 601, 318, 397, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(c2, '• Aucun pansement précis prouvé supérieur (y compris antimicrobiens)', 601, 396, 397, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(c2, '• Poursuivre soins après guérison de l’infection (clinique multidisciplinaire)', 601, 474, 397, { size: 17, fill: TEAL, weight: 700, anchor: 'start' });
   tw(c2, { o: 1, y: 0 }, m('wound'), 0.55, out);
+  tw(c1, { o: 0.36 }, m('wound'), 0.35, out);
 
-  const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1065, y: 145, width: 445, height: 460, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, c3);
-  medFitBoxText(c3, '3. ÉCHEC OU RÉCIDIVE', 1077, 188, 421, { size: 22, fill: CRIM, weight: 800, maxLines: 1 });
+  const c3 = G(p, { o: 0.36, y: 18 });
+  v3Card(c3, { x: 1065, y: 145, w: 445, h: 460, col: CRIM, rx: 22 });
+  medFitBoxText(c3, '3. ÉCHEC OU RÉCIDIVE', 1085, 188, 405, { size: 22, fill: CRIM, weight: 800, maxLines: 1 });
   medPill(c3, { x: 1287, y: 248, label: 'Revoir le plan, PAS prolonger !', color: CRIM, size: 17 });
-  medFitBoxText(c3, 'Chercher une cause cachée :', 1085, 314, 405, { size: 18, fill: GOLD, weight: 800, anchor: 'start', maxLines: 1 });
-  medFitBoxText(c3, '• Abcès non drainé ou corps étranger', 1085, 366, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(c3, '• Ostéomyélite ou arthrite septique', 1085, 418, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(c3, '• Apport sanguin insuffisant (ischémie)', 1085, 470, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(c3, '★ Nécrose = chirurgie, pas cure plus longue !', 1077, 540, 421, { size: 16, fill: CRIM, weight: 800 });
+  medFitBoxText(c3, 'Chercher une cause cachée :', 1089, 314, 397, { size: 18, fill: GOLD, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(c3, '• Abcès non drainé ou corps étranger', 1089, 366, 397, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(c3, '• Ostéomyélite ou arthrite septique', 1089, 418, 397, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(c3, '• Apport sanguin insuffisant (ischémie)', 1089, 470, 397, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(c3, '★ Nécrose = chirurgie, pas cure plus longue !', 1085, 540, 405, { size: 16, fill: CRIM, weight: 800 });
   tw(c3, { o: 1, y: 0 }, m('fail'), 0.55, out);
+  tw(c2, { o: 0.36 }, m('fail'), 0.35, out);
 }],
 
 ['prevention_counsel', 'Prévention : Les conseils clés du pharmacien (BEPC)', (m, D) => {
@@ -591,9 +635,9 @@ const BEATS = [
   medBadge(p, 'exam', m('traps'));
 
   // Left: DOs (x=90..775, y=135..605)
-  const doG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 90, y: 135, width: 685, height: 470, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: EMER, 'stroke-width': 3 }, doG);
-  medFitBoxText(doG, '✓ À FAIRE CHAQUE JOUR (PRÉVENTION)', 102, 174, 661, { size: 20, fill: EMER, weight: 800, maxLines: 1 });
+  const doG = G(p, { o: 0.36, x: -20 });
+  v3Card(doG, { x: 90, y: 135, w: 685, h: 470, col: EMER, rx: 22 });
+  medFitBoxText(doG, '✓ À FAIRE CHAQUE JOUR (PRÉVENTION)', 110, 174, 645, { size: 20, fill: EMER, weight: 800, maxLines: 1 });
   const dos = [
     '• Auto-inspection QUOTIDIENNE (plante + entre orteils, miroir) & chaussures',
     '• Examen des pieds par un professionnel ≥ 4×/an si neuropathie',
@@ -603,14 +647,14 @@ const BEATS = [
     '• Signaler toute douleur nouvelle (ex. talon) · Arrêt du tabagisme !',
   ];
   dos.forEach((txt, i) => {
-    medFitBoxText(doG, txt, 112, 232 + i * 58, 641, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+    medFitBoxText(doG, txt, 114, 232 + i * 58, 637, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
   });
   tw(doG, { o: 1, x: 0 }, m('dos'), 0.55, out);
 
   // Right: DON'Ts & Exam Traps (x=815..1510, y=135..605)
-  const noG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 695, height: 470, rx: 22, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, noG);
-  medFitBoxText(noG, '✗ À PROSCRIRE ABSOLUMENT (PIÈGES BEPC)', 827, 174, 671, { size: 20, fill: CRIM, weight: 800, maxLines: 1 });
+  const noG = G(p, { o: 0.36, x: 20 });
+  v3Card(noG, { x: 815, y: 135, w: 695, h: 470, col: CRIM, rx: 22 });
+  medFitBoxText(noG, '✗ À PROSCRIRE ABSOLUMENT (PIÈGES BEPC)', 835, 174, 655, { size: 20, fill: CRIM, weight: 800, maxLines: 1 });
   const donts = [
     '• AUCUN bain de pieds / trempage (macération → Pseudomonas !)',
     '• JAMAIS pieds nus (intérieur ou extérieur) ni sandales ouvertes',
@@ -620,9 +664,11 @@ const BEATS = [
     '• PIÈGE BEPC : PAS de repos prolongé au lit pour douleur au talon (escarres !)',
   ];
   donts.forEach((txt, i) => {
-    medFitBoxText(noG, txt, 837, 232 + i * 58, 651, { size: 17, fill: i === 0 || i === 5 ? GOLD : MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+    medFitBoxText(noG, txt, 839, 232 + i * 58, 647, { size: 17, fill: i === 0 || i === 5 ? GOLD : MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
   });
   tw(noG, { o: 1, x: 0 }, m('traps'), 0.55, out);
+  tw(doG, { o: 0.36 }, m('traps'), 0.35, out);
+  tw(doG, { o: 1 }, m('traps', 1.4), 0.35, out);
 
   show(medLabel(p, 'Un changement de chaussures est un déclencheur fréquent d’ulcère : inspecter tôt les points de pression !', {
     x: 800, y: 690, size: 20, fill: GOLD, o: 0, stroke: GOLD,
@@ -679,13 +725,18 @@ const BEATS = [
     ['4. Prévention officinale', 'Auto-inspection quotidienne · Examen pro ≥ 4×/an si neuropathie · Eau tiède · AUCUN bain de pieds · Jamais pieds nus · 0 produit OTC cors/verrues · PAS de repos prolongé au lit', CRIM],
   ];
 
-  pillars.forEach(([hd, body, col], i) => {
+  const pillarGs = pillars.map(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(g, body, 114, y + 76, 1372, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
+    v3Card(g, { x: 95, y, w: 1410, h: 102, col, rx: 18 });
+    medFitBoxText(g, hd, 118, y + 38, 1364, { size: 22, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, body, 118, y + 76, 1364, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    return g;
+  });
+  pillarGs.forEach((g, i) => {
+    if (i > 0) tw(pillarGs[i - 1], { o: 0.36 }, m('recap', i * 0.5), 0.35, out);
+    tw(g, { o: 1 }, m('end'), 0.4, out);
   });
 
   const stats = pebcBankStats();
