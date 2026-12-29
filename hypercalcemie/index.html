@@ -22,8 +22,9 @@
 <script>
 'use strict';
 
-MED.accent = '#55c4a8';
-const TEAL  = '#55c4a8';
+MED.accent = '#38bdf8';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TEAL  = '#38bdf8';
 const CRIM  = '#f06565';
 const GOLD  = '#f2b84b';
 const BLUE  = '#6ec2f7';
@@ -46,6 +47,17 @@ const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
 function glowDot(p, r, fill, o = 1) {
   return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+function v3Card(parent, x, y, w, h, col, { o = 1, dx = 0, dy = 0, strip = 'top' } = {}) {
+  const g = G(parent, { o, x: dx, y: dy });
+  mk('rect', { x, y, width: w, height: h, rx: 18, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, g);
+  if (strip === 'left') {
+    mk('rect', { x, y: y + 14, width: 5, height: Math.max(20, h - 28), rx: 2.5, fill: col }, g);
+  } else {
+    mk('rect', { x: x + 18, y, width: Math.max(24, w - 36), height: 4, rx: 2, fill: col }, g);
+  }
+  return g;
 }
 
 /* ---------- Reusable Vector Stage: Ca2+ Axis + QT Shortening ---------- */
@@ -193,7 +205,7 @@ const BEATS = [
     phase: i / 8,
     lane: (i % 3) - 1,
   }));
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     vessel.tick(t, 0.24);
     for (const ion of ions) {
       const u = (ion.phase + t * 0.28) % 1;
@@ -240,12 +252,13 @@ const BEATS = [
   hide(c2, m('pth', -0.1), 0.25);
   show(c3, m('pth', 0.15));
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     stage.g.tick(t, {
       surge: ramp(t, m('axis', 1.2), m('formula', 0.8)),
       pthMode: ramp(t, m('pth', 0.3), m('pth', 1.2)),
     });
   }, D);
+  else stage.g.tick(0, { surge: 0.7, pthMode: 1 });
 }],
 
 ['diag_causes', 'PTH vs PTHrP, causes médicamenteuses & signaux d’alarme', (m, D) => {
@@ -271,8 +284,7 @@ const BEATS = [
   medFitBoxText(p, '★ Mobiliser le patient ! L’immobilisation aggrave la résorption osseuse.', 85, 584, 690, { size: 16, fill: GOLD, weight: 800, maxLines: 1 });
 
   // Right-top: Drug-induced causes (x=815..1515, y=135..365)
-  const drG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 230, rx: 20, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.5 }, drG);
+  const drG = v3Card(p, 815, 135, 700, 230, GOLD, { o: 0, dx: 20, strip: 'left' });
   medFitBoxText(drG, 'CAUSES MÉDICAMENTEUSES À CESSER D’ABORD', 815, 172, 700, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
   medFitBoxText(drG, '• Diurétiques thiazidiques (↓ excrétion rénale Ca) · Lithium', 838, 220, 656, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
   medFitBoxText(drG, '• Suppléments Ca / Vit D / Vit A · Antiacides (lait-alcalins)', 838, 264, 656, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
@@ -280,16 +292,16 @@ const BEATS = [
   tw(drG, { o: 1, x: 0 }, m('drugs'), 0.55, out);
 
   // Right-bottom: Red Flags (x=815..1515, y=388..605)
-  const alG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 388, width: 700, height: 217, rx: 20, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, alG);
+  const alG = v3Card(p, 815, 388, 700, 217, CRIM, { o: 0, dx: 20, strip: 'left' });
   const alDot = mk('circle', { cx: 850, cy: 422, r: 9, fill: CRIM }, alG);
   medFitBoxText(alG, '🚨 SIGNAUX D’ALARME → URGENCES', 815, 428, 700, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
   medFitBoxText(alG, '• Hausse rapide du Ca ou Ca corrigé > 3,5 mmol/L (sévère)', 838, 474, 656, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
   medFitBoxText(alG, '• Somnolence, confusion, hyporéflexie · Déshydratation / oligurie', 838, 518, 656, { size: 17, fill: GOLD, weight: 700, anchor: 'start', maxLines: 1 });
   medFitBoxText(alG, '• Arythmie cardiaque ou intervalle QT raccourci · Cancer / perte de poids', 838, 562, 656, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  tw(drG, { o: 0.36 }, m('alarm'), 0.4, out);
   tw(alG, { o: 1, x: 0 }, m('alarm'), 0.55, out);
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
   }, D);
 }],
@@ -301,7 +313,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: TEAL, anchor: 'middle' });
   medLabel(p, 'Albumine · Rapport Ca/Cr · Seuil calcitonine · Pic bisphosphonate', { x: 800, y: 440, size: 21, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -359,8 +371,7 @@ const BEATS = [
   const timeDot = glowDot(p, 9, '#fff', 0.95);
 
   // Bottom-left: Hydration Protocol (x=90..775, y=342..645)
-  const hydG = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 90, y: 342, width: 685, height: 303, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, hydG);
+  const hydG = v3Card(p, 90, 342, 685, 303, BLUE, { o: 0, dy: 16, strip: 'left' });
   medFitBoxText(hydG, 'ÉTAPE 1 : RÉHYDRATATION (PRIORITÉ ABSOLUE)', 90, 382, 685, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
   medFitBoxText(hydG, '• Légère/chronique asymptomatique : 3 L/j per os (sans caféine) + mobiliser', 112, 434, 642, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
   medFitBoxText(hydG, '• Modérée/sévère (> 3,0 ou sympt.) : NS IV bolus 1–2 L puis 250–500 mL/h', 112, 492, 642, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 2 });
@@ -369,19 +380,20 @@ const BEATS = [
   tw(hydG, { o: 1, y: 0 }, m('saline'), 0.55, out);
 
   // Bottom-right: Bridge + Bisphosphonate (x=815..1510, y=342..645)
-  const bpG = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 815, y: 342, width: 695, height: 303, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, bpG);
+  const bpG = v3Card(p, 815, 342, 695, 303, GREEN, { o: 0, dy: 16, strip: 'left' });
   medFitBoxText(bpG, 'ÉTAPE 2 & 3 : CALCITONINE + BISPHOSPHONATE IV', 815, 382, 695, { size: 19, fill: GREEN, weight: 800, maxLines: 1 });
   medFitBoxText(bpG, '• Calcitonine : ajoutée si Ca > 3,5 mmol/L · agit en 4–6 h · limitée à 48–72 h', 838, 434, 650, { size: 16, fill: GOLD, weight: 700, anchor: 'start', maxLines: 2 });
   medFitBoxText(bpG, '• Acide zolédronique 4 mg IV / 15 min (préféré au pamidronate) : référence !', 838, 492, 650, { size: 16, fill: MED.chalk, weight: 800, anchor: 'start', maxLines: 2 });
   medFitBoxText(bpG, '• Inhibent la résorption ostéoclastique · effet durable plusieurs semaines', 838, 548, 650, { size: 16, fill: TEAL, weight: 700, anchor: 'start', maxLines: 2 });
   medFitBoxText(bpG, '• Si fonction rénale réduite : prolonger la perfusion · répéter après ~7 j si besoin', 838, 606, 650, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  tw(hydG, { o: 0.36 }, m('bisph'), 0.4, out);
   tw(bpG, { o: 1, y: 0 }, m('bisph'), 0.55, out);
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     const u = (t * 0.16) % 1;
     put(timeDot, { x: 130 + u * 1340, y: 194 });
   }, D);
+  else put(timeDot, { x: 800, y: 194 });
 }],
 
 ['grid_triage', 'Triage rapide · Choisir le bon agent en hypercalcémie', () => { panel(0); }, {
@@ -425,8 +437,7 @@ const BEATS = [
   medBadge(p, 'exam', m('diur'));
 
   // Col 1: Diuretics (x=90..535, y=145..620)
-  const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 145, width: 445, height: 475, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, c1);
+  const c1 = v3Card(p, 90, 145, 445, 475, CRIM, { o: 0, dy: 18 });
   medFitBoxText(c1, '1. PIÈGE DIURÉTIQUES', 90, 188, 445, { size: 21, fill: CRIM, weight: 800, maxLines: 1 });
   mk('rect', { x: 114, y: 216, width: 397, height: 150, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2 }, c1);
   medFitBoxText(c1, '✗ THIAZIDIQUES (HCTZ) : CI !', 124, 250, 377, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
@@ -438,8 +449,7 @@ const BEATS = [
   tw(c1, { o: 1, y: 0 }, m('diur'), 0.55, out);
 
   // Col 2: Denosumab (x=577..1022, y=145..620)
-  const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 577, y: 145, width: 445, height: 475, rx: 22, fill: 'rgba(85,196,168,0.08)', stroke: TEAL, 'stroke-width': 3 }, c2);
+  const c2 = v3Card(p, 577, 145, 445, 475, TEAL, { o: 0, dy: 18 });
   medFitBoxText(c2, '2. DÉNOSUMAB', 577, 188, 445, { size: 21, fill: TEAL, weight: 800, maxLines: 1 });
   medPill(c2, { x: 800, y: 246, label: 'Malignité réfractaire / récidivante', color: TEAL, size: 16 });
   medFitBoxText(c2, '• Suggéré par l’Endocrine Society · Anti-RANKL', 600, 314, 400, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
@@ -447,16 +457,17 @@ const BEATS = [
   mk('rect', { x: 601, y: 422, width: 397, height: 168, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2 }, c2);
   medFitBoxText(c2, '⚠ HYPOCALCÉMIE SÉVÈRE', 611, 458, 377, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
   medFitBoxText(c2, 'Risque majeur si DFGe < 30 mL/min ou dialyse : surveiller Ca et risque osseux MRC.', 611, 520, 377, { size: 16, fill: MED.chalk, weight: 600, maxLines: 3 });
+  tw(c1, { o: 0.36 }, m('antires'), 0.4, out);
   tw(c2, { o: 1, y: 0 }, m('antires'), 0.55, out);
 
   // Col 3: Cinacalcet, Phosphate & Dialysis (x=1065..1510, y=145..620)
-  const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1065, y: 145, width: 445, height: 475, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, c3);
+  const c3 = v3Card(p, 1065, 145, 445, 475, PURP, { o: 0, dy: 18 });
   medFitBoxText(c3, '3. AUTRES AGENTS & DIALYSE', 1065, 188, 445, { size: 21, fill: PURP, weight: 800, maxLines: 1 });
   medFitBoxText(c3, '• Cinacalcet (calcimimétique) : carcinome parathyroïdien ou HPT inopérable / refusée', 1088, 254, 400, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 3 });
   medFitBoxText(c3, '• Phosphate oral (1–2 g/j) : cible 0,8–1 mmol/L · JAMAIS en IRC (précipitation Ca×PO₄ !)', 1088, 356, 400, { size: 16, fill: GOLD, weight: 700, anchor: 'start', maxLines: 3 });
   medFitBoxText(c3, '• Glucocorticoïdes : causes Vit D (sarcoïdose, lymphomes)', 1088, 456, 400, { size: 16, fill: BLUE, weight: 700, anchor: 'start', maxLines: 2 });
   medFitBoxText(c3, '• Dialyse : hypercalcémie sévère + insuffisance rénale', 1088, 536, 400, { size: 16, fill: GREEN, weight: 800, anchor: 'start', maxLines: 2 });
+  tw(c2, { o: 0.36 }, m('other'), 0.4, out);
   tw(c3, { o: 1, y: 0 }, m('other'), 0.55, out);
 }],
 
@@ -477,8 +488,7 @@ const BEATS = [
   medBadge(p, 'exam', m('vitd'));
 
   // Left: Parathyroidectomy criteria (x=90..775, y=135..615)
-  const sG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 90, y: 135, width: 685, height: 480, rx: 22, fill: 'rgba(85,196,168,0.08)', stroke: TEAL, 'stroke-width': 3 }, sG);
+  const sG = v3Card(p, 90, 135, 685, 480, TEAL, { o: 0, dx: -20, strip: 'left' });
   medFitBoxText(sG, 'QUAND OPÉRER L’HPT PRIMAIRE ?', 90, 176, 685, { size: 20, fill: TEAL, weight: 800, maxLines: 1 });
   medFitBoxText(sG, 'Symptomatique → Parathyroïdectomie recommandée', 114, 224, 638, { size: 17, fill: GREEN, weight: 800, anchor: 'start', maxLines: 1 });
   medFitBoxText(sG, 'Asymptomatique si ≥ 1 critère chirurgical :', 114, 268, 638, { size: 17, fill: GOLD, weight: 800, anchor: 'start', maxLines: 1 });
@@ -496,21 +506,21 @@ const BEATS = [
   tw(sG, { o: 1, x: 0 }, m('surg'), 0.55, out);
 
   // Right-top: Vitamin D & Dietary Ca trap (x=815..1510, y=135..355)
-  const vG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 695, height: 220, rx: 20, fill: 'rgba(242,184,75,0.09)', stroke: GOLD, 'stroke-width': 2.5 }, vG);
+  const vG = v3Card(p, 815, 135, 695, 220, GOLD, { o: 0, dx: 20, strip: 'left' });
   medFitBoxText(vG, 'PIÈGE HPT PRIMAIRE : CALCIUM & VITAMINE D', 815, 174, 695, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
   medFitBoxText(vG, '✓ NE PAS restreindre le calcium alimentaire (sinon PTH ↑ davantage)', 838, 226, 650, { size: 17, fill: GREEN, weight: 800, anchor: 'start', maxLines: 2 });
   medFitBoxText(vG, '✓ CORRIGER une carence en vitamine D, mais en titrant doucement sous surveillance de la calcémie (marge étroite !)', 838, 294, 650, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  tw(sG, { o: 0.36 }, m('vitd'), 0.4, out);
   tw(vG, { o: 1, x: 0 }, m('vitd'), 0.55, out);
 
   // Right-bottom: Pharmacist 5-point checklist (x=815..1510, y=380..615)
-  const phG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 380, width: 695, height: 235, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, phG);
+  const phG = v3Card(p, 815, 380, 695, 235, BLUE, { o: 0, dx: 20, strip: 'left' });
   medFitBoxText(phG, 'CE QUE LE PHARMACIEN VÉRIFIE', 815, 418, 695, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
   medFitBoxText(phG, '1) Corriger pour l’albumine · 2) Cesser thiazidique / lithium / Ca-Vit D', 838, 464, 650, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
   medFitBoxText(phG, '3) Questionner le furosémide chez un patient déshydraté', 838, 506, 650, { size: 16, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
   medFitBoxText(phG, '4) Vérifier que la PTH a été prélevée AVANT le bisphosphonate', 838, 548, 650, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 1 });
   medFitBoxText(phG, '5) Prolonger perfusion si IR · Surveiller ↓ K⁺ et ↓ Mg²⁺ sous NS', 838, 590, 650, { size: 16, fill: TEAL, weight: 700, anchor: 'start', maxLines: 1 });
+  tw(vG, { o: 0.36 }, m('pharm'), 0.4, out);
   tw(phG, { o: 1, x: 0 }, m('pharm'), 0.55, out);
 }],
 
@@ -646,6 +656,7 @@ const BEATS = [
         statusLbl.setText('Activez les interventions optimales pour ce scénario', GOLD);
         alertRibbon.setText('Comparez PTH, NS IV, Calcitonine, Ac. zolédronique, Furosémide et Thiazidique', GOLD);
       }
+      if (this.liveEl) this.liveEl.textContent = `${sc.name}. Ca ${ca.toFixed(2)} mmol/L. ${volTxt}. ${statusLbl.textContent || ''}`;
     },
     setScen(sc) {
       this.scen = sc;
@@ -659,12 +670,16 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-63-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quelle séquence est optimale pour un cancer avec Ca corrigé 3,80 mmol/L déshydraté'), ' ?'],
       build(body, api) {
         const sim = S.hypercaSim;
+        const live = h('span', 'sr-only');
+        live.setAttribute('aria-live', 'polite');
+        sim.liveEl = live;
+        body.appendChild(live);
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['malign', 'Cancer Ca 3,80'],
@@ -676,9 +691,14 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.scen === k ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              const on = sim.scen === kk;
+              bb.className = 'sim-btn' + (on ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
             syncActs();
           };
           sBtns.push([k, b]);
@@ -696,11 +716,14 @@ const BEATS = [
         ];
         const aBtns = [];
         const syncActs = () => aBtns.forEach(([kk, bb]) => {
-          bb.className = 'sim-btn' + (sim.acts[kk] ? ' on safe' : '');
+          const on = !!sim.acts[kk];
+          bb.className = 'sim-btn' + (on ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
         actList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.acts[k] ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.acts[k] ? 'true' : 'false');
           b.onclick = () => { sim.toggle(k); syncActs(); };
           aBtns.push([k, b]);
           row2.appendChild(b);
@@ -740,14 +763,16 @@ const BEATS = [
     ['4. HPT Primaire & Terrain', 'Mobiliser · Parathyroïdectomie si symptomatique ou critère (< 50 ans, DFGe < 60, T ≤ −2,5, lithiase, Ca > LSN+0,25) · Ne pas restreindre Ca alimentaire · Corriger Vit D sous suivi', GOLD],
   ];
 
-  pillars.forEach(([hd, body, col], i) => {
+  const sumCards = pillars.map(([hd, body, col], i) => {
     const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 110, y + 36, 1380, { size: 21, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(g, body, 110, y + 74, 1380, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
+    const g = v3Card(p, 95, y, 1410, 102, col, { o: 0, dx: -20, strip: 'left' });
+    medFitBoxText(g, hd, 118, y + 36, 1364, { size: 21, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, body, 118, y + 74, 1364, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    return g;
   });
+  for (let i = 1; i < sumCards.length; i++) tw(sumCards[i - 1], { o: 0.36 }, m('recap', i * 0.5), 0.35, out);
+  sumCards.forEach((g) => tw(g, { o: 1 }, m('end'), 0.4, out));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

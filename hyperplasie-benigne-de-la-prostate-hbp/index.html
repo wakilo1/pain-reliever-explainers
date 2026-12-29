@@ -22,8 +22,9 @@
 <script>
 'use strict';
 
-MED.accent = '#55c4a8';
-const TEAL  = '#55c4a8';
+MED.accent = '#38bdf8';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TEAL  = '#38bdf8';
 const CRIM  = '#f06565';
 const GOLD  = '#f2b84b';
 const BLUE  = '#6ec2f7';
@@ -47,6 +48,17 @@ const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
 function glowDot(p, r, fill, o = 1) {
   return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+function v3Card(parent, x, y, w, h, col, { o = 1, dx = 0, dy = 0, strip = 'top' } = {}) {
+  const g = G(parent, { o, x: dx, y: dy });
+  mk('rect', { x, y, width: w, height: h, rx: 18, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, g);
+  if (strip === 'left') {
+    mk('rect', { x, y: y + 14, width: 5, height: Math.max(20, h - 28), rx: 2.5, fill: col }, g);
+  } else {
+    mk('rect', { x: x + 18, y, width: Math.max(24, w - 36), height: 4, rx: 2, fill: col }, g);
+  }
+  return g;
 }
 
 // Bespoke animated Prostate-Bladder-Urethra Stage (Dynamic vs Static Obstruction)
@@ -144,7 +156,7 @@ const BEATS = [
     phase: i / 14,
     lane: (i % 3) - 1,
   }));
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     for (const d of dots) {
       const u = (d.phase + t * 0.24) % 1;
       const x = 270 + u * 1060;
@@ -193,12 +205,13 @@ const BEATS = [
   hide(cap2, m('storage', -0.1), 0.25);
   show(cap3, m('storage', 0.15));
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     stage.g.tick(t, {
       alpha: ramp(t, m('void', 1.2), m('void', 2.6)),
       ari: ramp(t, m('static', 0.8), m('static', 2.4)),
     });
   }, D);
+  else stage.g.tick(0, { alpha: 1, ari: 1 });
 }],
 
 ['psa_redflags', 'APS, médicaments aggravants & signaux d’alarme', (m, D) => {
@@ -223,8 +236,7 @@ const BEATS = [
   });
 
   // Top-right: Aggravating Drugs (x=815..1515, y=135..352)
-  const drG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 217, rx: 20, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.5 }, drG);
+  const drG = v3Card(p, 815, 135, 700, 217, GOLD, { o: 0, dx: 20, strip: 'left' });
   medFitBoxText(drG, 'MÉDICAMENTS QUI AGGRAVENT LES SVUI', 827, 174, 676, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(drG, '• Décongestionnants α-agonistes (pseudoéphédrine) → rétention aiguë + HTA', 835, 224, 660, { size: 16, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(drG, '• Anticholinergiques · Opioïdes · Diurétiques le soir', 835, 274, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
@@ -232,20 +244,20 @@ const BEATS = [
   tw(drG, { o: 1, x: 0 }, m('drugs'), 0.55, out);
 
   // Bottom-right: Red Flags -> Refer (x=815..1515, y=375..595)
-  const alG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 375, width: 700, height: 220, rx: 20, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, alG);
+  const alG = v3Card(p, 815, 375, 700, 220, CRIM, { o: 0, dx: 20, strip: 'left' });
   const alDot = mk('circle', { cx: 850, cy: 410, r: 9, fill: CRIM }, alG);
   medFitBoxText(alG, 'SIGNAUX D’ALARME → ORIENTER (PAS D’AUTOTRAITEMENT)', 868, 416, 630, { size: 18, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(alG, '• Rétention urinaire aiguë ou hématurie (sang dans l’urine)', 835, 464, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
   medFitBoxText(alG, '• Infections récidivantes, calculs vésicaux ou hydronéphrose / ↑ Cr', 835, 508, 660, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
   medFitBoxText(alG, '• Prostate dure, nodulaire ou asymétrique au TR · Vessie neurogène', 835, 552, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  tw(drG, { o: 0.36 }, m('alarm'), 0.4, out);
   tw(alG, { o: 1, x: 0 }, m('alarm'), 0.55, out);
 
   show(medLabel(p, 'Bilan minimal : analyse d’urine pour tous + toucher rectal (créatinine si indiquée)', {
     x: 800, y: 690, size: 21, fill: MED.chalk, o: 0, stroke: TEAL,
   }), m('alarm', 1.2));
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
   }, D);
 }],
@@ -266,7 +278,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité HBP', { x: 800, y: 312, size: 19, weight: 700, fill: TEAL, anchor: 'middle' });
   medLabel(p, 'Volume prostatique · Délai I5AR · Effet sur l’APS · Seuil RPM', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -317,8 +329,7 @@ const BEATS = [
   });
 
   // Right-top: Counseling & Precautions (x=920..1515, y=135..355)
-  const cnG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 920, y: 135, width: 595, height: 220, rx: 20, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.5 }, cnG);
+  const cnG = v3Card(p, 920, 135, 595, 220, GOLD, { o: 0, dx: 20, strip: 'left' });
   medFitBoxText(cnG, 'CONSEILS CLÉS AU COMPTOIR', 932, 174, 571, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(cnG, '• Traitement symptomatique INDÉFINI (rechute à l’arrêt)', 940, 222, 555, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
   medFitBoxText(cnG, '• Étourdissements le matin → déplacer au COUCHER', 940, 264, 555, { size: 16, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
@@ -326,20 +337,20 @@ const BEATS = [
   tw(cnG, { o: 1, x: 0 }, m('class', 2.0), 0.55, out);
 
   // Right-bottom: IFIS Cataract Alert (x=920..1515, y=380..595)
-  const ifG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 920, y: 380, width: 595, height: 215, rx: 20, fill: 'rgba(240,101,101,0.11)', stroke: CRIM, 'stroke-width': 3 }, ifG);
+  const ifG = v3Card(p, 920, 380, 595, 215, CRIM, { o: 0, dx: 20, strip: 'left' });
   const eyePulse = mk('circle', { cx: 958, cy: 418, r: 9, fill: CRIM }, ifG);
   medFitBoxText(ifG, 'IRIS FLASQUE PEROPÉRATOIRE (IFIS)', 978, 424, 520, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(ifG, '• Surtout TAMSULOSINE · Risque persiste MÊME APRÈS ARRÊT !', 940, 474, 555, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(ifG, '• Demander « En avez-vous DÉJÀ pris ? » avant toute cataracte', 940, 526, 555, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(ifG, '• Prévenir l’ophtalmologiste d’avance (arrêter ne suffit pas)', 940, 568, 555, { size: 16, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  tw(cnG, { o: 0.36 }, m('ifis'), 0.4, out);
   tw(ifG, { o: 1, x: 0 }, m('ifis'), 0.55, out);
 
   show(medLabel(p, 'Les α₁-bloquants ne causent aucune toxicité rénale et ne réduisent ni la prostate ni l’APS', {
     x: 800, y: 690, size: 21, fill: MED.chalk, o: 0, stroke: BLUE,
   }), m('ifis', 1.5));
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     eyePulse.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
   }, D);
 }],
@@ -404,10 +415,11 @@ const BEATS = [
     x: 800, y: 690, size: 20, fill: GOLD, o: 0, stroke: GOLD,
   }), m('safety', 1.4));
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     const u = (t * 0.2) % 1;
     put(tlDot, { x: 155 + u * 550, y: 466 });
   }, D);
+  else put(tlDot, { x: 560, y: 466 });
 }],
 
 ['q_part3', 'Questions BEPC · Finastéride, Dutastéride, Délai & Déprescription', () => { panel(0); }, {
@@ -431,8 +443,7 @@ const BEATS = [
   medBadge(p, 'exam', m('storage'));
 
   // 3 columns (x=90, 577, 1065, width=445, y=145..605)
-  const c1 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 90, y: 145, width: 445, height: 460, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, c1);
+  const c1 = v3Card(p, 90, 145, 445, 460, GREEN, { o: 0, dy: 16 });
   medFitBoxText(c1, '1. ASSOCIATION α₁ + I5AR', 102, 188, 421, { size: 21, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
   medPill(c1, { x: 312, y: 248, label: 'Grosse prostate + SVUI gênants', color: GREEN, size: 17 });
   medFitBoxText(c1, '• Rapidité de l’α₁-bloquant dès les premières semaines', 110, 320, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
@@ -440,8 +451,7 @@ const BEATS = [
   medFitBoxText(c1, '★ Après 6–9 mois efficaces : essai d’arrêt de l’α₁ possible', 110, 476, 405, { size: 17, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   tw(c1, { o: 1, y: 0 }, m('combo'), 0.55, out);
 
-  const c2 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 577, y: 145, width: 445, height: 460, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, c2);
+  const c2 = v3Card(p, 577, 145, 445, 460, BLUE, { o: 0, dy: 16 });
   medFitBoxText(c2, '2. REMPLISSAGE PERSISTANT', 589, 188, 421, { size: 21, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
   medPill(c2, { x: 800, y: 248, label: 'Antimuscarinique ou Agoniste β₃', color: BLUE, size: 17 });
   medFitBoxText(c2, 'Vérifier le RÉSIDU POST-MICTIONNEL (RPM) avant d’ajouter !', 597, 320, 405, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
@@ -452,18 +462,19 @@ const BEATS = [
   path(c2, 'M800 386 V428', { stroke: CRIM, 'stroke-width': 3, 'stroke-dasharray': '4 3' });
   medFitBoxText(c2, 'Prudence ~200 mL (CUA > 250–300 mL) = risque rétention !', 597, 468, 405, { size: 16, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(c2, 'Nycturie (polyurie nocturne) : desmopressine + surveiller Na⁺', 597, 540, 405, { size: 16, fill: TEAL, weight: 700, minSize: 11, maxLines: 2 });
+  tw(c1, { o: 0.36 }, m('storage'), 0.4, out);
   tw(c2, { o: 1, y: 0 }, m('storage'), 0.55, out);
 
-  const c3 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 1065, y: 145, width: 445, height: 460, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, c3);
+  const c3 = v3Card(p, 1065, 145, 445, 460, PURP, { o: 0, dy: 16 });
   medFitBoxText(c3, '3. TADALAFIL & PALMIER NAIN', 1077, 188, 421, { size: 21, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
   medPill(c3, { x: 1287, y: 248, label: 'Tadalafil = SVUI + Dysfonction érectile', color: PURP, size: 16 });
   medFitBoxText(c3, '✗ JAMAIS avec un dérivé nitré (hypotension fatale !)', 1085, 326, 405, { size: 17, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(c3, '✗ Palmier nain (saw palmetto) : NON recommandé (pas mieux que placebo)', 1085, 412, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(c3, '⚠ Étude canadienne 2021 (> 66 ans) : évaluer le risque d’IC', 1085, 502, 405, { size: 16, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  tw(c2, { o: 0.36 }, m('other'), 0.4, out);
   tw(c3, { o: 1, y: 0 }, m('other'), 0.55, out);
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     const wBar = 130 + 130 * (0.5 + 0.5 * Math.sin(t * 1.4));
     pvrBar.setAttribute('width', wBar.toFixed(1));
     pvrBar.setAttribute('fill', wBar > 195 ? CRIM : GREEN);
@@ -596,6 +607,7 @@ const BEATS = [
         statusLbl.setText('Ajustez les traitements pour le scénario sélectionné', GOLD);
         alertRibbon.setText('Testez les leviers ci-dessous (Tamsulosine, Térazosine HS, I5AR, Antimuscarinique, Pseudoéphédrine)', GOLD);
       }
+      if (this.liveEl) this.liveEl.textContent = `${sc.name}. Volume ${vol} mL. RPM ${pvr} mL.`;
     },
     setScen(sc) {
       this.scen = sc;
@@ -611,12 +623,16 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-64-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Homme de 67 ans, prostate 52 mL, APS 2,8 ng/mL, SVUI très gênants : meilleur schéma initial'), ' ?'],
       build(body, api) {
         const sim = S.hbpSim;
+        const live = h('span', 'sr-only');
+        live.setAttribute('aria-live', 'polite');
+        sim.liveEl = live;
+        body.appendChild(live);
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['grosse', 'Prostate 52 mL'],
@@ -628,9 +644,14 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.scen === k ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              const on = sim.scen === kk;
+              bb.className = 'sim-btn' + (on ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
             syncDrugs();
           };
           sBtns.push([k, b]);
@@ -647,11 +668,14 @@ const BEATS = [
         ];
         const dBtns = [];
         const syncDrugs = () => dBtns.forEach(([kk, bb]) => {
-          bb.className = 'sim-btn' + (sim.drugs[kk] ? ' on safe' : '');
+          const on = !!sim.drugs[kk];
+          bb.className = 'sim-btn' + (on ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
         drugList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.drugs[k] ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.drugs[k] ? 'true' : 'false');
           b.onclick = () => { sim.toggle(k); syncDrugs(); };
           dBtns.push([k, b]);
           row2.appendChild(b);
@@ -715,14 +739,16 @@ const BEATS = [
     ['4. Combo, RPM & Alarmes', 'Grosse prostate = α₁ + I5AR · Remplissage persistant = antimuscarinique/β₃ si RPM < 200 mL · Tadalafil jamais avec nitrate · Orienter si hématurie/rétention', GREEN],
   ];
 
-  pillars.forEach(([hd, body, col], i) => {
+  const sumCards = pillars.map(([hd, body, col], i) => {
     const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 112, y + 38, 1376, { size: 22, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(g, body, 112, y + 76, 1376, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    const g = v3Card(p, 95, y, 1410, 102, col, { o: 0, dx: -20, strip: 'left' });
+    medFitBoxText(g, hd, 118, y + 38, 1364, { size: 22, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+    medFitBoxText(g, body, 118, y + 76, 1364, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    return g;
   });
+  for (let i = 1; i < sumCards.length; i++) tw(sumCards[i - 1], { o: 0.36 }, m('recap', i * 0.5), 0.35, out);
+  sumCards.forEach((g) => tw(g, { o: 1 }, m('end'), 0.4, out));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

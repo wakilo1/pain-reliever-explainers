@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" data-system="resp">
+<html lang="fr" data-system="ent">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,13 +22,27 @@
 <script>
 'use strict';
 
-MED.accent = '#5fb4f5';
-const SKY   = '#5fb4f5';
+MED.accent = '#67e8f9';
+const SKY   = '#67e8f9';
 const TEAL  = '#4ec9b0';
 const GOLD  = '#f2b84b';
 const CRIM  = '#f06565';
 const GREEN = '#6fd38a';
 const PURP  = '#b08af5';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function studioCard(parent, x, y, w, h, accent, { rx = 20, strip = 'top' } = {}) {
+  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, parent);
+  if (strip === 'left') {
+    mk('rect', { x, y: y + 10, width: 5, height: h - 20, rx: 2.5, fill: accent }, parent);
+  } else {
+    mk('rect', { x: x + 14, y, width: w - 28, height: 4, rx: 2, fill: accent }, parent);
+  }
+}
+
+function spotlight(cards, activeIdx, t, dur = 0.45) {
+  cards.forEach((c, i) => tw(c, { o: i === activeIdx ? 1 : 0.36 }, t, dur, out));
+}
 
 const CHAPTER = {
   number: 102,
@@ -69,6 +83,11 @@ function glaucomaEyeStage(w) {
   medFitBoxText(g, '• Diagnostic : Papille optique + Champ visuel (PAS PIO seule)', 110, 496, 640, { size: 17, fill: GOLD, weight: 700, anchor: 'start' });
   medFitBoxText(g, '• Cible : ↓ PIO de 20–30 % (même si PIO normale ≤ 21)', 110, 540, 640, { size: 17, fill: GREEN, weight: 800, anchor: 'start' });
 
+  const flowArcL = path(g, 'M390 338 Q275 268 175 352', { stroke: 'none', fill: 'none' });
+  const flowArcR = path(g, 'M470 338 Q585 268 685 352', { stroke: 'none', fill: 'none' });
+  const flowLenL = flowArcL.getTotalLength();
+  const flowLenR = flowArcR.getTotalLength();
+
   const openDrops = Array.from({ length: 8 }, (_, i) => ({
     el: glowDot(g, 6.5, SKY, 0.9),
     phase: i / 8,
@@ -93,9 +112,8 @@ function glaucomaEyeStage(w) {
   g.tick = (t, { closedPulse = 0 } = {}) => {
     for (const d of openDrops) {
       const u = (d.phase + t * 0.28) % 1;
-      const x = 430 + d.side * (40 + u * 215);
-      const y = 338 - Math.sin(u * Math.PI) * 58 + u * 16;
-      put(d.el, { x, y });
+      const pt = d.side < 0 ? flowArcL.getPointAtLength(u * flowLenL) : flowArcR.getPointAtLength(u * flowLenR);
+      put(d.el, { x: pt.x, y: pt.y });
     }
     const r = 9 + 4 * closedPulse * Math.abs(Math.sin(t * 5));
     blockL.setAttribute('r', r.toFixed(1));
@@ -122,17 +140,26 @@ const BEATS = [
   mk('ellipse', { cx: 0, cy: 0, rx: 320, ry: 98, fill: 'rgba(95,180,245,0.06)', stroke: SKY, 'stroke-width': 3 }, eyeG);
   mk('circle', { cx: 0, cy: 0, r: 62, fill: 'rgba(242,184,75,0.12)', stroke: GOLD, 'stroke-width': 3 }, eyeG);
   mk('circle', { cx: 0, cy: 0, r: 26, fill: '#0b110f', stroke: TEAL, 'stroke-width': 2.5 }, eyeG);
+  const eyeFlowL = path(eyeG, 'M-35 0 Q-140 -42 -275 0', { stroke: 'none', fill: 'none' });
+  const eyeFlowR = path(eyeG, 'M35 0 Q140 42 275 0', { stroke: 'none', fill: 'none' });
+  const eyeLenL = eyeFlowL.getTotalLength();
+  const eyeLenR = eyeFlowR.getTotalLength();
   const flowDots = Array.from({ length: 10 }, (_, i) => ({
     el: glowDot(eyeG, 6, SKY, 0.85),
     phase: i / 10,
     side: i % 2 === 0 ? -1 : 1,
   }));
-  clockRun((t) => {
+  const updateEyeDots = (t) => {
     for (const d of flowDots) {
       const u = (d.phase + t * 0.25) % 1;
-      put(d.el, { x: d.side * (35 + u * 240), y: Math.sin(u * Math.PI * 2) * 38 });
+      const pt = d.side < 0 ? eyeFlowL.getPointAtLength(u * eyeLenL) : eyeFlowR.getPointAtLength(u * eyeLenR);
+      put(d.el, { x: pt.x, y: pt.y });
     }
-  }, D);
+  };
+  updateEyeDots(0);
+  if (!REDUCED_MOTION) {
+    clockRun(updateEyeDots, D);
+  }
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'OPHTALMOLOGIE · CHAPITRE 102 · BEPC PARTIE 1', {
@@ -179,9 +206,12 @@ const BEATS = [
   hide(cap2, m('screen', -0.1), 0.25);
   show(cap3, m('screen', 0.15));
 
-  clockRun((t) => {
-    stage.g.tick(t, { closedPulse: ramp(t, m('closed'), m('closed', 1.2)) });
-  }, D);
+  stage.g.tick(0, { closedPulse: 0 });
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      stage.g.tick(t, { closedPulse: ramp(t, m('closed'), m('closed', 1.2)) });
+    }, D);
+  }
 }],
 
 ['q_part1', 'Questions BEPC · Objectif, Fermeture de l’angle & Corticoïdes', () => { panel(0); }, {
@@ -200,7 +230,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 274, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 308, size: 19, weight: 700, fill: SKY, anchor: 'middle' });
   medLabel(p, 'Réduction PIO · Latanoprost ouvert · Espacement gouttes · Lentilles souples', { x: 800, y: 438, size: 21, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -234,12 +264,12 @@ const BEATS = [
 
   // Left: Prostaglandin analogues (x=85..775, y=135..595)
   const pgG = G(p, { o: 0, x: -18 });
-  mk('rect', { x: 85, y: 135, width: 690, height: 460, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, pgG);
+  studioCard(pgG, 85, 135, 690, 460, GREEN, { rx: 22 });
   medFitBoxText(pgG, '1. ANALOGUES DES PROSTAGLANDINES (1re INTENTION)', 97, 176, 666, { size: 20, fill: GREEN, weight: 800, maxLines: 1 });
   medPill(pgG, { x: 430, y: 234, label: 'Latanoprost · Travoprost · Bimatoprost (1×/j le soir)', color: GREEN, size: 17 });
   medFitBoxText(pgG, 'Mécanisme : ↑ écoulement uvéoscléral (+ trabéculaire pr bimatoprost)', 105, 294, 650, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(pgG, '✓ Sûrs si ASTHME ou ALLERGIE AUX SULFAMIDES !', 105, 344, 650, { size: 18, fill: TEAL, weight: 800, anchor: 'start' });
-  mk('rect', { x: 110, y: 382, width: 640, height: 185, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2.5 }, pgG);
+  mk('rect', { x: 110, y: 382, width: 640, height: 185, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, pgG);
   medFitBoxText(pgG, 'CONSEILS ESTHÉTIQUES AVANT LA 1re DOSE', 122, 420, 616, { size: 18, fill: GOLD, weight: 800, maxLines: 1 });
   medFitBoxText(pgG, '• Assombrissement PERMANENT de l’iris (yeux noisette/mixtes)', 128, 464, 604, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(pgG, '• Allongement / épaississement des cils & peau périoculaire foncée', 128, 504, 604, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
@@ -248,17 +278,18 @@ const BEATS = [
 
   // Right: Topical Beta-blockers (x=815..1515, y=135..595)
   const bbG = G(p, { o: 0, x: 18 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 460, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, bbG);
+  studioCard(bbG, 815, 135, 700, 460, CRIM, { rx: 22 });
   medFitBoxText(bbG, '2. BÊTABLOQUANTS TOPIQUES (ABSORPTION SYSTÉMIQUE)', 827, 176, 676, { size: 20, fill: CRIM, weight: 800, maxLines: 1 });
   medPill(bbG, { x: 1165, y: 234, label: 'Timolol (non sélectif β₁/β₂) · Bétaxolol (β₁-sélectif)', color: CRIM, size: 17 });
   medFitBoxText(bbG, 'Mécanisme : ↓ PRODUCTION d’humeur aqueuse (corps ciliaire)', 835, 294, 660, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(bbG, 'Absorption par muqueuse nasale → contourne le 1er passage hépatique !', 835, 344, 660, { size: 17, fill: GOLD, weight: 700, anchor: 'start' });
-  mk('rect', { x: 840, y: 382, width: 650, height: 185, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2.5 }, bbG);
+  mk('rect', { x: 840, y: 382, width: 650, height: 185, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, bbG);
   medFitBoxText(bbG, '🚨 CONTRE-INDICATIONS MAJEURES DU TIMOLOL', 852, 420, 626, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
   medFitBoxText(bbG, '• Asthme & MPOC sévère → bronchospasme β₂ potentiellement fatal', 858, 464, 614, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(bbG, '• Bradycardie sinusale, bloc AV 2e/3e degré, IC non maîtrisée', 858, 504, 614, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(bbG, '• Masque les signes d’hypoglycémie · Bétaxolol = prudence si MPOC légère', 858, 544, 614, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
   tw(bbG, { o: 1, x: 0 }, m('bb'), 0.55, out);
+  spotlight([pgG, bbG], 1, m('bb'));
 
   show(medLabel(p, '★ Toujours demander la liste des GOUTTES devant une bradycardie, fatigue ou crise d’asthme inexpliquée !', {
     x: 800, y: 695, size: 21, fill: SKY, o: 0, stroke: SKY,
@@ -378,25 +409,33 @@ const BEATS = [
         mRow.st.setAttribute('fill', col);
       });
 
+      let liveMsg = '';
       if (sc.asthma && d.bb) {
         statusLbl.setText('🚨 TIMOLOL CONTRE-INDIQUÉ DANS L’ASTHME !', CRIM);
-        alertRibbon.setText('🚨 DANGER FATAL : Le timolol topique bloque β₂ → bronchospasme sévère ! Choisir Latanoprost.', CRIM);
+        liveMsg = '🚨 DANGER FATAL : Le timolol topique bloque β₂ → bronchospasme sévère ! Choisir Latanoprost.';
+        alertRibbon.setText(liveMsg, CRIM);
       } else if (sc.bav && d.bb) {
         statusLbl.setText('🚨 TIMOLOL CI : BRADYCARDIE / BLOC AV !', CRIM);
-        alertRibbon.setText('🚨 CONTRE-INDICATION CARDIAQUE : Timolol aggrave bradycardie et bloc AV → Choisir Latanoprost.', CRIM);
+        liveMsg = '🚨 CONTRE-INDICATION CARDIAQUE : Timolol aggrave bradycardie et bloc AV → Choisir Latanoprost.';
+        alertRibbon.setText(liveMsg, CRIM);
       } else if (sc.sulfa && d.cai) {
         statusLbl.setText('⚠ PRUDENCE : Dorzolamide = dérivé sulfamide', GOLD);
-        alertRibbon.setText('⚠ Réaction croisée rare mais surveillance requise : Latanoprost reste le 1er choix le plus sûr !', GOLD);
+        liveMsg = '⚠ Réaction croisée rare mais surveillance requise : Latanoprost reste le 1er choix le plus sûr !';
+        alertRibbon.setText(liveMsg, GOLD);
       } else if (this.scen === 'laser' && d.slt) {
         statusLbl.setText('✓ Trabéculoplastie SLT : 1re int. raisonnable !', GREEN);
-        alertRibbon.setText('✓ EXCELLENT : La trabéculoplastie au laser (SLT) est un 1er choix idéal si les gouttes sont impraticables.', GREEN);
+        liveMsg = '✓ EXCELLENT : La trabéculoplastie au laser (SLT) est un 1er choix idéal si les gouttes sont impraticables.';
+        alertRibbon.setText(liveMsg, GREEN);
       } else if (d.pg && !d.bb && !(sc.sulfa && d.cai)) {
         statusLbl.setText('✓ PIO à la cible · Aucune CI respiratoire ni sulfamide !', GREEN);
-        alertRibbon.setText('✓ PARFAIT : Analogue des prostaglandines (1×/j le soir) = 1re intention efficace et sécuritaire !', GREEN);
+        liveMsg = '✓ PARFAIT : Analogue des prostaglandines (1×/j le soir) = 1re intention efficace et sécuritaire !';
+        alertRibbon.setText(liveMsg, GREEN);
       } else {
         statusLbl.setText('Ajustez les options pour atteindre −25 à 30 % sans alerte', GOLD);
-        alertRibbon.setText('Testez les 4 scénarios et comparez Prostaglandine, Timolol, Dorzolamide, Brimonidine et SLT', GOLD);
+        liveMsg = 'Testez les 4 scénarios et comparez Prostaglandine, Timolol, Dorzolamide, Brimonidine et SLT';
+        alertRibbon.setText(liveMsg, GOLD);
       }
+      if (this.liveEl) this.liveEl.textContent = liveMsg;
     },
     setScen(sc) {
       this.scen = sc;
@@ -410,12 +449,17 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 468, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-102-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quel est le traitement de 1re intention le plus sûr chez un patient glaucomateux asthmatique allergique aux sulfamides'), ' ?'],
       build(body, api) {
         const sim = S.glaucomeSim;
+        const live = h('div', 'sr-only');
+        live.setAttribute('aria-live', 'polite');
+        sim.liveEl = live;
+        body.appendChild(live);
+
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['asthma_sulfa', 'Asthme + Sulfa'],
@@ -427,9 +471,13 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', String(sim.scen === k));
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', String(sim.scen === kk));
+            });
             syncDrugs();
           };
           sBtns.push([k, b]);
@@ -447,16 +495,19 @@ const BEATS = [
         const dBtns = [];
         const syncDrugs = () => dBtns.forEach(([kk, bb]) => {
           bb.className = 'sim-btn' + (sim.drugs[kk] ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', String(!!sim.drugs[kk]));
         });
         drugList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.drugs[k] ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', String(!!sim.drugs[k]));
           b.onclick = () => { sim.toggle(k); syncDrugs(); };
           dBtns.push([k, b]);
           row2.appendChild(b);
         });
 
         body.append(row1, row2);
+        sim.render();
         const qBox = h('div', '');
         body.appendChild(qBox);
         return choice(
@@ -513,7 +564,7 @@ const BEATS = [
 
   // 3 columns (x=90, 577, 1065, width=445, y=140..610)
   const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, c1);
+  studioCard(c1, 90, 140, 445, 470, PURP, { rx: 22 });
   medFitBoxText(c1, '1. APPOINTS (α₂, IAC, MYOTIQUES)', 102, 184, 421, { size: 20, fill: PURP, weight: 800, maxLines: 1 });
   medFitBoxText(c1, 'Brimonidine (α₂) : ↓ prod. + ↑ écoulement', 110, 240, 405, { size: 17, fill: SKY, weight: 800, anchor: 'start' });
   medFitBoxText(c1, '• Allergie oculaire, bouche sèche, fatigue', 110, 280, 405, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start' });
@@ -525,18 +576,19 @@ const BEATS = [
   tw(c1, { o: 1, y: 0 }, m('adj'), 0.55, out);
 
   const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 577, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, c2);
+  studioCard(c2, 577, 140, 445, 470, CRIM, { rx: 22 });
   medFitBoxText(c2, '2. MÉDICAMENTS QUI ↑ LA PIO', 589, 184, 421, { size: 20, fill: CRIM, weight: 800, maxLines: 1 });
   medPill(c2, { x: 800, y: 244, label: 'Corticoïdes (TOUTES voies !)', color: CRIM, size: 18 });
   medFitBoxText(c2, '• Réduisent l’écoulement trabéculaire → glaucome cortisonique', 597, 312, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(c2, '• PIÈGE BEPC : même la fluticasone INHALÉE ou INTRANASALE peut élever la PIO !', 597, 386, 405, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
-  mk('rect', { x: 602, y: 468, width: 395, height: 112, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2 }, c2);
+  mk('rect', { x: 602, y: 468, width: 395, height: 112, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c2);
   medFitBoxText(c2, 'TOPIRAMATE (Antiépileptique / Migraine)', 614, 506, 371, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
   medFitBoxText(c2, 'Cause reconnue de fermeture AIGUË de l’angle !', 614, 548, 371, { size: 16, fill: MED.chalk, weight: 700 });
   tw(c2, { o: 1, y: 0 }, m('steroid'), 0.55, out);
+  spotlight([c1, c2], 1, m('steroid'));
 
   const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1065, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 3 }, c3);
+  studioCard(c3, 1065, 140, 445, 470, TEAL, { rx: 22 });
   medFitBoxText(c3, '3. PRÉCAUTION ANTICHOLINERGIQUE', 1077, 184, 421, { size: 20, fill: TEAL, weight: 800, maxLines: 1 });
   medPill(c3, { x: 1287, y: 244, label: 'ANGLE FERMÉ ≠ ANGLE OUVERT', color: GOLD, size: 17 });
   medFitBoxText(c3, 'Les antihistaminiques MVL portent l’étiquette « éviter en cas de glaucome » :', 1085, 312, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
@@ -544,6 +596,7 @@ const BEATS = [
   medFitBoxText(c3, '✗ Angle FERMÉ (non traité par iridotomie, âgé, hypermétrope) : risque de crise aiguë !', 1085, 472, 405, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
   medFitBoxText(c3, '★ Toujours demander le TYPE avant de refuser !', 1077, 566, 421, { size: 17, fill: GOLD, weight: 800 });
   tw(c3, { o: 1, y: 0 }, m('ach'), 0.55, out);
+  spotlight([c1, c2, c3], 2, m('ach'));
 }],
 
 ['q_part3', 'Questions BEPC · Timolol/Asthme, Cosopt & Allergie sulfamides', () => { panel(0); }, {
@@ -567,27 +620,27 @@ const BEATS = [
 
   // Left: Storage rules (x=85..775, y=135..595)
   const stG = G(p, { o: 0, x: -18 });
-  mk('rect', { x: 85, y: 135, width: 690, height: 460, rx: 22, fill: 'rgba(95,180,245,0.08)', stroke: SKY, 'stroke-width': 3 }, stG);
+  studioCard(stG, 85, 135, 690, 460, SKY, { rx: 22 });
   medFitBoxText(stG, 'CONSERVATION DES COLLYRES (PIÈGE CLASSIQUE)', 97, 176, 666, { size: 20, fill: SKY, weight: 800, maxLines: 1 });
 
-  mk('rect', { x: 112, y: 210, width: 636, height: 112, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: SKY, 'stroke-width': 2.5 }, stG);
+  mk('rect', { x: 112, y: 210, width: 636, height: 112, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, stG);
   medFitBoxText(stG, 'LATANOPROST (Xalatan) & TAFLUPROST (unidoses)', 124, 244, 612, { size: 18, fill: SKY, weight: 800, maxLines: 1 });
   medFitBoxText(stG, 'Non ouvert : RÉFRIGÉRÉ 2–8 °C · Une fois ouvert : T° ambiante (≤ 25 °C)', 124, 278, 612, { size: 16, fill: MED.chalk, weight: 700 });
   medFitBoxText(stG, 'Jeter après 6 semaines (latanoprost) · 28 jours (tafluprost sachet ouvert)', 124, 306, 612, { size: 15, fill: GOLD, weight: 700, maxLines: 1 });
 
-  mk('rect', { x: 112, y: 342, width: 636, height: 112, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GREEN, 'stroke-width': 2.5 }, stG);
+  mk('rect', { x: 112, y: 342, width: 636, height: 112, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, stG);
   medFitBoxText(stG, 'TIMOLOL, TRAVOPROST, BIMATOPROST, BRIMONIDINE', 124, 376, 612, { size: 18, fill: GREEN, weight: 800, maxLines: 1 });
   medFitBoxText(stG, 'Température ambiante à l’abri de la lumière · JAMAIS de frigo requis !', 124, 410, 612, { size: 16, fill: MED.chalk, weight: 700 });
   medFitBoxText(stG, 'Multidose standard (ex. timolol) : jeter 28 jours (1 mois) après ouverture', 124, 438, 612, { size: 15, fill: TEAL, weight: 700, maxLines: 1 });
 
-  mk('rect', { x: 112, y: 474, width: 636, height: 92, rx: 14, fill: 'rgba(242,184,75,0.10)', stroke: GOLD, 'stroke-width': 2 }, stG);
+  mk('rect', { x: 112, y: 474, width: 636, height: 92, rx: 14, fill: 'rgba(242,184,75,0.10)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, stG);
   medFitBoxText(stG, '⚠ Piège stabilité : réfrigérer un flacon ouvert NE l’abîme pas,', 124, 510, 612, { size: 16, fill: GOLD, weight: 800, maxLines: 1 });
   medFitBoxText(stG, 'mais toucher l’embout, > 4 sem. ou soleil direct = perte de stérilité/stabilité !', 124, 544, 612, { size: 16, fill: MED.chalk, weight: 700 });
   tw(stG, { o: 1, x: 0 }, m('store'), 0.55, out);
 
   // Right: Instillation & Nasolacrimal Occlusion (x=815..1515, y=135..595)
   const tcG = G(p, { o: 0, x: 18 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 460, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 3 }, tcG);
+  studioCard(tcG, 815, 135, 700, 460, TEAL, { rx: 22 });
   medFitBoxText(tcG, 'TECHNIQUE D’INSTILLATION & OCCLUSION LACRYMO-NASALE', 827, 176, 676, { size: 19, fill: TEAL, weight: 800, maxLines: 1 });
 
   const steps = [
@@ -598,10 +651,12 @@ const BEATS = [
   ];
   steps.forEach(([hd, desc, col], i) => {
     const y = 210 + i * 92;
-    mk('rect', { x: 842, y, width: 646, height: 76, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2.2 }, tcG);
+    mk('rect', { x: 842, y, width: 646, height: 76, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, tcG);
+    mk('rect', { x: 842, y: y + 8, width: 4, height: 60, rx: 2, fill: col }, tcG);
     medFitBoxText(tcG, `${hd} : ${desc}`, 856, y + 43, 618, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   });
   tw(tcG, { o: 1, x: 0 }, m('tech'), 0.55, out);
+  spotlight([stG, tcG], 1, m('tech'));
 
   show(medLabel(p, '★ Enseigner l’occlusion lacrymo-nasale est une intervention clinique majeure (surtout sous bêtabloquant !)', {
     x: 800, y: 695, size: 21, fill: GREEN, o: 0, stroke: GREEN,
@@ -633,9 +688,9 @@ const BEATS = [
   pillars.forEach(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 112, y + 38, 1376, { size: 21, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(g, body, 112, y + 76, 1376, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start' });
+    studioCard(g, 95, y, 1410, 102, col, { rx: 18, strip: 'left' });
+    medFitBoxText(g, hd, 118, y + 38, 1368, { size: 21, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, body, 118, y + 76, 1368, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start' });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
   });
 

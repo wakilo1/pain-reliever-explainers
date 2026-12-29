@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" data-system="uro">
+<html lang="fr" data-system="law">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,7 +22,8 @@
 <script>
 'use strict';
 
-MED.accent = '#4ec9b0';
+MED.accent = '#94a3b8';
+const ACCENT = '#94a3b8';
 const TEAL  = '#4ec9b0';
 const BLUE  = '#6ec2f7';
 const GREEN = '#6fd38a';
@@ -30,6 +31,31 @@ const GOLD  = '#f2b84b';
 const CRIM  = '#f06565';
 const ROSE  = '#e86b7a';
 const PURP  = '#b08af5';
+
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const V3_GLASS = 'rgba(15,24,21,0.92)';
+const V3_BORDER = 'rgba(255,255,255,0.1)';
+
+function v3Card(parent, x, y, w, h, col, rx = 20, strip = 'top') {
+  mk('rect', { x, y, width: w, height: h, rx, fill: V3_GLASS, stroke: V3_BORDER, 'stroke-width': 1.5 }, parent);
+  if (strip === 'left') mk('rect', { x, y: y + 12, width: 5, height: Math.max(20, h - 24), rx: 2.5, fill: col }, parent);
+  else mk('rect', { x: x + 16, y, width: Math.max(24, w - 32), height: 4, rx: 2, fill: col }, parent);
+}
+
+function spotlight(groups, times, dur = 0.45) {
+  times.forEach((t, idx) => {
+    groups.forEach((g, i) => tw(g, { o: i === idx ? 1 : 0.36 }, t, dur, out));
+  });
+}
+
+function makeSrLive(parent) {
+  const el = h('div', 'sr-only');
+  el.setAttribute('aria-live', 'polite');
+  el.setAttribute('role', 'status');
+  el.style.cssText = 'position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;';
+  parent.appendChild(el);
+  return el;
+}
 
 const CHAPTER = {
   number: 119,
@@ -73,7 +99,8 @@ const BEATS = [
   medFitBoxText(w, 'NAPRA : I, II, III, Non annexé', 1154, 510, 322, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(w, 'Chiffres romains · Où vendre & accès', 1154, 554, 322, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
 
-  path(w, 'M464 530 H620 M979 530 H1135', { stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '10 8' });
+  const bridgeL = path(w, 'M464 530 H620', { stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '10 8' });
+  const bridgeR = path(w, 'M979 530 H1135', { stroke: GOLD, 'stroke-width': 4, 'stroke-dasharray': '10 8' });
 
   const flowDots = Array.from({ length: 10 }, (_, i) => ({
     el: glowDot(w, 6, i % 2 ? TEAL : GOLD, 0.9),
@@ -81,13 +108,22 @@ const BEATS = [
     lane: i < 5 ? 0 : 1,
   }));
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      for (const d of flowDots) {
+        const u = (d.phase + t * 0.35) % 1;
+        const pEl = d.lane === 0 ? bridgeL : bridgeR;
+        const pt = pEl.getPointAtLength(u * pEl.getTotalLength());
+        put(d.el, { x: pt.x, y: pt.y });
+      }
+    }, D);
+  } else {
     for (const d of flowDots) {
-      const u = (d.phase + t * 0.35) % 1;
-      const x = d.lane === 0 ? 468 + u * 148 : 984 + u * 148;
-      put(d.el, { x, y: 530 + Math.sin(u * 12) * 5 });
+      const pEl = d.lane === 0 ? bridgeL : bridgeR;
+      const pt = pEl.getPointAtLength(d.phase * pEl.getTotalLength());
+      put(d.el, { x: pt.x, y: pt.y });
     }
-  }, D);
+  }
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'DROIT PHARMACEUTIQUE · CHAPITRE 119 · BEPC', {
@@ -113,7 +149,7 @@ const BEATS = [
 
   // Left: Structure of the Act + Regulations (x=75..645, y=130..625)
   const actG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 75, y: 130, width: 570, height: 495, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: TEAL, 'stroke-width': 2.5 }, actG);
+  v3Card(actG, 75, 130, 570, 495, TEAL, 22, 'top');
   medFitBoxText(actG, 'ARCHITECTURE DE LA LOI & RÈGLEMENT', 89, 170, 542, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
 
   mk('rect', { x: 100, y: 202, width: 520, height: 112, rx: 14, fill: 'rgba(78,201,176,0.09)', stroke: TEAL, 'stroke-width': 2 }, actG);
@@ -142,13 +178,16 @@ const BEATS = [
       txt: 'Vaccins/agents immunisants, insuline, glucagon, anticorps monoclonaux, produits sanguins, ADN recombinant, allergènes, interféron', t: m('annexes_bcd', 1.2) },
   ];
 
-  scheds.forEach((sc) => {
+  const schedGroups = scheds.map((sc) => {
     const g = G(p, { o: 0, x: 22 });
-    mk('rect', { x: 680, y: sc.y, width: 845, height: sc.h, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: sc.col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, sc.hd, 694, sc.y + 34, 817, { size: 18, fill: sc.col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-    medFitBoxText(g, sc.txt, 694, sc.y + (sc.h > 110 ? 92 : 66), 817, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 3 });
+    v3Card(g, 680, sc.y, 845, sc.h, sc.col, 18, 'left');
+    medFitBoxText(g, sc.hd, 700, sc.y + 34, 808, { size: 18, fill: sc.col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+    medFitBoxText(g, sc.txt, 700, sc.y + (sc.h > 110 ? 92 : 66), 808, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 3 });
     tw(g, { o: 1, x: 0 }, sc.t, 0.5, out);
+    return g;
   });
+  tw(actG, { o: 0.36 }, m('annexe_a1'), 0.45, out);
+  spotlight(schedGroups, [m('annexe_a1'), m('annexes_bcd'), m('annexes_bcd', 0.6), m('annexes_bcd', 1.2)]);
 
   show(medLabel(p, 'Piège BEPC : L’Annexe A.1 interdit la PUBLICITÉ grand public, jamais le traitement ni le conseil du pharmacien !', {
     x: 800, y: 695, size: 20, fill: GOLD, o: 0, stroke: GOLD,
@@ -162,7 +201,7 @@ const BEATS = [
 
   // Top-left: LDO & False-controlled traps (x=75..775, y=130..385)
   const ldoG = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 75, y: 130, width: 700, height: 255, rx: 20, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 2.5 }, ldoG);
+  v3Card(ldoG, 75, 130, 700, 255, TEAL, 20, 'top');
   medFitBoxText(ldoG, 'LISTE DES DROGUES SUR ORDONNANCE (LDO)', 89, 168, 672, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
   mk('rect', { x: 100, y: 196, width: 650, height: 76, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: BLUE, 'stroke-width': 2 }, ldoG);
   medFitBoxText(ldoG, 'Ex-Annexe F · Liste administrative · Écrite, verbale ou électronique · 0 plafond fédéral de renouvellement', 114, 234, 622, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
@@ -173,7 +212,7 @@ const BEATS = [
 
   // Top-right: Foreign prescriptions & Canadian practitioners (x=805..1525, y=130..385)
   const prescG = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 805, y: 130, width: 720, height: 255, rx: 20, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 2.5 }, prescG);
+  v3Card(prescG, 805, 130, 720, 255, CRIM, 20, 'top');
   medFitBoxText(prescG, 'PRATICIENS CANADIENS vs ORDONNANCE ÉTRANGÈRE', 819, 168, 692, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
   mk('rect', { x: 830, y: 196, width: 670, height: 78, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: GREEN, 'stroke-width': 2 }, prescG);
   medFitBoxText(prescG, 'Praticien = autorisé dans un RESSORT CANADIEN (MD, dentiste, IP, vétérinaire, optométriste, podiatre, sage-femme, pharmacien)', 844, 235, 642, { size: 14, fill: GREEN, weight: 700, minSize: 11, maxLines: 2 });
@@ -183,27 +222,30 @@ const BEATS = [
 
   // Bottom: Records (2 years) & +/- 10% Tolerance (x=75..1525, y=412..620)
   const tolG = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 75, y: 412, width: 700, height: 205, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, tolG);
-  medFitBoxText(tolG, 'CONSERVATION DES REGISTRES : ≥ 2 ANS', 89, 454, 672, { size: 20, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(tolG, 'Registres d’achat, ordonnances et exécution : minimum 2 ans (si la province exige plus, la durée la plus longue prévaut)', 89, 524, 672, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
+  v3Card(tolG, 75, 412, 700, 205, BLUE, 20, 'left');
+  medFitBoxText(tolG, 'CONSERVATION DES REGISTRES : ≥ 2 ANS', 95, 454, 660, { size: 20, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(tolG, 'Registres d’achat, ordonnances et exécution : minimum 2 ans (si la province exige plus, la durée la plus longue prévaut)', 95, 524, 660, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
 
-  mk('rect', { x: 805, y: 412, width: 720, height: 205, rx: 20, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 2.5 }, tolG);
-  medFitBoxText(tolG, 'ÉCART PERMIS DE TENEUR : ± 10 %', 819, 454, 692, { size: 20, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
+  v3Card(tolG, 805, 412, 720, 205, PURP, 20, 'left');
+  medFitBoxText(tolG, 'ÉCART PERMIS DE TENEUR : ± 10 %', 825, 454, 680, { size: 20, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
   // Animated tolerance bar (90% .. 100% .. 110%)
   mk('rect', { x: 865, y: 500, width: 600, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, tolG);
   mk('rect', { x: 1015, y: 500, width: 300, height: 26, rx: 13, fill: 'rgba(78,201,176,0.35)', stroke: TEAL, 'stroke-width': 2 }, tolG);
   const needle = mk('circle', { cx: 1165, cy: 513, r: 10, fill: GOLD }, tolG);
-  medFitBoxText(tolG, '90 %  ←  100 % étiquette  →  110 % (plus serré pour certaines drogues)', 819, 566, 692, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(tolG, '90 %  ←  100 % étiquette  →  110 % (plus serré pour certaines drogues)', 825, 566, 680, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
   tw(tolG, { o: 1, y: 0 }, m('registres'), 0.55, out);
+  spotlight([ldoG, prescG, tolG], [m('ldo'), m('etranger'), m('registres')]);
 
   show(medLabel(p, 'Les stupéfiants, drogues contrôlées et substances ciblées relèvent de la LRCDAS (DORS/2025-242), pas du Règlement F&D !', {
     x: 800, y: 695, size: 19, fill: TEAL, o: 0, stroke: TEAL,
   }), m('registres', 1.4));
 
-  clockRun((t) => {
-    const cx = 1165 + Math.sin(t * 2.2) * 135;
-    needle.setAttribute('cx', cx.toFixed(1));
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      const cx = 1165 + Math.sin(t * 2.2) * 135;
+      needle.setAttribute('cx', cx.toFixed(1));
+    }, D);
+  }
 }],
 
 ['q_part1', 'Questions BEPC · LDO, Modafinil, Prégabaline & Annexe I', () => { panel(0); }, {
@@ -250,17 +292,19 @@ const BEATS = [
       t: m('annexe3', 0.8) },
   ];
 
-  cols.forEach((c) => {
+  const colGroups = cols.map((c) => {
     const g = G(p, { o: 0, y: 20 });
-    mk('rect', { x: c.x, y: 208, width: 344, height: 412, rx: 20, fill: 'rgba(255,255,255,0.035)', stroke: c.col, 'stroke-width': 2.5 }, g);
+    v3Card(g, c.x, 208, 344, 412, c.col, 20, 'top');
     medFitBoxText(g, c.tag, c.x + 14, 248, 316, { size: 22, fill: c.col, weight: 800, minSize: 11, maxLines: 1 });
     medPill(g, { x: c.x + 172, y: 294, label: c.sub, color: c.col, size: 15 });
     mk('rect', { x: c.x + 16, y: 334, width: 312, height: 118, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: c.col, 'stroke-width': 1.5 }, g);
     medFitBoxText(g, c.l1, c.x + 26, 392, 292, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
-    mk('rect', { x: c.x + 16, y: 468, width: 312, height: 134, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: MED.dim, 'stroke-width': 1.5 }, g);
+    mk('rect', { x: c.x + 16, y: 468, width: 312, height: 134, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: V3_BORDER, 'stroke-width': 1.5 }, g);
     medFitBoxText(g, c.l2, c.x + 26, 535, 292, { size: 13, fill: MED.dim, weight: 600, minSize: 11, maxLines: 4 });
     tw(g, { o: 1, y: 0 }, c.t, 0.5, out);
+    return g;
   });
+  spotlight(colGroups, [m('annexe1'), m('annexe2'), m('annexe3'), m('annexe3', 0.8)]);
 
   show(medLabel(p, 'Le gradient NAPRA mesure le RISQUE D’ACCÈS SANS SUPERVISION (où & qui vend), pas seulement la toxicité !', {
     x: 800, y: 695, size: 20, fill: GOLD, o: 0, stroke: GOLD,
@@ -274,7 +318,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'Loi & Annexes', { x: 800, y: 312, size: 19, weight: 700, fill: TEAL, anchor: 'middle' });
   medLabel(p, 'Catégories · Registres · Tolérance d’ingrédient actif · Pharmacopées Annexe B', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -318,7 +362,7 @@ const BEATS = [
 
   // Top-left: Mupirocine & Mométasone (x=75..780, y=130..395)
   const divG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 75, y: 130, width: 705, height: 265, rx: 20, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 2.5 }, divG);
+  v3Card(divG, 75, 130, 705, 265, CRIM, 20, 'top');
   medFitBoxText(divG, 'DIVERGENCES FÉDÉRAL vs NAPRA (PIÈGE #1)', 89, 168, 677, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
 
   mk('rect', { x: 100, y: 198, width: 655, height: 84, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 2 }, divG);
@@ -330,7 +374,7 @@ const BEATS = [
 
   // Top-right: Aire professionnelle & Annexe III (x=810..1525, y=130..395)
   const a3G = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 810, y: 130, width: 715, height: 265, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, a3G);
+  v3Card(a3G, 810, 130, 715, 265, BLUE, 20, 'top');
   medFitBoxText(a3G, 'AIRE DES PRODUITS PROFESSIONNELS (ANNEXE III)', 824, 168, 687, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
 
   mk('rect', { x: 835, y: 198, width: 665, height: 84, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: TEAL, 'stroke-width': 2 }, a3G);
@@ -342,7 +386,7 @@ const BEATS = [
 
   // Bottom: Vigilance officinale — Pseudoéphédrine & Sirop d'ipéca (x=75..1525, y=422..628)
   const vigG = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 75, y: 422, width: 1450, height: 206, rx: 20, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.5 }, vigG);
+  v3Card(vigG, 75, 422, 1450, 206, GOLD, 20, 'left');
   medFitBoxText(vigG, 'VIGILANCE AU COMPTOIR : PRÉCURSEURS & DÉPLACEMENT DERRIÈRE LE COMPTOIR (ANNEXE II)', 89, 458, 1422, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
 
   mk('rect', { x: 100, y: 488, width: 675, height: 120, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2 }, vigG);
@@ -353,6 +397,7 @@ const BEATS = [
   medFitBoxText(vigG, 'SIROP D’IPÉCA & PRODUITS À RISQUE D’ABUS', 819, 520, 667, { size: 16, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(vigG, 'Hausse inhabituelle chez adolescents (troubles alimentaires) → Transférer derrière le comptoir (Annexe II) pour exiger une consultation obligatoire !', 819, 570, 667, { size: 14, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
   tw(vigG, { o: 1, y: 0 }, m('vigilance'), 0.55, out);
+  spotlight([divG, a3G, vigG], [m('mupirocine'), m('aire_pro'), m('vigilance')]);
 
   show(medLabel(p, 'En cas de doute : le statut fédéral seul ne suffit JAMAIS — vérifiez toujours NAPRA puis la province !', {
     x: 800, y: 695, size: 20, fill: TEAL, o: 0, stroke: TEAL,
@@ -435,6 +480,7 @@ const BEATS = [
   const sim = S.annexSim = {
     scen: 'mupirocine',
     act: 'ann1',
+    live: null,
     render() {
       const sc = SCENARIOS[this.scen];
       const match = this.act === sc.right;
@@ -458,19 +504,22 @@ const BEATS = [
         mRow.st.setAttribute('fill', col);
       });
 
-      alertRibbon.setText(match ? sc.okMsg : sc.badMsg, match ? GREEN : CRIM);
+      const ribbonMsg = match ? sc.okMsg : sc.badMsg;
+      alertRibbon.setText(ribbonMsg, match ? GREEN : CRIM);
+      if (this.live) this.live.textContent = `${sc.title} — ${ribbonMsg}`;
     },
     setScen(s) { this.scen = s; this.render(); },
     setAct(a)  { this.act = a; this.render(); },
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 468, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-119-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Pourquoi la mupirocine topique 2 % exige-t-elle une ordonnance au comptoir'), ' ?'],
       build(body, api) {
         const sim = S.annexSim;
+        sim.live = makeSrLive(body);
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['mupirocine', 'Mupirocine 2 % crème'],
@@ -482,9 +531,14 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.scen === k ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              const on = sim.scen === kk;
+              bb.className = 'sim-btn' + (on ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
           };
           sBtns.push([k, b]);
           row1.appendChild(b);
@@ -501,9 +555,14 @@ const BEATS = [
         actList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.act === k ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.act === k ? 'true' : 'false');
           b.onclick = () => {
             sim.setAct(k);
-            aBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.act === kk ? ' on safe' : ''));
+            aBtns.forEach(([kk, bb]) => {
+              const on = sim.act === kk;
+              bb.className = 'sim-btn' + (on ? ' on safe' : '');
+              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
           };
           aBtns.push([k, b]);
           row2.appendChild(b);
@@ -591,14 +650,17 @@ const BEATS = [
     ['4. Divergences & Vigilance', 'Mupirocine 2 % & mométasone nasal = Annexe I NAPRA malgré statut fédéral · Pseudoéphédrine = précurseur méthamphétamine (refuser achats massifs, protéger HTA) · Sirop d’ipéca abusé → déplacer derrière le comptoir (Annexe II)', GREEN],
   ];
 
-  pillars.forEach(([hd, body, col], i) => {
+  const pGroups = pillars.map(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 104, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 109, y + 34, 1382, { size: 20, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-    medFitBoxText(g, body, 109, y + 74, 1382, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    v3Card(g, 95, y, 1410, 104, col, 18, 'left');
+    medFitBoxText(g, hd, 118, y + 34, 1365, { size: 20, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+    medFitBoxText(g, body, 118, y + 74, 1365, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    return g;
   });
+  spotlight(pGroups, [m('recap', 0), m('recap', 0.5), m('recap', 1.0), m('recap', 1.5)]);
+  pGroups.forEach((g) => tw(g, { o: 1 }, m('end'), 0.4, out));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

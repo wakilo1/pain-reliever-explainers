@@ -41,8 +41,17 @@ const CHAPTER = {
 };
 
 const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+function v3Card(parent, x, y, w, h, accent, { r = 20, strip = 'top' } = {}) {
+  mk('rect', { x, y, width: w, height: h, rx: r, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, parent);
+  if (strip === 'left') {
+    mk('rect', { x: x + 1, y: y + 14, width: 4, height: Math.max(12, h - 28), rx: 2, fill: accent }, parent);
+  } else {
+    mk('rect', { x: x + 16, y: y + 1, width: Math.max(16, w - 32), height: 4, rx: 2, fill: accent }, parent);
+  }
+}
 
 /* ---------- Reusable vector primitives for Chapter 33 ---------- */
 
@@ -144,12 +153,14 @@ const BEATS = [
     phase: i / 16,
     lane: (i % 3) - 1,
   }));
-  clockRun((t) => {
-    for (const pt of particles) {
-      const u = (pt.phase + t * 0.20) % 1;
-      put(pt.el, { x: 280 + u * 1040, y: 551 + pt.lane * 22 });
-    }
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      for (const pt of particles) {
+        const u = (pt.phase + t * 0.20) % 1;
+        put(pt.el, { x: 280 + u * 1040, y: 551 + pt.lane * 22 });
+      }
+    }, D);
+  }
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'MALADIES INFECTIEUSES · CHAPITRE 33 · LIGNES DIRECTRICES ITSS ASPC 2026', {
@@ -177,6 +188,7 @@ const BEATS = [
   medBadge(p, 'exam', m('gono'));
 
   tw(stage.r1, { o: 1, x: 0 }, m('chlam'), 0.55, out);
+  tw(stage.r1, { o: 0.36 }, m('gono'), 0.4, out);
   tw(stage.r2, { o: 1, x: 0 }, m('gono'), 0.55, out);
 
   cam.to({ x: 430, y: 385, z: 1.16 }, m('screen', 0.1), 1.1);
@@ -187,7 +199,7 @@ const BEATS = [
     x: 800, y: 740, size: 20, fill: CRIM, o: 0, stroke: CRIM,
   }), m('gono', 1.2));
 
-  clockRun((t) => stage.g.tick(t), D);
+  if (!REDUCED_MOTION) clockRun((t) => stage.g.tick(t), D);
 }],
 
 ['q_part1', 'Questions BEPC · UNG, Chlamydia, Gonorrhée & Piège Ciprofloxacine', () => { panel(0); }, {
@@ -207,7 +219,7 @@ const BEATS = [
   T(p, '4 chiffres', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: GREEN, anchor: 'middle' });
   medLabel(p, 'Ceftriaxone IM · Abstinence · Traçabilité partenaires · Redépistage', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -241,7 +253,7 @@ const BEATS = [
 
   // Top: Animated Window-Period Timeline (x=90..1510, y=135..320)
   const winG = G(p, { o: 0, y: -12 });
-  mk('rect', { x: 90, y: 135, width: 1420, height: 185, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, winG);
+  v3Card(winG, 90, 135, 1420, 185, BLUE, { r: 22, strip: 'top' });
   medFitBoxText(winG, 'PÉRIODES FENÊTRES : QUAND UN TEST NÉGATIF EST FIABLE', 90, 172, 1420, { size: 20, fill: BLUE, weight: 800 });
 
   path(winG, 'M160 232 H1440', { stroke: MED.dim, 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round' });
@@ -263,30 +275,36 @@ const BEATS = [
 
   // Bottom-left: Test of Cure & Counseling Traps (x=90..775, y=345..645)
   const tocG = G(p, { o: 0, x: -18 });
-  mk('rect', { x: 90, y: 345, width: 685, height: 300, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.5 }, tocG);
-  medFitBoxText(tocG, 'TEST DE CONTRÔLE & PIÈGES AU COMPTOIR', 90, 384, 685, { size: 19, fill: GOLD, weight: 800 });
-  medFitBoxText(tocG, '• Gonorrhée : Test de contrôle TOUJOURS (culture ≥ 3 j · TAAN ≥ 3–4 sem)', 112, 434, 642, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
-  medFitBoxText(tocG, '• Chlamydia : Test de contrôle si grossesse, schéma alternatif, persistance (TAAN 3 sem)', 112, 480, 642, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(tocG, '• Capsules Azithromycine : prendre À JEUN (1 h avant ou 2 h après repas !)', 112, 528, 642, { size: 16, fill: TEAL, weight: 800, anchor: 'start' });
-  medFitBoxText(tocG, '• Abstinence 7 j + partenaires traités · Doxy-PEP : 200 mg ≤ 72 h (hors ind.)', 112, 576, 642, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(tocG, '• PrEP VIH ≠ protection contre chlamydia, gonorrhée ou syphilis !', 112, 620, 642, { size: 15, fill: MED.dim, weight: 600, anchor: 'start' });
+  v3Card(tocG, 90, 345, 685, 300, GOLD, { r: 22, strip: 'left' });
+  medFitBoxText(tocG, 'TEST DE CONTRÔLE & PIÈGES AU COMPTOIR', 100, 384, 665, { size: 19, fill: GOLD, weight: 800 });
+  medFitBoxText(tocG, '• Gonorrhée : Test de contrôle TOUJOURS (culture ≥ 3 j · TAAN ≥ 3–4 sem)', 116, 434, 636, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(tocG, '• Chlamydia : Test de contrôle si grossesse, schéma alternatif, persistance (TAAN 3 sem)', 116, 480, 636, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(tocG, '• Capsules Azithromycine : prendre À JEUN (1 h avant ou 2 h après repas !)', 116, 528, 636, { size: 16, fill: TEAL, weight: 800, anchor: 'start' });
+  medFitBoxText(tocG, '• Abstinence 7 j + partenaires traités · Doxy-PEP : 200 mg ≤ 72 h (hors ind.)', 116, 576, 636, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(tocG, '• PrEP VIH ≠ protection contre chlamydia, gonorrhée ou syphilis !', 116, 620, 636, { size: 15, fill: MED.dim, weight: 600, anchor: 'start' });
+  tw(winG, { o: 0.36 }, m('toc'), 0.4, out);
   tw(tocG, { o: 1, x: 0 }, m('toc'), 0.55, out);
 
   // Bottom-right: Pregnancy ITSS Matrix (x=815..1510, y=345..645)
   const prG = G(p, { o: 0, x: 18 });
-  mk('rect', { x: 815, y: 345, width: 695, height: 300, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: GREEN, 'stroke-width': 2.5 }, prG);
-  medFitBoxText(prG, 'GROSSESSE : SCHÉMAS SÛRS & CONTRE-INDICATIONS', 815, 384, 695, { size: 19, fill: GREEN, weight: 800 });
-  medFitBoxText(prG, '✓ Gonorrhée : Ceftriaxone 500 mg IM (jamais mélangée au Ca²⁺ IV en Y !)', 835, 434, 655, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
-  medFitBoxText(prG, '✓ Chlamydia : Azithromycine 1 g PO × 1 (ou Amoxicilline 500 TID × 7 j)', 835, 480, 655, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(prG, '✗ Doxycycline CI grossesse / allaitement / ≤ 8 ans', 835, 526, 655, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
-  medFitBoxText(prG, '✓ Syphilis allergie péni : DÉSENSIBILISATION (pénicilline seule efficace !)', 835, 574, 655, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
-  medFitBoxText(prG, '✓ VB / Trichomonase : Métronidazole ORAL (jamais topique en grossesse)', 835, 620, 655, { size: 16, fill: BLUE, weight: 700, anchor: 'start' });
+  v3Card(prG, 815, 345, 695, 300, GREEN, { r: 22, strip: 'left' });
+  medFitBoxText(prG, 'GROSSESSE : SCHÉMAS SÛRS & CONTRE-INDICATIONS', 825, 384, 675, { size: 19, fill: GREEN, weight: 800 });
+  medFitBoxText(prG, '✓ Gonorrhée : Ceftriaxone 500 mg IM (jamais mélangée au Ca²⁺ IV en Y !)', 840, 434, 646, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
+  medFitBoxText(prG, '✓ Chlamydia : Azithromycine 1 g PO × 1 (ou Amoxicilline 500 TID × 7 j)', 840, 480, 646, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(prG, '✗ Doxycycline CI grossesse / allaitement / ≤ 8 ans', 840, 526, 646, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(prG, '✓ Syphilis allergie péni : DÉSENSIBILISATION (pénicilline seule efficace !)', 840, 574, 646, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(prG, '✓ VB / Trichomonase : Métronidazole ORAL (jamais topique en grossesse)', 840, 620, 646, { size: 16, fill: BLUE, weight: 700, anchor: 'start' });
+  tw(tocG, { o: 0.36 }, m('preg'), 0.4, out);
   tw(prG, { o: 1, x: 0 }, m('preg'), 0.55, out);
 
-  clockRun((t) => {
-    const u = (t * 0.16) % 1;
-    put(winDot, { x: 160 + u * 1280, y: 232 });
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      const u = (t * 0.16) % 1;
+      put(winDot, { x: 160 + u * 1280, y: 232 });
+    }, D);
+  } else {
+    put(winDot, { x: 800, y: 232 });
+  }
 }],
 
 ['sim_its', 'Simulateur · Sélecteur Thérapeutique ITSS & Partenaires', (m, D) => {
@@ -426,18 +444,24 @@ const BEATS = [
       });
       statusLbl.setText(stTxt, stCol);
       alertRibbon.setText(ribTxt, ribCol);
+      if (this.liveEl) this.liveEl.textContent = `${SCENARIOS[this.scen].name}. Éradication ${er} pour cent, protection ${tr} pour cent. ${stTxt}.`;
     },
     setScen(sc) { this.scen = sc; this.render(); },
     setTx(t) { this.tx = t; this.render(); },
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-33-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quelle prise en charge pour une femme enceinte allergique à la pénicilline atteinte de syphilis primaire'), ' ?'],
       build(body, api) {
         const sim = S.itsSim;
+        const live = h('div', 'sr-only', '');
+        live.setAttribute('aria-live', 'polite');
+        live.setAttribute('role', 'status');
+        sim.liveEl = live;
+        body.appendChild(live);
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['gono_co',   'Gonorrhée + Chlam'],
@@ -447,11 +471,17 @@ const BEATS = [
         ];
         const sBtns = [];
         scenList.forEach(([k, lbl]) => {
-          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          const active = sim.scen === k;
+          const b = h('button', 'sim-btn' + (active ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              const on = sim.scen === kk;
+              bb.className = 'sim-btn' + (on ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
           };
           sBtns.push([k, b]);
           row1.appendChild(b);
@@ -467,11 +497,15 @@ const BEATS = [
         ];
         const tBtns = [];
         const syncTx = () => tBtns.forEach(([kk, bb]) => {
-          bb.className = 'sim-btn' + (sim.tx === kk ? ' on safe' : '');
+          const on = sim.tx === kk;
+          bb.className = 'sim-btn' + (on ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
         txList.forEach(([k, lbl]) => {
-          const b = h('button', 'sim-btn' + (sim.tx === k ? ' on safe' : ''), lbl);
+          const on = sim.tx === k;
+          const b = h('button', 'sim-btn' + (on ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
           b.onclick = () => { sim.setTx(k); syncTx(); };
           tBtns.push([k, b]);
           row2.appendChild(b);
@@ -544,26 +578,26 @@ const BEATS = [
 
   // Left: Genital Ulcer Differential (x=85..655, y=135..630)
   const ulcG = G(p, { o: 0, x: -18 });
-  mk('rect', { x: 85, y: 135, width: 570, height: 495, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, ulcG);
+  v3Card(ulcG, 85, 135, 570, 495, GOLD, { r: 22, strip: 'top' });
   medFitBoxText(ulcG, 'ULCÈRES GÉNITAUX : SYPHILIS vs HERPÈS', 85, 178, 570, { size: 20, fill: GOLD, weight: 800 });
 
-  mk('rect', { x: 112, y: 214, width: 516, height: 146, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2.5 }, ulcG);
-  medFitBoxText(ulcG, 'SYPHILIS (Treponema pallidum)', 112, 248, 516, { size: 18, fill: CRIM, weight: 800 });
-  medFitBoxText(ulcG, '• Chancre UNIQUE, large, induré, propre, INDOLORE', 128, 290, 484, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(ulcG, '• Secondaire : éruption (paumes/plantes) + adénopathies', 128, 330, 484, { size: 15, fill: GOLD, weight: 700, anchor: 'start' });
+  v3Card(ulcG, 112, 214, 516, 146, CRIM, { r: 16, strip: 'left' });
+  medFitBoxText(ulcG, 'SYPHILIS (Treponema pallidum)', 120, 248, 500, { size: 18, fill: CRIM, weight: 800 });
+  medFitBoxText(ulcG, '• Chancre UNIQUE, large, induré, propre, INDOLORE', 130, 290, 480, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(ulcG, '• Secondaire : éruption (paumes/plantes) + adénopathies', 130, 330, 480, { size: 15, fill: GOLD, weight: 700, anchor: 'start' });
 
-  mk('rect', { x: 112, y: 380, width: 516, height: 110, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: BLUE, 'stroke-width': 2 }, ulcG);
-  medFitBoxText(ulcG, 'HERPÈS GÉNITAL (VHS)', 112, 414, 516, { size: 18, fill: BLUE, weight: 800 });
-  medFitBoxText(ulcG, '• Ulcères MULTIPLES, petits, DOULOUREUX, vésiculaires', 128, 456, 484, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  v3Card(ulcG, 112, 380, 516, 110, BLUE, { r: 16, strip: 'left' });
+  medFitBoxText(ulcG, 'HERPÈS GÉNITAL (VHS)', 120, 414, 500, { size: 18, fill: BLUE, weight: 800 });
+  medFitBoxText(ulcG, '• Ulcères MULTIPLES, petits, DOULOUREUX, vésiculaires', 130, 456, 480, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
 
-  mk('rect', { x: 112, y: 508, width: 516, height: 96, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: PURP, 'stroke-width': 2 }, ulcG);
-  medFitBoxText(ulcG, 'LGV (C. trachomatis L1–L3)', 112, 540, 516, { size: 17, fill: PURP, weight: 800 });
-  medFitBoxText(ulcG, 'Rectite sanglante → Doxycycline 100 mg BID × 3 semaines', 128, 578, 484, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+  v3Card(ulcG, 112, 508, 516, 96, PURP, { r: 16, strip: 'left' });
+  medFitBoxText(ulcG, 'LGV (C. trachomatis L1–L3)', 120, 540, 500, { size: 17, fill: PURP, weight: 800 });
+  medFitBoxText(ulcG, 'Rectite sanglante → Doxycycline 100 mg BID × 3 semaines', 130, 578, 480, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
   tw(ulcG, { o: 1, x: 0 }, m('ulcer'), 0.55, out);
 
   // Right: Syphilis Treatment, Safety Trap & Jarisch-Herxheimer (x=690..1515, y=135..630)
   const syG = G(p, { o: 0, x: 18 });
-  mk('rect', { x: 690, y: 135, width: 825, height: 495, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: GREEN, 'stroke-width': 3 }, syG);
+  v3Card(syG, 690, 135, 825, 495, GREEN, { r: 22, strip: 'top' });
   medFitBoxText(syG, 'SYPHILIS : PÉNICILLINE G BENZATHINE & PIÈGES CRITIQUES', 690, 178, 825, { size: 20, fill: GREEN, weight: 800 });
 
   medFitBoxText(syG, '• Précoce (1re, 2e, latente < 1 an) : Péni G benzathine 2,4 M U IM × 1 (2×1,2 M)', 714, 228, 778, { size: 17, fill: GREEN, weight: 800, anchor: 'start' });
@@ -572,11 +606,12 @@ const BEATS = [
   medFitBoxText(syG, '• Allergie péni (non enceinte) : Doxycycline 14 j (précoce) / 28 j (tardive)', 714, 360, 778, { size: 17, fill: GOLD, weight: 700, anchor: 'start' });
   medFitBoxText(syG, '• Partenaires : 3 mois (1re) · 6 mois (2e) · 1 an (latente précoce)', 714, 404, 778, { size: 16, fill: MED.dim, weight: 600, anchor: 'start' });
 
-  mk('rect', { x: 716, y: 438, width: 774, height: 166, rx: 16, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2.5 }, syG);
-  medFitBoxText(syG, '🚨 3 PIÈGES BEPC SUR LA SYPHILIS', 716, 474, 774, { size: 18, fill: CRIM, weight: 800 });
-  medFitBoxText(syG, '1) JAMAIS pénicilline G courte durée, ampicilline ni azithromycine !', 734, 514, 738, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(syG, '2) Réaction de JARISCH-HERXHEIMER (fièvre/frissons ≤ 24 h) ≠ ALLERGIE !', 734, 550, 738, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
-  medFitBoxText(syG, '3) Grossesse + allergie péni → DÉSENSIBILISATION (aucun autre agent fiable)', 734, 586, 738, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
+  v3Card(syG, 716, 438, 774, 166, CRIM, { r: 16, strip: 'left' });
+  medFitBoxText(syG, '🚨 3 PIÈGES BEPC SUR LA SYPHILIS', 724, 474, 758, { size: 18, fill: CRIM, weight: 800 });
+  medFitBoxText(syG, '1) JAMAIS pénicilline G courte durée, ampicilline ni azithromycine !', 738, 514, 730, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(syG, '2) Réaction de JARISCH-HERXHEIMER (fièvre/frissons ≤ 24 h) ≠ ALLERGIE !', 738, 550, 730, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(syG, '3) Grossesse + allergie péni → DÉSENSIBILISATION (aucun autre agent fiable)', 738, 586, 730, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
+  tw(ulcG, { o: 0.36 }, m('syph'), 0.4, out);
   tw(syG, { o: 1, x: 0 }, m('syph'), 0.55, out);
 }],
 
@@ -599,7 +634,7 @@ const BEATS = [
 
   // Left: Vaginal Discharge + Metronidazole Rules (x=85..775, y=135..635)
   const vgG = G(p, { o: 0, x: -18 });
-  mk('rect', { x: 85, y: 135, width: 690, height: 500, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, vgG);
+  v3Card(vgG, 85, 135, 690, 500, PURP, { r: 22, strip: 'top' });
   medFitBoxText(vgG, 'PERTES VAGINALES & RÈGLES DU MÉTRONIDAZOLE', 85, 176, 690, { size: 20, fill: PURP, weight: 800 });
 
   medFitBoxText(vgG, '1) Vaginose bactérienne (VB) : gris-blanc, odeur de poisson, clue cells', 108, 226, 645, { size: 16, fill: BLUE, weight: 800, anchor: 'start' });
@@ -610,30 +645,32 @@ const BEATS = [
 
   medFitBoxText(vgG, '3) Candidose : épaisses blanches grumeleuses, prurit dominant · Antifongique', 108, 398, 645, { size: 16, fill: GREEN, weight: 700, anchor: 'start' });
 
-  mk('rect', { x: 110, y: 444, width: 640, height: 164, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, vgG);
-  medFitBoxText(vgG, 'CONSEILS MÉTRONIDAZOLE (BEPC)', 110, 478, 640, { size: 17, fill: GOLD, weight: 800 });
-  medFitBoxText(vgG, '• ZÉRO ALCOOL (réaction type disulfirame) · Goût métallique · Urines foncées', 128, 520, 604, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(vgG, '• Couvre anaérobies/protozoaires seulement (0 effet chlamydia/gonorrhée)', 128, 556, 604, { size: 15, fill: MED.dim, weight: 600, anchor: 'start' });
-  medFitBoxText(vgG, '• Grossesse : Métro ORAL sûr (ou clindamycine PO si VB) · Retest VB 1 mois', 128, 590, 604, { size: 15, fill: TEAL, weight: 700, anchor: 'start' });
+  v3Card(vgG, 110, 444, 640, 164, GOLD, { r: 16, strip: 'left' });
+  medFitBoxText(vgG, 'CONSEILS MÉTRONIDAZOLE (BEPC)', 118, 478, 624, { size: 17, fill: GOLD, weight: 800 });
+  medFitBoxText(vgG, '• ZÉRO ALCOOL (réaction type disulfirame) · Goût métallique · Urines foncées', 130, 520, 600, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(vgG, '• Couvre anaérobies/protozoaires seulement (0 effet chlamydia/gonorrhée)', 130, 556, 600, { size: 15, fill: MED.dim, weight: 600, anchor: 'start' });
+  medFitBoxText(vgG, '• Grossesse : Métro ORAL sûr (ou clindamycine PO si VB) · Retest VB 1 mois', 130, 590, 600, { size: 15, fill: TEAL, weight: 700, anchor: 'start' });
   tw(vgG, { o: 1, x: 0 }, m('vag'), 0.55, out);
 
   // Right-top: PID / AIP (x=815..1515, y=135..345)
   const aipG = G(p, { o: 0, x: 18 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 210, rx: 20, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 2.5 }, aipG);
-  medFitBoxText(aipG, 'ATTEINTE INFLAMMATOIRE PELVIENNE (AIP)', 815, 174, 700, { size: 19, fill: CRIM, weight: 800 });
-  medFitBoxText(aipG, '• Douleur basse + sensibilité col/utérus/annexes → β-hCG + traiter vite !', 835, 220, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(aipG, '• Ambulatoire : Ceftriaxone 500 mg IM + Doxycycline + Métronidazole (14 j)', 835, 266, 660, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
-  medFitBoxText(aipG, '• Hospitaliser : grossesse (clindamycine IV), fièvre/vomiss., abcès · DIU sous ATB', 835, 312, 660, { size: 15, fill: GOLD, weight: 700, anchor: 'start' });
+  v3Card(aipG, 815, 135, 700, 210, CRIM, { r: 20, strip: 'left' });
+  medFitBoxText(aipG, 'ATTEINTE INFLAMMATOIRE PELVIENNE (AIP)', 825, 174, 680, { size: 19, fill: CRIM, weight: 800 });
+  medFitBoxText(aipG, '• Douleur basse + sensibilité col/utérus/annexes → β-hCG + traiter vite !', 840, 220, 650, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(aipG, '• Ambulatoire : Ceftriaxone 500 mg IM + Doxycycline + Métronidazole (14 j)', 840, 266, 650, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
+  medFitBoxText(aipG, '• Hospitaliser : grossesse (clindamycine IV), fièvre/vomiss., abcès · DIU sous ATB', 840, 312, 650, { size: 15, fill: GOLD, weight: 700, anchor: 'start' });
+  tw(vgG, { o: 0.36 }, m('aip'), 0.4, out);
   tw(aipG, { o: 1, x: 0 }, m('aip'), 0.55, out);
 
   // Right-bottom: Anogenital Warts & HPV9 Vaccine (x=815..1515, y=370..635)
   const hpvG = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 815, y: 370, width: 700, height: 265, rx: 20, fill: 'rgba(112,212,126,0.08)', stroke: GREEN, 'stroke-width': 2.5 }, hpvG);
-  medFitBoxText(hpvG, 'CONDYLOMES (VPH 6/11) & VACCIN GARDASIL 9', 815, 408, 700, { size: 19, fill: GREEN, weight: 800 });
-  medFitBoxText(hpvG, '• Imiquimod 5 % (1re int. patient) : au coucher 3×/sem, laver après 6–10 h', 835, 456, 660, { size: 16, fill: MED.chalk, weight: 800, anchor: 'start' });
-  medFitBoxText(hpvG, '  (Modulateur immunitaire · Affaiblit condoms latex ! Récidive ~33 %)', 835, 492, 660, { size: 15, fill: GOLD, weight: 700, anchor: 'start' });
-  medFitBoxText(hpvG, '• Grossesse : Imiquimod & Podophylline CI → Acide trichloracétique / cryo', 835, 538, 660, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
-  medFitBoxText(hpvG, '• Vaccin VPH-9 : 1 dose (9–20 ans) · 2 doses (≥ 21) · 3 si immunodép. · OK grossesse', 835, 588, 660, { size: 15, fill: TEAL, weight: 800, anchor: 'start' });
+  v3Card(hpvG, 815, 370, 700, 265, GREEN, { r: 20, strip: 'left' });
+  medFitBoxText(hpvG, 'CONDYLOMES (VPH 6/11) & VACCIN GARDASIL 9', 825, 408, 680, { size: 19, fill: GREEN, weight: 800 });
+  medFitBoxText(hpvG, '• Imiquimod 5 % (1re int. patient) : au coucher 3×/sem, laver après 6–10 h', 840, 456, 650, { size: 16, fill: MED.chalk, weight: 800, anchor: 'start' });
+  medFitBoxText(hpvG, '  (Modulateur immunitaire · Affaiblit condoms latex ! Récidive ~33 %)', 840, 492, 650, { size: 15, fill: GOLD, weight: 700, anchor: 'start' });
+  medFitBoxText(hpvG, '• Grossesse : Imiquimod & Podophylline CI → Acide trichloracétique / cryo', 840, 538, 650, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(hpvG, '• Vaccin VPH-9 : 1 dose (9–20 ans) · 2 doses (≥ 21) · 3 si immunodép. · OK grossesse', 840, 588, 650, { size: 15, fill: TEAL, weight: 800, anchor: 'start' });
+  tw(aipG, { o: 0.36 }, m('hpv'), 0.4, out);
   tw(hpvG, { o: 1, y: 0 }, m('hpv'), 0.55, out);
 }],
 
@@ -659,9 +696,9 @@ const BEATS = [
   pillars.forEach(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 110, y + 36, 1380, { size: 22, fill: col, weight: 800, anchor: 'start' });
-    medFitBoxText(g, body, 110, y + 74, 1380, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start' });
+    v3Card(g, 95, y, 1410, 102, col, { r: 18, strip: 'left' });
+    medFitBoxText(g, hd, 118, y + 36, 1364, { size: 22, fill: col, weight: 800, anchor: 'start' });
+    medFitBoxText(g, body, 118, y + 74, 1364, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start' });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
   });
 

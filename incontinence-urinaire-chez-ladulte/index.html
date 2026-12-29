@@ -22,8 +22,8 @@
 <script>
 'use strict';
 
-MED.accent = '#55c4a8';
-const TEAL  = '#55c4a8';
+MED.accent = '#38bdf8';
+const TEAL  = '#38bdf8';
 const CRIM  = '#f06565';
 const GOLD  = '#f2b84b';
 const BLUE  = '#6ec2f7';
@@ -40,8 +40,18 @@ const CHAPTER = {
 };
 
 const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+function v3Card(p, x, y, w, h, accent, { rx = 20, strip = 'top' } = {}) {
+  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, p);
+  if (strip === 'left') {
+    mk('rect', { x: x + 1, y: y + 12, width: 6, height: h - 24, rx: 3, fill: accent }, p);
+  } else {
+    mk('rect', { x: x + 14, y: y + 1, width: w - 28, height: 5, rx: 2.5, fill: accent }, p);
+  }
+}
 
 /* ---------- Reusable vector primitives for Chapter 65 ---------- */
 
@@ -54,7 +64,7 @@ function bladderPhysioStage(w) {
   const g = G(w);
 
   // Left: Dynamic Bladder & Sphincter Diagram (x=90..780, y=155..620)
-  mk('rect', { x: 90, y: 155, width: 690, height: 465, rx: 26, fill: 'rgba(85,196,168,0.06)', stroke: TEAL, 'stroke-width': 3 }, g);
+  v3Card(g, 90, 155, 690, 465, TEAL, { rx: 24, strip: 'top' });
   medFitBoxText(g, 'PHYSIOLOGIE VÉSICALE : DÉTRUSOR & SPHINCTER', 106, 194, 658, { size: 19, fill: TEAL, weight: 800, maxLines: 1 });
 
   // Bladder sac (animated contraction/relaxation)
@@ -78,19 +88,19 @@ function bladderPhysioStage(w) {
 
   // Right: 3 Receptor & Failure Mode Cards (x=820..1510, y=155..620)
   const r1 = G(g);
-  mk('rect', { x: 820, y: 155, width: 690, height: 138, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, r1);
+  v3Card(r1, 820, 155, 690, 138, BLUE, { rx: 20, strip: 'left' });
   medFitBoxText(r1, '1. EFFORT (55 %) : Sphincter / Plancher faible', 838, 194, 654, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
   medFitBoxText(r1, 'Pression abdominale (toux, rire) > résistance urétrale · Pas d’envie', 838, 236, 654, { size: 16, fill: MED.chalk, weight: 700, maxLines: 2 });
   medFitBoxText(r1, '✗ Les antimuscariniques n’y font RIEN ! (Aggravé par α-bloquants)', 838, 274, 654, { size: 16, fill: CRIM, weight: 800, maxLines: 1 });
 
   const r2 = G(g);
-  mk('rect', { x: 820, y: 318, width: 690, height: 138, rx: 20, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.5 }, r2);
+  v3Card(r2, 820, 318, 690, 138, GOLD, { rx: 20, strip: 'left' });
   medFitBoxText(r2, '2. IMPÉRIOSITÉ (22 %) : Détrusor hyperactif (M₃ ↑)', 838, 357, 654, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
   medFitBoxText(r2, 'Contractions involontaires → envie soudaine irrépressible + pollakiurie', 838, 399, 654, { size: 16, fill: MED.chalk, weight: 700, maxLines: 2 });
   medFitBoxText(r2, '✓ Cible : Rééducation vésicale → Antimuscarinique (M₃) ou Mirabégron (β₃)', 838, 437, 654, { size: 16, fill: TEAL, weight: 800, maxLines: 1 });
 
   const r3 = G(g);
-  mk('rect', { x: 820, y: 481, width: 690, height: 139, rx: 20, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 2.5 }, r3);
+  v3Card(r3, 820, 481, 690, 139, CRIM, { rx: 20, strip: 'left' });
   medFitBoxText(r3, '3. REGORGEMENT : Vessie pleine qui déborde', 838, 520, 654, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
   medFitBoxText(r3, 'Obstruction (HBP) ou détrusor hypoactif → goutte-à-goutte, jet faible', 838, 562, 654, { size: 16, fill: MED.chalk, weight: 700, maxLines: 2 });
   medFitBoxText(r3, '✗ JAMAIS d’antimuscarinique (aggrave la rétention !) → Drainer / Lever', 838, 600, 654, { size: 16, fill: CRIM, weight: 800, maxLines: 1 });
@@ -131,10 +141,12 @@ const BEATS = [
   // Living background pulse ring representing bladder compliance
   const ring1 = mk('circle', { cx: 800, cy: 520, r: 120, fill: 'rgba(85,196,168,0.06)', stroke: TEAL, 'stroke-width': 3, 'stroke-dasharray': '16 12' }, w);
   const ring2 = mk('circle', { cx: 800, cy: 520, r: 80, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, w);
-  clockRun((t) => {
-    put(ring1, { r: t * 10 });
-    ring2.setAttribute('r', (78 + 8 * Math.sin(t * 2.5)).toFixed(1));
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      put(ring1, { r: t * 10 });
+      ring2.setAttribute('r', (78 + 8 * Math.sin(t * 2.5)).toFixed(1));
+    }, D);
+  }
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'NÉPHROLOGIE & UROLOGIE · CHAPITRE 65 · BEPC', {
@@ -176,10 +188,13 @@ const BEATS = [
   hide(cap2, m('urge', -0.1), 0.25);
   show(cap3, m('urge', 0.15));
 
-  clockRun((t) => {
-    const mode = t >= m('urge') ? 1 : t >= m('stress') ? 2 : 0;
-    stage.g.tick(t, { mode });
-  }, D);
+  stage.g.tick(0, { mode: 0 });
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      const mode = t >= m('urge') ? 1 : t >= m('stress') ? 2 : 0;
+      stage.g.tick(t, { mode });
+    }, D);
+  }
 }],
 
 ['types_diappers', 'Causes réversibles (DIAPPERS), médicaments coupables & bilan initial', (m, D) => {
@@ -188,8 +203,9 @@ const BEATS = [
   medBadge(p, 'exam', m('drugs'));
 
   // Left: DIAPPERS mnemonic box (x=80..750, y=130..615)
-  mk('rect', { x: 80, y: 130, width: 670, height: 485, rx: 22, fill: 'rgba(85,196,168,0.07)', stroke: TEAL, 'stroke-width': 3 }, p);
-  medFitBoxText(p, 'CAUSES RÉVERSIBLES : MNÉMOTECHNIQUE DIAPPERS', 96, 168, 638, { size: 19, fill: TEAL, weight: 800, maxLines: 1 });
+  const dpG = G(p);
+  v3Card(dpG, 80, 130, 670, 485, TEAL, { rx: 22, strip: 'top' });
+  medFitBoxText(dpG, 'CAUSES RÉVERSIBLES : MNÉMOTECHNIQUE DIAPPERS', 96, 168, 638, { size: 19, fill: TEAL, weight: 800, maxLines: 1 });
 
   const diappers = [
     ['D · Delirium', 'Confusion aiguë (souvent réversible)', MED.chalk],
@@ -203,12 +219,12 @@ const BEATS = [
   ];
   diappers.forEach(([k, v, col], i) => {
     const y = 200 + i * 49;
-    medFitBoxText(p, `${k} : ${v}`, 102, y + 26, 628, { size: 16, fill: col, weight: 700, anchor: 'start', maxLines: 1 });
+    medFitBoxText(dpG, `${k} : ${v}`, 102, y + 26, 628, { size: 16, fill: col, weight: 700, anchor: 'start', maxLines: 1 });
   });
 
   // Right: Drug culprits table (x=790..1520, y=130..455)
   const drG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 790, y: 130, width: 730, height: 325, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, drG);
+  v3Card(drG, 790, 130, 730, 325, CRIM, { rx: 22, strip: 'left' });
   medFitBoxText(drG, 'MÉDICAMENTS PROVOQUANT UNE INCONTINENCE', 806, 168, 698, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
 
   const culprits = [
@@ -222,13 +238,15 @@ const BEATS = [
     mk('rect', { x: 814, y, width: 682, height: 50, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, drG);
     medFitBoxText(drG, `${drug} → ${eff}`, 826, y + 30, 658, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
   });
+  tw(dpG, { o: 0.36 }, m('drugs'), 0.35, out);
   tw(drG, { o: 1, x: 0 }, m('drugs'), 0.55, out);
 
   // Right-bottom: Initial Test Banner (x=790..1520, y=480..615)
   const uaG = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 790, y: 480, width: 730, height: 135, rx: 20, fill: 'rgba(242,184,75,0.09)', stroke: GOLD, 'stroke-width': 2.5 }, uaG);
+  v3Card(uaG, 790, 480, 730, 135, GOLD, { rx: 20, strip: 'left' });
   medFitBoxText(uaG, 'BILAN INITIAL OBLIGATOIRE : ANALYSE D’URINE', 806, 520, 698, { size: 20, fill: GOLD, weight: 800, maxLines: 1 });
   medFitBoxText(uaG, 'Écarte une infection urinaire, une glycosurie (diabète) ou une hématurie (alarme)', 806, 566, 698, { size: 17, fill: MED.chalk, weight: 700, maxLines: 2 });
+  tw(drG, { o: 0.36 }, m('ua'), 0.35, out);
   tw(uaG, { o: 1, y: 0 }, m('ua'), 0.55, out);
 
   show(medLabel(p, 'Incontinence mixte = Effort + Impériosité : traiter d’abord la composante la plus gênante !', {
@@ -243,7 +261,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 272, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 306, size: 18, weight: 700, fill: TEAL, anchor: 'middle' });
   medLabel(p, 'Prévalence · Exercices Kegel · Essai antimuscarinique · Causes réversibles', { x: 800, y: 430, size: 21, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -286,19 +304,20 @@ const BEATS = [
   medBadge(p, 'exam', m('bladder'));
 
   // Left: Pelvic Floor Exercises (Kegel) (x=80..775, y=135..590)
-  mk('rect', { x: 80, y: 135, width: 695, height: 455, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, p);
-  medFitBoxText(p, '1. EXERCICES DU PLANCHER PELVIEN (KEGEL)', 96, 176, 663, { size: 20, fill: BLUE, weight: 800, maxLines: 1 });
-  medPill(p, { x: 427, y: 234, label: '1re intention EFFORT (aide aussi impériosité)', color: BLUE, size: 17 });
-  medFitBoxText(p, '• 12 à 20 contractions par séance', 108, 300, 640, { size: 18, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(p, '• Maintenir chaque contraction 10 secondes', 108, 348, 640, { size: 18, fill: GOLD, weight: 800, anchor: 'start' });
-  medFitBoxText(p, '• 3 à 5 séances par jour (physiothérapeute + biofeedback si besoin)', 108, 396, 640, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
-  mk('rect', { x: 108, y: 452, width: 640, height: 108, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, '★ DÉLAI CRITIQUE : 6 À 8 SEMAINES', 120, 492, 616, { size: 19, fill: TEAL, weight: 800, maxLines: 1 });
-  medFitBoxText(p, 'Sans ce conseil, les patients abandonnent dès la 3e semaine !', 120, 534, 616, { size: 16, fill: MED.chalk, weight: 600, maxLines: 1 });
+  const kgG = G(p);
+  v3Card(kgG, 80, 135, 695, 455, BLUE, { rx: 22, strip: 'top' });
+  medFitBoxText(kgG, '1. EXERCICES DU PLANCHER PELVIEN (KEGEL)', 96, 176, 663, { size: 20, fill: BLUE, weight: 800, maxLines: 1 });
+  medPill(kgG, { x: 427, y: 234, label: '1re intention EFFORT (aide aussi impériosité)', color: BLUE, size: 17 });
+  medFitBoxText(kgG, '• 12 à 20 contractions par séance', 108, 300, 640, { size: 18, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(kgG, '• Maintenir chaque contraction 10 secondes', 108, 348, 640, { size: 18, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(kgG, '• 3 à 5 séances par jour (physiothérapeute + biofeedback si besoin)', 108, 396, 640, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  mk('rect', { x: 108, y: 452, width: 640, height: 108, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2.5 }, kgG);
+  medFitBoxText(kgG, '★ DÉLAI CRITIQUE : 6 À 8 SEMAINES', 120, 492, 616, { size: 19, fill: TEAL, weight: 800, maxLines: 1 });
+  medFitBoxText(kgG, 'Sans ce conseil, les patients abandonnent dès la 3e semaine !', 120, 534, 616, { size: 16, fill: MED.chalk, weight: 600, maxLines: 1 });
 
   // Right: Bladder Training + Lifestyle (x=815..1520, y=135..590)
   const btG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 705, height: 455, rx: 22, fill: 'rgba(85,196,168,0.08)', stroke: TEAL, 'stroke-width': 3 }, btG);
+  v3Card(btG, 815, 135, 705, 455, TEAL, { rx: 22, strip: 'top' });
   medFitBoxText(btG, '2. RÉÉDUCATION VÉSICALE & HYGIÈNE DE VIE', 831, 176, 673, { size: 20, fill: TEAL, weight: 800, maxLines: 1 });
   medPill(btG, { x: 1167, y: 234, label: 'SURPASSE les antimuscariniques en impériosité !', color: GREEN, size: 17 });
   medFitBoxText(btG, '• Mictions programmées : débuter aux 1 h → allonger à 2–3 h', 843, 300, 650, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
@@ -307,7 +326,9 @@ const BEATS = [
   mk('rect', { x: 843, y: 452, width: 650, height: 108, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2.5 }, btG);
   medFitBoxText(btG, 'FONCTIONNELLE & REGORGEMENT = NON PHARMACOLOGIQUE', 855, 490, 626, { size: 17, fill: GOLD, weight: 800, maxLines: 1 });
   medFitBoxText(btG, 'Fonctionnelle : chaise, éclairage, habits · Regorgement : lever obstacle', 855, 534, 626, { size: 15, fill: MED.chalk, weight: 600, maxLines: 1 });
+  tw(kgG, { o: 0.36 }, m('bladder'), 0.35, out);
   tw(btG, { o: 1, x: 0 }, m('bladder'), 0.55, out);
+  tw(kgG, { o: 1 }, m('other'), 0.35, out);
 
   show(medLabel(p, 'Toujours ajuster l’horaire d’un diurétique (ex. amiloride / furosémide le matin) avant d’ajouter un médicament !', {
     x: 800, y: 690, size: 21, fill: GOLD, o: 0, stroke: GOLD,
@@ -358,7 +379,7 @@ const BEATS = [
 
   // Left: Antimuscarinics (x=80..540, y=135..605)
   const c1 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 80, y: 135, width: 460, height: 470, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, c1);
+  v3Card(c1, 80, 135, 460, 470, CRIM, { rx: 22, strip: 'top' });
   medFitBoxText(c1, '1. ANTIMUSCARINIQUES (M₃)', 94, 176, 432, { size: 20, fill: CRIM, weight: 800, maxLines: 1 });
   medPill(c1, { x: 310, y: 230, label: '2e int. IMPÉRIOSITÉ (0 effet effort)', color: CRIM, size: 15 });
   medFitBoxText(c1, '• Oxybutynine : + forte pénétration SNC', 98, 286, 424, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
@@ -373,7 +394,7 @@ const BEATS = [
 
   // Middle: Mirabegron (x=570..1030, y=135..605)
   const c2 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 570, y: 135, width: 460, height: 470, rx: 22, fill: 'rgba(85,196,168,0.08)', stroke: TEAL, 'stroke-width': 3 }, c2);
+  v3Card(c2, 570, 135, 460, 470, TEAL, { rx: 22, strip: 'top' });
   medFitBoxText(c2, '2. MIRABÉGRON (Agoniste β₃)', 584, 176, 432, { size: 20, fill: TEAL, weight: 800, maxLines: 1 });
   medPill(c2, { x: 800, y: 230, label: 'ZÉRO charge anticholinergique ✓', color: GREEN, size: 16 });
   medFitBoxText(c2, 'Relâche le détrusor sans bloquer M₃', 584, 294, 432, { size: 17, fill: MED.chalk, weight: 700 });
@@ -383,11 +404,12 @@ const BEATS = [
   medFitBoxText(c2, '• Peut ÉLEVER la pression artérielle (HTA !)', 602, 474, 396, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(c2, '• Inhibiteur modéré du CYP2D6 (métoprolol…)', 602, 510, 396, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(c2, '• Allonge l’intervalle QT à dose suprathérapeutique', 602, 546, 396, { size: 15, fill: GOLD, weight: 800, anchor: 'start' });
+  tw(c1, { o: 0.36 }, m('mira'), 0.35, out);
   tw(c2, { o: 1, y: 0 }, m('mira'), 0.55, out);
 
   // Right: Estrogen & Duloxetine (x=1060..1520, y=135..605)
   const c3 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 1060, y: 135, width: 460, height: 470, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, c3);
+  v3Card(c3, 1060, 135, 460, 470, PURP, { rx: 22, strip: 'top' });
   medFitBoxText(c3, '3. ŒSTROGÈNE & DULOXÉTINE', 1074, 176, 432, { size: 20, fill: PURP, weight: 800, maxLines: 1 });
   mk('rect', { x: 1080, y: 214, width: 420, height: 168, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GREEN, 'stroke-width': 2 }, c3);
   medFitBoxText(c3, 'ŒSTROGÈNE : LOCAL vs SYSTÉMIQUE', 1092, 248, 396, { size: 16, fill: GREEN, weight: 800, maxLines: 1 });
@@ -398,6 +420,8 @@ const BEATS = [
   medFitBoxText(c3, 'DULOXÉTINE & OBSERVANCE', 1092, 438, 396, { size: 16, fill: BLUE, weight: 800, maxLines: 1 });
   medFitBoxText(c3, '• Duloxétine : NON approuvée pour l’effort au Canada (effet faible, EI fréquents)', 1092, 484, 396, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(c3, '• Arrêt d’un antimuscarinique (bouche sèche) → retour rapide de l’impériosité !', 1092, 540, 396, { size: 15, fill: GOLD, weight: 700, anchor: 'start' });
+  tw(c1, { o: 0.36 }, m('beers'), 0.35, out);
+  tw(c2, { o: 0.36 }, m('beers'), 0.35, out);
   tw(c3, { o: 1, y: 0 }, m('beers'), 0.55, out);
 
   show(medLabel(p, 'Même un antimuscarinique sélectif (solifénacine) reste déconseillé en démence : préférer le mirabégron !', {
@@ -426,7 +450,7 @@ const BEATS = [
 
   // Top-left: Red Flags -> Urology (x=80..775, y=135..445)
   const rfG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 80, y: 135, width: 695, height: 310, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, rfG);
+  v3Card(rfG, 80, 135, 695, 310, CRIM, { rx: 22, strip: 'top' });
   medFitBoxText(rfG, '🚨 SIGNAUX D’ALARME → ORIENTER EN UROLOGIE', 96, 174, 663, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
   medFitBoxText(rfG, '• Hématurie (sang dans l’urine) · Douleur ou masse pelvienne', 104, 224, 648, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(rfG, '• Apparition soudaine ou accompagnée de signes neurologiques', 104, 272, 648, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
@@ -437,20 +461,23 @@ const BEATS = [
 
   // Top-right: 3rd-line Refractory Urology Options (x=815..1520, y=135..445)
   const urG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 705, height: 310, rx: 22, fill: 'rgba(85,196,168,0.08)', stroke: TEAL, 'stroke-width': 3 }, urG);
+  v3Card(urG, 815, 135, 705, 310, TEAL, { rx: 22, strip: 'top' });
   medFitBoxText(urG, 'OPTIONS RÉFRACTAIRES (UROLOGIE · 3e INTENTION)', 831, 174, 673, { size: 19, fill: TEAL, weight: 800, maxLines: 1 });
   medFitBoxText(urG, '• Bilan urodynamique : compliance, contractilité, résidu post-mictionnel', 839, 228, 658, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(urG, '• Effort réfractaire : pessaire, bandelette sous-urétrale, comblement', 839, 282, 658, { size: 17, fill: BLUE, weight: 700, anchor: 'start' });
   medFitBoxText(urG, '• Impériosité réfractaire : Toxine botulinique (Botox) intravésicale', 839, 336, 658, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
   medFitBoxText(urG, '• Neuromodulation sacrée / tibiale (stimulation nerveuse vésicale)', 839, 390, 658, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  tw(rfG, { o: 0.36 }, m('uro'), 0.35, out);
   tw(urG, { o: 1, x: 0 }, m('uro'), 0.55, out);
 
   // Bottom: Geriatric Cascade Trap (Docusate) (x=80..1520, y=475..635)
   const trG = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 80, y: 475, width: 1440, height: 160, rx: 22, fill: 'rgba(242,184,75,0.09)', stroke: GOLD, 'stroke-width': 2.5 }, trG);
+  v3Card(trG, 80, 475, 1440, 160, GOLD, { rx: 22, strip: 'left' });
   medFitBoxText(trG, '⚠ PIÈGE GÉRIATRIQUE BEPC : DOCUSATE & INCONTINENCE FÉCALE', 100, 514, 1400, { size: 20, fill: GOLD, weight: 800, maxLines: 1 });
   medFitBoxText(trG, 'Chez une patiente présentant une double incontinence (urinaire ET fécale), le docusate (émollient) ramollit les selles', 100, 560, 1400, { size: 18, fill: MED.chalk, weight: 700 });
   medFitBoxText(trG, '→ Risque d’AGGRAVER l’incontinence fécale si le tonus du sphincter anal est affaibli (et efficacité très faible contre la constipation) !', 100, 602, 1400, { size: 17, fill: CRIM, weight: 800 });
+  tw(rfG, { o: 0.36 }, m('docusate'), 0.35, out);
+  tw(urG, { o: 0.36 }, m('docusate'), 0.35, out);
   tw(trG, { o: 1, y: 0 }, m('docusate'), 0.55, out);
 }],
 
@@ -557,33 +584,39 @@ const BEATS = [
         mRow.st.setAttribute('fill', col);
       });
 
+      let stTxt = '', stCol = GOLD, ribTxt = '', ribCol = GOLD;
       if (t.oxy && sc.dementia) {
-        statusLbl.setText('🚨 CRITÈRES DE BEERS : Oxybutynine aggrave Alzheimer !', CRIM);
-        alertRibbon.setText('🚨 DANGER SNC : Oxybutynine franchit la BHE → confusion & chutes ! Remplacer par Mirabégron.', CRIM);
+        stTxt = '🚨 CRITÈRES DE BEERS : Oxybutynine aggrave Alzheimer !'; stCol = CRIM;
+        ribTxt = '🚨 DANGER SNC : Oxybutynine franchit la BHE → confusion & chutes ! Remplacer par Mirabégron.'; ribCol = CRIM;
       } else if (t.oxy && sc.type === 'overflow') {
-        statusLbl.setText('🚨 CONTRE-INDICATION : Rétention aiguë sur HBP !', CRIM);
-        alertRibbon.setText('🚨 JAMAIS d’antimuscarinique dans le regorgement → Lever l’obstruction / Drainer la vessie !', CRIM);
+        stTxt = '🚨 CONTRE-INDICATION : Rétention aiguë sur HBP !'; stCol = CRIM;
+        ribTxt = '🚨 JAMAIS d’antimuscarinique dans le regorgement → Lever l’obstruction / Drainer la vessie !'; ribCol = CRIM;
       } else if (t.oxy && sc.type === 'stress') {
-        statusLbl.setText('✗ ERREUR CLASSIQUE : Antimuscarinique inefficace à l’effort !', CRIM);
-        alertRibbon.setText('✗ Les antimuscariniques n’agissent PAS sur l’incontinence d’effort → Exercices du plancher pelvien (6–8 sem) !', CRIM);
+        stTxt = '✗ ERREUR CLASSIQUE : Antimuscarinique inefficace à l’effort !'; stCol = CRIM;
+        ribTxt = '✗ Les antimuscariniques n’agissent PAS sur l’incontinence d’effort → Exercices du plancher pelvien (6–8 sem) !'; ribCol = CRIM;
       } else if (t.estOral) {
-        statusLbl.setText('✗ ŒSTROGÈNE SYSTÉMIQUE : Aggrave l’incontinence !', CRIM);
-        alertRibbon.setText('✗ L’œstrogène oral obtient ZÉRO et aggrave les fuites → Utiliser l’œstrogène VAGINAL si atrophie !', CRIM);
+        stTxt = '✗ ŒSTROGÈNE SYSTÉMIQUE : Aggrave l’incontinence !'; stCol = CRIM;
+        ribTxt = '✗ L’œstrogène oral obtient ZÉRO et aggrave les fuites → Utiliser l’œstrogène VAGINAL si atrophie !'; ribCol = CRIM;
       } else if (sc.dementia && t.mira && !t.oxy) {
-        statusLbl.setText('✓ Mirabégron (β₃) : 0 effet anticholinergique · Suivre PA', GREEN);
-        alertRibbon.setText('✓ CHOIX OPTIMAL EN DÉMENCE / PARKINSON : Rééducation + Mirabégron (surveiller PA, CYP2D6, QT) !', GREEN);
+        stTxt = '✓ Mirabégron (β₃) : 0 effet anticholinergique · Suivre PA'; stCol = GREEN;
+        ribTxt = '✓ CHOIX OPTIMAL EN DÉMENCE / PARKINSON : Rééducation + Mirabégron (surveiller PA, CYP2D6, QT) !'; ribCol = GREEN;
       } else if (sc.type === 'stress' && t.behav && !t.oxy) {
-        statusLbl.setText('✓ Kegel 12–20 × 10 s (3–5×/j) · Juger à 6–8 semaines', GREEN);
-        alertRibbon.setText('✓ 1re INTENTION EFFORT : Exercices du plancher pelvien + perte de poids (pessaire/chirurgie si échec).', GREEN);
+        stTxt = '✓ Kegel 12–20 × 10 s (3–5×/j) · Juger à 6–8 semaines'; stCol = GREEN;
+        ribTxt = '✓ 1re INTENTION EFFORT : Exercices du plancher pelvien + perte de poids (pessaire/chirurgie si échec).'; ribCol = GREEN;
       } else if (sc.type === 'overflow' && t.drain && !t.oxy) {
-        statusLbl.setText('✓ Obstruction levée / Vessie drainée · Urologie', GREEN);
-        alertRibbon.setText('✓ REGORGEMENT TRAITÉ : Drainage vésical + prise en charge de l’HBP (et retrait des anticholinergiques).', GREEN);
+        stTxt = '✓ Obstruction levée / Vessie drainée · Urologie'; stCol = GREEN;
+        ribTxt = '✓ REGORGEMENT TRAITÉ : Drainage vésical + prise en charge de l’HBP (et retrait des anticholinergiques).'; ribCol = GREEN;
       } else if (sc.atrophy && t.estVag && t.behav) {
-        statusLbl.setText('✓ Comportemental + Œstrogène vaginal (0 progestatif)', GREEN);
-        alertRibbon.setText('✓ MIXTE + ATROPHIE : Thérapie comportementale + œstrogène local vaginal (aucun progestatif requis) !', GREEN);
+        stTxt = '✓ Comportemental + Œstrogène vaginal (0 progestatif)'; stCol = GREEN;
+        ribTxt = '✓ MIXTE + ATROPHIE : Thérapie comportementale + œstrogène local vaginal (aucun progestatif requis) !'; ribCol = GREEN;
       } else {
-        statusLbl.setText('Activez les interventions adaptées au scénario', GOLD);
-        alertRibbon.setText('Testez les 4 scénarios et comparez comportemental, oxybutynine, mirabégron et œstrogène', GOLD);
+        stTxt = 'Activez les interventions adaptées au scénario'; stCol = GOLD;
+        ribTxt = 'Testez les 4 scénarios et comparez comportemental, oxybutynine, mirabégron et œstrogène'; ribCol = GOLD;
+      }
+      statusLbl.setText(stTxt, stCol);
+      alertRibbon.setText(ribTxt, ribCol);
+      if (this.live) {
+        this.live.textContent = `${stTxt} — ${ribTxt}`;
       }
     },
     setScen(sc) {
@@ -600,12 +633,17 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-65-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quel médicament privilégier en impériosité chez un aîné atteint d’Alzheimer ou de Parkinson'), ' ?'],
       build(body, api) {
         const sim = S.incSim;
+        const live = h('div', 'sr-only', '');
+        live.setAttribute('aria-live', 'polite');
+        sim.live = live;
+        body.appendChild(live);
+
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['alzheimer', 'Alzheimer + Impériosité'],
@@ -617,9 +655,13 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.scen === k ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', sim.scen === kk ? 'true' : 'false');
+            });
             syncTx();
           };
           sBtns.push([k, b]);
@@ -638,10 +680,12 @@ const BEATS = [
         const tBtns = [];
         const syncTx = () => tBtns.forEach(([kk, bb]) => {
           bb.className = 'sim-btn' + (sim.tx[kk] ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', sim.tx[kk] ? 'true' : 'false');
         });
         txList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.tx[k] ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.tx[k] ? 'true' : 'false');
           b.onclick = () => { sim.toggle(k); syncTx(); };
           tBtns.push([k, b]);
           row2.appendChild(b);
@@ -695,9 +739,9 @@ const BEATS = [
   pillars.forEach(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 112, y + 38, 1376, { size: 22, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(g, body, 112, y + 76, 1376, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+    v3Card(g, 95, y, 1410, 102, col, { rx: 18, strip: 'left' });
+    medFitBoxText(g, hd, 120, y + 38, 1360, { size: 22, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, body, 120, y + 76, 1360, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
   });
 

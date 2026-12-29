@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" data-system="cardio">
+<html lang="fr" data-system="msk">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,14 +22,39 @@
 <script>
 'use strict';
 
-MED.accent = '#f06565';
+MED.accent = '#2dd4bf';
 const CRIM  = '#f06565';
 const ROSE  = '#e86b7a';
 const GOLD  = '#f2b84b';
 const BLUE  = '#6ec2f7';
 const GREEN = '#6fd38a';
 const PURP  = '#b08af5';
-const TEAL  = '#4ec9b0';
+const TEAL  = '#2dd4bf';
+
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const V3_GLASS = 'rgba(15,24,21,0.92)';
+const V3_BORDER = 'rgba(255,255,255,0.1)';
+
+function v3Card(parent, x, y, w, h, col, rx = 20, strip = 'top') {
+  mk('rect', { x, y, width: w, height: h, rx, fill: V3_GLASS, stroke: V3_BORDER, 'stroke-width': 1.5 }, parent);
+  if (strip === 'left') mk('rect', { x, y: y + 12, width: 5, height: Math.max(20, h - 24), rx: 2.5, fill: col }, parent);
+  else mk('rect', { x: x + 16, y, width: Math.max(24, w - 32), height: 4, rx: 2, fill: col }, parent);
+}
+
+function spotlight(groups, times, dur = 0.45) {
+  times.forEach((t, idx) => {
+    groups.forEach((g, i) => tw(g, { o: i === idx ? 1 : 0.36 }, t, dur, out));
+  });
+}
+
+function makeSrLive(parent) {
+  const el = h('div', 'sr-only');
+  el.setAttribute('aria-live', 'polite');
+  el.setAttribute('role', 'status');
+  el.style.cssText = 'position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;';
+  parent.appendChild(el);
+  return el;
+}
 
 const CHAPTER = {
   number: 87,
@@ -131,12 +156,16 @@ const BEATS = [
   // Living immune-flare wave banner
   mk('rect', { x: 240, y: 496, width: 1120, height: 112, rx: 56, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, w);
   const dots = Array.from({ length: 14 }, (_, i) => ({ el: glowDot(w, 7, i % 2 ? CRIM : GOLD, 0.85), phase: i / 14 }));
-  clockRun((t) => {
-    for (const d of dots) {
-      const u = (d.phase + t * 0.18) % 1;
-      put(d.el, { x: 280 + u * 1040, y: 552 + Math.sin(t * 3 + d.phase * 14) * 24 });
-    }
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      for (const d of dots) {
+        const u = (d.phase + t * 0.18) % 1;
+        put(d.el, { x: 280 + u * 1040, y: 552 + Math.sin(t * 3 + d.phase * 14) * 24 });
+      }
+    }, D);
+  } else {
+    for (const d of dots) put(d.el, { x: 280 + d.phase * 1040, y: 552 });
+  }
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'MUSCULOSQUELETTIQUE & RHUMATOLOGIE · CHAPITRE 87', {
@@ -177,9 +206,13 @@ const BEATS = [
   hide(cap2, m('nonpharm', -0.1), 0.25);
   show(cap3, m('nonpharm', 0.15));
 
-  clockRun((t) => {
-    stage.g.tick(t, { flare: ramp(t, m('cutane', 0.4), m('organes', 0.6)) });
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      stage.g.tick(t, { flare: ramp(t, m('cutane', 0.4), m('organes', 0.6)) });
+    }, D);
+  } else {
+    stage.g.tick(0, { flare: 0.7 });
+  }
 }],
 
 ['q_part1', 'Questions BEPC · Mesures non pharmacologiques (Tabac & UV)', () => { panel(0); }, {
@@ -200,7 +233,7 @@ const BEATS = [
 
   // Left card: Hydroxychloroquine (x=85..770, y=135..605)
   const hcqG = G(p, { o: 0, x: -18 });
-  mk('rect', { x: 85, y: 135, width: 685, height: 470, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 3 }, hcqG);
+  v3Card(hcqG, 85, 135, 685, 470, TEAL, 22, 'top');
   medFitBoxText(hcqG, 'HYDROXYCHLOROQUINE (PIERRE ANGULAIRE DU LED)', 85, 174, 685, { size: 19, fill: TEAL, weight: 800, maxLines: 1 });
   medPill(hcqG, { x: 427, y: 226, label: 'Plafond : ≤ 5 mg/kg de poids RÉEL / jour (max 400 mg)', color: GOLD, size: 17 });
   medFitBoxText(hcqG, '• Pour presque TOUS les patients : ↓ poussées, ↓ séquelles, ↓ thromboses, ↓ mortalité > 50 %', 108, 286, 640, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
@@ -216,7 +249,7 @@ const BEATS = [
 
   // Right-top: Corticosteroids & Topical Calcineurin (x=805..1515, y=135..410)
   const stG = G(p, { o: 0, x: 18 });
-  mk('rect', { x: 805, y: 135, width: 710, height: 275, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, stG);
+  v3Card(stG, 805, 135, 710, 275, GOLD, 22, 'top');
   medFitBoxText(stG, 'CORTICOSTÉROÏDES & ÉPARGNE CORTISONIQUE', 805, 174, 710, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
   medFitBoxText(stG, '• Maîtrisent les poussées aiguës · Toujours associés à l’antipaludéen', 828, 224, 664, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(stG, '• Cible explicite : PREDNISONE < 5 mg/jour (ou arrêt complet)', 828, 274, 664, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
@@ -226,11 +259,12 @@ const BEATS = [
 
   // Right-bottom: Agents to Avoid in SLE (x=805..1515, y=432..605)
   const avG = G(p, { o: 0, x: 18 });
-  mk('rect', { x: 805, y: 432, width: 710, height: 173, rx: 20, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 2.5 }, avG);
+  v3Card(avG, 805, 432, 710, 173, CRIM, 20, 'left');
   medFitBoxText(avG, '⚠ PIÈGES BEPC : AGENTS À ÉVITER DANS LE LED', 805, 468, 710, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
   medFitBoxText(avG, '• Anti-TNF (étanercept, adalimumab) : peuvent induire ou aggraver le lupus !', 828, 518, 664, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(avG, '• Sulfasalazine & D-pénicillamine : intolérance / induction de lupus médicamenteux', 828, 566, 664, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
   tw(avG, { o: 1, x: 0 }, m('retine'), 0.55, out);
+  spotlight([hcqG, stG, avG], [m('hcq'), m('steroid'), m('retine')]);
 }],
 
 ['blanks_reperes', 'Rappel éclair · 4 seuils chiffrés du lupus', (m, D) => {
@@ -240,7 +274,7 @@ const BEATS = [
   T(p, '4 seuils', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'incontournables BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: CRIM, anchor: 'middle' });
   medLabel(p, 'Plafond HCQ · Cible prednisone · Dépistage rétinien · Rémission avant grossesse', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -283,7 +317,7 @@ const BEATS = [
 
   // Top-left: Methotrexate (x=85..775, y=135..410)
   const mtxG = G(p, { o: 0, x: -16 });
-  mk('rect', { x: 85, y: 135, width: 690, height: 275, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, mtxG);
+  v3Card(mtxG, 85, 135, 690, 275, BLUE, 22, 'top');
   medFitBoxText(mtxG, 'MÉTHOTREXATE · 2e LIGNE ARTHRITE / PEAU / SÉROSITE', 85, 174, 690, { size: 18, fill: BLUE, weight: 800, maxLines: 1 });
   medFitBoxText(mtxG, '• Posologie : 1× / SEMAINE + acide folique (jamais quotidien !)', 108, 224, 644, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
   medFitBoxText(mtxG, '• Bilan obligatoire : FSC, ALT/AST, créatinine + RADIOGRAPHIE PULMONAIRE', 108, 274, 644, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
@@ -293,7 +327,7 @@ const BEATS = [
 
   // Top-right: Lupus Nephritis & Cyclophosphamide (x=805..1515, y=135..410)
   const renG = G(p, { o: 0, x: 16 });
-  mk('rect', { x: 805, y: 135, width: 710, height: 275, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, renG);
+  v3Card(renG, 805, 135, 710, 275, CRIM, 22, 'top');
   medFitBoxText(renG, 'NÉPHRITE LUPIQUE · MYCOPHÉNOLATE & CYCLOPHOSPHAMIDE', 805, 174, 710, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
   medFitBoxText(renG, '• Induction : Glucocorticoïdes + Mycophénolate (MMF) ou Cyclophosphamide IV', 828, 224, 664, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(renG, '• Entretien : Mycophénolate ou Azathioprine · + Protection rénale : IECA/ARA + iSGLT2', 828, 274, 664, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
@@ -303,12 +337,13 @@ const BEATS = [
 
   // Bottom: Biologics & Vaccination (x=85..1515, y=432..615)
   const bioG = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 85, y: 432, width: 1430, height: 183, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 2.5 }, bioG);
+  v3Card(bioG, 85, 432, 1430, 183, PURP, 22, 'left');
   medFitBoxText(bioG, 'BIOLOGIQUES (BÉLIMUMAB · ANIFROLUMAB) & RISQUE INFECTIEUX', 85, 468, 1430, { size: 19, fill: PURP, weight: 800, maxLines: 1 });
   medFitBoxText(bioG, '• Bélimumab (anti-BAFF/BLyS) : appoint dans néphrite lupique et LED actif · Anifrolumab (anti-IFN I) : LED non rénal modéré à sévère', 112, 514, 1376, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(bioG, '• Anifrolumab ↑ risque de ZONA : terminer les 2 doses du vaccin recombinant zona ≥ 14 jours avant · Aucun vaccin vivant sous immunosuppression', 112, 556, 1376, { size: 15, fill: GOLD, weight: 700, anchor: 'start' });
   medFitBoxText(bioG, '• 🚨 FIÈVRE sous corticoïdes ou immunosuppresseurs = INFECTION jusqu’à preuve du contraire (ne pas présumer une poussée !)', 112, 594, 1376, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
   tw(bioG, { o: 1, y: 0 }, m('mtx_safe'), 0.55, out);
+  spotlight([mtxG, renG, bioG], [m('mtx'), m('rein'), m('mtx_safe')]);
 }],
 
 ['q_part3a', 'Questions BEPC · Méthotrexate 2e ligne & Cyclophosphamide', () => { panel(0); }, {
@@ -365,7 +400,7 @@ const BEATS = [
 
   // Top-left: Washout & Compatible Drugs (x=85..775, y=135..430)
   const grG = G(p, { o: 0, x: -16 });
-  mk('rect', { x: 85, y: 135, width: 690, height: 295, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, grG);
+  v3Card(grG, 85, 135, 690, 295, GREEN, 22, 'top');
   medFitBoxText(grG, 'GROSSESSE : RÉMISSION ≥ 6 MOIS & RELAIS SÛR', 85, 174, 690, { size: 19, fill: GREEN, weight: 800, maxLines: 1 });
   medFitBoxText(grG, '• Concevoir en maladie quiescente depuis AU MOINS 6 MOIS', 108, 224, 644, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
   medFitBoxText(grG, '• ✓ POURSUIVRE : Hydroxychloroquine · Relais possible : Azathioprine', 108, 276, 644, { size: 16, fill: GREEN, weight: 700, anchor: 'start' });
@@ -375,7 +410,7 @@ const BEATS = [
 
   // Top-right: Preeclampsia & APS (x=805..1515, y=135..430)
   const prG = G(p, { o: 0, x: 16 });
-  mk('rect', { x: 805, y: 135, width: 710, height: 295, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, prG);
+  v3Card(prG, 805, 135, 710, 295, GOLD, 22, 'top');
   medFitBoxText(prG, 'PRÉÉCLAMPSIE & SYNDROME DES ANTIPHOSPHOLIPIDES', 805, 174, 710, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
   medPill(prG, { x: 1160, y: 230, label: 'AAS 81 ou 162 mg HS · Avant 16 sem → 36 sem (SOGC)', color: GOLD, size: 17 });
   medFitBoxText(prG, '• Toutes les grossesses lupiques : AAS faible dose pour prévenir la prééclampsie', 828, 290, 664, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
@@ -385,16 +420,19 @@ const BEATS = [
 
   // Bottom: Red Flags Banner (x=85..1515, y=455..635)
   const rfG = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 85, y: 455, width: 1430, height: 180, rx: 22, fill: 'rgba(240,101,101,0.11)', stroke: CRIM, 'stroke-width': 3 }, rfG);
+  v3Card(rfG, 85, 455, 1430, 180, CRIM, 22, 'left');
   const alDot = mk('circle', { cx: 122, cy: 494, r: 9, fill: CRIM }, rfG);
   medFitBoxText(rfG, '🚨 SIGNAUX D’ALARME : ORIENTATION MÉDICALE URGENTE', 85, 500, 1430, { size: 20, fill: CRIM, weight: 800, maxLines: 1 });
   medFitBoxText(rfG, '• Fièvre sous immunosuppression (infection !) · Protéinurie / HTA / IRA nouvelle (néphrite lupique)', 115, 550, 1370, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
   medFitBoxText(rfG, '• Symptômes neuropsychiatriques nouveaux · Douleur thoracique / dyspnée (sérosite, EP) · Changement visuel sous HCQ', 115, 598, 1370, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   tw(rfG, { o: 1, y: 0 }, m('alarm'), 0.55, out);
+  spotlight([grG, prG, rfG], [m('washout'), m('preecl'), m('alarm')]);
 
-  clockRun((t) => {
-    alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
+    }, D);
+  }
 }],
 
 ['sim_lupus', 'Simulateur · Décisionnaire Thérapeutique & Grossesse du LED', (m, D) => {
@@ -450,6 +488,7 @@ const BEATS = [
   const sim = S.lupusSim = {
     scen: 'preg',
     act: 'none',
+    live: null,
     render() {
       scenTitle.textContent = SCENARIOS[this.scen].name;
       const sc = this.scen;
@@ -528,18 +567,20 @@ const BEATS = [
         statusLbl.setText('Choisissez une conduite clinique ci-dessous', GOLD);
         alertRibbon.setText('Comparez les scénarios patients pour ancrer chaque réflexe BEPC du lupus', GOLD);
       }
+      if (this.live) this.live.textContent = `${SCENARIOS[sc].name} — Contrôle ${ctrl}%, risque ${risk}%`;
     },
     setScen(sc) { this.scen = sc; this.act = 'none'; this.render(); },
     setAct(a)   { this.act = a; this.render(); },
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 468, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-87-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quelle conduite recommander pour la patiente en rémission (6 mois) sous MTX qui souhaite concevoir'), ' ?'],
       build(body, api) {
         const sim = S.lupusSim;
+        sim.live = makeSrLive(body);
         const row1 = h('div', 'sim-controls');
         const scens = [
           ['preg',  'Grossesse sous MTX'],
@@ -551,9 +592,14 @@ const BEATS = [
         scens.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.scen === k ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              const on = sim.scen === kk;
+              bb.className = 'sim-btn' + (on ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
             syncActs();
           };
           sBtns.push([k, b]);
@@ -570,11 +616,14 @@ const BEATS = [
         ];
         const aBtns = [];
         const syncActs = () => aBtns.forEach(([kk, bb]) => {
-          bb.className = 'sim-btn' + (sim.act === kk ? ' on safe' : '');
+          const on = sim.act === kk;
+          bb.className = 'sim-btn' + (on ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
         acts.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.act === k ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.act === k ? 'true' : 'false');
           b.onclick = () => { sim.setAct(k); syncActs(); };
           aBtns.push([k, b]);
           row2.appendChild(b);
@@ -623,14 +672,17 @@ const BEATS = [
     ['4. Grossesse & Urgences', 'Rémission ≥ 6 mois · Stop MTX 3 mois / MMF 6 sem · Maintenir HCQ · AAS 81–162 mg HS (< 16 → 36 sem) · Fièvre sous IS = INFECTION jusqu’à preuve du contraire !', CRIM],
   ];
 
-  pillars.forEach(([hd, body, col], i) => {
+  const pGroups = pillars.map(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(g, body, 110, y + 76, 1380, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
+    v3Card(g, 95, y, 1410, 102, col, 18, 'left');
+    medFitBoxText(g, hd, 118, y + 38, 1365, { size: 22, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, body, 118, y + 76, 1365, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    return g;
   });
+  spotlight(pGroups, [m('recap', 0), m('recap', 0.5), m('recap', 1.0), m('recap', 1.5)]);
+  pGroups.forEach((g) => tw(g, { o: 1 }, m('end'), 0.4, out));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

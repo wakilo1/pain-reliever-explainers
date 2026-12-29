@@ -41,8 +41,18 @@ const CHAPTER = {
 };
 
 const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+function v3Card(p, x, y, w, h, accent, { rx = 20, strip = 'top' } = {}) {
+  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, p);
+  if (strip === 'left') {
+    mk('rect', { x: x + 1, y: y + 12, width: 6, height: h - 24, rx: 3, fill: accent }, p);
+  } else {
+    mk('rect', { x: x + 14, y: y + 1, width: w - 28, height: 5, rx: 2.5, fill: accent }, p);
+  }
+}
 
 /* ---------- Reusable vector primitives for Chapter 32 ---------- */
 
@@ -55,7 +65,7 @@ function utiTractStage(w) {
   const g = G(w);
 
   // Left: Anatomical Urinary Tract (x=90..760, y=145..640)
-  mk('rect', { x: 90, y: 145, width: 670, height: 495, rx: 28, fill: 'rgba(112,212,126,0.06)', stroke: GREEN, 'stroke-width': 3 }, g);
+  v3Card(g, 90, 145, 670, 495, GREEN, { rx: 24, strip: 'top' });
   medFitBoxText(g, 'APPAREIL URINAIRE · LOCALISATION DU SYNDROME', 90, 184, 670, { size: 19, fill: GREEN, weight: 800 });
 
   // Kidney (top-center of left box, cx=425, cy=262)
@@ -99,34 +109,36 @@ function utiTractStage(w) {
 
   // Right: 3 Syndrome Cards (x=800..1510, y=145..640)
   const s1 = G(g, { o: 0, x: 18 });
-  mk('rect', { x: 800, y: 145, width: 710, height: 148, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, s1);
+  v3Card(s1, 800, 145, 710, 148, BLUE, { rx: 20, strip: 'left' });
   medFitBoxText(s1, '1. CYSTITE NON COMPLIQUÉE (E. coli 80–90 %, S. saprophyticus 5–10 %)', 818, 182, 674, { size: 17, fill: BLUE, weight: 800, anchor: 'start' });
   medFitBoxText(s1, 'Dysurie interne, pollakiurie, impériosité · Ni fièvre ni douleur au flanc', 818, 222, 674, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(s1, '★ Pertes/irritation vaginale → suspecter VAGINITE (dysurie externe)', 818, 260, 674, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
 
   const s2 = G(g, { o: 0, x: 18 });
-  mk('rect', { x: 800, y: 315, width: 710, height: 148, rx: 20, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 2.5 }, s2);
+  v3Card(s2, 800, 315, 710, 148, CRIM, { rx: 20, strip: 'left' });
   medFitBoxText(s2, '2. PYÉLONÉPHRITE AIGUË (Infection du parenchyme rénal)', 818, 352, 674, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
   medFitBoxText(s2, 'Fièvre, frissons, douleur angle costovertébral (flanc), nausées/vomissements', 818, 392, 674, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(s2, '★ Analyse d’urine : CYLINDRES LEUCOCYTAIRES = preuve d’atteinte rénale !', 818, 430, 674, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
 
   const s3 = G(g, { o: 0, x: 18 });
-  mk('rect', { x: 800, y: 485, width: 710, height: 155, rx: 20, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 2.5 }, s3);
+  v3Card(s3, 800, 485, 710, 155, PURP, { rx: 20, strip: 'left' });
   medFitBoxText(s3, '3. IVU COMPLIQUÉE & PROSTATITE (IDSA 2025)', 818, 522, 674, { size: 17, fill: PURP, weight: 800, anchor: 'start' });
   medFitBoxText(s3, 'Compliquée = au-delà de la vessie, signes systémiques, anomalie, obstruction, sonde', 818, 562, 674, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(s3, '★ Le sexe masculin seul ≠ compliquée · Prostatite fébrile = 4–6 semaines', 818, 604, 674, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
 
+  const tractPath = path(g, 'M425 310 L425 580', { stroke: 'none', fill: 'none' });
+  const tractLen = tractPath.getTotalLength();
   g.tick = (t, { ascend = 0 } = {}) => {
     for (const d of drops) {
       const u = (d.phase + t * 0.35) % 1;
-      put(d.el, { x: 425 + Math.sin(u * 12) * 3, y: 310 + u * 270 });
+      const pt = tractPath.getPointAtLength(u * tractLen);
+      put(d.el, { x: pt.x, y: pt.y });
     }
     for (const b of bugs) {
       const u = (b.phase + t * 0.24) % 1;
-      const maxRise = b.high ? 310 * ascend : 140;
-      const y = 590 - u * maxRise;
-      const spread = y < 520 && y > 415 ? 45 * Math.sin(u * 9 + b.phase * 6) : 7 * Math.sin(t * 5 + b.phase * 10);
-      put(b.el, { x: 425 + spread, y });
+      const frac = Math.min(1, (b.high ? 0.95 * ascend : 0.45) * u);
+      const pt = tractPath.getPointAtLength((1 - frac) * tractLen);
+      put(b.el, { x: pt.x, y: pt.y });
     }
   };
 
@@ -152,12 +164,14 @@ const BEATS = [
     phase: i / 16,
     lane: (i % 3) - 1,
   }));
-  clockRun((t) => {
-    for (const d of flowDots) {
-      const u = (d.phase + t * 0.22) % 1;
-      put(d.el, { x: 280 + u * 1040, y: 551 + d.lane * 22 });
-    }
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      for (const d of flowDots) {
+        const u = (d.phase + t * 0.22) % 1;
+        put(d.el, { x: 280 + u * 1040, y: 551 + d.lane * 22 });
+      }
+    }, D);
+  }
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'MALADIES INFECTIEUSES · CHAPITRE 32 · LIGNES DIRECTRICES IDSA/AMMI 2025', {
@@ -185,7 +199,9 @@ const BEATS = [
   medBadge(p, 'exam', m('pyelo'));
 
   tw(stage.s1, { o: 1, x: 0 }, m('cyst'), 0.55, out);
+  tw(stage.s1, { o: 0.36 }, m('pyelo'), 0.35, out);
   tw(stage.s2, { o: 1, x: 0 }, m('pyelo'), 0.55, out);
+  tw(stage.s2, { o: 0.36 }, m('comp'), 0.35, out);
   tw(stage.s3, { o: 1, x: 0 }, m('comp'), 0.55, out);
 
   cam.to({ x: 460, y: 460, z: 1.18 }, m('cyst', 0.1), 1.1);
@@ -197,9 +213,12 @@ const BEATS = [
   });
   show(cap, m('cyst', 0.4));
 
-  clockRun((t) => {
-    stage.g.tick(t, { ascend: ramp(t, m('pyelo'), m('pyelo', 1.4)) });
-  }, D);
+  stage.g.tick(0, { ascend: 0 });
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      stage.g.tick(t, { ascend: ramp(t, m('pyelo'), m('pyelo', 1.4)) });
+    }, D);
+  }
 }],
 
 ['asb_culture', 'Bactériurie asymptomatique, culture & rechute vs réinfection', (m, D) => {
@@ -209,7 +228,7 @@ const BEATS = [
 
   // Left: Asymptomatic Bacteriuria Rule + 2 Exceptions (x=85..775, y=135..620)
   const asbG = G(p, { o: 0, x: -18 });
-  mk('rect', { x: 85, y: 135, width: 690, height: 485, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, asbG);
+  v3Card(asbG, 85, 135, 690, 485, CRIM, { rx: 22, strip: 'top' });
   medFitBoxText(asbG, 'BACTÉRIURIE ASYMPTOMATIQUE : NE PAS TRAITER', 85, 176, 690, { size: 20, fill: CRIM, weight: 800 });
   medFitBoxText(asbG, '✗ Femme non enceinte · Personne âgée (CHSLD) · Diabétique · Sonde', 105, 226, 650, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(asbG, '✗ Urine trouble ou malodorante ≠ symptôme d’infection !', 105, 272, 650, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
@@ -224,20 +243,22 @@ const BEATS = [
 
   // Right-top: When to order urine culture (x=815..1515, y=135..385)
   const culG = G(p, { o: 0, x: 18 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 250, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, culG);
+  v3Card(culG, 815, 135, 700, 250, BLUE, { rx: 20, strip: 'left' });
   medFitBoxText(culG, 'QUAND DEMANDER UNE CULTURE D’URINE ?', 815, 174, 700, { size: 19, fill: BLUE, weight: 800 });
   medFitBoxText(culG, '✗ Cystite simple sporadique (femme non enceinte) : inutile', 835, 222, 660, { size: 17, fill: MED.dim, weight: 700, anchor: 'start' });
   medFitBoxText(culG, '✓ Grossesse · Pyélonéphrite · IVU compliquée · Prostatite', 835, 270, 660, { size: 17, fill: GREEN, weight: 800, anchor: 'start' });
   medFitBoxText(culG, '✓ Échec empirique · Récidive < 1 mois · IVU récidivante', 835, 318, 660, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(culG, 'Prélèvement TOUJOURS avant la 1re dose d’antibiotique', 835, 360, 660, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  tw(asbG, { o: 0.36 }, m('culture'), 0.35, out);
   tw(culG, { o: 1, x: 0 }, m('culture'), 0.55, out);
 
   // Right-bottom: Relapse vs Reinfection (x=815..1515, y=410..620)
   const relG = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 815, y: 410, width: 700, height: 210, rx: 20, fill: 'rgba(242,184,75,0.09)', stroke: GOLD, 'stroke-width': 2.5 }, relG);
+  v3Card(relG, 815, 410, 700, 210, GOLD, { rx: 20, strip: 'left' });
   medFitBoxText(relG, 'RECHUTE vs RÉINFECTION (PIÈGE D’EXAMEN)', 815, 448, 700, { size: 19, fill: GOLD, weight: 800 });
   medFitBoxText(relG, '• RECHUTE (< 2–4 sem) : MÊME germe → persistance (rein/prostate) → cultiver !', 835, 502, 660, { size: 17, fill: CRIM, weight: 700, anchor: 'start' });
   medFitBoxText(relG, '• RÉINFECTION (> 4 sem, ex. 10 sem) : NOUVEAU germe → nouvelle cure courte OK', 835, 560, 660, { size: 17, fill: GREEN, weight: 700, anchor: 'start' });
+  tw(culG, { o: 0.36 }, m('relapse'), 0.35, out);
   tw(relG, { o: 1, y: 0 }, m('relapse'), 0.55, out);
 }],
 
@@ -259,7 +280,7 @@ const BEATS = [
   T(p, '4 seuils', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: GREEN, anchor: 'middle' });
   medLabel(p, 'Durées cystite · Résistance SMX/TMP · Seuil ClCr nitrofurantoïne', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -293,7 +314,7 @@ const BEATS = [
 
   // Left: Cystitis (Bladder-only agents) (x=85..540, y=135..615)
   const c1 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 85, y: 135, width: 455, height: 480, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: GREEN, 'stroke-width': 3 }, c1);
+  v3Card(c1, 85, 135, 455, 480, GREEN, { rx: 22, strip: 'top' });
   medFitBoxText(c1, '1. CYSTITE NON COMPLIQUÉE', 85, 178, 455, { size: 20, fill: GREEN, weight: 800 });
   medPill(c1, { x: 312, y: 232, label: 'Cures courtes (même > 65 ans)', color: GREEN, size: 16 });
   medFitBoxText(c1, '• Nitrofurantoïne 100 mg BID × 5 j', 105, 298, 415, { size: 17, fill: MED.chalk, weight: 800, anchor: 'start' });
@@ -307,7 +328,7 @@ const BEATS = [
 
   // Center: Pyelonephritis & IV-to-PO Step-Down (x=572..1038, y=135..615)
   const c2 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 572, y: 135, width: 466, height: 480, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, c2);
+  v3Card(c2, 572, 135, 466, 480, CRIM, { rx: 22, strip: 'top' });
   medFitBoxText(c2, '2. PYÉLONÉPHRITE & RELAIS PO', 572, 178, 466, { size: 20, fill: CRIM, weight: 800 });
   medFitBoxText(c2, '• Légère/modérée PO : Cipro/Lévo 5–7 j ou SMX/TMP 7 j', 592, 240, 426, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(c2, '• Sévère IV : Ceftriaxone ou Pip-Tazo (Carbapénème si BLSE)', 592, 298, 426, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
@@ -316,11 +337,12 @@ const BEATS = [
   medFitBoxText(c2, '✗ JAMAIS EN PYÉLONÉPHRITE NI RELAIS :', 595, 472, 420, { size: 17, fill: CRIM, weight: 800 });
   medFitBoxText(c2, 'Nitrofurantoïne · Fosfomycine · Moxifloxacine', 595, 514, 420, { size: 17, fill: GOLD, weight: 800 });
   medFitBoxText(c2, '(Aucune pénétration parenchymateuse rénale !)', 595, 556, 420, { size: 15, fill: MED.chalk, weight: 600 });
+  tw(c1, { o: 0.36 }, m('pyelo_tx'), 0.35, out);
   tw(c2, { o: 1, y: 0 }, m('pyelo_tx'), 0.55, out);
 
   // Right: Phenazopyridine Counseling (x=1070..1515, y=135..615)
   const c3 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 1070, y: 135, width: 445, height: 480, rx: 22, fill: 'rgba(242,184,75,0.09)', stroke: GOLD, 'stroke-width': 3 }, c3);
+  v3Card(c3, 1070, 135, 445, 480, GOLD, { rx: 22, strip: 'top' });
   medFitBoxText(c3, '3. PHÉNAZOPYRIDINE', 1070, 178, 445, { size: 20, fill: GOLD, weight: 800 });
   medPill(c3, { x: 1292, y: 232, label: 'Analgésique muqueux ≠ Antibiotique', color: GOLD, size: 16 });
   medFitBoxText(c3, '• Toujours AVEC un antibiotique · MAX 2 jours', 1090, 298, 405, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
@@ -328,6 +350,8 @@ const BEATS = [
   medFitBoxText(c3, '• Tache définitivement les lentilles souples !', 1090, 412, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(c3, '• Masque la bandelette → prélever AVANT la 1re dose', 1090, 468, 405, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
   medFitBoxText(c3, '• Éviter si IRC (hémolyse / méthémoglobinémie)', 1090, 526, 405, { size: 16, fill: MED.dim, weight: 600, anchor: 'start' });
+  tw(c1, { o: 0.36 }, m('phenazo'), 0.35, out);
+  tw(c2, { o: 0.36 }, m('phenazo'), 0.35, out);
   tw(c3, { o: 1, y: 0 }, m('phenazo'), 0.55, out);
 }],
 
@@ -491,18 +515,24 @@ const BEATS = [
       });
       statusLbl.setText(stTxt, stCol);
       alertRibbon.setText(ribTxt, ribCol);
+      if (this.live) this.live.textContent = `${stTxt} — ${ribTxt}`;
     },
     setScen(sc) { this.scen = sc; this.render(); },
     setDrug(dr) { this.drug = dr; this.render(); },
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-32-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quel est le 1er choix sûr pour une cystite simple avec ClCr 24 mL/min et résistance SMX/TMP à 25 %'), ' ?'],
       build(body, api) {
         const sim = S.utiSim;
+        const live = h('div', 'sr-only', '');
+        live.setAttribute('aria-live', 'polite');
+        sim.live = live;
+        body.appendChild(live);
+
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['cyst_irc', 'Cystite + ClCr 24'],
@@ -514,9 +544,13 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.scen === k ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', sim.scen === kk ? 'true' : 'false');
+            });
           };
           sBtns.push([k, b]);
           row1.appendChild(b);
@@ -533,10 +567,12 @@ const BEATS = [
         const dBtns = [];
         const syncDrugs = () => dBtns.forEach(([kk, bb]) => {
           bb.className = 'sim-btn' + (sim.drug === kk ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', sim.drug === kk ? 'true' : 'false');
         });
         drugList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.drug === k ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.drug === k ? 'true' : 'false');
           b.onclick = () => { sim.setDrug(k); syncDrugs(); };
           dBtns.push([k, b]);
           row2.appendChild(b);
@@ -612,7 +648,7 @@ const BEATS = [
 
   // 3 columns (x=90, 577, 1065, width=445, y=135..625)
   const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 135, width: 445, height: 490, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: GREEN, 'stroke-width': 3 }, c1);
+  v3Card(c1, 90, 135, 445, 490, GREEN, { rx: 22, strip: 'top' });
   medFitBoxText(c1, '1. NITROFURANTOÏNE', 90, 178, 445, { size: 21, fill: GREEN, weight: 800 });
   medPill(c1, { x: 312, y: 232, label: 'Prendre AVEC NOURRITURE (+40 %)', color: GREEN, size: 16 });
   medFitBoxText(c1, '• ↑ biodisponibilité +40 % & ↓ nausées', 110, 294, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
@@ -625,7 +661,7 @@ const BEATS = [
   tw(c1, { o: 1, y: 0 }, m('nitro'), 0.55, out);
 
   const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 577, y: 135, width: 445, height: 490, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, c2);
+  v3Card(c2, 577, 135, 445, 490, GOLD, { rx: 22, strip: 'top' });
   medFitBoxText(c2, '2. SMX/TMP & FOSFOMYCINE', 577, 178, 445, { size: 21, fill: GOLD, weight: 800 });
   medFitBoxText(c2, 'SMX/TMP :', 597, 232, 405, { size: 18, fill: GOLD, weight: 800, anchor: 'start' });
   medFitBoxText(c2, '• ↑ Potassium (IECA/ARA, IRC, aînés)', 597, 270, 405, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
@@ -636,10 +672,11 @@ const BEATS = [
   medFitBoxText(c2, '• Soulagement en 48–72 h (prévenir !)', 615, 488, 370, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(c2, '• Métoclopramide ↓ son absorption', 615, 530, 370, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
   medFitBoxText(c2, '• Vessie seulement (pas de pyélonéphrite)', 615, 570, 370, { size: 15, fill: CRIM, weight: 700, anchor: 'start' });
+  tw(c1, { o: 0.36 }, m('smx'), 0.35, out);
   tw(c2, { o: 1, y: 0 }, m('smx'), 0.55, out);
 
   const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1065, y: 135, width: 445, height: 490, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, c3);
+  v3Card(c3, 1065, 135, 445, 490, CRIM, { rx: 22, strip: 'top' });
   medFitBoxText(c3, '3. FLUOROQUINOLONES (PIÈGES)', 1065, 178, 445, { size: 20, fill: CRIM, weight: 800 });
   medPill(c3, { x: 1287, y: 232, label: '✗ MOXIFLOXACINE ≠ IVU (respiratoire)', color: CRIM, size: 16 });
   medFitBoxText(c3, '• Chélation cations (Ca²⁺, Fe²⁺, Mg²⁺, Al³⁺, lait)', 1085, 294, 405, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
@@ -650,6 +687,8 @@ const BEATS = [
   medFitBoxText(c3, 'BOÎTES NOIRES SANTÉ CANADA', 1087, 506, 401, { size: 16, fill: CRIM, weight: 800 });
   medFitBoxText(c3, 'Tendons · Aorte · Neuropathie · QT', 1087, 542, 401, { size: 16, fill: MED.chalk, weight: 700 });
   medFitBoxText(c3, 'Dysglycémie (diabète !) · Phototoxicité', 1087, 576, 401, { size: 16, fill: GOLD, weight: 800 });
+  tw(c1, { o: 0.36 }, m('fq'), 0.35, out);
+  tw(c2, { o: 0.36 }, m('fq'), 0.35, out);
   tw(c3, { o: 1, y: 0 }, m('fq'), 0.55, out);
 }],
 
@@ -674,7 +713,7 @@ const BEATS = [
 
   // Left: Pregnancy Timeline & Drug Safety (x=85..775, y=135..635)
   const prG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 85, y: 135, width: 690, height: 500, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, prG);
+  v3Card(prG, 85, 135, 690, 500, BLUE, { rx: 22, strip: 'top' });
   medFitBoxText(prG, 'GROSSESSE : DÉPISTAGE, CHOIX & SUIVI', 85, 176, 690, { size: 20, fill: BLUE, weight: 800 });
   medFitBoxText(prG, '• Dépister & traiter TOUTE bactériurie asymptomatique au T1', 108, 224, 645, { size: 17, fill: GREEN, weight: 800, anchor: 'start' });
   medFitBoxText(prG, '• Culture de contrôle 1–2 sem post-traitement, puis MENSUELLE', 108, 268, 645, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
@@ -695,20 +734,22 @@ const BEATS = [
 
   // Right-top: Prostatitis (x=815..1515, y=135..330)
   const poG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 195, rx: 20, fill: 'rgba(176,138,245,0.09)', stroke: PURP, 'stroke-width': 2.5 }, poG);
+  v3Card(poG, 815, 135, 700, 195, PURP, { rx: 20, strip: 'left' });
   medFitBoxText(poG, 'PROSTATITE BACTÉRIENNE : SEMAINES, PAS JOURS', 815, 174, 700, { size: 19, fill: PURP, weight: 800 });
   medFitBoxText(poG, '• Aiguë : Cipro/Lévo ou SMX/TMP pendant 4 SEMAINES (ajuster si IRC)', 835, 224, 660, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(poG, '• Chronique : Cipro/Lévo ou SMX/TMP pendant 4 à 6 SEMAINES', 835, 274, 660, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
+  tw(prG, { o: 0.36 }, m('prost'), 0.35, out);
   tw(poG, { o: 1, x: 0 }, m('prost'), 0.55, out);
 
   // Right-bottom: Recurrent UTI Ladder (x=815..1515, y=355..635)
   const recG = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 815, y: 355, width: 700, height: 280, rx: 20, fill: 'rgba(112,212,126,0.08)', stroke: GREEN, 'stroke-width': 2.5 }, recG);
+  v3Card(recG, 815, 355, 700, 280, GREEN, { rx: 20, strip: 'left' });
   medFitBoxText(recG, 'IVU RÉCIDIVANTE (≥ 2 ÉPISODES / 6 MOIS) : ÉCHELLE', 815, 394, 700, { size: 19, fill: GREEN, weight: 800 });
   medFitBoxText(recG, '1) Comportement : cesser spermicide/diaphragme · eau ≥ 1,5 L/j', 835, 444, 660, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(recG, '2) Non-ATB : Œstrogène vaginal (ménopause) · Canneberge normalisée', 835, 492, 660, { size: 17, fill: TEAL, weight: 800, anchor: 'start' });
   medFitBoxText(recG, '   (D-mannose seul & probiotiques : données insuffisantes)', 835, 530, 660, { size: 15, fill: MED.dim, weight: 600, anchor: 'start' });
   medFitBoxText(recG, '3) ATB si échec : Autotraitement · Post-coïtale · Continue 6–12 mois', 835, 578, 660, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
+  tw(poG, { o: 0.36 }, m('rec'), 0.35, out);
   tw(recG, { o: 1, y: 0 }, m('rec'), 0.55, out);
 }],
 
@@ -737,9 +778,9 @@ const BEATS = [
   pillars.forEach(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 110, y + 36, 1380, { size: 22, fill: col, weight: 800, anchor: 'start' });
-    medFitBoxText(g, body, 110, y + 74, 1380, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start' });
+    v3Card(g, 95, y, 1410, 102, col, { rx: 18, strip: 'left' });
+    medFitBoxText(g, hd, 120, y + 36, 1360, { size: 22, fill: col, weight: 800, anchor: 'start' });
+    medFitBoxText(g, body, 120, y + 74, 1360, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start' });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
   });
 

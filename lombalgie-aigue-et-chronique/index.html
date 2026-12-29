@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" data-system="cardio">
+<html lang="fr" data-system="msk">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,14 +22,39 @@
 <script>
 'use strict';
 
-MED.accent = '#f06565';
+MED.accent = '#2dd4bf';
 const CRIM  = '#f06565';
 const ROSE  = '#e86b7a';
 const GOLD  = '#f2b84b';
 const BLUE  = '#6ec2f7';
 const GREEN = '#6fd38a';
 const PURP  = '#b08af5';
-const TEAL  = '#4ec9b0';
+const TEAL  = '#2dd4bf';
+
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const V3_GLASS = 'rgba(15,24,21,0.92)';
+const V3_BORDER = 'rgba(255,255,255,0.1)';
+
+function v3Card(parent, x, y, w, h, col, rx = 20, strip = 'top') {
+  mk('rect', { x, y, width: w, height: h, rx, fill: V3_GLASS, stroke: V3_BORDER, 'stroke-width': 1.5 }, parent);
+  if (strip === 'left') mk('rect', { x, y: y + 12, width: 5, height: Math.max(20, h - 24), rx: 2.5, fill: col }, parent);
+  else mk('rect', { x: x + 16, y, width: Math.max(24, w - 32), height: 4, rx: 2, fill: col }, parent);
+}
+
+function spotlight(groups, times, dur = 0.45) {
+  times.forEach((t, idx) => {
+    groups.forEach((g, i) => tw(g, { o: i === idx ? 1 : 0.36 }, t, dur, out));
+  });
+}
+
+function makeSrLive(parent) {
+  const el = h('div', 'sr-only');
+  el.setAttribute('aria-live', 'polite');
+  el.setAttribute('role', 'status');
+  el.style.cssText = 'position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;';
+  parent.appendChild(el);
+  return el;
+}
 
 const CHAPTER = {
   number: 89,
@@ -98,11 +123,11 @@ function spineTimelineStage(w) {
   });
 
   g.tick = (t, { rad = 0 } = {}) => {
+    const len = nerve.getTotalLength();
     for (const pDot of pulses) {
       const u = (pDot.phase + t * 0.45) % 1;
-      const y = 340 + u * 232;
-      const x = 915 + Math.sin(u * Math.PI) * 22;
-      put(pDot.el, { x, y });
+      const pt = nerve.getPointAtLength(u * len);
+      put(pDot.el, { x: pt.x, y: pt.y });
     }
     nerve.setAttribute('opacity', (0.45 + 0.55 * rad).toFixed(2));
   };
@@ -125,12 +150,16 @@ const BEATS = [
   // Living kinetic recovery wave banner
   mk('rect', { x: 240, y: 496, width: 1120, height: 112, rx: 56, fill: 'rgba(78,201,176,0.09)', stroke: TEAL, 'stroke-width': 3 }, w);
   const dots = Array.from({ length: 14 }, (_, i) => ({ el: glowDot(w, 7, i % 2 ? TEAL : GOLD, 0.85), phase: i / 14 }));
-  clockRun((t) => {
-    for (const d of dots) {
-      const u = (d.phase + t * 0.18) % 1;
-      put(d.el, { x: 280 + u * 1040, y: 552 + Math.sin(t * 3 + d.phase * 14) * 24 });
-    }
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      for (const d of dots) {
+        const u = (d.phase + t * 0.18) % 1;
+        put(d.el, { x: 280 + u * 1040, y: 552 + Math.sin(t * 3 + d.phase * 14) * 24 });
+      }
+    }, D);
+  } else {
+    for (const d of dots) put(d.el, { x: 280 + d.phase * 1040, y: 552 });
+  }
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'MUSCULOSQUELETTIQUE & RHUMATOLOGIE · CHAPITRE 89', {
@@ -171,9 +200,13 @@ const BEATS = [
   hide(cap2, m('yellow', -0.1), 0.25);
   show(cap3, m('yellow', 0.15));
 
-  clockRun((t) => {
-    stage.g.tick(t, { rad: ramp(t, m('flags', 0.3), m('yellow', 0.4)) });
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      stage.g.tick(t, { rad: ramp(t, m('flags', 0.3), m('yellow', 0.4)) });
+    }, D);
+  } else {
+    stage.g.tick(0, { rad: 1 });
+  }
 }],
 
 ['q_part1', 'Questions BEPC · Maintien de l’activité & Alitement', () => { panel(0); }, {
@@ -195,7 +228,7 @@ const BEATS = [
 
   // 3 cards (x=90, 577, 1065, width=445, y=145..605)
   const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 145, width: 445, height: 460, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, c1);
+  v3Card(c1, 90, 145, 445, 460, GREEN, 22, 'top');
   medFitBoxText(c1, '1. RESTER ACTIF (BASE #1)', 90, 190, 445, { size: 21, fill: GREEN, weight: 800, maxLines: 1 });
   medPill(c1, { x: 312, y: 246, label: 'Alitement = NUISIBLE !', color: CRIM, size: 17 });
   medFitBoxText(c1, '• Poursuivre activités normales et natation douce selon tolérance', 110, 316, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
@@ -205,7 +238,7 @@ const BEATS = [
   tw(c1, { o: 1, y: 0 }, m('actif'), 0.55, out);
 
   const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 577, y: 145, width: 445, height: 460, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, c2);
+  v3Card(c2, 577, 145, 445, 460, GOLD, 22, 'top');
   medFitBoxText(c2, '2. CHALEUR SUPERFICIELLE', 577, 190, 445, { size: 21, fill: GOLD, weight: 800, maxLines: 1 });
   medPill(c2, { x: 800, y: 246, label: '1re option physique (ACP 2017)', color: GOLD, size: 17 });
   medFitBoxText(c2, '• Coussins chauffants / compresses : détendent le spasme lombaire (aigu/subaigu)', 597, 320, 405, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 3 });
@@ -215,7 +248,7 @@ const BEATS = [
   tw(c2, { o: 1, y: 0 }, m('chaleur'), 0.55, out);
 
   const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1065, y: 145, width: 445, height: 460, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, c3);
+  v3Card(c3, 1065, 145, 445, 460, BLUE, 22, 'top');
   medFitBoxText(c3, '3. IMAGERIE & CAP 4 SEM', 1065, 190, 445, { size: 21, fill: BLUE, weight: 800, maxLines: 1 });
   medPill(c3, { x: 1287, y: 246, label: 'PAS d’IRM / Rx précoce !', color: CRIM, size: 17 });
   medFitBoxText(c3, '• Lombalgie aiguë non compliquée (< 6 sem) : aucune imagerie', 1085, 318, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
@@ -223,6 +256,7 @@ const BEATS = [
   medFitBoxText(c3, '• Imagerie réservée : signaux d’alarme, déficit progressif ou échec', 1085, 466, 405, { size: 15, fill: MED.dim, weight: 600, anchor: 'start' });
   medFitBoxText(c3, '• À 4 semaines : plan actif + milieu de travail + date de retour', 1085, 540, 405, { size: 16, fill: TEAL, weight: 800, anchor: 'start' });
   tw(c3, { o: 1, y: 0 }, m('img'), 0.55, out);
+  spotlight([c1, c2, c3], [m('actif'), m('chaleur'), m('img')]);
 }],
 
 ['blanks_reperes', 'Rappel éclair · 4 repères chiffrés de la lombalgie', (m, D) => {
@@ -232,7 +266,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'chronologiques BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: CRIM, anchor: 'middle' });
   medLabel(p, 'Cap des drapeaux jaunes · Seuil chronique · Durée opioïde · Plafond morphinique', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -275,7 +309,7 @@ const BEATS = [
 
   // Top-left: NSAIDs & Acetaminophen (x=85..770, y=135..410)
   const nsG = G(p, { o: 0, x: -16 });
-  mk('rect', { x: 85, y: 135, width: 685, height: 275, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 3 }, nsG);
+  v3Card(nsG, 85, 135, 685, 275, TEAL, 22, 'top');
   medFitBoxText(nsG, '1re LIGNE : AINS ORAL (SEUL !) · ACÉTAMINOPHÈNE', 85, 174, 685, { size: 18, fill: TEAL, weight: 800, maxLines: 1 });
   medFitBoxText(nsG, '• AINS (ibuprofène, naproxène, célécoxib) : efficaces dès les 1res sem · Aucun supérieur', 108, 224, 640, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(nsG, '• Intolérance nausées au Tylenol #1 (codéine) → passer à l’IBUPROFÈNE oral !', 108, 274, 640, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
@@ -285,7 +319,7 @@ const BEATS = [
 
   // Top-right: Muscle Relaxants & Baclofen (x=805..1515, y=135..410)
   const myG = G(p, { o: 0, x: 16 });
-  mk('rect', { x: 805, y: 135, width: 710, height: 275, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, myG);
+  v3Card(myG, 805, 135, 710, 275, PURP, 22, 'top');
   medFitBoxText(myG, 'MYORELAXANTS & BACLOFÈNE (PIÈGES BEPC)', 805, 174, 710, { size: 18, fill: PURP, weight: 800, maxLines: 1 });
   medFitBoxText(myG, '• Cyclobenzaprine, méthocarbamol, tizanidine : données contradictoires, sédation certaine', 828, 224, 664, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(myG, '• BACLOFÈNE (agoniste GABA-B) : étiquette SOMNOLENCE / ÉTOURDISSEMENTS !', 828, 274, 664, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
@@ -295,12 +329,13 @@ const BEATS = [
 
   // Bottom: Opioids, CYP2D6 & CKD Rule (x=85..1515, y=432..615)
   const opG = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 85, y: 432, width: 1430, height: 183, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 2.5 }, opG);
+  v3Card(opG, 85, 432, 1430, 183, CRIM, 22, 'left');
   medFitBoxText(opG, 'OPIOÏDES : RISQUE D’INCAPACITÉ À 6 MOIS, CYP2D6 & INSUFFISANCE RÉNALE', 85, 468, 1430, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
   medFitBoxText(opG, '• Usage précoce = aucun gain fonctionnel + risque d’incapacité plus élevé à 6 mois · Si réfractaire : faible dose 3–5 jours (< 50 mg EM/j)', 112, 514, 1376, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(opG, '• Codéine = promédicament activé par CYP2D6 (inefficace si métaboliseur lent ou inhibiteur ex. paroxétine) · Douleur centrale : baclofène/GABA/tramadol', 112, 556, 1376, { size: 15, fill: GOLD, weight: 700, anchor: 'start' });
   medFitBoxText(opG, '• ★ Insuffisance rénale (AINS exclus) : préférer HYDROMORPHONE courte durée (éviter morphine, codéine, tramadol : métabolites actifs !)', 112, 594, 1376, { size: 16, fill: BLUE, weight: 800, anchor: 'start' });
   tw(opG, { o: 1, y: 0 }, m('opio'), 0.55, out);
+  spotlight([nsG, myG, opG], [m('ains'), m('myo'), m('opio')]);
 }],
 
 ['q_part3', 'Questions BEPC · Chaleur vs AINS & Intolérance Tylenol #1', () => { panel(0); }, {
@@ -391,6 +426,7 @@ const BEATS = [
   const sim = S.lbpSim = {
     scen: 'acute',
     act: 'none',
+    live: null,
     render() {
       scenTitle.textContent = SCENARIOS[this.scen].name;
       const sc = this.scen;
@@ -475,18 +511,20 @@ const BEATS = [
         statusLbl.setText('Choisissez une intervention ci-dessous', GOLD);
         alertRibbon.setText('Comparez chaque scénario patient pour maîtriser le triage de la lombalgie', GOLD);
       }
+      if (this.live) this.live.textContent = `${SCENARIOS[sc].name} — Récupération ${rec}%, risque ${tox}%`;
     },
     setScen(sc) { this.scen = sc; this.act = 'none'; this.render(); },
     setAct(a)   { this.act = a; this.render(); },
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 468, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-89-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Que recommander à l’adulte de 35 ans en lombalgie aiguë J3 sans signal d’alarme'), ' ?'],
       build(body, api) {
         const sim = S.lbpSim;
+        sim.live = makeSrLive(body);
         const row1 = h('div', 'sim-controls');
         const scens = [
           ['acute', 'Aiguë J3 (sans alarme)'],
@@ -498,9 +536,14 @@ const BEATS = [
         scens.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.scen === k ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              const on = sim.scen === kk;
+              bb.className = 'sim-btn' + (on ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
             syncActs();
           };
           sBtns.push([k, b]);
@@ -517,11 +560,14 @@ const BEATS = [
         ];
         const aBtns = [];
         const syncActs = () => aBtns.forEach(([kk, bb]) => {
-          bb.className = 'sim-btn' + (sim.act === kk ? ' on safe' : '');
+          const on = sim.act === kk;
+          bb.className = 'sim-btn' + (on ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
         acts.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.act === k ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.act === k ? 'true' : 'false');
           b.onclick = () => { sim.setAct(k); syncActs(); };
           aBtns.push([k, b]);
           row2.appendChild(b);
@@ -568,14 +614,17 @@ const BEATS = [
     ['4. Opioïdes & Cap des 4 semaines', 'Opioïdes précoces = pire incapacité à 6 mois (si besoin : 3–5 j, < 50 mg EM/j · IRC → hydromorphone) · À 4 sem : drapeaux jaunes + plan actif + retour au travail', BLUE],
   ];
 
-  pillars.forEach(([hd, body, col], i) => {
+  const pGroups = pillars.map(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(g, body, 110, y + 76, 1380, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
+    v3Card(g, 95, y, 1410, 102, col, 18, 'left');
+    medFitBoxText(g, hd, 118, y + 38, 1365, { size: 22, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, body, 118, y + 76, 1365, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    return g;
   });
+  spotlight(pGroups, [m('recap', 0), m('recap', 0.5), m('recap', 1.0), m('recap', 1.5)]);
+  pGroups.forEach((g) => tw(g, { o: 1 }, m('end'), 0.4, out));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

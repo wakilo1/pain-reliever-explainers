@@ -22,14 +22,39 @@
 <script>
 'use strict';
 
-MED.accent = '#f06565';
-const CRIM  = '#f06565';
+MED.accent = '#f07167';
+const CRIM  = '#f07167';
 const ROSE  = '#e86b7a';
 const GOLD  = '#f2b84b';
 const BLUE  = '#6ec2f7';
 const GREEN = '#6fd38a';
 const PURP  = '#b08af5';
 const TEAL  = '#4ec9b0';
+
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const V3_GLASS = 'rgba(15,24,21,0.92)';
+const V3_BORDER = 'rgba(255,255,255,0.1)';
+
+function v3Card(parent, x, y, w, h, col, rx = 20, strip = 'top') {
+  mk('rect', { x, y, width: w, height: h, rx, fill: V3_GLASS, stroke: V3_BORDER, 'stroke-width': 1.5 }, parent);
+  if (strip === 'left') mk('rect', { x, y: y + 12, width: 5, height: Math.max(20, h - 24), rx: 2.5, fill: col }, parent);
+  else mk('rect', { x: x + 16, y, width: Math.max(24, w - 32), height: 4, rx: 2, fill: col }, parent);
+}
+
+function spotlight(groups, times, dur = 0.45) {
+  times.forEach((t, idx) => {
+    groups.forEach((g, i) => tw(g, { o: i === idx ? 1 : 0.36 }, t, dur, out));
+  });
+}
+
+function makeSrLive(parent) {
+  const el = h('div', 'sr-only');
+  el.setAttribute('aria-live', 'polite');
+  el.setAttribute('role', 'status');
+  el.style.cssText = 'position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;';
+  parent.appendChild(el);
+  return el;
+}
 
 const CHAPTER = {
   number: 10,
@@ -66,10 +91,14 @@ const BEATS = [
   T(w, 'Plaque athéroscléreuse', { x: 800, y: 530, size: 15, weight: 800, fill: MED.chalk, anchor: 'middle' });
   const collat = path(w, 'M520 500 C620 435, 980 435, 1080 500', { stroke: GREEN, 'stroke-width': 4, fill: 'none', 'stroke-dasharray': '10 6', opacity: 0.8 });
 
-  clockRun((t) => {
-    vessel.tick(t, 0.22);
-    collat.setAttribute('stroke-dashoffset', (-t * 28).toFixed(1));
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      vessel.tick(t, 0.22);
+      collat.setAttribute('stroke-dashoffset', (-t * 28).toFixed(1));
+    }, D);
+  } else {
+    vessel.tick(0, 0);
+  }
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'CARDIOVASCULAIRE · CHAPITRE 10 · LIGNES DIRECTRICES SCC 2022', {
@@ -114,7 +143,7 @@ const BEATS = [
 
   // Bottom-left: Claudication vs Pseudoclaudication (x=95..780, y=350..635)
   const cG = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 95, y: 350, width: 685, height: 285, rx: 20, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.5 }, cG);
+  v3Card(cG, 95, 350, 685, 285, GOLD, 20, 'top');
   medFitBoxText(cG, 'CLAUDICATION INTERMITTENTE TYPIQUE', 95, 392, 685, { size: 20, fill: GOLD, weight: 800 });
   medFitBoxText(cG, '✓ Douleur reproductible au mollet / cuisse / fesse à l’effort', 95, 444, 685, { size: 18, fill: MED.chalk, weight: 700 });
   medFitBoxText(cG, '✓ Soulagée au repos en < 10 minutes (debout, sans s’asseoir)', 95, 494, 685, { size: 18, fill: GREEN, weight: 700 });
@@ -124,7 +153,7 @@ const BEATS = [
 
   // Bottom-right: Calcified >1.40 & CLI Red Flag (x=820..1505, y=350..635)
   const rG = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 820, y: 350, width: 685, height: 285, rx: 20, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 2.5 }, rG);
+  v3Card(rG, 820, 350, 685, 285, CRIM, 20, 'top');
   medFitBoxText(rG, 'PIÈGE DIABÈTE / MRC & ISCHÉMIE CRITIQUE', 820, 392, 685, { size: 20, fill: CRIM, weight: 800 });
   mk('rect', { x: 848, y: 418, width: 629, height: 84, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: PURP, 'stroke-width': 2 }, rG);
   medFitBoxText(rG, '★ ITB > 1,40 = Artères calcifiées incompressibles', 848, 452, 629, { size: 17, fill: PURP, weight: 800, maxLines: 1 });
@@ -133,22 +162,27 @@ const BEATS = [
   medFitBoxText(rG, '⚠ ISCHÉMIE CRITIQUE (CLI) : ORIENTER D’URGENCE', 848, 556, 629, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
   medFitBoxText(rG, 'Douleur au repos / nocturne · Ulcère qui ne guérit pas · Gangrène', 848, 592, 629, { size: 16, fill: GOLD, weight: 700, maxLines: 1 });
   tw(rG, { o: 1, y: 0 }, m('calc'), 0.5, out);
+  spotlight([cG, rG], [m('symp'), m('calc')]);
 
   const tAbi = m('abi'), tCalc = m('calc'), tCli = m('cli');
   let lastSt = -1;
-  clockRun((t) => {
-    let xP = 550, st = 0;
-    if (t >= tCli) { xP = 250; st = 2; }
-    else if (t >= tCalc) { xP = 1335; st = 1; }
-    else { xP = 550 + 25 * Math.sin(t * 2); st = 0; }
-    put(abiNeedle, { x: xP, y: 215 });
-    if (st !== lastSt) {
-      lastSt = st;
-      if (st === 0) abiRead.setText('ITB ≤ 0,90 pose le diagnostic de MAP (symptomatique ou non)', GOLD);
-      else if (st === 1) abiRead.setText('ITB > 1,40 : vaisseaux calcifiés → mesurer l’indice orteil-bras !', PURP);
-      else abiRead.setText('ITB < 0,40 ou douleur au repos : ischémie critique → orienter !', CRIM);
-    }
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      let xP = 550, st = 0;
+      if (t >= tCli) { xP = 250; st = 2; }
+      else if (t >= tCalc) { xP = 1335; st = 1; }
+      else { xP = 550 + 25 * Math.sin(t * 2); st = 0; }
+      put(abiNeedle, { x: xP, y: 215 });
+      if (st !== lastSt) {
+        lastSt = st;
+        if (st === 0) abiRead.setText('ITB ≤ 0,90 pose le diagnostic de MAP (symptomatique ou non)', GOLD);
+        else if (st === 1) abiRead.setText('ITB > 1,40 : vaisseaux calcifiés → mesurer l’indice orteil-bras !', PURP);
+        else abiRead.setText('ITB < 0,40 ou douleur au repos : ischémie critique → orienter !', CRIM);
+      }
+    }, D);
+  } else {
+    put(abiNeedle, { x: 550, y: 215 });
+  }
 }],
 
 ['exercise_collaterals', 'Exercice supervisé, Collatérales & Abandon du tabac', (m, D) => {
@@ -182,7 +216,7 @@ const BEATS = [
 
   // Right-top: Exercise Prescription (x=890..1510, y=140..360)
   const exG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 890, y: 140, width: 620, height: 215, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, exG);
+  v3Card(exG, 890, 140, 620, 215, BLUE, 20, 'top');
   medFitBoxText(exG, 'ORDONNANCE D’EXERCICE SUPERVISÉ', 890, 180, 620, { size: 20, fill: BLUE, weight: 800 });
   medPill(exG, { x: 1200, y: 238, label: '≥ 30 min · 3× / semaine · 12 semaines', color: BLUE, size: 18 });
   medFitBoxText(exG, 'Puis transition vers un programme à domicile (24–36 mois)', 890, 304, 620, { size: 17, fill: MED.chalk, weight: 600 });
@@ -190,22 +224,34 @@ const BEATS = [
 
   // Right-bottom: Smoking Cessation (x=890..1510, y=380..595)
   const tbG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 890, y: 380, width: 620, height: 215, rx: 20, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 2.5 }, tbG);
+  v3Card(tbG, 890, 380, 620, 215, CRIM, 20, 'top');
   medFitBoxText(tbG, 'ABANDON DU TABAC = IMPACT #1', 890, 420, 620, { size: 20, fill: CRIM, weight: 800 });
   medFitBoxText(tbG, 'Intervention isolée la plus puissante en MAP !', 890, 474, 620, { size: 18, fill: GOLD, weight: 700 });
   medFitBoxText(tbG, 'Exposition active ET passive · Aborder à chaque visite (+ pharmacothérapie)', 890, 532, 620, { size: 16, fill: MED.chalk, weight: 600 });
   tw(tbG, { o: 1, x: 0 }, m('tobacco'), 0.5, out);
+  spotlight([exG, tbG], [m('rx'), m('tobacco')]);
 
-  clockRun((t) => {
-    const q = ramp(t, m('pain'), m('pain', 2.0));
-    cArcs.forEach((a) => a.setAttribute('opacity', (0.25 + 0.75 * q).toFixed(2)));
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      const q = ramp(t, m('pain'), m('pain', 2.0));
+      cArcs.forEach((a) => a.setAttribute('opacity', (0.25 + 0.75 * q).toFixed(2)));
+      const arc = cArcs[0];
+      const len = arc.getTotalLength();
+      for (const d of colDots) {
+        const u = (d.phase + t * (0.25 + 0.35 * q)) % 1;
+        const pt = arc.getPointAtLength(u * len);
+        put(d.el, { x: pt.x, y: pt.y, o: 0.35 + 0.65 * q });
+      }
+    }, D);
+  } else {
+    cArcs.forEach((a) => a.setAttribute('opacity', '0.9'));
+    const arc = cArcs[0];
+    const len = arc.getTotalLength();
     for (const d of colDots) {
-      const u = (d.phase + t * (0.25 + 0.35 * q)) % 1;
-      const x = 245 + u * 450;
-      const y = 340 - Math.sin(u * Math.PI) * 85;
-      put(d.el, { x, y, o: 0.35 + 0.65 * q });
+      const pt = arc.getPointAtLength(d.phase * len);
+      put(d.el, { x: pt.x, y: pt.y, o: 0.85 });
     }
-  }, D);
+  }
 }],
 
 ['blanks_map', 'Rappel éclair · 4 seuils clés en MAP (SCC 2022)', (m, D) => {
@@ -215,7 +261,7 @@ const BEATS = [
   T(p, '4 chiffres', { x: 800, y: 278, size: 30, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: CRIM, anchor: 'middle' });
   medLabel(p, 'ITB diagnostique · Délai de repos · Seuil C-LDL · Dose COMPASS', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -266,15 +312,17 @@ const BEATS = [
       l3: 'Pentoxifylline : moins efficace · n’est PLUS recommandée !' },
   ];
 
-  cards.forEach((c) => {
+  const cGroups = cards.map((c) => {
     const g = G(p, { o: 0, y: 18 });
-    mk('rect', { x: c.x, y: c.y, width: 685, height: 245, rx: 20, fill: 'rgba(255,255,255,0.035)', stroke: c.col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, c.hd, c.x, c.y + 42, 685, { size: 20, fill: c.col, weight: 800 });
-    medFitBoxText(g, c.l1, c.x, c.y + 100, 685, { size: 17, fill: MED.chalk, weight: 700 });
-    medFitBoxText(g, c.l2, c.x, c.y + 152, 685, { size: 16, fill: GOLD, weight: 600 });
-    medFitBoxText(g, c.l3, c.x, c.y + 204, 685, { size: 16, fill: MED.dim, weight: 600 });
+    v3Card(g, c.x, c.y, 685, 245, c.col, 20, 'left');
+    medFitBoxText(g, c.hd, c.x + 18, c.y + 42, 650, { size: 20, fill: c.col, weight: 800 });
+    medFitBoxText(g, c.l1, c.x + 18, c.y + 100, 650, { size: 17, fill: MED.chalk, weight: 700 });
+    medFitBoxText(g, c.l2, c.x + 18, c.y + 152, 650, { size: 16, fill: GOLD, weight: 600 });
+    medFitBoxText(g, c.l3, c.x + 18, c.y + 204, 650, { size: 16, fill: MED.dim, weight: 600 });
     tw(g, { o: 1, y: 0 }, c.t, 0.5, out);
+    return g;
   });
+  spotlight(cGroups, cards.map((c) => c.t));
 }],
 
 ['q_part1', 'Question BEPC · Antithrombotique en MAP', () => { panel(0); }, {
@@ -339,6 +387,7 @@ const BEATS = [
   const sim = S.mapSim = {
     scen: 'claud_std',
     drugs: { ex_tabac: 1, statine: 1, mono_ap: 0, compass: 0, cilostazol: 0 },
+    live: null,
     render() {
       const sc = SCENARIOS[this.scen];
       const d = this.drugs;
@@ -412,18 +461,20 @@ const BEATS = [
         statusLbl.setText('Activez les interventions manquantes pour optimiser le profil', GOLD);
         alertRibbon.setText('Pensez aux 3 piliers : Exercice + Tabac, Statine haute intensité, et Antithrombotique si symptomatique', GOLD);
       }
+      if (this.live) this.live.textContent = `${sc.name} — Marche ${walk}%, protection CV ${cv}%`;
     },
     setScen(sc) { this.scen = sc; this.render(); },
     toggle(k) { this.drugs[k] = this.drugs[k] ? 0 : 1; this.render(); },
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 468, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-10-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quel est le schéma COMPASS en MAP à haut risque ischémique'), ' ?'],
       build(body, api) {
         const sim = S.mapSim;
+        sim.live = makeSrLive(body);
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['claud_std', 'Claudication (ITB 0,72)'],
@@ -436,9 +487,14 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.scen === k ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              const on = sim.scen === kk;
+              bb.className = 'sim-btn' + (on ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
           };
           sBtns.push([k, b]);
           row1.appendChild(b);
@@ -454,11 +510,15 @@ const BEATS = [
         ];
         const dBtns = [];
         const syncDrugs = () => dBtns.forEach(([kk, bb]) => {
-          bb.className = 'sim-btn' + (sim.drugs[kk] ? ' on safe' : '');
+          const on = Boolean(sim.drugs[kk]);
+          bb.className = 'sim-btn' + (on ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
         drugList.forEach(([k, lbl]) => {
-          const b = h('button', 'sim-btn' + (sim.drugs[k] ? ' on safe' : ''), lbl);
+          const on = Boolean(sim.drugs[k]);
+          const b = h('button', 'sim-btn' + (on ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
           b.onclick = () => { sim.toggle(k); syncDrugs(); };
           dBtns.push([k, b]);
           row2.appendChild(b);
@@ -519,7 +579,7 @@ const BEATS = [
 
   // Left: Red Flags (x=95..780, y=145..615)
   const rfG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 95, y: 145, width: 685, height: 470, rx: 22, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, rfG);
+  v3Card(rfG, 95, 145, 685, 470, CRIM, 22, 'top');
   medFitBoxText(rfG, '⚠ ORIENTER D’URGENCE (NE PAS TRAITER OTC)', 95, 190, 685, { size: 20, fill: CRIM, weight: 800 });
   medFitBoxText(rfG, '• Douleur au repos ou nocturne (soulagée jambe pendante)', 95, 256, 685, { size: 18, fill: MED.chalk, weight: 700 });
   medFitBoxText(rfG, '• Ulcère qui ne guérit pas ou gangrène', 95, 316, 685, { size: 18, fill: GOLD, weight: 700 });
@@ -532,7 +592,7 @@ const BEATS = [
 
   // Right: Foot Care & Counseling (x=820..1505, y=145..615)
   const fcG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 820, y: 145, width: 685, height: 470, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, fcG);
+  v3Card(fcG, 820, 145, 685, 470, GREEN, 22, 'top');
   medFitBoxText(fcG, '✓ CONSEILS ESSENTIELS DU PHARMACIEN', 820, 190, 685, { size: 20, fill: GREEN, weight: 800 });
   medFitBoxText(fcG, '✓ Inspecter les pieds chaque jour (plaie, ampoule, couleur)', 820, 256, 685, { size: 18, fill: MED.chalk, weight: 700 });
   medFitBoxText(fcG, '✓ Chaussures bien ajustées · Ne JAMAIS marcher pieds nus', 820, 316, 685, { size: 18, fill: GREEN, weight: 700 });
@@ -542,6 +602,7 @@ const BEATS = [
   medFitBoxText(fcG, 'Bouillottes et coussins chauffants causent des brûlures graves', 850, 520, 625, { size: 17, fill: MED.chalk, weight: 600 });
   medFitBoxText(fcG, 'sur des pieds mal perfusés ou neuropathiques.', 850, 554, 625, { size: 16, fill: MED.dim, weight: 600 });
   tw(fcG, { o: 1, x: 0 }, m('feet'), 0.5, out);
+  spotlight([rfG, fcG], [m('redflags'), m('feet')]);
 }],
 
 ['summary', 'Synthèse réflexe · Chapitre 10 (BEPC)', (m, D) => {
@@ -555,14 +616,17 @@ const BEATS = [
     ['4. Limites Canada & Urgences', 'Cilostazol (CI en IC) & naftidrofuryl non offerts au Canada · Pentoxifylline non recommandée · Douleur repos / plaie = urgence · Pas de chaleur directe', PURP],
   ];
 
-  pillars.forEach(([hd, body, col], i) => {
+  const pGroups = pillars.map(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start' });
-    medFitBoxText(g, body, 110, y + 76, 1380, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start' });
+    v3Card(g, 95, y, 1410, 102, col, 18, 'left');
+    medFitBoxText(g, hd, 118, y + 38, 1365, { size: 22, fill: col, weight: 800, anchor: 'start' });
+    medFitBoxText(g, body, 118, y + 76, 1365, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start' });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    return g;
   });
+  spotlight(pGroups, [m('recap', 0), m('recap', 0.5), m('recap', 1.0), m('recap', 1.5)]);
+  pGroups.forEach((g) => tw(g, { o: 1 }, m('end'), 0.4, out));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

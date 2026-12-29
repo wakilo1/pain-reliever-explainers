@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" data-system="resp">
+<html lang="fr" data-system="ent">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,8 +22,8 @@
 <script>
 'use strict';
 
-MED.accent = '#5fb4f5';
-const SKY   = '#5fb4f5';
+MED.accent = '#67e8f9';
+const SKY   = '#67e8f9';
 const CRIM  = '#f06565';
 const GOLD  = '#f2b84b';
 const GREEN = '#6fd38a';
@@ -40,8 +40,18 @@ const CHAPTER = {
 };
 
 const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+function v3Card(p, x, y, w, h, accent, { rx = 20, strip = 'top' } = {}) {
+  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, p);
+  if (strip === 'left') {
+    mk('rect', { x: x + 1, y: y + 12, width: 6, height: h - 24, rx: 3, fill: accent }, p);
+  } else {
+    mk('rect', { x: x + 14, y: y + 1, width: w - 28, height: 5, rx: 2.5, fill: accent }, p);
+  }
+}
 
 /* ---------- Reusable vector primitives for Chapter 101 ---------- */
 
@@ -54,7 +64,7 @@ function redEyeStage(w) {
   const g = G(w);
 
   // Left: Anterior Eye Interactive Diagram (x=90..820, y=155..620)
-  mk('rect', { x: 90, y: 155, width: 730, height: 465, rx: 28, fill: 'rgba(95,180,245,0.06)', stroke: SKY, 'stroke-width': 3 }, g);
+  v3Card(g, 90, 155, 730, 465, SKY, { rx: 24, strip: 'top' });
   medFitBoxText(g, 'SURFACE OCULAIRE · TRIAGE ANATOMIQUE', 90, 194, 730, { size: 20, fill: SKY, weight: 800, minSize: 12, maxLines: 1 });
 
   // Sclera & almond eye contour centered at (455, 385)
@@ -84,7 +94,9 @@ function redEyeStage(w) {
   const cornealHaze = mk('circle', { cx: 455, cy: 385, r: 74, fill: 'rgba(255,255,255,0.42)', opacity: 0 }, g);
   const pupil = mk('circle', { cx: 455, cy: 385, r: 34, fill: '#0b1014', stroke: MED.dim, 'stroke-width': 2 }, g);
 
-  // Animated tear droplets gliding along lower meniscus
+  // Animated tear droplets gliding along lower meniscus path
+  const tearPath = path(g, 'M225 456 Q455 524 685 456', { stroke: 'rgba(103,232,249,0.22)', 'stroke-width': 2, fill: 'none', 'stroke-dasharray': '6 6' });
+  const tearLen = tearPath.getTotalLength();
   const tears = Array.from({ length: 8 }, (_, i) => ({
     el: glowDot(g, 5.5, SKY, 0.85),
     phase: i / 8,
@@ -95,7 +107,7 @@ function redEyeStage(w) {
   });
 
   // Right: Diagnostic Signal Panel (x=855..1510, y=155..620)
-  mk('rect', { x: 855, y: 155, width: 655, height: 465, rx: 28, fill: 'rgba(255,255,255,0.035)', stroke: GOLD, 'stroke-width': 2.5 }, g);
+  v3Card(g, 855, 155, 655, 465, GOLD, { rx: 24, strip: 'top' });
   medFitBoxText(g, '4 QUESTIONS DE TRIAGE IMMÉDIAT', 855, 194, 655, { size: 20, fill: GOLD, weight: 800, minSize: 12, maxLines: 1 });
 
   const cards = [
@@ -107,9 +119,9 @@ function redEyeStage(w) {
   const cardGs = cards.map(([hd, desc, col], i) => {
     const y = 224 + i * 94;
     const cg = G(g);
-    mk('rect', { x: 882, y, width: 600, height: 80, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2.5 }, cg);
-    medFitBoxText(cg, hd, 898, y + 30, 568, { size: 17, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(cg, desc, 898, y + 60, 568, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    v3Card(cg, 882, y, 600, 80, col, { rx: 14, strip: 'left' });
+    medFitBoxText(cg, hd, 902, y + 30, 562, { size: 17, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+    medFitBoxText(cg, desc, 902, y + 60, 562, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
     return cg;
   });
 
@@ -117,9 +129,8 @@ function redEyeStage(w) {
   g.tick = (t, { danger = 0, testPhase = 0 } = {}) => {
     for (const tr of tears) {
       const u = (tr.phase + t * 0.22) % 1;
-      const x = 225 + u * 460;
-      const y = 456 + Math.sin(u * Math.PI) * 34;
-      put(tr.el, { x, y });
+      const pt = tearPath.getPointAtLength(u * tearLen);
+      put(tr.el, { x: pt.x, y: pt.y });
     }
     const pulse = 0.72 + 0.28 * Math.sin(t * 5);
     limbalRing.setAttribute('opacity', (danger * pulse).toFixed(2));
@@ -160,14 +171,19 @@ const BEATS = [
   mk('circle', { cx: 800, cy: 565, r: 74, fill: 'rgba(95,180,245,0.22)', stroke: SKY, 'stroke-width': 3 }, w);
   const irisRing = mk('circle', { cx: 800, cy: 565, r: 84, fill: 'none', stroke: CRIM, 'stroke-width': 3, 'stroke-dasharray': '10 8' }, w);
   mk('circle', { cx: 800, cy: 565, r: 30, fill: '#0b1014' }, w);
+  const introTearPath = path(w, 'M490 612 Q800 668 1110 612', { stroke: 'rgba(103,232,249,0.2)', 'stroke-width': 2, fill: 'none' });
+  const introTearLen = introTearPath.getTotalLength();
   const drops = Array.from({ length: 10 }, (_, i) => ({ el: glowDot(w, 5, SKY, 0.8), ph: i / 10 }));
-  clockRun((t) => {
-    put(irisRing, { r: t * 14 });
-    for (const d of drops) {
-      const u = (d.ph + t * 0.18) % 1;
-      put(d.el, { x: 490 + u * 620, y: 612 + Math.sin(u * Math.PI) * 28 });
-    }
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      put(irisRing, { r: t * 14 });
+      for (const d of drops) {
+        const u = (d.ph + t * 0.18) % 1;
+        const pt = introTearPath.getPointAtLength(u * introTearLen);
+        put(d.el, { x: pt.x, y: pt.y });
+      }
+    }, D);
+  }
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'OPHTALMOLOGIE & OTOLOGIE · CHAPITRE 101 · BEPC', {
@@ -208,12 +224,15 @@ const BEATS = [
   hide(cap2, m('anesthetic', -0.1), 0.25);
   show(cap3, m('anesthetic', 0.15));
 
-  clockRun((t) => {
-    stage.g.tick(t, {
-      danger: ramp(t, m('danger'), m('danger', 1.2)),
-      testPhase: ramp(t, m('anesthetic'), m('anesthetic', 1.0)),
-    });
-  }, D);
+  stage.g.tick(0, { danger: 0, testPhase: 0 });
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      stage.g.tick(t, {
+        danger: ramp(t, m('danger'), m('danger', 1.2)),
+        testPhase: ramp(t, m('anesthetic'), m('anesthetic', 1.0)),
+      });
+    }, D);
+  }
 }],
 
 ['red_flags', 'Signaux d’alarme, Verres de contact & Zéro Corticoïde', (m, D) => {
@@ -222,9 +241,10 @@ const BEATS = [
   medBadge(p, 'exam', m('steroid'));
 
   // Left: Urgent Red Flags Box (x=85..820, y=135..615)
-  mk('rect', { x: 85, y: 135, width: 735, height: 480, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, p);
-  const alDot = mk('circle', { cx: 122, cy: 174, r: 9, fill: CRIM }, p);
-  medFitBoxText(p, 'ORIENTATION IMMÉDIATE : SIGNAUX D’ALARME', 142, 180, 660, { size: 20, fill: CRIM, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
+  const rfG = G(p);
+  v3Card(rfG, 85, 135, 735, 480, CRIM, { rx: 22, strip: 'top' });
+  const alDot = mk('circle', { cx: 122, cy: 174, r: 9, fill: CRIM }, rfG);
+  medFitBoxText(rfG, 'ORIENTATION IMMÉDIATE : SIGNAUX D’ALARME', 142, 180, 660, { size: 20, fill: CRIM, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
 
   const flags = [
     ['Douleur modérée/intense + photophobie', 'Glaucome aigu, iritis, sclérite, ulcère cornéen'],
@@ -236,33 +256,37 @@ const BEATS = [
   ];
   flags.forEach(([hd, sub], i) => {
     const y = 208 + i * 64;
-    mk('rect', { x: 110, y, width: 685, height: 54, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: 'rgba(240,101,101,0.45)', 'stroke-width': 1.8 }, p);
-    medFitBoxText(p, `${hd} — ${sub}`, 124, y + 32, 657, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+    mk('rect', { x: 110, y, width: 685, height: 54, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: 'rgba(240,101,101,0.45)', 'stroke-width': 1.8 }, rfG);
+    medFitBoxText(rfG, `${hd} — ${sub}`, 124, y + 32, 657, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   });
 
   // Right-top: Contact Lenses = Red Flag (x=855..1515, y=135..355)
   const lcG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 855, y: 135, width: 660, height: 220, rx: 22, fill: 'rgba(242,184,75,0.09)', stroke: GOLD, 'stroke-width': 3 }, lcG);
+  v3Card(lcG, 855, 135, 660, 220, GOLD, { rx: 22, strip: 'left' });
   medFitBoxText(lcG, 'VERRES DE CONTACT + ŒIL ROUGE = ORIENTATION', 855, 174, 660, { size: 19, fill: GOLD, weight: 800, minSize: 12, maxLines: 1 });
   medFitBoxText(lcG, 'Risque majeur de kératite microbienne (Pseudomonas) et d’ulcère cornéen destructeur !', 875, 224, 620, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(lcG, '✓ Retirer les lentilles IMMÉDIATEMENT · Orienter · Pas d’autosoins !', 875, 290, 620, { size: 17, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  tw(rfG, { o: 0.36 }, m('lenses'), 0.35, out);
   tw(lcG, { o: 1, x: 0 }, m('lenses'), 0.55, out);
 
   // Right-bottom: Never Steroids & Never Patch (x=855..1515, y=380..615)
   const stG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 855, y: 380, width: 660, height: 235, rx: 22, fill: 'rgba(176,138,245,0.10)', stroke: PURP, 'stroke-width': 3 }, stG);
+  v3Card(stG, 855, 380, 660, 235, PURP, { rx: 22, strip: 'left' });
   medFitBoxText(stG, '2 INTERDITS ABSOLUS AU COMPTOIR', 855, 420, 660, { size: 20, fill: PURP, weight: 800, minSize: 12, maxLines: 1 });
   medFitBoxText(stG, '✗ JAMAIS de corticostéroïde oculaire (ni ATB+stéroïde) : une kératite à HSV peut perforer et rendre aveugle !', 875, 476, 620, { size: 16, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(stG, '✗ JAMAIS de pansement occlusif sur un œil qui coule : piège chaleur, humidité et bactéries contre la cornée !', 875, 550, 620, { size: 16, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  tw(lcG, { o: 0.36 }, m('steroid'), 0.35, out);
   tw(stG, { o: 1, x: 0 }, m('steroid'), 0.55, out);
 
   show(medLabel(p, 'Suivi obligatoire : orienter si aucune amélioration au jour 3–5, traité ou non !', {
     x: 800, y: 700, size: 22, fill: MED.chalk, o: 0, stroke: SKY,
   }), m('steroid', 1.2));
 
-  clockRun((t) => {
-    alDot.setAttribute('r', (7 + 3.5 * Math.abs(Math.sin(t * 4.5))).toFixed(1));
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      alDot.setAttribute('r', (7 + 3.5 * Math.abs(Math.sin(t * 4.5))).toFixed(1));
+    }, D);
+  }
 }],
 
 ['q_part1', 'Questions BEPC · Drapeaux rouges, Pansement & Traumatisme', () => { panel(0); }, {
@@ -282,7 +306,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: SKY, anchor: 'middle' });
   medLabel(p, 'Orientation · Décongestionnant · Cyclosporine/Lentilles · Espacement', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -316,7 +340,7 @@ const BEATS = [
 
   // 3 columns (x=90, 577, 1065, width=445, y=140..615)
   const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 140, width: 445, height: 475, rx: 22, fill: 'rgba(95,180,245,0.08)', stroke: SKY, 'stroke-width': 3 }, c1);
+  v3Card(c1, 90, 140, 445, 475, SKY, { rx: 22, strip: 'top' });
   medFitBoxText(c1, '1. VIRALE (Adénovirus)', 90, 184, 445, { size: 22, fill: SKY, weight: 800, minSize: 13, maxLines: 1 });
   medPill(c1, { x: 312, y: 242, label: 'Écoulement AQUEUX · Très contagieuse', color: SKY, size: 16 });
   medFitBoxText(c1, '• Débute 1 œil → gagne souvent le 2e', 112, 306, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
@@ -326,23 +350,26 @@ const BEATS = [
   tw(c1, { o: 1, y: 0 }, m('viral'), 0.55, out);
 
   const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 577, y: 140, width: 445, height: 475, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, c2);
+  v3Card(c2, 577, 140, 445, 475, GOLD, { rx: 22, strip: 'top' });
   medFitBoxText(c2, '2. BACTÉRIENNE', 577, 184, 445, { size: 22, fill: GOLD, weight: 800, minSize: 13, maxLines: 1 });
   medPill(c2, { x: 800, y: 242, label: 'MUCOPURULENT · Croûtes au réveil', color: GOLD, size: 16 });
   medFitBoxText(c2, '• Spontanément résolutive dans la majorité des cas !', 599, 306, 405, { size: 16, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(c2, '• Retenue ATB : raccourcissent peu la durée ; tous les ATB se valent', 599, 368, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(c2, '• Compresses CHAUDES 2–3×/j (5–10 min) pour croûtes', 599, 438, 405, { size: 16, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(c2, '• Au comptoir : évaluer/référer plutôt qu’ATB empirique ! (24 h ATB avant retour)', 599, 514, 405, { size: 15, fill: CRIM, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  tw(c1, { o: 0.36 }, m('bact'), 0.35, out);
   tw(c2, { o: 1, y: 0 }, m('bact'), 0.55, out);
 
   const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1065, y: 140, width: 445, height: 475, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, c3);
+  v3Card(c3, 1065, 140, 445, 475, GREEN, { rx: 22, strip: 'top' });
   medFitBoxText(c3, '3. ALLERGIQUE', 1065, 184, 445, { size: 22, fill: GREEN, weight: 800, minSize: 13, maxLines: 1 });
   medPill(c3, { x: 1287, y: 242, label: 'PRURIT MARQUÉ · Bilatérale', color: GREEN, size: 16 });
   medFitBoxText(c3, '• Écoulement aqueux ou mucus filant · Terrain atopique/rhinite', 1087, 306, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(c3, '• 1re int. : Kétotifène ou Olopatadine (double action)', 1087, 372, 405, { size: 16, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(c3, '• Compresses FROIDES + évitement de l’allergène', 1087, 438, 405, { size: 16, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(c3, '• NE PAS se frotter les yeux (dégranule les mastocytes !)', 1087, 510, 405, { size: 16, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  tw(c1, { o: 0.36 }, m('allergic'), 0.35, out);
+  tw(c2, { o: 0.36 }, m('allergic'), 0.35, out);
   tw(c3, { o: 1, y: 0 }, m('allergic'), 0.55, out);
 
   show(medLabel(p, 'Unilatérale ou chronique (> 3 sem) → orienter : corps étranger retenu ou obstruction lacrymo-nasale !', {
@@ -394,7 +421,7 @@ const BEATS = [
 
   // Left: Dual-action Antihistamines + Suspensions (x=85..775, y=135..595)
   const dG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 85, y: 135, width: 690, height: 460, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, dG);
+  v3Card(dG, 85, 135, 690, 460, GREEN, { rx: 22, strip: 'top' });
   medFitBoxText(dG, '1. ALLERGIE : DOUBLE ACTION (1re INTENTION)', 85, 178, 690, { size: 20, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
   medPill(dG, { x: 430, y: 236, label: 'Kétotifène · Olopatadine (1×/j dispo)', color: GREEN, size: 19 });
   medFitBoxText(dG, '• Antihistaminique H1 + stabilisateur des mastocytes', 110, 300, 640, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
@@ -407,7 +434,7 @@ const BEATS = [
 
   // Right: Decongestants & Rebound Hyperemia (x=815..1515, y=135..595)
   const rG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 460, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, rG);
+  v3Card(rG, 815, 135, 700, 460, CRIM, { rx: 22, strip: 'top' });
   medFitBoxText(rG, '2. DÉCONGESTIONNANTS & HYPERHÉMIE DE REBOND', 815, 178, 700, { size: 20, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
   medPill(rG, { x: 1165, y: 236, label: 'Naphazoline · Tétrahydrozoline · Phényléphrine', color: GOLD, size: 17 });
   medFitBoxText(rG, '• Usage occasionnel COURT : max 3 j consécutifs, max 3–4×/mois', 840, 298, 650, { size: 17, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
@@ -416,6 +443,7 @@ const BEATS = [
   mk('rect', { x: 842, y: 432, width: 646, height: 134, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2.2 }, rG);
   medFitBoxText(rG, 'ALTERNATIVE α2-SÉLECTIVE : BRIMONIDINE 0,025 %', 842, 468, 646, { size: 18, fill: TEAL, weight: 800, minSize: 12, maxLines: 1 });
   medFitBoxText(rG, 'En vente libre pour la rougeur : données limitées suggérant un faible risque de rebond et de tachyphylaxie.', 862, 518, 606, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+  tw(dG, { o: 0.36 }, m('rebound'), 0.35, out);
   tw(rG, { o: 1, x: 0 }, m('rebound'), 0.55, out);
 
   show(medLabel(p, 'Piège classique : un œil rouge qui persiste peut être causé par les gouttes elles-mêmes (conservateurs ou rebond) !', {
@@ -443,7 +471,7 @@ const BEATS = [
 
   // Left: Dry Eye & Cyclosporine (x=85..775, y=135..605)
   const drG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 85, y: 135, width: 690, height: 470, rx: 22, fill: 'rgba(95,180,245,0.08)', stroke: SKY, 'stroke-width': 3 }, drG);
+  v3Card(drG, 85, 135, 690, 470, SKY, { rx: 22, strip: 'top' });
   medFitBoxText(drG, '1. ŒIL SEC (KÉRATOCONJONCTIVITE SÈCHE)', 85, 178, 690, { size: 20, fill: SKY, weight: 800, minSize: 12, maxLines: 1 });
   medFitBoxText(drG, '• Plainte clé : sensation de SABLE / grain (pas une vraie douleur)', 110, 232, 640, { size: 17, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(drG, '• Larmes SANS conservateur si > 4–5×/j (le BAK irrite et s’adsorbe sur les lentilles souples !)', 110, 294, 640, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
@@ -457,7 +485,7 @@ const BEATS = [
 
   // Right: Instillation Technique (x=815..1515, y=135..605)
   const inG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 470, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, inG);
+  v3Card(inG, 815, 135, 700, 470, GREEN, { rx: 22, strip: 'top' });
   medFitBoxText(inG, '2. TECHNIQUE D’INSTILLATION PARFAITE', 815, 178, 700, { size: 20, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
 
   const steps = [
@@ -472,6 +500,7 @@ const BEATS = [
     mk('rect', { x: 842, y, width: 646, height: 62, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: 'rgba(111,211,138,0.45)', 'stroke-width': 1.8 }, inG);
     medFitBoxText(inG, `${hd} : ${desc}`, 856, y + 36, 618, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   });
+  tw(drG, { o: 0.36 }, m('instill'), 0.35, out);
   tw(inG, { o: 1, x: 0 }, m('instill'), 0.55, out);
 
   show(medLabel(p, 'Compresses FROIDES = allergique & virale · Compresses CHAUDES = bactérienne, orgelet & chalazion !', {
@@ -584,27 +613,33 @@ const BEATS = [
         mRow.st.setAttribute('fill', col);
       });
 
+      let stTxt = '', stCol = GOLD, ribTxt = '', ribCol = GOLD;
       if (a.steroid) {
-        statusLbl.setText('🚨 INTERDIT : CORTICOÏDE OCULAIRE NON DIFFÉRENCIÉ !', CRIM);
-        alertRibbon.setText('🚨 JAMAIS de corticostéroïde oculaire au comptoir : une kératite à HSV peut perforer la cornée !', CRIM);
+        stTxt = '🚨 INTERDIT : CORTICOÏDE OCULAIRE NON DIFFÉRENCIÉ !'; stCol = CRIM;
+        ribTxt = '🚨 JAMAIS de corticostéroïde oculaire au comptoir : une kératite à HSV peut perforer la cornée !'; ribCol = CRIM;
       } else if (a.decong) {
-        statusLbl.setText('⚠ HYPERHÉMIE DE REBOND & TACHYPHYLAXIE !', CRIM);
-        alertRibbon.setText('⚠ La tétrahydrozoline aggrave le rebond au-delà de 3 jours ! Cesser et lubrifier.', CRIM);
+        stTxt = '⚠ HYPERHÉMIE DE REBOND & TACHYPHYLAXIE !'; stCol = CRIM;
+        ribTxt = '⚠ La tétrahydrozoline aggrave le rebond au-delà de 3 jours ! Cesser et lubrifier.'; ribCol = CRIM;
       } else if (okContact) {
-        statusLbl.setText('✓ Lentilles retirées · Patient orienté vers ophtalmologiste !', GREEN);
-        alertRibbon.setText('✓ PARFAIT : Port de verres de contact + œil rouge = retrait immédiat & orientation (risque d’ulcère) !', GREEN);
+        stTxt = '✓ Lentilles retirées · Patient orienté vers ophtalmologiste !'; stCol = GREEN;
+        ribTxt = '✓ PARFAIT : Port de verres de contact + œil rouge = retrait immédiat & orientation (risque d’ulcère) !'; ribCol = GREEN;
       } else if (okAllergy) {
-        statusLbl.setText('✓ Kétotifène/Olopatadine + compresses froides !', GREEN);
-        alertRibbon.setText('✓ PARFAIT : Double action en 1re intention + compresses froides + ne pas frotter les yeux !', GREEN);
+        stTxt = '✓ Kétotifène/Olopatadine + compresses froides !'; stCol = GREEN;
+        ribTxt = '✓ PARFAIT : Double action en 1re intention + compresses froides + ne pas frotter les yeux !'; ribCol = GREEN;
       } else if (okRebound) {
-        statusLbl.setText('✓ Sevrage du décongestionnant + larmes sans conservateur !', GREEN);
-        alertRibbon.setText('✓ PARFAIT : Arrêt de la tétrahydrozoline + larmes artificielles sans conservateur pour rompre le cycle !', GREEN);
+        stTxt = '✓ Sevrage du décongestionnant + larmes sans conservateur !'; stCol = GREEN;
+        ribTxt = '✓ PARFAIT : Arrêt de la tétrahydrozoline + larmes artificielles sans conservateur pour rompre le cycle !'; ribCol = GREEN;
       } else if (okDry) {
-        statusLbl.setText('✓ Larmes sans conservateur (> 4–5×/j) !', GREEN);
-        alertRibbon.setText('✓ PARFAIT : Formules sans agent de conservation pour usage fréquent (évite la toxicité du BAK) !', GREEN);
+        stTxt = '✓ Larmes sans conservateur (> 4–5×/j) !'; stCol = GREEN;
+        ribTxt = '✓ PARFAIT : Formules sans agent de conservation pour usage fréquent (évite la toxicité du BAK) !'; ribCol = GREEN;
       } else {
-        statusLbl.setText('Sélectionnez la conduite adaptée à ce scénario', GOLD);
-        alertRibbon.setText('Testez les interventions ci-dessous pour valider la conduite BEPC', GOLD);
+        stTxt = 'Sélectionnez la conduite adaptée à ce scénario'; stCol = GOLD;
+        ribTxt = 'Testez les interventions ci-dessous pour valider la conduite BEPC'; ribCol = GOLD;
+      }
+      statusLbl.setText(stTxt, stCol);
+      alertRibbon.setText(ribTxt, ribCol);
+      if (this.live) {
+        this.live.textContent = `${stTxt} — ${ribTxt}`;
       }
     },
     setScen(sc) {
@@ -619,12 +654,17 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-101-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quelle conduite face à un porteur de lentilles présentant un œil rouge unilatéral'), ' ?'],
       build(body, api) {
         const sim = S.redEyeSim;
+        const live = h('div', 'sr-only', '');
+        live.setAttribute('aria-live', 'polite');
+        sim.live = live;
+        body.appendChild(live);
+
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['contact', 'Lentilles + œil rouge'],
@@ -636,9 +676,13 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.scen === k ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', sim.scen === kk ? 'true' : 'false');
+            });
             syncActs();
           };
           sBtns.push([k, b]);
@@ -656,10 +700,12 @@ const BEATS = [
         const aBtns = [];
         const syncActs = () => aBtns.forEach(([kk, bb]) => {
           bb.className = 'sim-btn' + (sim.acts[kk] ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', sim.acts[kk] ? 'true' : 'false');
         });
         actList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.acts[k] ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.acts[k] ? 'true' : 'false');
           b.onclick = () => { sim.toggle(k); syncActs(); };
           aBtns.push([k, b]);
           row2.appendChild(b);
@@ -712,9 +758,9 @@ const BEATS = [
   pillars.forEach(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 112, y + 36, 1376, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
-    medFitBoxText(g, body, 112, y + 74, 1376, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    v3Card(g, 95, y, 1410, 102, col, { rx: 18, strip: 'left' });
+    medFitBoxText(g, hd, 120, y + 36, 1360, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
+    medFitBoxText(g, body, 120, y + 74, 1360, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
   });
 

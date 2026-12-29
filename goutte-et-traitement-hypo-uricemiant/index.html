@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" data-system="cardio">
+<html lang="fr" data-system="msk">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,14 +22,28 @@
 <script>
 'use strict';
 
-MED.accent = '#f06565';
+MED.accent = '#2dd4bf';
 const CRIM  = '#f06565';
 const ROSE  = '#e86b7a';
 const GOLD  = '#f2b84b';
 const BLUE  = '#6ec2f7';
 const GREEN = '#6fd38a';
 const PURP  = '#b08af5';
-const TEAL  = '#4ec9b0';
+const TEAL  = '#2dd4bf';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function studioCard(parent, x, y, w, h, accent, { rx = 20, strip = 'top' } = {}) {
+  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, parent);
+  if (strip === 'left') {
+    mk('rect', { x, y: y + 10, width: 5, height: h - 20, rx: 2.5, fill: accent }, parent);
+  } else {
+    mk('rect', { x: x + 14, y, width: w - 28, height: 4, rx: 2, fill: accent }, parent);
+  }
+}
+
+function spotlight(cards, activeIdx, t, dur = 0.45) {
+  cards.forEach((c, i) => tw(c, { o: i === activeIdx ? 1 : 0.36 }, t, dur, out));
+}
 
 const CHAPTER = {
   number: 86,
@@ -176,7 +190,7 @@ const BEATS = [
     y: 520 + (i % 3) * 48,
     ph: i * 0.7,
   }));
-  clockRun((t) => {
+  const updateBgCrystals = (t) => {
     for (const c of bgCrystals) {
       put(c.el, {
         x: c.x + Math.sin(t * 0.7 + c.ph) * 18,
@@ -185,7 +199,11 @@ const BEATS = [
         o: 0.45 + 0.3 * Math.sin(t + c.ph),
       });
     }
-  }, D);
+  };
+  updateBgCrystals(0);
+  if (!REDUCED_MOTION) {
+    clockRun(updateBgCrystals, D);
+  }
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'MUSCULOSQUELETTIQUE & RHUMATOLOGIE · CHAPITRE 86 · BEPC', {
@@ -226,12 +244,15 @@ const BEATS = [
   hide(cap2, m('triggers', -0.1), 0.25);
   show(cap3, m('triggers', 0.15));
 
-  clockRun((t) => {
-    stage.g.tick(t, {
-      flare: ramp(t, m('crystals', 0.6), m('crystals', 2.0)),
-      dissolved: ramp(t, m('triggers', 0.5), m('triggers', 2.2)),
-    });
-  }, D);
+  stage.g.tick(0, { flare: 0.5, dissolved: 0 });
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      stage.g.tick(t, {
+        flare: ramp(t, m('crystals', 0.6), m('crystals', 2.0)),
+        dissolved: ramp(t, m('triggers', 0.5), m('triggers', 2.2)),
+      });
+    }, D);
+  }
 }],
 
 ['blanks_reperes', 'Rappel éclair · 4 repères chiffrés de la goutte', (m, D) => {
@@ -241,7 +262,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 274, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'incontournables BEPC', { x: 800, y: 308, size: 19, weight: 700, fill: CRIM, anchor: 'middle' });
   medLabel(p, 'Délai crise · Cible urate · Dose colchicine J1 · Départ allopurinol', { x: 800, y: 435, size: 21, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -285,7 +306,7 @@ const BEATS = [
 
   // Left: Acute Flare (x=85..775, y=135..605)
   const flG = G(p, { o: 0, x: -18 });
-  mk('rect', { x: 85, y: 135, width: 690, height: 470, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, flG);
+  studioCard(flG, 85, 135, 690, 470, CRIM, { rx: 22 });
   medFitBoxText(flG, '1. CRISE AIGUË (< 24 H) : CHOIX = COMORBIDITÉS', 98, 176, 664, { size: 20, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
   medFitBoxText(flG, 'Les 3 options ont la MÊME efficacité (aucun AINS supérieur)', 98, 214, 664, { size: 16, fill: GOLD, weight: 700, minSize: 11, maxLines: 1 });
 
@@ -296,7 +317,8 @@ const BEATS = [
   ];
   opts.forEach(([hd, desc, col], i) => {
     const y = 242 + i * 96;
-    mk('rect', { x: 110, y, width: 640, height: 82, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2.5 }, flG);
+    mk('rect', { x: 110, y, width: 640, height: 82, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, flG);
+    mk('rect', { x: 110, y: y + 8, width: 4, height: 66, rx: 2, fill: col }, flG);
     medFitBoxText(flG, hd, 124, y + 30, 612, { size: 18, fill: col, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
     medFitBoxText(flG, desc, 124, y + 62, 612, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
   });
@@ -305,21 +327,25 @@ const BEATS = [
 
   // Right: ULT Indications & Prophylaxis (x=815..1515, y=135..605)
   const ulG = G(p, { o: 0, x: 18 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 470, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, ulG);
+  studioCard(ulG, 815, 135, 700, 470, GREEN, { rx: 22 });
   medFitBoxText(ulG, '2. HYPO-URICÉMIANT (THU) : TREAT-TO-TARGET', 828, 176, 674, { size: 20, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
 
-  mk('rect', { x: 840, y: 206, width: 650, height: 118, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2 }, ulG);
+  mk('rect', { x: 840, y: 206, width: 650, height: 118, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, ulG);
+  mk('rect', { x: 840, y: 214, width: 4, height: 102, rx: 2, fill: TEAL }, ulG);
   medFitBoxText(ulG, 'Indications fortes : ≥ 1 tophus · Atteinte radio · ≥ 2 crises/an', 854, 240, 622, { size: 17, fill: TEAL, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
   medFitBoxText(ulG, 'Envisager dès la 1re crise si MRC stade ≥ 3, urate > 535 µmol/L ou urolithiase', 854, 286, 622, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 840, y: 340, width: 650, height: 118, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, ulG);
+  mk('rect', { x: 840, y: 340, width: 650, height: 118, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, ulG);
+  mk('rect', { x: 840, y: 348, width: 4, height: 102, rx: 2, fill: GOLD }, ulG);
   medFitBoxText(ulG, 'Ajuster q 2–5 sem (~4 sem) → Cible < 360 (< 300 si tophus)', 854, 374, 622, { size: 17, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
   medFitBoxText(ulG, 'Allopurinol 100 mg (50 en MRC 4–5) · > 50 % requièrent > 300 mg/j · Suivi q 6 mois', 854, 420, 622, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 840, y: 474, width: 650, height: 108, rx: 14, fill: 'rgba(176,138,245,0.12)', stroke: PURP, 'stroke-width': 2.5 }, ulG);
+  mk('rect', { x: 840, y: 474, width: 650, height: 108, rx: 14, fill: 'rgba(176,138,245,0.12)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, ulG);
+  mk('rect', { x: 840, y: 482, width: 4, height: 92, rx: 2, fill: PURP }, ulG);
   medFitBoxText(ulG, 'PROPHYLAXIE OBLIGATOIRE : 3 à 6 MOIS AU DÉBUT DU THU', 854, 508, 622, { size: 17, fill: PURP, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
   medFitBoxText(ulG, 'Colchicine 0,6 mg DIE/BID (ou AINS faible dose / prednisone < 10 mg) · Arrêter une fois stable !', 854, 550, 622, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
   tw(ulG, { o: 1, x: 0 }, m('ult'), 0.55, out);
+  spotlight([flG, ulG], 1, m('ult'));
 
   show(medLabel(p, '✓ On peut amorcer l’allopurinol pendant la crise SI un anti-inflammatoire est déjà en cours — et ne jamais l’arrêter !', {
     x: 800, y: 690, size: 20, fill: GREEN, o: 0, stroke: GREEN,
@@ -416,11 +442,18 @@ const BEATS = [
   cam.to({ x: 1165, y: 285, z: 1.18 }, m('aza', 0.2), 1.2);
   cam.to({ x: 800, y: 450, z: 0.96 }, m('colch', 0.1), 1.2);
 
-  clockRun((t) => {
+  const xoPath = path(w, 'M930 239 H1160', { stroke: 'none', fill: 'none' });
+  const xoLen = xoPath.getTotalLength();
+  const updateXo = (t) => {
     const u = (t * 0.45) % 1;
-    put(flowDot, { x: 930 + u * 230, y: 239 });
+    const pt = xoPath.getPointAtLength(u * xoLen);
+    put(flowDot, { x: pt.x, y: pt.y });
     put(xoBlock, { s: 1 + 0.08 * Math.abs(Math.sin(t * 4)) });
-  }, D);
+  };
+  updateXo(0);
+  if (!REDUCED_MOTION) {
+    clockRun(updateXo, D);
+  }
 }],
 
 ['q_part3', 'Questions BEPC · AHS/Éruption, Conseils & Interactions majeures', () => { panel(0); }, {
@@ -544,34 +577,45 @@ const BEATS = [
         row.st.setAttribute('fill', col);
       });
 
+      let liveMsg = '';
       if (sc.rash && d.allo) {
         statusLbl.setText('🚨 SJS/TEN : ARRÊTER L’ALLOPURINOL !', CRIM);
-        alertRibbon.setText('🚨 Éruption sous allopurinol → Cesser immédiatement et relayer par le fébuxostat !', CRIM);
+        liveMsg = '🚨 Éruption sous allopurinol → Cesser immédiatement et relayer par le fébuxostat !';
+        alertRibbon.setText(liveMsg, CRIM);
       } else if (sc.aza && d.febu) {
         statusLbl.setText('🚨 CONTRE-INDICATION : FÉBUXOSTAT + AZA !', CRIM);
-        alertRibbon.setText('🚨 Fébuxostat inhibe aussi la XO → CONTRE-INDIQUÉ avec l’azathioprine !', CRIM);
+        liveMsg = '🚨 Fébuxostat inhibe aussi la XO → CONTRE-INDIQUÉ avec l’azathioprine !';
+        alertRibbon.setText(liveMsg, CRIM);
       } else if (sc.aza && d.allo) {
         statusLbl.setText('🚨 MYÉLOSUPPRESSION : ALLOPURINOL + AZA !', CRIM);
-        alertRibbon.setText('🚨 Interaction majeure XO : éviter ou réduire l’azathioprine de 67–75 % avec le médecin !', CRIM);
+        liveMsg = '🚨 Interaction majeure XO : éviter ou réduire l’azathioprine de 67–75 % avec le médecin !';
+        alertRibbon.setText(liveMsg, CRIM);
       } else if (sc.ckd && (d.ains || d.colc)) {
         statusLbl.setText('⚠ TOXICITÉ EN MRC SÉVÈRE (ClCr 29) !', CRIM);
-        alertRibbon.setText('⚠ ClCr < 30 : éviter AINS (néphrotoxique) et colchicine → Choisir Prednisone !', CRIM);
+        liveMsg = '⚠ ClCr < 30 : éviter AINS (néphrotoxique) et colchicine → Choisir Prednisone !';
+        alertRibbon.setText(liveMsg, CRIM);
       } else if (sc.hta && d.ains) {
         statusLbl.setText('⚠ AINS AGGRAVE L’HTA !', CRIM);
-        alertRibbon.setText('⚠ HTA mal contrôlée : AINS = rétention hydrosodée → Préférer la Colchicine !', CRIM);
+        liveMsg = '⚠ HTA mal contrôlée : AINS = rétention hydrosodée → Préférer la Colchicine !';
+        alertRibbon.setText(liveMsg, CRIM);
       } else if (sc.ckd && d.pred) {
         statusLbl.setText('✓ Prednisone : 1er choix sûr en MRC sévère !', GREEN);
-        alertRibbon.setText('✓ PARFAIT : Les corticostéroïdes n’ont aucune restriction rénale ni cardiovasculaire !', GREEN);
+        liveMsg = '✓ PARFAIT : Les corticostéroïdes n’ont aucune restriction rénale ni cardiovasculaire !';
+        alertRibbon.setText(liveMsg, GREEN);
       } else if (sc.hta && d.colc) {
         statusLbl.setText('✓ Colchicine : zéro hausse de PA !', GREEN);
-        alertRibbon.setText('✓ PARFAIT : Colchicine 1,2 + 0,6 mg calme la crise sans élever la pression artérielle !', GREEN);
+        liveMsg = '✓ PARFAIT : Colchicine 1,2 + 0,6 mg calme la crise sans élever la pression artérielle !';
+        alertRibbon.setText(liveMsg, GREEN);
       } else if (sc.rash && !d.allo && d.febu) {
         statusLbl.setText('✓ Allopurinol cessé · Relais Fébuxostat sûr !', GREEN);
-        alertRibbon.setText('✓ PARFAIT : Fébuxostat (non purique) remplace l’allopurinol après éruption !', GREEN);
+        liveMsg = '✓ PARFAIT : Fébuxostat (non purique) remplace l’allopurinol après éruption !';
+        alertRibbon.setText(liveMsg, GREEN);
       } else {
         statusLbl.setText('Activez l’agent approprié ci-dessous', GOLD);
-        alertRibbon.setText('Comparez les scénarios MRC, HTA, Éruption AHS et Azathioprine', GOLD);
+        liveMsg = 'Comparez les scénarios MRC, HTA, Éruption AHS et Azathioprine';
+        alertRibbon.setText(liveMsg, GOLD);
       }
+      if (this.liveEl) this.liveEl.textContent = liveMsg;
     },
     setScen(sc) {
       this.scen = sc;
@@ -585,12 +629,17 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 468, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-86-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quel traitement de crise aiguë privilégier chez un patient avec ClCr à 29 mL/min'), ' ?'],
       build(body, api) {
         const sim = S.goutSim;
+        const live = h('div', 'sr-only');
+        live.setAttribute('aria-live', 'polite');
+        sim.liveEl = live;
+        body.appendChild(live);
+
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['ckd',  'Crise + ClCr 29'],
@@ -602,9 +651,13 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', String(sim.scen === k));
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', String(sim.scen === kk));
+            });
             syncDrugs();
           };
           sBtns.push([k, b]);
@@ -622,16 +675,19 @@ const BEATS = [
         const dBtns = [];
         const syncDrugs = () => dBtns.forEach(([kk, bb]) => {
           bb.className = 'sim-btn' + (sim.drugs[kk] ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', String(!!sim.drugs[kk]));
         });
         drugList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.drugs[k] ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', String(!!sim.drugs[k]));
           b.onclick = () => { sim.toggle(k); syncDrugs(); };
           dBtns.push([k, b]);
           row2.appendChild(b);
         });
 
         body.append(row1, row2);
+        sim.render();
         const qBox = h('div', '');
         body.appendChild(qBox);
         return choice(
@@ -661,14 +717,16 @@ const BEATS = [
 
   // Left: Antihypertensive & Post-STEMI / Prophylaxis (x=85..775, y=135..605)
   const spG = G(p, { o: 0, x: -18 });
-  mk('rect', { x: 85, y: 135, width: 690, height: 470, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, spG);
+  studioCard(spG, 85, 135, 690, 470, GREEN, { rx: 22 });
   medFitBoxText(spG, 'OPTIMISATION CARDIOMÉTABOLIQUE & PROPHYLAXIE', 98, 176, 664, { size: 19, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
 
-  mk('rect', { x: 110, y: 208, width: 640, height: 118, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2 }, spG);
+  mk('rect', { x: 110, y: 208, width: 640, height: 118, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, spG);
+  mk('rect', { x: 110, y: 216, width: 4, height: 102, rx: 2, fill: TEAL }, spG);
   medFitBoxText(spG, '✓ LOSARTAN = Antihypertenseur de choix en goutte', 124, 242, 612, { size: 18, fill: TEAL, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
   medFitBoxText(spG, 'Effet uricosurique unique (URAT1) · Partenaire neutre : BCC (amlodipine) · Réviser HCTZ/furosémide', 124, 288, 612, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 110, y: 344, width: 640, height: 118, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, spG);
+  mk('rect', { x: 110, y: 344, width: 640, height: 118, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, spG);
+  mk('rect', { x: 110, y: 352, width: 4, height: 102, rx: 2, fill: GOLD }, spG);
   medFitBoxText(spG, '✓ Prophylaxie finie (ex. 1 an sans crise + STEMI / statine)', 124, 378, 612, { size: 18, fill: GOLD, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
   medFitBoxText(spG, 'ARRÊTER la colchicine (évite interaction statine haute dose) et MAINTENIR l’allopurinol à vie !', 124, 424, 612, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
 
@@ -677,7 +735,7 @@ const BEATS = [
 
   // Right: Red Flags (x=815..1515, y=135..605)
   const rfG = G(p, { o: 0, x: 18 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 470, rx: 22, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, rfG);
+  studioCard(rfG, 815, 135, 700, 470, CRIM, { rx: 22 });
   const pulse = mk('circle', { cx: 850, cy: 170, r: 9, fill: CRIM }, rfG);
   medFitBoxText(rfG, '🚨 SIGNAUX D’ALARME : NE PAS SERVIR SANS VÉRIFIER', 868, 176, 635, { size: 19, fill: CRIM, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
 
@@ -690,14 +748,18 @@ const BEATS = [
   ];
   flags.forEach((txt, i) => {
     const y = 216 + i * 74;
-    mk('rect', { x: 840, y, width: 650, height: 60, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: i < 2 ? CRIM : GOLD, 'stroke-width': 2 }, rfG);
+    mk('rect', { x: 840, y, width: 650, height: 60, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, rfG);
+    mk('rect', { x: 840, y: y + 8, width: 4, height: 44, rx: 2, fill: i < 2 ? CRIM : GOLD }, rfG);
     medFitBoxText(rfG, txt, 854, y + 34, 622, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   });
   tw(rfG, { o: 1, x: 0 }, m('redflags'), 0.55, out);
+  spotlight([spG, rfG], 1, m('redflags'));
 
-  clockRun((t) => {
-    pulse.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      pulse.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
+    }, D);
+  }
 }],
 
 ['q_part4', 'Questions BEPC · Losartan, Tophus, Post-STEMI & Azathioprine', () => { panel(0); }, {
@@ -724,9 +786,9 @@ const BEATS = [
   pillars.forEach(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 112, y + 36, 1376, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
-    medFitBoxText(g, body, 112, y + 74, 1376, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    studioCard(g, 95, y, 1410, 102, col, { rx: 18, strip: 'left' });
+    medFitBoxText(g, hd, 118, y + 36, 1368, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
+    medFitBoxText(g, body, 118, y + 74, 1368, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
   });
 

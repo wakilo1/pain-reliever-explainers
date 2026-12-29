@@ -23,6 +23,7 @@
 'use strict';
 
 MED.accent = '#70d47e';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const EMER  = '#70d47e';
 const CRIM  = '#f06565';
 const ROSE  = '#e86b7a';
@@ -51,6 +52,17 @@ function glowDot(p, r, fill, o = 1) {
   return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
 }
 
+function v3Card(parent, x, y, w, h, col, { o = 1, dx = 0, dy = 0, strip = 'top' } = {}) {
+  const g = G(parent, { o, x: dx, y: dy });
+  mk('rect', { x, y, width: w, height: h, rx: 18, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, g);
+  if (strip === 'left') {
+    mk('rect', { x, y: y + 14, width: 5, height: Math.max(20, h - 28), rx: 2.5, fill: col }, g);
+  } else {
+    mk('rect', { x: x + 18, y, width: Math.max(24, w - 36), height: 4, rx: 2, fill: col }, g);
+  }
+  return g;
+}
+
 // Animated Sensory Ganglion Latency, Anterograde Reactivation & Unilateral Dermatome Stage
 function ganglionLatencyStage(w) {
   const g = G(w);
@@ -66,7 +78,7 @@ function ganglionLatencyStage(w) {
   medFitBoxText(g, 'Ganglion sensitif (latence à vie)', 100, 434, 210, { size: 15, fill: PURP, weight: 800, maxLines: 2 });
 
   // Sensory nerve axon path from ganglion to skin dermatome
-  path(g, 'M263 340 C375 340, 440 280, 565 280', { stroke: BLUE, 'stroke-width': 8, fill: 'none', 'stroke-linecap': 'round' });
+  const axonPath = path(g, 'M263 340 C375 340, 440 280, 565 280', { stroke: BLUE, 'stroke-width': 8, fill: 'none', 'stroke-linecap': 'round' });
   path(g, 'M263 340 C375 340, 440 390, 565 390', { stroke: BLUE, 'stroke-width': 5, fill: 'none', 'stroke-dasharray': '10 6', 'stroke-linecap': 'round' });
   medFitBoxText(g, 'Trajet antérograde (nerf)', 315, 250, 210, { size: 15, fill: BLUE, weight: 700, maxLines: 1 });
 
@@ -113,11 +125,11 @@ function ganglionLatencyStage(w) {
     put(gangG, { s: 1 + 0.06 * Math.sin(t * (2.5 + 3 * react)) });
     put(vesG, { o: 0.15 + 0.85 * react });
     const speed = 0.08 + 0.32 * react;
+    const axonLen = axonPath.getTotalLength();
     for (const v of virions) {
       const u = (v.phase + t * speed) % 1;
-      const x = 265 + u * 300;
-      const y = 340 - 60 * Math.sin(u * Math.PI * 0.5);
-      put(v.el, { x, y, o: react > 0.1 ? 0.95 : 0.25 });
+      const pt = axonPath.getPointAtLength(u * axonLen);
+      put(v.el, { x: pt.x, y: pt.y, o: react > 0.1 ? 0.95 : 0.25 });
     }
     const st = react > 0.45 ? 1 : 0;
     if (st !== lastSt) {
@@ -142,17 +154,17 @@ const BEATS = [
   const w = cam.world;
 
   // Living sensory nerve impulse stream across chalkboard
-  path(w, 'M220 560 C520 510, 1080 610, 1380 560', { stroke: EMER, 'stroke-width': 6, fill: 'none', opacity: 0.55 });
+  const nervePath = path(w, 'M220 560 C520 510, 1080 610, 1380 560', { stroke: EMER, 'stroke-width': 6, fill: 'none', opacity: 0.55 });
   const sparks = Array.from({ length: 12 }, (_, i) => ({
     el: glowDot(w, 7, i % 3 === 0 ? GOLD : EMER, 0.92),
     phase: i / 12,
   }));
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
+    const nerveLen = nervePath.getTotalLength();
     for (const sp of sparks) {
       const u = (sp.phase + t * 0.24) % 1;
-      const x = 220 + u * 1160;
-      const y = 560 - 28 * Math.sin(u * Math.PI * 2);
-      put(sp.el, { x, y });
+      const pt = nervePath.getPointAtLength(u * nerveLen);
+      put(sp.el, { x: pt.x, y: pt.y });
     }
   }, D);
 
@@ -196,9 +208,10 @@ const BEATS = [
   hide(cap2, m('viruses', -0.1), 0.25);
   show(cap3, m('viruses', 0.15));
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     stage.g.tick(t, { react: ramp(t, m('derma'), m('derma', 1.6)) });
   }, D);
+  else stage.g.tick(0, { react: 1 });
 }],
 
 ['orolabial_gingivo', 'Herpès labial (prodrome vs J5) & Gingivostomatite', (m, D) => {
@@ -207,8 +220,7 @@ const BEATS = [
   medBadge(p, 'exam', m('day5'));
 
   // 3 columns (x=80, 565, 1050, width=470, y=135..600)
-  const c1 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 80, y: 135, width: 470, height: 465, rx: 22, fill: 'rgba(112,212,126,0.07)', stroke: EMER, 'stroke-width': 3 }, c1);
+  const c1 = v3Card(p, 80, 135, 470, 465, EMER, { o: 0, dy: 16 });
   medFitBoxText(c1, '1. PRODROME (≤ 1 HEURE)', 80, 174, 470, { size: 20, fill: EMER, weight: 800, maxLines: 1 });
   medPill(c1, { x: 315, y: 230, label: 'Picotement · Brûlure · Prurit', color: EMER, size: 17 });
   medFitBoxText(c1, '✓ Valacyclovir 2 g PO BID × 1 jour (≥ 12 ans) ou Famciclovir 1500 mg × 1', 100, 300, 430, { size: 16, fill: MED.chalk, weight: 800, anchor: 'start', maxLines: 2 });
@@ -218,8 +230,7 @@ const BEATS = [
   medFitBoxText(c1, 'N’empêchent pas les vésicules · Bénéfice très modeste (non recommandés en 1re int.)', 114, 518, 402, { size: 15, fill: MED.chalk, weight: 600, maxLines: 2 });
   tw(c1, { o: 1, y: 0 }, m('labial'), 0.55, out);
 
-  const c2 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 565, y: 135, width: 470, height: 465, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, c2);
+  const c2 = v3Card(p, 565, 135, 470, 465, CRIM, { o: 0, dy: 16 });
   medFitBoxText(c2, '2. PIÈGE BEPC : JOUR 5 (CROÛTE)', 565, 174, 470, { size: 20, fill: CRIM, weight: 800, maxLines: 1 });
   medPill(c2, { x: 800, y: 230, label: 'Réplication virale TERMINÉE !', color: CRIM, size: 17 });
   medFitBoxText(c2, '✗ AUCUN antiviral (oral, acyclovir crème ou docosanol) n’accélère la guérison !', 585, 304, 430, { size: 16, fill: CRIM, weight: 800, anchor: 'start', maxLines: 2 });
@@ -227,10 +238,10 @@ const BEATS = [
   medFitBoxText(c2, '✓ CONDUITE OPTIMALE AU JOUR 5 :', 587, 412, 426, { size: 17, fill: EMER, weight: 800, maxLines: 1 });
   medFitBoxText(c2, '• Émollient protecteur (vaseline) pour garder la croûte souple (éviter fissures)', 602, 466, 396, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
   medFitBoxText(c2, '• Rassurer : résolution spontanée en 10–14 j · Éviter baisers / partage jusqu’à guérison', 602, 526, 396, { size: 15, fill: TEAL, weight: 700, anchor: 'start', maxLines: 2 });
+  tw(c1, { o: 0.36 }, m('day5'), 0.4, out);
   tw(c2, { o: 1, y: 0 }, m('day5'), 0.55, out);
 
-  const c3 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 1050, y: 135, width: 470, height: 465, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, c3);
+  const c3 = v3Card(p, 1050, 135, 470, 465, BLUE, { o: 0, dy: 16 });
   medFitBoxText(c3, '3. GINGIVOSTOMATITE HERPÉTIQUE', 1050, 174, 470, { size: 20, fill: BLUE, weight: 800, maxLines: 1 });
   medPill(c3, { x: 1285, y: 230, label: 'Ulcères buccaux douloureux (VHS-1)', color: BLUE, size: 17 });
   mk('rect', { x: 1072, y: 274, width: 426, height: 130, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: EMER, 'stroke-width': 2.5 }, c3);
@@ -238,6 +249,7 @@ const BEATS = [
   medFitBoxText(c3, 'Rince-bouche BENZYDAMINE ou LIDOCAÏNE topique', 1084, 360, 402, { size: 17, fill: GOLD, weight: 800, maxLines: 2 });
   medFitBoxText(c3, '• Enfant sévère : suspension orale d’acyclovir (ou IV si hydratation impossible)', 1072, 446, 426, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
   medFitBoxText(c3, '• Déclenché par le soleil : antiviral avant/pendant exposition + écran solaire', 1072, 520, 426, { size: 15, fill: TEAL, weight: 700, anchor: 'start', maxLines: 2 });
+  tw(c2, { o: 0.36 }, m('gingivo'), 0.4, out);
   tw(c3, { o: 1, y: 0 }, m('gingivo'), 0.55, out);
 }],
 
@@ -258,7 +270,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: EMER, anchor: 'middle' });
   medLabel(p, 'Zona cutané · Zona oculaire · Herpès génital récidivant · Âge vaccin Shingrix', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -291,8 +303,7 @@ const BEATS = [
   medBadge(p, 'exam', m('supp'));
 
   // Top-left: First Episode vs Recurrence (x=80..775, y=135..440)
-  const fG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 80, y: 135, width: 695, height: 305, rx: 22, fill: 'rgba(110,194,247,0.07)', stroke: BLUE, 'stroke-width': 3 }, fG);
+  const fG = v3Card(p, 80, 135, 695, 305, BLUE, { o: 0, dx: -20 });
   medFitBoxText(fG, '1er ÉPISODE vs RÉCIDIVE (HERPÈS GÉNITAL)', 80, 174, 695, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
   medFitBoxText(fG, '• 1er épisode (amorcer sur présomption clinique, sans attendre PCR) :', 102, 222, 650, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 1 });
   medFitBoxText(fG, '  Acyclovir 200 mg PO 5×/j × 7–10 j (≤ 7 j) · Valacyclovir 1 g BID (≤ 3 j) · Famciclovir (≤ 5 j)', 102, 264, 650, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
@@ -301,21 +312,21 @@ const BEATS = [
   tw(fG, { o: 1, x: 0 }, m('first'), 0.55, out);
 
   // Top-right: Suppressive Therapy & Transmission (x=810..1520, y=135..440)
-  const sG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 810, y: 135, width: 710, height: 305, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: EMER, 'stroke-width': 3 }, sG);
+  const sG = v3Card(p, 810, 135, 710, 305, EMER, { o: 0, dx: 20 });
   medFitBoxText(sG, 'TRAITEMENT SUPPRESSIF & TRANSMISSION', 810, 174, 710, { size: 19, fill: EMER, weight: 800, maxLines: 1 });
   medFitBoxText(sG, '★ Indications : ≥ 6 récidives/an, fardeau important ou partenaire sérodifférent', 832, 224, 666, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 2 });
   medFitBoxText(sG, '✓ VALACYCLOVIR 500 mg ou 1000 mg PO 1×/j (2–12 mois) = SEUL schéma 1×/j !', 832, 282, 666, { size: 16, fill: EMER, weight: 800, anchor: 'start', maxLines: 2 });
   medFitBoxText(sG, '• Réduit récidives (70–80 %) et transmission VHS-2 · Réévaluer annuellement', 832, 340, 666, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
   medFitBoxText(sG, '⚠ N’élimine PAS l’excrétion asymptomatique → condom + abstinence si lésions', 832, 392, 666, { size: 15, fill: CRIM, weight: 800, anchor: 'start', maxLines: 2 });
+  tw(fG, { o: 0.36 }, m('supp'), 0.4, out);
   tw(sG, { o: 1, x: 0 }, m('supp'), 0.55, out);
 
   // Bottom: Pregnancy Banner (x=80..1520, y=470..650)
-  const pG = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 80, y: 470, width: 1440, height: 180, rx: 22, fill: 'rgba(242,184,75,0.09)', stroke: GOLD, 'stroke-width': 2.5 }, pG);
+  const pG = v3Card(p, 80, 470, 1440, 180, GOLD, { o: 0, dy: 18, strip: 'left' });
   medFitBoxText(pG, 'HERPÈS GÉNITAL & GROSSESSE (RISQUE D’HERPÈS NÉONATAL)', 80, 510, 1440, { size: 20, fill: GOLD, weight: 800, maxLines: 1 });
   medFitBoxText(pG, '• Traitement suppressif dès la 36e SEMAINE jusqu’à l’accouchement (antécédent VHS-2 ou récidive dans l’année) : Acyclovir 400 mg TID ou Valacyclovir 500 mg BID', 104, 560, 1392, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
   medFitBoxText(pG, '• CÉSARIENNE recommandée si : infection nouvellement acquise au 3e trimestre (urgence obstétricale !) OU lésions/prodrome actifs pendant le travail', 104, 616, 1392, { size: 16, fill: CRIM, weight: 800, anchor: 'start', maxLines: 2 });
+  tw(sG, { o: 0.36 }, m('preg'), 0.4, out);
   tw(pG, { o: 1, y: 0 }, m('preg'), 0.55, out);
 }],
 
@@ -456,6 +467,7 @@ const BEATS = [
       });
       statusLbl.setText(sTxt, sCol);
       alertRibbon.setText(aTxt, aCol);
+      if (this.liveEl) this.liveEl.textContent = `${sc.title}. ${sTxt}. ${aTxt}`;
     },
     setScen(sc) {
       this.scen = sc;
@@ -471,12 +483,16 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-37-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quelle conduite face à un zona avec vésicules sur la pointe du nez au jour 5'), ' ?'],
       build(body, api) {
         const sim = S.herpSim;
+        const live = h('span', 'sr-only');
+        live.setAttribute('aria-live', 'polite');
+        sim.liveEl = live;
+        body.appendChild(live);
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['hzo_j5',   'Zona oculaire J5'],
@@ -487,9 +503,14 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.scen === k ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              const on = sim.scen === kk;
+              bb.className = 'sim-btn' + (on ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
             syncActs();
           };
           sBtns.push([k, b]);
@@ -506,11 +527,14 @@ const BEATS = [
         ];
         const dBtns = [];
         const syncActs = () => dBtns.forEach(([kk, bb]) => {
-          bb.className = 'sim-btn' + (sim.acts[kk] ? ' on safe' : '');
+          const on = !!sim.acts[kk];
+          bb.className = 'sim-btn' + (on ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
         actList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.acts[k] ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.acts[k] ? 'true' : 'false');
           b.onclick = () => { sim.toggle(k); syncActs(); };
           dBtns.push([k, b]);
           row2.appendChild(b);
@@ -601,8 +625,7 @@ const BEATS = [
   const timeDot = glowDot(p, 8, '#fff', 1);
 
   // Bottom-left: Hutchinson's Sign & Ophthalmic Emergency (x=80..775, y=325..620)
-  const eyeG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 80, y: 325, width: 695, height: 295, rx: 22, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, eyeG);
+  const eyeG = v3Card(p, 80, 325, 695, 295, CRIM, { o: 0, dx: -20, strip: 'left' });
   const eyeDot = mk('circle', { cx: 116, cy: 360, r: 9, fill: CRIM }, eyeG);
   medFitBoxText(eyeG, '🚨 ZONA OPHTALMIQUE (SIGNE DE HUTCHINSON)', 80, 366, 695, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
   medFitBoxText(eyeG, '• Vésicules sur la pointe du nez (branche nasociliaire V1) = atteinte oculaire', 102, 418, 650, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 2 });
@@ -612,20 +635,21 @@ const BEATS = [
   tw(eyeG, { o: 1, x: 0 }, m('eye'), 0.55, out);
 
   // Bottom-right: Systemic Antivirals & Acute Severe Pain (x=810..1520, y=325..620)
-  const painG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 810, y: 325, width: 710, height: 295, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, painG);
+  const painG = v3Card(p, 810, 325, 710, 295, BLUE, { o: 0, dx: 20, strip: 'left' });
   medFitBoxText(painG, 'TRAITEMENT SYSTÉMIQUE & ANALGÉSIE AIGUË', 810, 366, 710, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
   medFitBoxText(painG, '• Valacyclovir 1000 mg TID × 7 j ou Famciclovir 500 mg TID × 7 j (> acyclovir 5×/j)', 832, 418, 666, { size: 16, fill: EMER, weight: 700, anchor: 'start', maxLines: 2 });
   medFitBoxText(painG, '• Au-delà de 72 h : traiter quand même si nouvelles vésicules, œil ou immunodépression', 832, 476, 666, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
   mk('rect', { x: 834, y: 518, width: 662, height: 80, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2.5 }, painG);
   medFitBoxText(painG, '★ Douleur aiguë très intense (sous antiviral) : ajouter un OPIOÏDE standard ou TRAMADOL', 846, 564, 638, { size: 16, fill: GOLD, weight: 800, maxLines: 2 });
+  tw(eyeG, { o: 0.36 }, m('pain'), 0.4, out);
   tw(painG, { o: 1, x: 0 }, m('pain'), 0.55, out);
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     const u = (t * 0.14) % 1;
     put(timeDot, { x: 470 + u * 660, y: 232 });
     eyeDot.setAttribute('r', (7 + 3.5 * Math.abs(Math.sin(t * 4))).toFixed(1));
   }, D);
+  else put(timeDot, { x: 800, y: 232 });
 }],
 
 ['antivirals_renal_topical', 'Thymidine kinase, Ajustement rénal & Soins cutanés aigus', (m, D) => {
@@ -675,10 +699,11 @@ const BEATS = [
   medFitBoxText(skG, '• ATB topiques & pansements adhésifs (irritent, retardent la guérison)', 854, 550, 610, { size: 14, fill: MED.dim, weight: 600, anchor: 'start', maxLines: 1, minSize: 11 });
   tw(skG, { o: 1, x: 0 }, m('skin'), 0.55, out);
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     const u = (t * 0.35) % 1;
     put(phosDot, { x: 140 + u * 560, y: 242 });
   }, D);
+  else put(phosDot, { x: 420, y: 242 });
 }],
 
 ['q_part3', 'Questions BEPC · Risque, Zona oculaire, Douleur & Calamine', () => { panel(0); }, {
@@ -701,8 +726,7 @@ const BEATS = [
   medBadge(p, 'exam', m('vax'));
 
   // 3 columns (x=80, 565, 1050, width=470, y=135..605)
-  const c1 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 80, y: 135, width: 470, height: 470, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, c1);
+  const c1 = v3Card(p, 80, 135, 470, 470, CRIM, { o: 0, dy: 16 });
   medFitBoxText(c1, '1. NPH & SIGNAUX D’ALARME', 80, 174, 470, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
   medFitBoxText(c1, '• Névralgie post-herpétique (NPH) : douleur persistant après guérison (sem. à années)', 100, 228, 430, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
   medFitBoxText(c1, '• Acyclovir PO ≠ prévient NPH → gabapentinoïde, ATC, lidocaïne ou capsaïcine (peau guérie)', 100, 294, 420, { size: 14, fill: GOLD, weight: 700, anchor: 'start', maxLines: 2, minSize: 11 });
@@ -712,8 +736,7 @@ const BEATS = [
   medFitBoxText(c1, '• Surinfection bactérienne (rougeur, chaleur) ou toux/dyspnée (pneumonie VZV)', 116, 526, 398, { size: 15, fill: GOLD, weight: 700, anchor: 'start', maxLines: 2 });
   tw(c1, { o: 1, y: 0 }, m('phn'), 0.55, out);
 
-  const c2 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 565, y: 135, width: 470, height: 470, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, c2);
+  const c2 = v3Card(p, 565, 135, 470, 470, GOLD, { o: 0, dy: 16 });
   medFitBoxText(c2, '2. TRANSMISSION DU ZONA', 565, 174, 470, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
   medPill(c2, { x: 800, y: 230, label: 'Zona → cause la VARICELLE (pas le zona)', color: GOLD, size: 16 });
   medFitBoxText(c2, '• Mode : contact direct avec le LIQUIDE des vésicules actives (aérien seulement si disséminé)', 585, 298, 430, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
@@ -721,10 +744,10 @@ const BEATS = [
   mk('rect', { x: 587, y: 426, width: 426, height: 154, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2 }, c2);
   medFitBoxText(c2, '✓ PRÉCAUTIONS JUSQU’AUX CROÛTES :', 587, 462, 426, { size: 16, fill: TEAL, weight: 800, maxLines: 1 });
   medFitBoxText(c2, 'Couvrir l’éruption · Laver les mains · Éviter enceintes, immunodéprimés & non-immuns', 600, 518, 400, { size: 14, fill: MED.chalk, weight: 700, maxLines: 2, minSize: 11 });
+  tw(c1, { o: 0.36 }, m('trans'), 0.4, out);
   tw(c2, { o: 1, y: 0 }, m('trans'), 0.55, out);
 
-  const c3 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 1050, y: 135, width: 470, height: 470, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: EMER, 'stroke-width': 3 }, c3);
+  const c3 = v3Card(p, 1050, 135, 470, 470, EMER, { o: 0, dy: 16 });
   medFitBoxText(c3, '3. VACCINATION (ASPC 2025)', 1050, 174, 470, { size: 19, fill: EMER, weight: 800, maxLines: 1 });
   medPill(c3, { x: 1285, y: 230, label: 'Shingrix (recombinant NON VIVANT)', color: EMER, size: 16 });
   medFitBoxText(c3, '✓ Dès 50 ans (et dès 18 ans si immunodéprimé) · 2 doses à 2–6 mois (min 4 sem. si urgent)', 1070, 298, 430, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
@@ -732,6 +755,7 @@ const BEATS = [
   mk('rect', { x: 1072, y: 426, width: 426, height: 154, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2 }, c3);
   medFitBoxText(c3, 'Vaccin VARICELLE (VIVANT atténué) :', 1072, 462, 426, { size: 16, fill: CRIM, weight: 800, maxLines: 1 });
   medFitBoxText(c3, '✗ Généralement contre-indiqué pendant la GROSSESSE et en IMMUNOSUPPRESSION', 1084, 522, 402, { size: 15, fill: MED.chalk, weight: 700, maxLines: 2 });
+  tw(c2, { o: 0.36 }, m('vax'), 0.4, out);
   tw(c3, { o: 1, y: 0 }, m('vax'), 0.55, out);
 }],
 
@@ -758,14 +782,16 @@ const BEATS = [
     ['4. NPH, Transmission & Vaccins', 'NPH = gabapentinoïde/ATC/capsaïcine (peau guérie) · Urgence : encéphalite VZV, surinfection, pneumonie · Liquide vésicules → varicelle chez non-immunisé · Shingrix (non vivant) ≥ 50 ans (≥ 18 si immunodép.)', PURP],
   ];
 
-  pillars.forEach(([hd, body, col], i) => {
+  const sumCards = pillars.map(([hd, body, col], i) => {
     const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 112, y + 36, 1376, { size: 21, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(g, body, 112, y + 74, 1376, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
+    const g = v3Card(p, 95, y, 1410, 102, col, { o: 0, dx: -20, strip: 'left' });
+    medFitBoxText(g, hd, 118, y + 36, 1364, { size: 21, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, body, 118, y + 74, 1364, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    return g;
   });
+  for (let i = 1; i < sumCards.length; i++) tw(sumCards[i - 1], { o: 0.36 }, m('recap', i * 0.5), 0.35, out);
+  sumCards.forEach((g) => tw(g, { o: 1 }, m('end'), 0.4, out));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

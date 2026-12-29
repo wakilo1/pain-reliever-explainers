@@ -22,6 +22,9 @@
 <script>
 'use strict';
 
+MED.accent = '#f07167';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 const CHAPTER = {
   number: 1,
   label: 1,
@@ -34,6 +37,17 @@ const CHAPTER = {
 const BAND_Q = { x: 80, y: 575, w: 1280, cls: 'band' };
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+function v3Card(parent, x, y, w, h, col, { o = 1, dx = 0, dy = 0, strip = 'top' } = {}) {
+  const g = G(parent, { o, x: dx, y: dy });
+  mk('rect', { x, y, width: w, height: h, rx: 18, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, g);
+  if (strip === 'left') {
+    mk('rect', { x, y: y + 14, width: 5, height: Math.max(20, h - 28), rx: 2.5, fill: col }, g);
+  } else {
+    mk('rect', { x: x + 18, y, width: Math.max(24, w - 36), height: 4, rx: 2, fill: col }, g);
+  }
+  return g;
+}
 
 const BEATS = [
 /* ================= PARTIE 1 : MESURE, SEUILS 2025 & ORGANES ================= */
@@ -49,7 +63,7 @@ const BEATS = [
   const brain = medBrain(w, { x: 1290, y: 520, s: 0.95 });
   const pulseRing = mk('circle', { cx: 1290, cy: 520, r: 58, fill: 'none', stroke: MED.accent, 'stroke-width': 4, opacity: 0 }, w);
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     heart.beat(t, 76);
     vessel.tick(t, 0.24);
     const k = (t * 0.9) % 1;
@@ -103,7 +117,7 @@ const BEATS = [
   show(labL, m('split', 0.1));
   show(labR, m('split', 1.4));
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     const sq = 0.5 + 0.5 * Math.sin(t * 2.6);
     armL.setArm(0, sq);
     monL.setBP(124 + Math.sin(t * 1.4), 78, MED.green);
@@ -111,6 +125,10 @@ const BEATS = [
     armR.setArm(6 + 38 * drop, sq);
     monR.setBP(124 + 20 * drop, 78 + 12 * drop, drop > 0.4 ? MED.accent : MED.green);
   }, D);
+  else {
+    armR.setArm(44, 0.5);
+    monR.setBP(144, 90, MED.accent);
+  }
 
   show(medRuns(p, [
     ['Avant la mesure : ', MED.dim],
@@ -187,7 +205,7 @@ const BEATS = [
   const p = panel(0);
   medSectionTag(p, 'Vérification active · Seuils 2025');
   const mon = medMonitor(p, { x: 800, y: 295, s: 1.55, sys: 134, dia: 84 });
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     mon.setBP(134, 84, Math.sin(t * 3) > 0 ? MED.gold : '#ffd479');
   }, D);
   medLabel(p, 'Hypertension Canada 2025 — sans facteur de risque élevé', { x: 800, y: 472, size: 26, fill: MED.dim });
@@ -249,7 +267,7 @@ const BEATS = [
   medLabel(trap2G, '✗ Dysfonction sexuelle (médicaments)', { x: 1245, y: 595, size: 24, fill: MED.gold, stroke: 'rgba(242,184,75,0.4)' });
   show(trap2G, m('trap2'));
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     heart.beat(t, 78);
     links[3].el.tick(t, 0.35);
     links.forEach((l) => l.ln.setAttribute('stroke-dashoffset', String(-t * 48)));
@@ -371,14 +389,17 @@ const BEATS = [
   ];
 
   const cols = pillars.map((pl) => {
-    const g = G(p, { x: pl.x, y: 520, o: 0 });
-    const bar = mk('rect', { x: -155, y: -230, width: 310, height: 230, rx: 18, fill: 'rgba(255,255,255,0.05)', stroke: pl.col, 'stroke-width': 3 }, g);
-    T(g, pl.title, { x: 0, y: -175, size: 24, weight: 700, fill: MED.dim, anchor: 'middle' });
-    T(g, pl.drug, { x: 0, y: -110, size: 30, weight: 800, fill: pl.col, anchor: 'middle' });
-    T(g, pl.sub, { x: 0, y: -55, size: 22, weight: 600, fill: MED.chalk, anchor: 'middle' });
-    show(g, pl.t, 0.5);
+    const g = v3Card(p, pl.x - 155, 290, 310, 230, pl.col, { o: 0, dy: 24 });
+    T(g, pl.title, { x: pl.x, y: 345, size: 24, weight: 700, fill: MED.dim, anchor: 'middle' });
+    T(g, pl.drug, { x: pl.x, y: 410, size: 30, weight: 800, fill: pl.col, anchor: 'middle' });
+    T(g, pl.sub, { x: pl.x, y: 465, size: 22, weight: 600, fill: MED.chalk, anchor: 'middle' });
+    tw(g, { o: 1, y: 0 }, pl.t, 0.5, out);
     return { g, pl };
   });
+  for (let i = 1; i < cols.length; i++) tw(cols[i - 1].g, { o: 0.36 }, cols[i].pl.t, 0.35, out);
+  tw(cols[0].g, { o: 1 }, m('combo'), 0.35, out);
+  tw(cols[1].g, { o: 1 }, m('combo'), 0.35, out);
+  tw(cols[2].g, { o: 0.36 }, m('combo'), 0.35, out);
 
   // 2025 single-pill combo callout linking pillar 1 + 2
   const comboG = G(p, { o: 0 });
@@ -394,10 +415,10 @@ const BEATS = [
   });
   show(bb, m('bb'));
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     cols.forEach(({ g, pl }) => {
       const q = out(ramp(t, pl.t, pl.t + 0.6));
-      put(g, { y: 550 - 30 * q });
+      put(g, { y: 24 * (1 - q) });
     });
   }, D);
 }],
@@ -439,7 +460,7 @@ const BEATS = [
     ['spironolactone', MED.green],
   ], { x: 800, y: 676, size: 28 }), m('sulfa'));
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     put(rays, { r: t * 18 });
   }, D);
 }],
@@ -507,12 +528,15 @@ const BEATS = [
     ['Insuffisance rénale aiguë', MED.accent],
   ], { x: 800, y: 118, size: 34 }), m('diur'));
 }, {
-  ask: (done) => quiz(BAND_Q, [
+  ask: (done) => quiz({ ...BAND_Q, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-whammy-sim',
       prompt: ['Testez les 3 interrupteurs, puis : ', h('b', '', 'quelle artériole les AINS contractent-ils'), ' ?'],
       build(body, api) {
         const g = S.glom;
+        const live = h('span', 'sr-only');
+        live.setAttribute('aria-live', 'polite');
+        body.appendChild(live);
         const bar = h('div', 'sim-controls');
         const defs = [
           ['ieca', 'IECA / ARA (efférente)', 'safe'],
@@ -520,12 +544,16 @@ const BEATS = [
           ['diur', 'Diurétique (volume)', 'warn'],
         ];
         defs.forEach(([key, label, cls]) => {
-          const btn = h('button', 'sim-btn' + (g.v[key] > 0.5 ? ' on ' + cls : ''), label);
+          const isOn = g.v[key] > 0.5;
+          const btn = h('button', 'sim-btn' + (isOn ? ' on ' + cls : ''), label);
           btn.type = 'button';
+          btn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
           btn.onclick = () => {
             const on = g.v[key] < 0.5 ? 1 : 0;
             g.set({ [key]: on });
             btn.className = 'sim-btn' + (on ? ' on ' + cls : '');
+            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            live.textContent = `${label} ${on ? 'activé' : 'désactivé'}`;
           };
           bar.appendChild(btn);
         });
@@ -642,14 +670,15 @@ const BEATS = [
     { x: 1210, y: 240, h: 420, n: '4', lbl: 'Bêtabloquant', sub: 'Seulement après spiro', col: MED.dim, t: m('spiro', 2.2) },
   ];
 
-  steps.forEach((st) => {
-    const g = G(p, { o: 0, y: 25 });
-    mk('rect', { x: st.x, y: st.y, width: 270, height: st.h, rx: 16, fill: 'rgba(255,255,255,0.05)', stroke: st.col, 'stroke-width': 3 }, g);
+  const stepCards = steps.map((st) => {
+    const g = v3Card(p, st.x, st.y, 270, st.h, st.col, { o: 0, dy: 25 });
     T(g, st.n, { x: st.x + 28, y: st.y + 44, size: 32, weight: 800, fill: st.col });
     T(g, st.lbl, { x: st.x + 135, y: st.y + 82, size: 25, weight: 800, fill: MED.chalk, anchor: 'middle' });
     T(g, st.sub, { x: st.x + 135, y: st.y + 116, size: 19, weight: 600, fill: MED.dim, anchor: 'middle' });
     tw(g, { o: 1, y: 0 }, st.t, 0.55, out);
+    return g;
   });
+  for (let i = 1; i < stepCards.length; i++) tw(stepCards[i - 1], { o: 0.36 }, steps[i].t, 0.35, out);
 
   // Eplerenone branch above step 3
   const ep = G(p, { o: 0 });
@@ -786,7 +815,7 @@ const BEATS = [
   show(medLabel(p, 'Douleur thoracique · Dyspnée · AVC · Vision', { x: 1175, y: 545, size: 21, fill: MED.accent, o: 0 }), m('emerg'));
   show(medLabel(p, '→ Hôpital / Urgences LE JOUR MÊME', { x: 1175, y: 660, size: 26, fill: MED.accent, o: 0, stroke: MED.accent }), m('emerg', 1.2));
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     monR.setBP(185, 115, MED.accent);
     put(siren, { o: 0.35 + 0.65 * Math.abs(Math.sin(t * 5)) });
   }, D);
@@ -806,13 +835,17 @@ const BEATS = [
     ['Pièges : AINS, œdème amlodipine, SRAA tératogène, suivi 1–2 sem puis 4 sem.', 'w3', MED.accent],
   ];
 
-  points.forEach(([txt, mark, col], i) => {
-    const g = G(p, { x: -20, y: 235 + i * 130, o: 0 });
-    mk('rect', { x: 115, y: -36, width: 48, height: 48, rx: 10, fill: col }, g);
-    T(g, String(i + 1), { x: 139, y: -1, size: 28, weight: 800, fill: MED.board, anchor: 'middle' });
-    T(g, txt, { x: 188, y: -2, size: 26, weight: 700, fill: MED.chalk, anchor: 'start' });
+  const wrapCards = points.map(([txt, mark, col], i) => {
+    const y = 195 + i * 130;
+    const g = v3Card(p, 95, y, 1410, 102, col, { o: 0, dx: -20, strip: 'left' });
+    mk('rect', { x: 122, y: y + 27, width: 48, height: 48, rx: 10, fill: col }, g);
+    T(g, String(i + 1), { x: 146, y: y + 61, size: 28, weight: 800, fill: MED.board, anchor: 'middle' });
+    T(g, txt, { x: 194, y: y + 60, size: 26, weight: 700, fill: MED.chalk, anchor: 'start' });
     tw(g, { o: 1, x: 0 }, m(mark), 0.6, out);
+    return g;
   });
+  for (let i = 1; i < wrapCards.length; i++) tw(wrapCards[i - 1], { o: 0.36 }, m(points[i][1]), 0.35, out);
+  wrapCards.forEach((g) => tw(g, { o: 1 }, m('end'), 0.4, out));
 
   const stats = pebcBankStats();
   const stLab = medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

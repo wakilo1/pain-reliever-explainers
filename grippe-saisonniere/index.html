@@ -30,6 +30,20 @@ const BLUE  = '#6ec2f7';
 const CRIM  = '#f06565';
 const PURP  = '#b08af5';
 const ROSE  = '#e86b7a';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function studioCard(parent, x, y, w, h, accent, { rx = 20, strip = 'top' } = {}) {
+  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, parent);
+  if (strip === 'left') {
+    mk('rect', { x, y: y + 10, width: 5, height: h - 20, rx: 2.5, fill: accent }, parent);
+  } else {
+    mk('rect', { x: x + 14, y, width: w - 28, height: 4, rx: 2, fill: accent }, parent);
+  }
+}
+
+function spotlight(cards, activeIdx, t, dur = 0.45) {
+  cards.forEach((c, i) => tw(c, { o: i === activeIdx ? 1 : 0.36 }, t, dur, out));
+}
 
 const CHAPTER = {
   number: 25,
@@ -128,14 +142,20 @@ const BEATS = [
   cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.2);
   const w = cam.world;
 
-  path(w, 'M200 560 Q500 520 800 560 T1400 560', { stroke: 'rgba(112,212,126,0.22)', 'stroke-width': 26, fill: 'none', 'stroke-linecap': 'round' });
+  const wavePath = path(w, 'M200 560 Q500 520 800 560 T1400 560', { stroke: 'rgba(112,212,126,0.22)', 'stroke-width': 26, fill: 'none', 'stroke-linecap': 'round' });
+  const waveLen = wavePath.getTotalLength();
   const dots = Array.from({ length: 14 }, (_, i) => ({ el: glowDot(w, 7, i % 3 === 0 ? BLUE : GREEN, 0.88), phase: i / 14 }));
-  clockRun((t) => {
+  const updateWaveDots = (t) => {
     for (const d of dots) {
       const u = (d.phase + t * 0.22) % 1;
-      put(d.el, { x: 220 + u * 1160, y: 560 + Math.sin(u * Math.PI * 4) * 18 });
+      const pt = wavePath.getPointAtLength(u * waveLen);
+      put(d.el, { x: pt.x, y: pt.y });
     }
-  }, D);
+  };
+  updateWaveDots(0);
+  if (!REDUCED_MOTION) {
+    clockRun(updateWaveDots, D);
+  }
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'MALADIES INFECTIEUSES I · CHAPITRE 25 · MIS À JOUR CCNI 2026–2027', {
@@ -176,7 +196,10 @@ const BEATS = [
   hide(cap2, m('risk', -0.1), 0.25);
   show(cap3, m('risk', 0.15));
 
-  clockRun((t) => stage.g.tick(t), D);
+  stage.g.tick(0);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => stage.g.tick(t), D);
+  }
 }],
 
 ['q_part1', 'Questions BEPC · Grippe vs Rhume, Durée aiguë & Signaux d’alarme', () => { panel(0); }, {
@@ -196,7 +219,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: GREEN, anchor: 'middle' });
   medLabel(p, 'Âge vaccin · Fenêtre antivirale · Durée cure · Primovaccination < 9 ans', { x: 800, y: 440, size: 21, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -229,25 +252,29 @@ const BEATS = [
   medBadge(p, 'exam', m('egg'));
 
   // Left: Products by age/profile (x=85..775, y=135..595)
-  mk('rect', { x: 85, y: 135, width: 690, height: 460, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: GREEN, 'stroke-width': 3 }, p);
-  medFitBoxText(p, 'QUEL VACCIN POUR QUI (CCNI 2026–2027)', 97, 176, 666, { size: 20, fill: GREEN, weight: 800, maxLines: 1 });
+  const vaxG = G(p);
+  studioCard(vaxG, 85, 135, 690, 460, GREEN, { rx: 22 });
+  medFitBoxText(vaxG, 'QUEL VACCIN POUR QUI (CCNI 2026–2027)', 97, 176, 666, { size: 20, fill: GREEN, weight: 800, maxLines: 1 });
 
-  mk('rect', { x: 112, y: 206, width: 636, height: 98, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: BLUE, 'stroke-width': 2 }, p);
-  medFitBoxText(p, 'Standard (VII3 / VII4 injectable) : ≥ 6 mois', 124, 240, 612, { size: 17, fill: BLUE, weight: 800, maxLines: 1 });
-  medFitBoxText(p, '6 mois à < 9 ans primovacciné : 2 doses à ≥ 4 sem · Ensuite 1 dose/an', 124, 280, 612, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
+  mk('rect', { x: 112, y: 206, width: 636, height: 98, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, vaxG);
+  mk('rect', { x: 112, y: 214, width: 4, height: 82, rx: 2, fill: BLUE }, vaxG);
+  medFitBoxText(vaxG, 'Standard (VII3 / VII4 injectable) : ≥ 6 mois', 124, 240, 612, { size: 17, fill: BLUE, weight: 800, maxLines: 1 });
+  medFitBoxText(vaxG, '6 mois à < 9 ans primovacciné : 2 doses à ≥ 4 sem · Ensuite 1 dose/an', 124, 280, 612, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
 
-  mk('rect', { x: 112, y: 318, width: 636, height: 102, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 2 }, p);
-  medFitBoxText(p, 'Adultes ≥ 65 ans : Privilégier Haute dose (VII-HD) ou Adjuvanté', 124, 352, 612, { size: 17, fill: GOLD, weight: 800, maxLines: 1 });
-  medFitBoxText(p, 'Meilleure réponse immunitaire · Si non offert : donner tout vaccin adapté !', 124, 392, 612, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
+  mk('rect', { x: 112, y: 318, width: 636, height: 102, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, vaxG);
+  mk('rect', { x: 112, y: 326, width: 4, height: 86, rx: 2, fill: GOLD }, vaxG);
+  medFitBoxText(vaxG, 'Adultes ≥ 65 ans : Privilégier Haute dose (VII-HD) ou Adjuvanté', 124, 352, 612, { size: 17, fill: GOLD, weight: 800, maxLines: 1 });
+  medFitBoxText(vaxG, 'Meilleure réponse immunitaire · Si non offert : donner tout vaccin adapté !', 124, 392, 612, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
 
-  mk('rect', { x: 112, y: 434, width: 636, height: 136, rx: 14, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 2 }, p);
-  medFitBoxText(p, 'VVAI intranasal (vivant atténué) : 2 à 59 ans seulement', 124, 468, 612, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(p, '✗ CI : < 2 ans · ≥ 60 ans · Grossesse · Immunodépression', 124, 506, 612, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
-  medFitBoxText(p, '✗ CI : Asthme sévère / sifflement < 7 j · < 18 ans sous AAS régulier', 124, 542, 612, { size: 15, fill: GOLD, weight: 800, maxLines: 1 });
+  mk('rect', { x: 112, y: 434, width: 636, height: 136, rx: 14, fill: 'rgba(240,101,101,0.10)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, vaxG);
+  mk('rect', { x: 112, y: 442, width: 4, height: 120, rx: 2, fill: CRIM }, vaxG);
+  medFitBoxText(vaxG, 'VVAI intranasal (vivant atténué) : 2 à 59 ans seulement', 124, 468, 612, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
+  medFitBoxText(vaxG, '✗ CI : < 2 ans · ≥ 60 ans · Grossesse · Immunodépression', 124, 506, 612, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
+  medFitBoxText(vaxG, '✗ CI : Asthme sévère / sifflement < 7 j · < 18 ans sous AAS régulier', 124, 542, 612, { size: 15, fill: GOLD, weight: 800, maxLines: 1 });
 
   // Right: High-yield Myths & Rules (x=815..1515, y=135..595)
   const myG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 460, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 3 }, myG);
+  studioCard(myG, 815, 135, 700, 460, TEAL, { rx: 22 });
   medFitBoxText(myG, 'PIÈGES & RÈGLES D’OR VACCINALES', 827, 176, 676, { size: 20, fill: TEAL, weight: 800, maxLines: 1 });
 
   const pts = [
@@ -258,11 +285,13 @@ const BEATS = [
   ];
   pts.forEach(([hd, desc, col], i) => {
     const y = 206 + i * 94;
-    mk('rect', { x: 842, y, width: 646, height: 82, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, myG);
+    mk('rect', { x: 842, y, width: 646, height: 82, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, myG);
+    mk('rect', { x: 842, y: y + 8, width: 4, height: 66, rx: 2, fill: col }, myG);
     medFitBoxText(myG, hd, 854, y + 28, 622, { size: 16, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
     medFitBoxText(myG, desc, 854, y + 58, 622, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2, minSize: 11 });
   });
   tw(myG, { o: 1, x: 0 }, m('egg'), 0.55, out);
+  spotlight([vaxG, myG], 1, m('egg'));
 }],
 
 ['vaccine_reactions', 'Deux réactions vaccinales : SOR vs SGB', (m, D) => {
@@ -272,11 +301,11 @@ const BEATS = [
 
   // Left: SOR (x=90..775, y=145..595)
   const s1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 145, width: 685, height: 450, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: GREEN, 'stroke-width': 3 }, s1);
+  studioCard(s1, 90, 145, 685, 450, GREEN, { rx: 22 });
   medFitBoxText(s1, '1. SYNDROME OCULO-RESPIRATOIRE (SOR)', 102, 188, 661, { size: 20, fill: GREEN, weight: 800, maxLines: 1 });
   medPill(s1, { x: 432, y: 248, label: 'Début < 24 h · Résolution en 48 h', color: TEAL, size: 18 });
   medFitBoxText(s1, 'Yeux rouges bilatéraux + ≥ 1 symptôme respiratoire (toux, sifflement, mal de gorge) ± œdème facial', 102, 326, 661, { size: 17, fill: MED.chalk, weight: 700, maxLines: 2 });
-  mk('rect', { x: 118, y: 392, width: 629, height: 170, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: GREEN, 'stroke-width': 2.5 }, s1);
+  mk('rect', { x: 118, y: 392, width: 629, height: 170, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, s1);
   medFitBoxText(s1, '✓ CE N’EST PAS UNE ALLERGIE NI UNE CI !', 130, 434, 605, { size: 19, fill: GREEN, weight: 800, maxLines: 1 });
   medFitBoxText(s1, 'Revaccination permise la saison suivante si aucun symptôme des voies respiratoires inférieures', 130, 492, 605, { size: 16, fill: MED.chalk, weight: 700, maxLines: 2 });
   medFitBoxText(s1, '(Si présentation sévère : avis du médecin hygiéniste local)', 130, 540, 605, { size: 15, fill: MED.dim, weight: 600, maxLines: 1 });
@@ -284,14 +313,15 @@ const BEATS = [
 
   // Right: SGB (x=815..1510, y=145..595)
   const s2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 815, y: 145, width: 695, height: 450, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, s2);
+  studioCard(s2, 815, 145, 695, 450, CRIM, { rx: 22 });
   medFitBoxText(s2, '2. SYNDROME DE GUILLAIN-BARRÉ (SGB)', 827, 188, 671, { size: 20, fill: CRIM, weight: 800, maxLines: 1 });
   medPill(s2, { x: 1162, y: 248, label: 'Paralysie ascendante rare (~1 cas / million)', color: CRIM, size: 17 });
   medFitBoxText(s2, 'Comparaison clé : la GRIPPE cause ~17 cas de SGB par million (17× plus !)', 827, 326, 671, { size: 18, fill: GOLD, weight: 800, maxLines: 2 });
-  mk('rect', { x: 843, y: 392, width: 639, height: 170, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2.5 }, s2);
+  mk('rect', { x: 843, y: 392, width: 639, height: 170, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, s2);
   medFitBoxText(s2, '⚠ RÈGLE DE PRUDENCE BEPC', 855, 434, 615, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
   medFitBoxText(s2, 'Éviter un vaccin antigrippal ultérieur chez un adulte ayant eu un SGB dans les 6 SEMAINES suivant une dose antérieure', 855, 502, 615, { size: 16, fill: MED.chalk, weight: 700, maxLines: 2 });
   tw(s2, { o: 1, y: 0 }, m('sgb'), 0.55, out);
+  spotlight([s1, s2], 1, m('sgb'));
 
   show(medLabel(p, '★ Les antiviraux ne remplacent JAMAIS la vaccination (le vaccin ne peut pas causer la grippe)', {
     x: 800, y: 690, size: 21, fill: GOLD, o: 0, stroke: GOLD,
@@ -308,41 +338,43 @@ const BEATS = [
 
   // 3 cards (x=90, 577, 1065, width=445, y=145..605)
   const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 145, width: 445, height: 460, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: GREEN, 'stroke-width': 3 }, c1);
+  studioCard(c1, 90, 145, 445, 460, GREEN, { rx: 22 });
   medFitBoxText(c1, '1. OSELTAMIVIR (1er CHOIX)', 102, 188, 421, { size: 20, fill: GREEN, weight: 800, maxLines: 1 });
   medPill(c1, { x: 312, y: 244, label: '75 mg PO BID × 5 j (prophylaxie : 1×/j)', color: GREEN, size: 15 });
   medFitBoxText(c1, 'Inhibiteur oral neuraminidase (Influenza A & B)', 102, 300, 421, { size: 16, fill: MED.chalk, weight: 700, maxLines: 1 });
   medFitBoxText(c1, '• Prendre avec ALIMENTS (↓ nausées/vomissements)', 110, 348, 398, { size: 15, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
   medFitBoxText(c1, '• AJUSTEMENT RÉNAL requis si ClCr < 60 mL/min !', 110, 390, 405, { size: 15, fill: GOLD, weight: 800, anchor: 'start', maxLines: 1 });
   medFitBoxText(c1, '  (ClCr 11–30 : 30 mg DIE · Pédiatrie selon poids)', 110, 426, 405, { size: 14, fill: MED.dim, weight: 600, anchor: 'start', maxLines: 1 });
-  mk('rect', { x: 112, y: 458, width: 401, height: 122, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2 }, c1);
+  mk('rect', { x: 112, y: 458, width: 401, height: 122, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c1);
   medFitBoxText(c1, '⚠ AVIS SANTÉ CANADA (ENFANTS / ADOS)', 124, 492, 377, { size: 16, fill: CRIM, weight: 800, maxLines: 1 });
   medFitBoxText(c1, 'Surveiller convulsions, délire, hallucinations et comportements anormaux', 124, 540, 377, { size: 15, fill: MED.chalk, weight: 700, maxLines: 2 });
   tw(c1, { o: 1, y: 0 }, m('osel'), 0.55, out);
 
   const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 577, y: 145, width: 445, height: 460, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, c2);
+  studioCard(c2, 577, 145, 445, 460, CRIM, { rx: 22 });
   medFitBoxText(c2, '2. ZANAMIVIR & AUTRES AGENTS', 589, 188, 421, { size: 20, fill: CRIM, weight: 800, maxLines: 1 });
   medPill(c2, { x: 800, y: 244, label: 'ZANAMIVIR : CI ASTHME / MPOC !', color: CRIM, size: 16 });
   medFitBoxText(c2, 'Poudre sèche inhalée (5 j) → risque de BRONCHOSPASME sévère !', 589, 312, 421, { size: 16, fill: GOLD, weight: 800, maxLines: 2 });
   medFitBoxText(c2, '• Baloxavir : dose unique ≥ 12 ans (40/80 mg), rôle limité au Canada', 597, 384, 405, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
   medFitBoxText(c2, '• Péramivir : NON commercialisé au Canada (PAS)', 597, 444, 405, { size: 15, fill: MED.dim, weight: 600, anchor: 'start', maxLines: 1 });
-  mk('rect', { x: 599, y: 478, width: 401, height: 102, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: PURP, 'stroke-width': 2 }, c2);
+  mk('rect', { x: 599, y: 478, width: 401, height: 102, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c2);
   medFitBoxText(c2, '✗ AMANTADINE OBSOLÈTE', 611, 512, 377, { size: 17, fill: PURP, weight: 800, maxLines: 1 });
   medFitBoxText(c2, 'Résistance > 99 % · toxicité SNC / Parkinson', 613, 550, 373, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
   tw(c2, { o: 1, y: 0 }, m('zana'), 0.55, out);
+  spotlight([c1, c2], 1, m('zana'));
 
   const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1065, y: 145, width: 445, height: 460, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, c3);
+  studioCard(c3, 1065, 145, 445, 460, GOLD, { rx: 22 });
   medFitBoxText(c3, '3. QUAND TRAITER (> 48 H ?)', 1077, 188, 421, { size: 20, fill: GOLD, weight: 800, maxLines: 1 });
   medFitBoxText(c3, '✓ ADULTE SAIN, MALADIE LÉGÈRE :', 1085, 244, 405, { size: 16, fill: BLUE, weight: 800, anchor: 'start', maxLines: 1 });
   medFitBoxText(c3, 'Repos, liquides, acétaminophène/ibuprofène (antiviraux non recommandés d’emblée)', 1085, 290, 405, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
-  mk('rect', { x: 1087, y: 356, width: 401, height: 224, rx: 14, fill: 'rgba(112,212,126,0.10)', stroke: GREEN, 'stroke-width': 2.5 }, c3);
+  mk('rect', { x: 1087, y: 356, width: 401, height: 224, rx: 14, fill: 'rgba(112,212,126,0.10)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c3);
   medFitBoxText(c3, '★ TRAITER MÊME AU-DELÀ DE 48 H SI :', 1099, 392, 377, { size: 17, fill: GREEN, weight: 800, maxLines: 1 });
   medFitBoxText(c3, '1) Maladie exigeant l’hospitalisation', 1099, 436, 377, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
   medFitBoxText(c3, '2) Maladie sévère, évolutive ou compliquée', 1099, 476, 377, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
   medFitBoxText(c3, '3) Patient à RISQUE ÉLEVÉ (ex. asthme à 72 h !)', 1099, 520, 377, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 2 });
   tw(c3, { o: 1, y: 0 }, m('late'), 0.55, out);
+  spotlight([c1, c2, c3], 2, m('late'));
 }],
 
 ['q_part2', 'Questions BEPC · Repos vs Oseltamivir, Rein, > 48 h & Neuropsychiatrie', () => { panel(0); }, {
@@ -466,33 +498,48 @@ const BEATS = [
         row.st.setAttribute('fill', col);
       });
 
+      let liveMsg = '';
       if (a === 'zana' && sc.lung) {
-        alertRibbon.setText('🚨 CONTRE-INDICATION : Le ZANAMIVIR inhalé provoque un bronchospasme sévère en asthme / MPOC !', CRIM);
+        liveMsg = '🚨 CONTRE-INDICATION : Le ZANAMIVIR inhalé provoque un bronchospasme sévère en asthme / MPOC !';
+        alertRibbon.setText(liveMsg, CRIM);
       } else if (a === 'laiv' && sc.preg) {
-        alertRibbon.setText('🚨 CONTRE-INDICATION : Vaccin vivant atténué (VVAI) interdit pendant la grossesse → Vaccin inactivé (VII) !', CRIM);
+        liveMsg = '🚨 CONTRE-INDICATION : Vaccin vivant atténué (VVAI) interdit pendant la grossesse → Vaccin inactivé (VII) !';
+        alertRibbon.setText(liveMsg, CRIM);
       } else if (this.scen === 'renal' && a === 'oselRen') {
-        alertRibbon.setText('✓ PARFAIT : Oseltamivir PO ajusté selon la ClCr (30 mg DIE si ClCr 11–30 mL/min) · Zanamivir évité !', GREEN);
+        liveMsg = '✓ PARFAIT : Oseltamivir PO ajusté selon la ClCr (30 mg DIE si ClCr 11–30 mL/min) · Zanamivir évité !';
+        alertRibbon.setText(liveMsg, GREEN);
       } else if (this.scen === 'renal' && a === 'oselStd') {
-        alertRibbon.setText('⚠ SURDOSAGE RÉNAL : ClCr = 28 mL/min (< 60) → Réduire impérativement la dose d’oseltamivir !', CRIM);
+        liveMsg = '⚠ SURDOSAGE RÉNAL : ClCr = 28 mL/min (< 60) → Réduire impérativement la dose d’oseltamivir !';
+        alertRibbon.setText(liveMsg, CRIM);
       } else if (this.scen === 'asthma' && a === 'oselStd') {
-        alertRibbon.setText('✓ OPTIMAL (> 48 H) : Asthmatique = haut risque → Oseltamivir indiqué même à 72 h !', GREEN);
+        liveMsg = '✓ OPTIMAL (> 48 H) : Asthmatique = haut risque → Oseltamivir indiqué même à 72 h !';
+        alertRibbon.setText(liveMsg, GREEN);
       } else if (this.scen === 'healthy' && a === 'rest') {
-        alertRibbon.setText('✓ JUSTE : Adulte sain avec grippe légère sans alarme → Repos, hydratation, antipyrétique (pas d’antiviral d’emblée).', GREEN);
+        liveMsg = '✓ JUSTE : Adulte sain avec grippe légère sans alarme → Repos, hydratation, antipyrétique (pas d’antiviral d’emblée).';
+        alertRibbon.setText(liveMsg, GREEN);
       } else if (this.scen === 'preg' && a === 'vii') {
-        alertRibbon.setText('✓ PARFAIT : Vaccin inactivé (VII) recommandé à tout trimestre → protège la mère et le nouveau-né !', GREEN);
+        liveMsg = '✓ PARFAIT : Vaccin inactivé (VII) recommandé à tout trimestre → protège la mère et le nouveau-né !';
+        alertRibbon.setText(liveMsg, GREEN);
       } else {
-        alertRibbon.setText('Testez les options ci-dessous pour trouver la conduite sans aucune alerte.', GOLD);
+        liveMsg = 'Testez les options ci-dessous pour trouver la conduite sans aucune alerte.';
+        alertRibbon.setText(liveMsg, GOLD);
       }
+      if (this.liveEl) this.liveEl.textContent = liveMsg;
     },
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 468, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-25-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Chez un patient asthmatique avec grippe confirmée depuis 72 heures, quelle est la conduite optimale'), ' ?'],
       build(body, api) {
         const sim = S.fluSim;
+        const live = h('div', 'sr-only');
+        live.setAttribute('aria-live', 'polite');
+        sim.liveEl = live;
+        body.appendChild(live);
+
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['renal', '71 ans MPOC (ClCr 28)'],
@@ -504,10 +551,14 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', String(sim.scen === k));
           b.onclick = () => {
             sim.scen = k;
             sim.render();
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', String(sim.scen === kk));
+            });
           };
           sBtns.push([k, b]);
           row1.appendChild(b);
@@ -526,16 +577,21 @@ const BEATS = [
         actList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.act === k ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', String(sim.act === k));
           b.onclick = () => {
             sim.act = k;
             sim.render();
-            aBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.act === kk ? ' on safe' : ''));
+            aBtns.forEach(([kk, bb]) => {
+              bb.className = 'sim-btn' + (sim.act === kk ? ' on safe' : '');
+              bb.setAttribute('aria-pressed', String(sim.act === kk));
+            });
           };
           aBtns.push([k, b]);
           row2.appendChild(b);
         });
 
         body.append(row1, row2);
+        sim.render();
         const qBox = h('div', '');
         body.appendChild(qBox);
         return choice(
@@ -593,9 +649,10 @@ const BEATS = [
   medBadge(p, 'exam', m('chsld'));
 
   // Left: CHSLD Outbreak Protocol (x=85..775, y=135..595)
-  mk('rect', { x: 85, y: 135, width: 690, height: 460, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, p);
-  medFitBoxText(p, 'ÉCLOSION EN CHSLD : PROTOCOLE DE SANTÉ PUBLIQUE', 97, 176, 666, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
-  medPill(p, { x: 430, y: 234, label: 'Facteur critique : correspondance souche circulante', color: GOLD, size: 16 });
+  const chG = G(p);
+  studioCard(chG, 85, 135, 690, 460, GOLD, { rx: 22 });
+  medFitBoxText(chG, 'ÉCLOSION EN CHSLD : PROTOCOLE DE SANTÉ PUBLIQUE', 97, 176, 666, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
+  medPill(chG, { x: 430, y: 234, label: 'Facteur critique : correspondance souche circulante', color: GOLD, size: 16 });
 
   const chsldPts = [
     ['• Résidents asymptomatiques', 'Oseltamivir prophylactique (1×/j) à TOUS les résidents non malades, quel que soit leur statut vaccinal !', GREEN],
@@ -605,23 +662,25 @@ const BEATS = [
   ];
   chsldPts.forEach(([hd, desc, col], i) => {
     const y = 274 + i * 76;
-    mk('rect', { x: 112, y, width: 636, height: 66, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 1.8 }, p);
-    medFitBoxText(p, `${hd} : ${desc}`, 124, y + 36, 612, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2, minSize: 11 });
+    mk('rect', { x: 112, y, width: 636, height: 66, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, chG);
+    mk('rect', { x: 112, y: y + 8, width: 4, height: 50, rx: 2, fill: col }, chG);
+    medFitBoxText(chG, `${hd} : ${desc}`, 124, y + 36, 612, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2, minSize: 11 });
   });
 
   // Right: Pharmacy Counter Counseling (x=815..1515, y=135..595)
   const coG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 460, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: GREEN, 'stroke-width': 3 }, coG);
+  studioCard(coG, 815, 135, 700, 460, GREEN, { rx: 22 });
   medFitBoxText(coG, 'CONSEILS AU COMPTOIR & PRÉVENTION', 827, 176, 676, { size: 20, fill: GREEN, weight: 800, maxLines: 1 });
   medPill(coG, { x: 1165, y: 234, label: 'Mesure #1 : Lavage fréquent des mains (eau + savon)', color: GREEN, size: 16 });
 
   medFitBoxText(coG, '• Étiquette respiratoire : tousser dans le coude, masque si lieux bondés, rester chez soi jusqu’à apyrexie ≥ 24 h (ou asymptomatique en CHSLD)', 835, 306, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
   medFitBoxText(coG, '• Terminer les 5 jours complets d’oseltamivir même si amélioration rapide (sinon résistance !)', 835, 378, 660, { size: 16, fill: TEAL, weight: 700, anchor: 'start', maxLines: 2 });
 
-  mk('rect', { x: 842, y: 432, width: 646, height: 138, rx: 16, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2.5 }, coG);
+  mk('rect', { x: 842, y: 432, width: 646, height: 138, rx: 16, fill: 'rgba(240,101,101,0.12)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, coG);
   medFitBoxText(coG, '🚨 INTERDIT CHEZ L’ENFANT & L’ADOLESCENT : AAS !', 854, 470, 622, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
   medFitBoxText(coG, 'Risque de syndrome de Reye (atteinte grave foie + cerveau) → utiliser acétaminophène ou ibuprofène', 854, 524, 622, { size: 16, fill: MED.chalk, weight: 700, maxLines: 2 });
   tw(coG, { o: 1, x: 0 }, m('counsel'), 0.55, out);
+  spotlight([chG, coG], 1, m('counsel'));
 }],
 
 ['q_part3', 'Questions BEPC · Hygiène, CHSLD, Prophylaxie & Souche circulante', () => { panel(0); }, {
@@ -649,9 +708,9 @@ const BEATS = [
   pillars.forEach(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 110, y + 36, 1380, { size: 21, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(g, body, 110, y + 74, 1380, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1, minSize: 12 });
+    studioCard(g, 95, y, 1410, 102, col, { rx: 18, strip: 'left' });
+    medFitBoxText(g, hd, 118, y + 36, 1368, { size: 21, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, body, 118, y + 74, 1368, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1, minSize: 12 });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
   });
 

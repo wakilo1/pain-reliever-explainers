@@ -40,8 +40,17 @@ const CHAPTER = {
 };
 
 const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+function v3Card(parent, x, y, w, h, accent, { r = 20, strip = 'top' } = {}) {
+  mk('rect', { x, y, width: w, height: h, rx: r, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, parent);
+  if (strip === 'left') {
+    mk('rect', { x: x + 1, y: y + 14, width: 4, height: Math.max(12, h - 28), rx: 2, fill: accent }, parent);
+  } else {
+    mk('rect', { x: x + 16, y: y + 1, width: Math.max(16, w - 32), height: 4, rx: 2, fill: accent }, parent);
+  }
+}
 
 function glowDot(p, r, fill, o = 1) {
   return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
@@ -125,16 +134,26 @@ const BEATS = [
   for (let i = 0; i <= 40; i++) wavePts.push([220 + i * 29, 550]);
   const waveEl = path(w, 'M220 550 H1380', { stroke: AMBER, 'stroke-width': 4.5, fill: 'none', opacity: 0.7 });
   const pulseDot = glowDot(w, 9, CRIM, 0.95);
-  clockRun((t) => {
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      const d = wavePts.map(([x], i) => {
+        const y = 550 + Math.sin(i * 0.35 - t * 2.4) * 26;
+        return `${i === 0 ? 'M' : 'L'}${x} ${y.toFixed(1)}`;
+      }).join(' ');
+      waveEl.setAttribute('d', d);
+      const u = (t * 0.14) % 1;
+      const pt = waveEl.getPointAtLength(u * waveEl.getTotalLength());
+      put(pulseDot, { x: pt.x, y: pt.y });
+    }, D);
+  } else {
     const d = wavePts.map(([x], i) => {
-      const y = 550 + Math.sin(i * 0.35 - t * 2.4) * 26;
+      const y = 550 + Math.sin(i * 0.35) * 26;
       return `${i === 0 ? 'M' : 'L'}${x} ${y.toFixed(1)}`;
     }).join(' ');
     waveEl.setAttribute('d', d);
-    const px = 220 + ((t * 160) % 1160);
-    const pi = (px - 220) / 29;
-    put(pulseDot, { x: px, y: 550 + Math.sin(pi * 0.35 - t * 2.4) * 26 });
-  }, D);
+    const pt = waveEl.getPointAtLength(waveEl.getTotalLength() * 0.5);
+    put(pulseDot, { x: pt.x, y: pt.y });
+  }
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'ENDOCRINOLOGIE · CHAPITRE 59 · DIABÈTE CANADA 2025', {
@@ -160,7 +179,7 @@ const BEATS = [
 
   // 3 level cards side by side (x=90, 577, 1065, w=445, y=135..510)
   const c1 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 90, y: 135, width: 445, height: 375, rx: 22, fill: 'rgba(240,180,90,0.08)', stroke: AMBER, 'stroke-width': 3 }, c1);
+  v3Card(c1, 90, 135, 445, 375, AMBER, { r: 22, strip: 'top' });
   medFitBoxText(c1, 'NIVEAU 1 (3,0–3,9 mmol/L)', 106, 178, 413, { size: 21, fill: AMBER, weight: 800, minSize: 13, maxLines: 1 });
   medPill(c1, { x: 312, y: 236, label: 'Symptômes ADRÉNERGIQUES', color: AMBER, size: 16 });
   medFitBoxText(c1, 'Sueurs, tremblements, faim, tachycardie', 106, 296, 413, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
@@ -170,16 +189,17 @@ const BEATS = [
   tw(c1, { o: 1, y: 0 }, m('lvl1'), 0.55, out);
 
   const c2 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 577, y: 135, width: 445, height: 375, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, c2);
+  v3Card(c2, 577, 135, 445, 375, PURP, { r: 22, strip: 'top' });
   medFitBoxText(c2, 'NIVEAU 2 (< 3,0 mmol/L)', 593, 178, 413, { size: 21, fill: PURP, weight: 800, minSize: 13, maxLines: 1 });
   medPill(c2, { x: 800, y: 236, label: 'Symptômes NEUROGLYCOPENIQUES', color: PURP, size: 15 });
   medFitBoxText(c2, 'Confusion, somnolence, trouble parole', 593, 296, 413, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
   medFitBoxText(c2, '✓ Autotraitement oral (15 g de dextrose)', 593, 362, 413, { size: 17, fill: GREEN, weight: 800, minSize: 12, maxLines: 2 });
   medFitBoxText(c2, '3–4 comprimés de dextrose ou 175 mL jus', 593, 428, 413, { size: 16, fill: MED.dim, weight: 600, minSize: 12, maxLines: 2 });
+  tw(c1, { o: 0.36 }, m('lvl2'), 0.4, out);
   tw(c2, { o: 1, y: 0 }, m('lvl2'), 0.55, out);
 
   const c3 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 1065, y: 135, width: 445, height: 375, rx: 22, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, c3);
+  v3Card(c3, 1065, 135, 445, 375, CRIM, { r: 22, strip: 'top' });
   const urgDot = mk('circle', { cx: 1096, cy: 170, r: 8, fill: CRIM }, c3);
   medFitBoxText(c3, 'NIVEAU 3 (AIDE REQUISE)', 1085, 178, 410, { size: 21, fill: CRIM, weight: 800, minSize: 13, maxLines: 1 });
   medPill(c3, { x: 1287, y: 236, label: 'Perte de conscience / incapacité', color: CRIM, size: 15 });
@@ -187,19 +207,22 @@ const BEATS = [
   medFitBoxText(c3, 'Inconscient : GLUCAGON + 911 !', 1081, 352, 413, { size: 18, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
   medFitBoxText(c3, '1 mg IM/SC ou 3 mg intranasal (≥ 4 ans)', 1081, 410, 413, { size: 17, fill: GREEN, weight: 700, minSize: 12, maxLines: 2 });
   medFitBoxText(c3, '↑ Glycémie en 15–30 min · Former l’entourage', 1081, 468, 413, { size: 15, fill: MED.dim, weight: 600, minSize: 11, maxLines: 1 });
+  tw(c2, { o: 0.36 }, m('lvl3'), 0.4, out);
   tw(c3, { o: 1, y: 0 }, m('lvl3'), 0.55, out);
 
   // Bottom bar: Alcohol & Unawareness
   const botG = G(p, { o: 0, y: 14 });
-  mk('rect', { x: 90, y: 540, width: 1420, height: 145, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, botG);
-  medFitBoxText(botG, '⚠ ALCOOL & NON-PERCEPTION DE L’HYPOGLYCÉMIE (PIÈGES BEPC)', 115, 578, 1370, { size: 19, fill: BLUE, weight: 800, minSize: 13, maxLines: 1 });
-  medFitBoxText(botG, '• Alcool : bloque néoglucogenèse hépatique → hypoglycémie RETARDÉE nocturne (ne JAMAIS boire à jeun !)', 115, 622, 1370, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 12, maxLines: 1 });
-  medFitBoxText(botG, '• Non-perception : assouplir les cibles jusqu’à 3 mois (ne PAS resserrer !) · Bêtabloquants masquent les signes adrénergiques', 115, 660, 1370, { size: 17, fill: AMBER, weight: 700, anchor: 'start', minSize: 12, maxLines: 1 });
+  v3Card(botG, 90, 540, 1420, 145, BLUE, { r: 20, strip: 'left' });
+  medFitBoxText(botG, '⚠ ALCOOL & NON-PERCEPTION DE L’HYPOGLYCÉMIE (PIÈGES BEPC)', 118, 578, 1364, { size: 19, fill: BLUE, weight: 800, minSize: 13, maxLines: 1 });
+  medFitBoxText(botG, '• Alcool : bloque néoglucogenèse hépatique → hypoglycémie RETARDÉE nocturne (ne JAMAIS boire à jeun !)', 118, 622, 1364, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 12, maxLines: 1 });
+  medFitBoxText(botG, '• Non-perception : assouplir les cibles jusqu’à 3 mois (ne PAS resserrer !) · Bêtabloquants masquent les signes adrénergiques', 118, 660, 1364, { size: 17, fill: AMBER, weight: 700, anchor: 'start', minSize: 12, maxLines: 1 });
   tw(botG, { o: 1, y: 0 }, m('alcohol'), 0.55, out);
 
-  clockRun((t) => {
-    urgDot.setAttribute('r', (6.5 + 3.5 * Math.abs(Math.sin(t * 4.2))).toFixed(1));
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      urgDot.setAttribute('r', (6.5 + 3.5 * Math.abs(Math.sin(t * 4.2))).toFixed(1));
+    }, D);
+  }
 }],
 
 ['blanks_reperes', 'Rappel éclair · 4 repères chiffrés de l’insuline', (m, D) => {
@@ -209,7 +232,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 268, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'incontournables', { x: 800, y: 304, size: 19, weight: 700, fill: AMBER, anchor: 'middle' });
   medLabel(p, 'Règle des 15 · Stabilité ouverte · Seuil K+ en ACD · Chevauchement IV/SC', { x: 800, y: 425, size: 21, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -268,7 +291,7 @@ const BEATS = [
   hide(cap2, m('basal', -0.1), 0.25);
   show(cap3, m('basal', 0.15));
 
-  clockRun((t) => stage.g.tick(t), D);
+  if (!REDUCED_MOTION) clockRun((t) => stage.g.tick(t), D);
 }],
 
 ['regimens_dawn', 'Schémas posologiques, Aube vs Somogyi & Lune de miel', (m, D) => {
@@ -278,36 +301,37 @@ const BEATS = [
 
   // Left: DT1 & DT2 Starting Doses (x=90..775, y=135..615)
   const regG = G(p, { o: 0, x: -16 });
-  mk('rect', { x: 90, y: 135, width: 685, height: 480, rx: 22, fill: 'rgba(110,194,247,0.07)', stroke: BLUE, 'stroke-width': 2.5 }, regG);
+  v3Card(regG, 90, 135, 685, 480, BLUE, { r: 22, strip: 'top' });
   medFitBoxText(regG, 'SCHÉMAS & POSOLOGIE (DIABÈTE CANADA 2025)', 110, 174, 645, { size: 20, fill: BLUE, weight: 800, minSize: 13, maxLines: 1 });
 
-  mk('rect', { x: 118, y: 204, width: 629, height: 122, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: AMBER, 'stroke-width': 2 }, regG);
-  medFitBoxText(regG, 'DT1 mince : 0,5 U/kg/j (40 % basale · 60 % bolus)', 134, 240, 597, { size: 18, fill: AMBER, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(regG, 'AAI (pompe automatisée) en 1er choix, sinon basal-bolus · Ajuster q2–3 j', 134, 286, 597, { size: 16, fill: MED.chalk, weight: 600, minSize: 12, maxLines: 2 });
+  v3Card(regG, 118, 204, 629, 122, AMBER, { r: 14, strip: 'left' });
+  medFitBoxText(regG, 'DT1 mince : 0,5 U/kg/j (40 % basale · 60 % bolus)', 136, 240, 593, { size: 18, fill: AMBER, weight: 800, minSize: 12, maxLines: 1 });
+  medFitBoxText(regG, 'AAI (pompe automatisée) en 1er choix, sinon basal-bolus · Ajuster q2–3 j', 136, 286, 593, { size: 16, fill: MED.chalk, weight: 600, minSize: 12, maxLines: 2 });
 
-  mk('rect', { x: 118, y: 344, width: 629, height: 122, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: GREEN, 'stroke-width': 2 }, regG);
-  medFitBoxText(regG, 'DT2 basale : 0,1–0,2 U/kg ou 5–10 U au coucher', 134, 380, 597, { size: 18, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(regG, 'Garder metformine · GLP-1/SGLT2 avant basal-bolus · Cesser SU & TZD si bolus', 134, 426, 597, { size: 16, fill: MED.chalk, weight: 600, minSize: 12, maxLines: 2 });
+  v3Card(regG, 118, 344, 629, 122, GREEN, { r: 14, strip: 'left' });
+  medFitBoxText(regG, 'DT2 basale : 0,1–0,2 U/kg ou 5–10 U au coucher', 136, 380, 593, { size: 18, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
+  medFitBoxText(regG, 'Garder metformine · GLP-1/SGLT2 avant basal-bolus · Cesser SU & TZD si bolus', 136, 426, 593, { size: 16, fill: MED.chalk, weight: 600, minSize: 12, maxLines: 2 });
 
-  mk('rect', { x: 118, y: 484, width: 629, height: 106, rx: 14, fill: 'rgba(176,138,245,0.12)', stroke: PURP, 'stroke-width': 2 }, regG);
-  medFitBoxText(regG, '★ PHASE DE LUNE DE MIEL (DT1 RÉCENT)', 134, 520, 597, { size: 18, fill: PURP, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(regG, 'Récupération temporaire β → RÉDUIRE la dose (ne pas arrêter ni douter du Dx)', 134, 560, 597, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  v3Card(regG, 118, 484, 629, 106, PURP, { r: 14, strip: 'left' });
+  medFitBoxText(regG, '★ PHASE DE LUNE DE MIEL (DT1 RÉCENT)', 136, 520, 593, { size: 18, fill: PURP, weight: 800, minSize: 12, maxLines: 1 });
+  medFitBoxText(regG, 'Récupération temporaire β → RÉDUIRE la dose (ne pas arrêter ni douter du Dx)', 136, 560, 593, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
   tw(regG, { o: 1, x: 0 }, m('start'), 0.55, out);
 
   // Right: Dawn vs Somogyi (x=815..1510, y=135..615)
   const dsG = G(p, { o: 0, x: 16 });
-  mk('rect', { x: 815, y: 135, width: 695, height: 480, rx: 22, fill: 'rgba(240,180,90,0.07)', stroke: AMBER, 'stroke-width': 2.5 }, dsG);
+  v3Card(dsG, 815, 135, 695, 480, AMBER, { r: 22, strip: 'top' });
   medFitBoxText(dsG, 'HYPERGLYCÉMIE MATINALE : MESURE À 3 H DU MATIN !', 835, 174, 655, { size: 19, fill: AMBER, weight: 800, minSize: 13, maxLines: 1 });
 
-  mk('rect', { x: 845, y: 210, width: 635, height: 170, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2.5 }, dsG);
-  medFitBoxText(dsG, '1. PHÉNOMÈNE DE L’AUBE (DAWN)', 865, 248, 595, { size: 20, fill: TEAL, weight: 800, minSize: 13, maxLines: 1 });
-  medFitBoxText(dsG, 'Glycémie à 3 h : NORMALE ou ÉLEVÉE (pas d’hypoglycémie)', 865, 294, 595, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 1 });
-  medFitBoxText(dsG, '✓ Conduite : AUGMENTER la basale du soir (ou décaler NPH au coucher)', 865, 344, 595, { size: 17, fill: GREEN, weight: 800, minSize: 12, maxLines: 2 });
+  v3Card(dsG, 845, 210, 635, 170, TEAL, { r: 16, strip: 'left' });
+  medFitBoxText(dsG, '1. PHÉNOMÈNE DE L’AUBE (DAWN)', 868, 248, 588, { size: 20, fill: TEAL, weight: 800, minSize: 13, maxLines: 1 });
+  medFitBoxText(dsG, 'Glycémie à 3 h : NORMALE ou ÉLEVÉE (pas d’hypoglycémie)', 868, 294, 588, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 1 });
+  medFitBoxText(dsG, '✓ Conduite : AUGMENTER la basale du soir (ou décaler NPH au coucher)', 868, 344, 588, { size: 17, fill: GREEN, weight: 800, minSize: 12, maxLines: 2 });
 
-  mk('rect', { x: 845, y: 405, width: 635, height: 185, rx: 16, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 2.5 }, dsG);
-  medFitBoxText(dsG, '2. EFFET SOMOGYI (REBOND)', 865, 443, 595, { size: 20, fill: CRIM, weight: 800, minSize: 13, maxLines: 1 });
-  medFitBoxText(dsG, 'Glycémie à 3 h : BASSE (hypoglycémie nocturne → contre-régulation)', 865, 490, 595, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
-  medFitBoxText(dsG, '✓ Conduite : DIMINUER la dose basale (NPH) du coucher !', 865, 550, 595, { size: 18, fill: AMBER, weight: 800, minSize: 12, maxLines: 1 });
+  v3Card(dsG, 845, 405, 635, 185, CRIM, { r: 16, strip: 'left' });
+  medFitBoxText(dsG, '2. EFFET SOMOGYI (REBOND)', 868, 443, 588, { size: 20, fill: CRIM, weight: 800, minSize: 13, maxLines: 1 });
+  medFitBoxText(dsG, 'Glycémie à 3 h : BASSE (hypoglycémie nocturne → contre-régulation)', 868, 490, 588, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
+  medFitBoxText(dsG, '✓ Conduite : DIMINUER la dose basale (NPH) du coucher !', 868, 550, 588, { size: 18, fill: AMBER, weight: 800, minSize: 12, maxLines: 1 });
+  tw(regG, { o: 0.36 }, m('dawn'), 0.4, out);
   tw(dsG, { o: 1, x: 0 }, m('dawn'), 0.55, out);
 
   show(medLabel(p, 'Un patient DT1 sous pompe n’a AUCUNE basale de réserve : un blocage de tubulure déclenche une ACD en quelques heures !', {
@@ -360,41 +384,43 @@ const BEATS = [
 
   // 3 columns (x=90, 577, 1065, w=445, y=135..605)
   const c1 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 90, y: 135, width: 445, height: 470, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 3 }, c1);
+  v3Card(c1, 90, 135, 445, 470, TEAL, { r: 22, strip: 'top' });
   medFitBoxText(c1, '1. MÉLANGE & CONSERVATION', 106, 178, 413, { size: 20, fill: TEAL, weight: 800, minSize: 13, maxLines: 1 });
   medPill(c1, { x: 312, y: 238, label: 'LIMPIDE AVANT TROUBLE !', color: AMBER, size: 17 });
   medFitBoxText(c1, 'Régulière (limpide) d’abord, puis NPH (trouble) dans la seringue', 106, 302, 413, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
   medFitBoxText(c1, '✗ JAMAIS mélanger Glargine, Détémir ou Dégludec !', 106, 376, 413, { size: 17, fill: CRIM, weight: 800, minSize: 12, maxLines: 2 });
-  mk('rect', { x: 114, y: 442, width: 397, height: 136, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2 }, c1);
-  medFitBoxText(c1, 'Conservation : 28 jours (4 sem.)', 128, 482, 369, { size: 19, fill: GREEN, weight: 800, minSize: 13, maxLines: 1 });
-  medFitBoxText(c1, 'À temp. ambiante une fois ouverte · Réserves non entamées au frigo', 128, 534, 369, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  v3Card(c1, 114, 442, 397, 136, TEAL, { r: 14, strip: 'left' });
+  medFitBoxText(c1, 'Conservation : 28 jours (4 sem.)', 132, 482, 361, { size: 19, fill: GREEN, weight: 800, minSize: 13, maxLines: 1 });
+  medFitBoxText(c1, 'À temp. ambiante une fois ouverte · Réserves non entamées au frigo', 132, 534, 361, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
   tw(c1, { o: 1, y: 0 }, m('mix'), 0.55, out);
 
   const c2 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 577, y: 135, width: 445, height: 470, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, c2);
+  v3Card(c2, 577, 135, 445, 470, BLUE, { r: 22, strip: 'top' });
   medFitBoxText(c2, '2. STYLO & SITES D’INJECTION', 593, 178, 413, { size: 20, fill: BLUE, weight: 800, minSize: 13, maxLines: 1 });
   medPill(c2, { x: 800, y: 238, label: 'Purger 2 U avant CHAQUE injection', color: BLUE, size: 16 });
   medFitBoxText(c2, 'Chasse l’air mort et vérifie la perméabilité de l’aiguille', 593, 302, 413, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
   medFitBoxText(c2, '✗ JAMAIS partager un stylo (reflux de sang dans la cartouche !)', 593, 376, 413, { size: 17, fill: CRIM, weight: 800, minSize: 12, maxLines: 2 });
-  mk('rect', { x: 601, y: 442, width: 397, height: 136, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: AMBER, 'stroke-width': 2 }, c2);
-  medFitBoxText(c2, 'Rotation systématique des sites', 615, 482, 369, { size: 19, fill: AMBER, weight: 800, minSize: 13, maxLines: 1 });
-  medFitBoxText(c2, 'Prévient la lipohypertrophie (absorption erratique & perte de contrôle)', 615, 534, 369, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  v3Card(c2, 601, 442, 397, 136, AMBER, { r: 14, strip: 'left' });
+  medFitBoxText(c2, 'Rotation systématique des sites', 619, 482, 361, { size: 19, fill: AMBER, weight: 800, minSize: 13, maxLines: 1 });
+  medFitBoxText(c2, 'Prévient la lipohypertrophie (absorption erratique & perte de contrôle)', 619, 534, 361, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  tw(c1, { o: 0.36 }, m('pen'), 0.4, out);
   tw(c2, { o: 1, y: 0 }, m('pen'), 0.55, out);
 
   const c3 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 1065, y: 135, width: 445, height: 470, rx: 22, fill: 'rgba(240,180,90,0.08)', stroke: AMBER, 'stroke-width': 3 }, c3);
+  v3Card(c3, 1065, 135, 445, 470, AMBER, { r: 22, strip: 'top' });
   medFitBoxText(c3, '3. ERREURS & CONVERSIONS', 1081, 178, 413, { size: 20, fill: AMBER, weight: 800, minSize: 13, maxLines: 1 });
-  mk('rect', { x: 1089, y: 214, width: 397, height: 170, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2 }, c3);
-  medFitBoxText(c3, 'NPH injectée au repas par erreur :', 1103, 250, 369, { size: 18, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(c3, '1) Donner la RAPIDE maintenant (repas)', 1103, 292, 369, { size: 16, fill: GREEN, weight: 700, minSize: 12, maxLines: 1 });
-  medFitBoxText(c3, '2) SAUTER la NPH du soir (déjà donnée !)', 1103, 330, 369, { size: 16, fill: AMBER, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(c3, '3) Vérifier glycémie coucher + nuit', 1103, 366, 369, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 1 });
+  v3Card(c3, 1089, 214, 397, 170, CRIM, { r: 14, strip: 'left' });
+  medFitBoxText(c3, 'NPH injectée au repas par erreur :', 1107, 250, 361, { size: 18, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
+  medFitBoxText(c3, '1) Donner la RAPIDE maintenant (repas)', 1107, 292, 361, { size: 16, fill: GREEN, weight: 700, minSize: 12, maxLines: 1 });
+  medFitBoxText(c3, '2) SAUTER la NPH du soir (déjà donnée !)', 1107, 330, 361, { size: 16, fill: AMBER, weight: 800, minSize: 12, maxLines: 1 });
+  medFitBoxText(c3, '3) Vérifier glycémie coucher + nuit', 1107, 366, 361, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 1 });
 
-  mk('rect', { x: 1089, y: 404, width: 397, height: 174, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GREEN, 'stroke-width': 2 }, c3);
-  medFitBoxText(c3, 'Conversions basales BEPC :', 1103, 440, 369, { size: 18, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(c3, '• Lantus U100 → Toujeo U300 : 1 : 1', 1103, 480, 369, { size: 16, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 1 });
-  medFitBoxText(c3, '• NPH BID → Glargine OD : −20 %', 1103, 516, 369, { size: 16, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 1 });
-  medFitBoxText(c3, '• Prémélange 30/70 = 30 % rapide / 70 % NPH', 1103, 552, 369, { size: 15, fill: AMBER, weight: 700, minSize: 11, maxLines: 1 });
+  v3Card(c3, 1089, 404, 397, 174, GREEN, { r: 14, strip: 'left' });
+  medFitBoxText(c3, 'Conversions basales BEPC :', 1107, 440, 361, { size: 18, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
+  medFitBoxText(c3, '• Lantus U100 → Toujeo U300 : 1 : 1', 1107, 480, 361, { size: 16, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 1 });
+  medFitBoxText(c3, '• NPH BID → Glargine OD : −20 %', 1107, 516, 361, { size: 16, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 1 });
+  medFitBoxText(c3, '• Prémélange 30/70 = 30 % rapide / 70 % NPH', 1107, 552, 361, { size: 15, fill: AMBER, weight: 700, minSize: 11, maxLines: 1 });
+  tw(c2, { o: 0.36 }, m('error'), 0.4, out);
   tw(c3, { o: 1, y: 0 }, m('error'), 0.55, out);
 }],
 
@@ -593,6 +619,7 @@ const BEATS = [
         statusLbl.setText('Ajustez les interventions selon le tableau clinique', AMBER);
         alertRibbon.setText('Testez les 4 scénarios d’ACD ci-dessous pour maîtriser chaque règle BEPC', AMBER);
       }
+      if (this.liveEl) this.liveEl.textContent = `${sc.name}. Potassium ${k.toFixed(1).replace('.', ',')} mmol/L, glycémie ${bg.toFixed(1).replace('.', ',')} mmol/L. ${statusLbl.textContent}.`;
     },
     setScen(sc) {
       this.scen = sc;
@@ -608,12 +635,17 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-59-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'En ACD avec K+ à 2,9 mmol/L et diurèse présente, quelle est la priorité'), ' ?'],
       build(body, api) {
         const sim = S.dkaSim;
+        const live = h('div', 'sr-only', '');
+        live.setAttribute('aria-live', 'polite');
+        live.setAttribute('role', 'status');
+        sim.liveEl = live;
+        body.appendChild(live);
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['lowK',  'K+ 2,9 (arrivée)'],
@@ -623,11 +655,17 @@ const BEATS = [
         ];
         const sBtns = [];
         scenList.forEach(([k, lbl]) => {
-          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          const active = sim.scen === k;
+          const b = h('button', 'sim-btn' + (active ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              const on = sim.scen === kk;
+              bb.className = 'sim-btn' + (on ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
             syncActs();
           };
           sBtns.push([k, b]);
@@ -644,11 +682,15 @@ const BEATS = [
         ];
         const aBtns = [];
         const syncActs = () => aBtns.forEach(([kk, bb]) => {
-          bb.className = 'sim-btn' + (sim.acts[kk] ? ' on safe' : '');
+          const on = !!sim.acts[kk];
+          bb.className = 'sim-btn' + (on ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
         actList.forEach(([k, lbl]) => {
-          const b = h('button', 'sim-btn' + (sim.acts[k] ? ' on safe' : ''), lbl);
+          const on = !!sim.acts[k];
+          const b = h('button', 'sim-btn' + (on ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
           b.onclick = () => { sim.toggle(k); syncActs(); };
           aBtns.push([k, b]);
           row2.appendChild(b);
@@ -701,9 +743,9 @@ const BEATS = [
   pillars.forEach(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 114, y + 36, 1372, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 13, maxLines: 1 });
-    medFitBoxText(g, body, 114, y + 74, 1372, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 12, maxLines: 2 });
+    v3Card(g, 95, y, 1410, 102, col, { r: 18, strip: 'left' });
+    medFitBoxText(g, hd, 118, y + 36, 1364, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 13, maxLines: 1 });
+    medFitBoxText(g, body, 118, y + 74, 1364, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 12, maxLines: 2 });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
   });
 

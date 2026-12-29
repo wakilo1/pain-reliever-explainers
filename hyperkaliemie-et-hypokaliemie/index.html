@@ -22,8 +22,9 @@
 <script>
 'use strict';
 
-MED.accent = '#55c4a8';
-const TEAL  = '#55c4a8';
+MED.accent = '#38bdf8';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TEAL  = '#38bdf8';
 const GREEN = '#6fd38a';
 const BLUE  = '#6ec2f7';
 const GOLD  = '#f2b84b';
@@ -47,6 +48,17 @@ const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
 function glowDot(p, r, fill, o = 1) {
   return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+function v3Card(parent, x, y, w, h, col, { o = 1, dx = 0, dy = 0, strip = 'top' } = {}) {
+  const g = G(parent, { o, x: dx, y: dy });
+  mk('rect', { x, y, width: w, height: h, rx: 18, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, g);
+  if (strip === 'left') {
+    mk('rect', { x, y: y + 14, width: 5, height: Math.max(20, h - 28), rx: 2.5, fill: col }, g);
+  } else {
+    mk('rect', { x: x + 18, y, width: Math.max(24, w - 36), height: 4, rx: 2, fill: col }, g);
+  }
+  return g;
 }
 
 // Build a dynamic ECG trace path across [x0..x0+w] at baseline y0
@@ -114,7 +126,8 @@ function potassiumScaleStage(w) {
     const mx = mode === 'hypo' ? 225 : mode === 'hyper' ? 1330 : 746;
     put(kMarker, { x: mx + Math.sin(t * 2.5) * 14, y: 228 });
     const u = (t * 0.42) % 1;
-    put(scanDot, { x: 130 + u * 610, y: 518 });
+    const pt = ecgLine.getPointAtLength(u * ecgLine.getTotalLength());
+    put(scanDot, { x: pt.x, y: pt.y });
 
     if (mode !== lastMode) {
       lastMode = mode;
@@ -152,12 +165,14 @@ const BEATS = [
   // Ambient live ECG ribbon in lower half
   const trace = path(w, ecgPath(240, 565, 1120, 'hyper'), { stroke: TEAL, 'stroke-width': 4.5, fill: 'none', opacity: 0.85, 'stroke-linecap': 'round' });
   const kDots = Array.from({ length: 10 }, (_, i) => ({ el: glowDot(w, 6, i % 2 ? TEAL : GOLD, 0.8), ph: i / 10 }));
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     const pulse = 0.65 + 0.35 * Math.abs(Math.sin(t * 2.4));
     trace.setAttribute('opacity', pulse.toFixed(2));
+    const traceLen = trace.getTotalLength();
     for (const d of kDots) {
       const u = (d.ph + t * 0.18) % 1;
-      put(d.el, { x: 240 + u * 1120, y: 565 + Math.sin(u * Math.PI * 6 + t * 2) * 28 });
+      const pt = trace.getPointAtLength(u * traceLen);
+      put(d.el, { x: pt.x, y: pt.y });
     }
   }, D);
 
@@ -200,10 +215,11 @@ const BEATS = [
   hide(cap2, m('urgency', -0.1), 0.25);
   show(cap3, m('urgency', 0.15));
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     const mode = t < m('pseudo') ? (Math.floor(t / 4) % 2 === 0 ? 'hyper' : 'hypo') : t < m('urgency') ? 'norm' : 'hyper';
     stage.g.tick(t, { mode });
   }, D);
+  else stage.g.tick(0, { mode: 'hyper' });
 }],
 
 ['causes_drugs', 'Causes médicamenteuses, Acidose & Transfert transcellulaire', (m, D) => {
@@ -212,8 +228,7 @@ const BEATS = [
   medBadge(p, 'exam', m('acidosis'));
 
   // Left: Hyperkalemia Drugs (x=85..775, y=135..585)
-  const hG = G(p, { o: 0, x: -18 });
-  mk('rect', { x: 85, y: 135, width: 690, height: 450, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, hG);
+  const hG = v3Card(p, 85, 135, 690, 450, CRIM, { o: 0, dx: -18, strip: 'left' });
   medFitBoxText(hG, '↑ HYPERKALIÉMIE : MÉDICAMENTS & ACIDOSE', 85, 176, 690, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(hG, '• SRAA : IECA · ARA · Aliskirène · ARM (spironolactone, éplérénone, finérénone)', 105, 228, 650, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(hG, '• Triméthoprime (TMP-SMX) = bloque ENaC comme l’amiloride !', 105, 286, 650, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
@@ -225,8 +240,7 @@ const BEATS = [
   tw(hG, { o: 1, x: 0 }, m('hyper_c'), 0.55, out);
 
   // Right: Hypokalemia Drugs & Losses (x=815..1515, y=135..585)
-  const lG = G(p, { o: 0, x: 18 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 450, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, lG);
+  const lG = v3Card(p, 815, 135, 700, 450, BLUE, { o: 0, dx: 18, strip: 'left' });
   medFitBoxText(lG, '↓ HYPOKALIÉMIE : PERTES & TRANSFERT', 815, 176, 700, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(lG, '• Diurétiques de l’anse (furosémide) & thiazidiques (HCTZ)', 835, 228, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(lG, '• Corticostéroïdes (prednisone) · Bêta-2 agonistes · Insuline', 835, 286, 660, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
@@ -235,6 +249,7 @@ const BEATS = [
   medFitBoxText(lG, '★ INDICES CLINIQUES HAUTE RENTABILITÉ BEPC', 840, 430, 650, { size: 17, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(lG, 'Hypokaliémie + HTA nouvelle → évoquer HYPERALDOSTÉRONISME', 840, 474, 650, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
   medFitBoxText(lG, 'Réglisse (glycyrrhizine) + Alcalose → perte rénale de K+', 840, 524, 650, { size: 16, fill: GOLD, weight: 700, minSize: 11, maxLines: 1 });
+  tw(hG, { o: 0.36 }, m('hypo_c'), 0.4, out);
   tw(lG, { o: 1, x: 0 }, m('hypo_c'), 0.55, out);
 
   // Subtle animated H+/K+ exchange ions in center gap
@@ -244,7 +259,7 @@ const BEATS = [
     x: 800, y: 685, size: 21, fill: TEAL, o: 0, stroke: TEAL,
   }), m('acidosis'));
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     put(ion1, { x: 795, y: 260 + Math.sin(t * 2.5) * 90 });
     put(ion2, { x: 795, y: 450 - Math.sin(t * 2.5) * 90 });
   }, D);
@@ -267,7 +282,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 274, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 308, size: 19, weight: 700, fill: TEAL, anchor: 'middle' });
   medLabel(p, 'Plage normale · Seuil sévère · Dextrose/Insuline · Espacement résine', { x: 800, y: 438, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -303,8 +318,7 @@ const BEATS = [
   medBadge(p, 'exam', m('elim'));
 
   // 3 columns (x=85, 575, 1065, width=450, y=138..620)
-  const s1 = G(w, { o: 0, y: 16 });
-  mk('rect', { x: 85, y: 138, width: 450, height: 482, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, s1);
+  const s1 = v3Card(w, 85, 138, 450, 482, CRIM, { o: 0, dy: 16 });
   medFitBoxText(s1, 'ÉTAPE 1 · PROTÉGER LE CŒUR', 85, 180, 450, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
   medPill(s1, { x: 310, y: 238, label: 'Gluconate de Ca 10 % IV', color: CRIM, size: 18 });
   medFitBoxText(s1, '• Début 1–3 min · Durée 30–60 min', 105, 300, 410, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
@@ -315,8 +329,7 @@ const BEATS = [
   medFitBoxText(s1, 'Il antagonise seulement la cardiotoxicité.', 108, 550, 404, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 1 });
   tw(s1, { o: 1, y: 0 }, m('protect'), 0.55, out);
 
-  const s2 = G(w, { o: 0, y: 16 });
-  mk('rect', { x: 575, y: 138, width: 450, height: 482, rx: 22, fill: 'rgba(110,194,247,0.09)', stroke: BLUE, 'stroke-width': 3 }, s2);
+  const s2 = v3Card(w, 575, 138, 450, 482, BLUE, { o: 0, dy: 16 });
   medFitBoxText(s2, 'ÉTAPE 2 · DÉPLACER (SHIFT)', 575, 180, 450, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
   medPill(s2, { x: 800, y: 238, label: 'Insuline 10 U IV + Dextrose 50 g', color: BLUE, size: 16 });
   medFitBoxText(s2, '• 1er choix : ↓ K+ 1–1,5 mmol/L en 60 min', 595, 300, 410, { size: 16, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
@@ -325,10 +338,10 @@ const BEATS = [
   medFitBoxText(s2, '  mais arythmogène & échoue ~50 % MRC', 595, 446, 410, { size: 15, fill: MED.dim, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
   medFitBoxText(s2, '• Bicarbonate IV : SEULEMENT si acidose', 595, 512, 410, { size: 16, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
   medFitBoxText(s2, '  métabolique importante concomitante', 595, 554, 410, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
+  tw(s1, { o: 0.36 }, m('shift'), 0.4, out);
   tw(s2, { o: 1, y: 0 }, m('shift'), 0.55, out);
 
-  const s3 = G(w, { o: 0, y: 16 });
-  mk('rect', { x: 1065, y: 138, width: 450, height: 482, rx: 22, fill: 'rgba(85,196,168,0.09)', stroke: TEAL, 'stroke-width': 3 }, s3);
+  const s3 = v3Card(w, 1065, 138, 450, 482, TEAL, { o: 0, dy: 16 });
   medFitBoxText(s3, 'ÉTAPE 3 · ÉLIMINER DU CORPS', 1065, 180, 450, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
   medPill(s3, { x: 1290, y: 238, label: 'SEULE étape qui ↓ K+ corporel total', color: TEAL, size: 15 });
   medFitBoxText(s3, '• Réplétion volémique si oligurique/déplété', 1085, 300, 410, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
@@ -337,6 +350,7 @@ const BEATS = [
   medFitBoxText(s3, '• Hémodialyse : définitive (IRA/anurie)', 1085, 468, 410, { size: 16, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
   mk('rect', { x: 1088, y: 518, width: 404, height: 74, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, s3);
   medFitBoxText(s3, '★ Amorcer EN MÊME TEMPS (évite le rebond !)', 1088, 558, 404, { size: 15, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+  tw(s2, { o: 0.36 }, m('elim'), 0.4, out);
   tw(s3, { o: 1, y: 0 }, m('elim'), 0.55, out);
 
   // Flowing arrows connecting steps
@@ -345,7 +359,7 @@ const BEATS = [
   cam.to({ x: 520, y: 380, z: 1.08 }, m('shift', 0.1), 1.0);
   cam.to({ x: 800, y: 450, z: 0.96 }, m('elim', 0.1), 1.1);
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     const u = (t * 0.45) % 1;
     put(f1, { x: 535 + u * 40, y: 380 });
     put(f2, { x: 1025 + u * 40, y: 380 });
@@ -382,8 +396,7 @@ const BEATS = [
   medFitBoxText(w, '★ Chélation digestive : espacer LÉVOTHYROXINE & LITHIUM de ≥ 3 heures !', 105, 396, 650, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
 
   // Top-right: TMP-SMX + SRAA Danger Box (x=815..1515, y=135..445)
-  const tmpG = G(w, { o: 0, x: 18 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 310, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, tmpG);
+  const tmpG = v3Card(w, 815, 135, 700, 310, CRIM, { o: 0, dx: 18, strip: 'left' });
   const pDot = mk('circle', { cx: 848, cy: 172, r: 8, fill: CRIM }, tmpG);
   medFitBoxText(tmpG, '🚨 PIÈGE MAJEUR : IECA / ARA + TMP-SMX', 855, 174, 635, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(tmpG, 'Triméthoprime bloque ENaC (effet amiloride) dans le tubule distal', 835, 232, 660, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
@@ -393,17 +406,17 @@ const BEATS = [
   tw(tmpG, { o: 1, x: 0 }, m('tmpsmx'), 0.55, out);
 
   // Bottom: SADMANS & Monitoring Schedule (x=85..1515, y=474..646)
-  const sadG = G(w, { o: 0, y: 16 });
-  mk('rect', { x: 85, y: 474, width: 1430, height: 172, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, sadG);
+  const sadG = v3Card(w, 85, 474, 1430, 172, BLUE, { o: 0, dy: 16, strip: 'left' });
   medFitBoxText(sadG, 'JOURS DE MALADIE (SADMANS) & CALENDRIER DE SURVEILLANCE', 85, 512, 1430, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(sadG, '• Déshydratation / diarrhée : suspendre Sulfonylurées · IECA/ARA/ARM · Diurétiques · Metformine · AINS · SGLT2i', 110, 560, 1380, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(sadG, '• Suivi K+ & Créatinine : 2–4 sem après IECA/ARA · 3 et 7 jours après spironolactone (surtout si + IECA/ARA) !', 110, 612, 1380, { size: 16, fill: TEAL, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  tw(tmpG, { o: 0.36 }, m('sadmans'), 0.4, out);
   tw(sadG, { o: 1, y: 0 }, m('sadmans'), 0.55, out);
 
   cam.to({ x: 1165, y: 290, z: 1.12 }, m('tmpsmx', 0.1), 1.0);
   cam.to({ x: 800, y: 450, z: 0.96 }, m('sadmans', 0.1), 1.1);
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     pDot.setAttribute('r', (6.5 + 3 * Math.abs(Math.sin(t * 4.5))).toFixed(1));
   }, D);
 }],
@@ -442,7 +455,7 @@ const BEATS = [
   medFitBoxText(mgG, '★ Remplacer Mg2+ EN MÊME TEMPS avant d’augmenter le K+ !', 840, 566, 650, { size: 17, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
   tw(mgG, { o: 1, x: 0 }, m('mg_lock'), 0.55, out);
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     const sealed = (Math.floor(t / 5) % 2) === 1;
     mgPlug.setAttribute('opacity', sealed ? '0.92' : '0.22');
     gateLbl.textContent = sealed ? '✓ Mg2+ remplacé → canal ROMK verrouillé, le K+ remonte !' : '⚠ Mg2+ bas → fuite rénale continue de K+ (KCl échoue !)';
@@ -603,18 +616,23 @@ const BEATS = [
       });
       statusLbl.setText(stTxt, stCol);
       alertRibbon.setText(ribTxt, ribCol);
+      if (this.liveEl) this.liveEl.textContent = `${sc.name}. K+ ${k.toFixed(1)} mmol/L. ${stTxt}`;
     },
     setScen(s) { this.scen = s; this.act = 'none'; this.render(); },
     setAct(a)  { this.act = a; this.render(); },
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-62-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quelle priorité chez un patient sous furosémide et IPP dont le K+ reste à 2,7 malgré le KCl oral'), ' ?'],
       build(body, api) {
         const sim = S.kSim;
+        const live = h('span', 'sr-only');
+        live.setAttribute('aria-live', 'polite');
+        sim.liveEl = live;
+        body.appendChild(live);
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['severe', 'K+ 6,9 + ECG'],
@@ -626,9 +644,14 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.scen === k ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              const on = sim.scen === kk;
+              bb.className = 'sim-btn' + (on ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
             syncActs();
           };
           sBtns.push([k, b]);
@@ -646,11 +669,14 @@ const BEATS = [
         ];
         const aBtns = [];
         const syncActs = () => aBtns.forEach(([kk, bb]) => {
-          bb.className = 'sim-btn' + (sim.act === kk ? ' on safe' : '');
+          const on = sim.act === kk;
+          bb.className = 'sim-btn' + (on ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
         actList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn', lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.act === k ? 'true' : 'false');
           b.onclick = () => { sim.setAct(k); syncActs(); };
           aBtns.push([k, b]);
           row2.appendChild(b);
@@ -714,14 +740,16 @@ const BEATS = [
     ['4. Hypokaliémie & Magnésium', 'Voie orale privilégiée (IV contrôlé si < 2,5/arythmie) · Réfractaire = vérifier Mg2+ (IPP, alcool, diurétiques) · HypoK + HTA = hyperaldostéronisme', BLUE],
   ];
 
-  pillars.forEach(([hd, body, col], i) => {
+  const sumCards = pillars.map(([hd, body, col], i) => {
     const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 112, y + 36, 1376, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(g, body, 112, y + 74, 1376, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    const g = v3Card(p, 95, y, 1410, 102, col, { o: 0, dx: -20, strip: 'left' });
+    medFitBoxText(g, hd, 118, y + 36, 1364, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+    medFitBoxText(g, body, 118, y + 74, 1364, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    return g;
   });
+  for (let i = 1; i < sumCards.length; i++) tw(sumCards[i - 1], { o: 0.36 }, m('recap', i * 0.5), 0.35, out);
+  sumCards.forEach((g) => tw(g, { o: 1 }, m('end'), 0.4, out));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
