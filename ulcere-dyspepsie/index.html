@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" data-system="endo">
+<html lang="fr" data-system="gi">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,8 +22,9 @@
 <script>
 'use strict';
 
-MED.accent = '#f0b45a';
-const AMBER = '#f0b45a';
+MED.accent = '#fb923c';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const AMBER = '#fb923c';
 const CRIM  = '#f06565';
 const GOLD  = '#f2b84b';
 const BLUE  = '#6ec2f7';
@@ -140,14 +141,16 @@ const BEATS = [
     x: 240 + i * 84,
     phase: i / 14,
   }));
-  clockRun((t) => {
-    const dy = Math.sin(t * 2.0) * 12;
-    layer.setAttribute('d', `M180 565 Q490 ${535 + dy} 800 565 T1420 565 V635 H180 Z`);
-    for (const d of dots) {
-      const u = (d.phase + t * 0.2) % 1;
-      put(d.el, { x: d.x + Math.cos(t * 2 + d.phase * 6) * 14, y: 440 + u * 120, o: (1 - u) * 0.75 });
-    }
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      const dy = Math.sin(t * 2.0) * 12;
+      layer.setAttribute('d', `M180 565 Q490 ${535 + dy} 800 565 T1420 565 V635 H180 Z`);
+      for (const d of dots) {
+        const u = (d.phase + t * 0.2) % 1;
+        put(d.el, { x: d.x + Math.cos(t * 2 + d.phase * 6) * 14, y: 440 + u * 120, o: (1 - u) * 0.75 });
+      }
+    }, D);
+  }
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'GASTRO-ENTÉROLOGIE · CHAPITRE 49 · CONSENSUS DE TORONTO & ACG/CAG', {
@@ -188,12 +191,16 @@ const BEATS = [
   hide(cap2, m('drugs', -0.1), 0.25);
   show(cap3, m('drugs', 0.15));
 
-  clockRun((t) => {
-    stage.g.tick(t, {
-      injury: ramp(t, m('barrier'), m('barrier', 1.6)),
-      heal: ramp(t, m('drugs', 0.5), m('drugs', 1.8)),
-    });
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      stage.g.tick(t, {
+        injury: ramp(t, m('barrier'), m('barrier', 1.6)),
+        heal: ramp(t, m('drugs', 0.5), m('drugs', 1.8)),
+      });
+    }, D);
+  } else {
+    stage.g.tick(0, { injury: 0.5, heal: 0.5 });
+  }
 }],
 
 ['q_part1', 'Questions BEPC · Signaux d’alarme, Anamnèse & AINS + Corticoïdes', () => { panel(0); }, {
@@ -213,7 +220,7 @@ const BEATS = [
   T(p, '4 seuils', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: AMBER, anchor: 'middle' });
   medLabel(p, 'Âge endoscopie · Prévalence H. pylori · Durée cure · Délai confirmation', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -246,8 +253,10 @@ const BEATS = [
   medBadge(p, 'exam', m('quad'));
 
   // Top: Diagnostic Tests + Washout Timeline (x=90..1510, y=132..342)
-  mk('rect', { x: 90, y: 132, width: 1420, height: 210, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'DIAGNOSTIC & HORLOGE D’ARRÊT AVANT TEST ACTIF', 90, 166, 1420, { size: 19, fill: BLUE, weight: 800 });
+  const testG = G(p, { o: 1 });
+  mk('rect', { x: 90, y: 132, width: 1420, height: 210, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, testG);
+  mk('rect', { x: 112, y: 132, width: 1376, height: 4, rx: 2, fill: BLUE }, testG);
+  medFitBoxText(testG, 'DIAGNOSTIC & HORLOGE D’ARRÊT AVANT TEST ACTIF', 90, 166, 1420, { size: 19, fill: BLUE, weight: 800 });
 
   const tests = [
     ['Test respiratoire à l’urée', 'Choix habituel & test de contrôle', GREEN],
@@ -256,41 +265,52 @@ const BEATS = [
   ];
   tests.forEach(([hd, desc, col], i) => {
     const x = 118 + i * 462;
-    mk('rect', { x, y: 186, width: 440, height: 64, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, hd, x, 212, 440, { size: 16, fill: col, weight: 800, maxLines: 1 });
-    medFitBoxText(p, desc, x, 238, 440, { size: 14, fill: MED.chalk, weight: 600, maxLines: 1 });
+    mk('rect', { x, y: 186, width: 440, height: 64, rx: 12, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, testG);
+    mk('rect', { x, y: 194, width: 5, height: 48, rx: 2.5, fill: col }, testG);
+    medFitBoxText(testG, hd, x + 16, 212, 412, { size: 16, fill: col, weight: 800, maxLines: 1 });
+    medFitBoxText(testG, desc, x + 16, 238, 412, { size: 14, fill: MED.chalk, weight: 600, maxLines: 1 });
   });
 
   // Animated washout bar
-  mk('rect', { x: 118, y: 266, width: 1364, height: 56, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: AMBER, 'stroke-width': 2 }, p);
-  medFitBoxText(p, 'ARRÊT AVANT TEST :  Antibiotiques & Bismuth = 4 sem   |   IPP / Anti-H2 = 1–2 sem   →   TESTER   →   CURE 14 J   →   CONTRÔLE ≥ 4 SEM', 118, 300, 1364, { size: 15, fill: AMBER, weight: 800, maxLines: 1 });
-  const wDot = glowDot(p, 7, '#fff', 1);
+  mk('rect', { x: 118, y: 266, width: 1364, height: 56, rx: 12, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, testG);
+  mk('rect', { x: 118, y: 274, width: 5, height: 40, rx: 2.5, fill: AMBER }, testG);
+  medFitBoxText(testG, 'ARRÊT AVANT TEST :  Antibiotiques & Bismuth = 4 sem   |   IPP / Anti-H2 = 1–2 sem   →   TESTER   →   CURE 14 J   →   CONTRÔLE ≥ 4 SEM', 128, 300, 1344, { size: 15, fill: AMBER, weight: 800, maxLines: 1 });
+  const wDot = glowDot(testG, 7, '#fff', 1);
 
   // Bottom: 1st-Line Quadruple Therapies vs Restricted Triple (x=90..1510, y=366..636)
   const quadG = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 90, y: 366, width: 695, height: 270, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 2.5 }, quadG);
+  mk('rect', { x: 90, y: 366, width: 695, height: 270, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, quadG);
+  mk('rect', { x: 112, y: 366, width: 651, height: 4, rx: 2, fill: GREEN }, quadG);
   medFitBoxText(quadG, '1re INTENTION : QUADRITHÉRAPIE (14 JOURS · IPP BID)', 90, 402, 695, { size: 18, fill: GREEN, weight: 800 });
 
-  mk('rect', { x: 118, y: 426, width: 639, height: 88, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, quadG);
-  medFitBoxText(quadG, 'PAMC (Concomitante sans bismuth — choix habituel)', 134, 456, 608, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 1 });
-  medFitBoxText(quadG, 'IPP BID + Amoxicilline 1 g BID + Métronidazole 500 mg BID + Clarithromycine 500 mg BID', 134, 492, 608, { size: 14, fill: MED.chalk, weight: 700, anchor: 'start' });
+  mk('rect', { x: 118, y: 426, width: 639, height: 88, rx: 14, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, quadG);
+  mk('rect', { x: 118, y: 436, width: 5, height: 68, rx: 2.5, fill: GOLD }, quadG);
+  medFitBoxText(quadG, 'PAMC (Concomitante sans bismuth — choix habituel)', 136, 456, 604, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(quadG, 'IPP BID + Amoxicilline 1 g BID + Métronidazole 500 mg BID + Clarithromycine 500 mg BID', 136, 492, 604, { size: 14, fill: MED.chalk, weight: 700, anchor: 'start' });
 
-  mk('rect', { x: 118, y: 528, width: 639, height: 88, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2 }, quadG);
-  medFitBoxText(quadG, 'PBMT (Bismuth — 1re int., après échec ou si interaction CYP3A4)', 134, 558, 608, { size: 16, fill: TEAL, weight: 800, anchor: 'start', maxLines: 1 });
-  medFitBoxText(quadG, 'IPP BID + Bismuth 2 co QID + Métronidazole 500 mg TID–QID + Tétracycline 500 mg QID', 134, 594, 608, { size: 14, fill: MED.chalk, weight: 700, anchor: 'start' });
+  mk('rect', { x: 118, y: 528, width: 639, height: 88, rx: 14, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, quadG);
+  mk('rect', { x: 118, y: 538, width: 5, height: 68, rx: 2.5, fill: TEAL }, quadG);
+  medFitBoxText(quadG, 'PBMT (Bismuth — 1re int., après échec ou si interaction CYP3A4)', 136, 558, 604, { size: 16, fill: TEAL, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(quadG, 'IPP BID + Bismuth 2 co QID + Métronidazole 500 mg TID–QID + Tétracycline 500 mg QID', 136, 594, 604, { size: 14, fill: MED.chalk, weight: 700, anchor: 'start' });
 
-  mk('rect', { x: 815, y: 366, width: 695, height: 270, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 2.5 }, quadG);
+  mk('rect', { x: 815, y: 366, width: 695, height: 270, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, quadG);
+  mk('rect', { x: 837, y: 366, width: 651, height: 4, rx: 2, fill: CRIM }, quadG);
   medFitBoxText(quadG, 'SCHÉMAS RESTREINTS & PIÈGES BEPC', 815, 402, 695, { size: 18, fill: CRIM, weight: 800 });
   medFitBoxText(quadG, '• Trithérapie clarithromycine : RESTREINTE (résistance < 15 % seulement)', 835, 448, 655, { size: 15, fill: GOLD, weight: 700, anchor: 'start' });
   medFitBoxText(quadG, '• Trithérapie lévofloxacine (500 mg DIE) : SEULEMENT après échec antérieur', 835, 492, 655, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(quadG, '✗ JAMAIS la ciprofloxacine dans l’éradication d’H. pylori !', 835, 536, 655, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
   medFitBoxText(quadG, '★ Vérifier les doses : IPP BID · Clarithromycine 500 mg BID · Métronidazole 500 mg BID', 835, 584, 655, { size: 15, fill: GREEN, weight: 800, anchor: 'start' });
+  tw(testG, { o: 0.36 }, m('quad'), 0.45, out);
   tw(quadG, { o: 1, y: 0 }, m('quad'), 0.55, out);
 
-  clockRun((t) => {
-    const u = (t * 0.16) % 1;
-    put(wDot, { x: 140 + u * 1320, y: 272 });
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      const u = (t * 0.16) % 1;
+      put(wDot, { x: 140 + u * 1320, y: 272 });
+    }, D);
+  } else {
+    put(wDot, { x: 800, y: 272 });
+  }
 }],
 
 ['q_part2', 'Questions BEPC · Agents H. pylori, Doses PAMC & IPP BID', () => { panel(0); }, {
@@ -313,23 +333,26 @@ const BEATS = [
 
   // Left: CYP3A4 Clash Card (x=90..775, y=135..605)
   const cypG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 90, y: 135, width: 685, height: 470, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, cypG);
+  mk('rect', { x: 90, y: 135, width: 685, height: 470, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, cypG);
+  mk('rect', { x: 112, y: 135, width: 641, height: 4, rx: 2, fill: CRIM }, cypG);
   medFitBoxText(cypG, '🚨 PIÈGE #1 BEPC : CLARITHROMYCINE & CYP3A4', 90, 176, 685, { size: 19, fill: CRIM, weight: 800 });
 
   medPill(cypG, { x: 432, y: 234, label: 'Clarithromycine = Inhibiteur puissant CYP3A4 (14 j suffisent !)', color: CRIM, size: 16 });
   medFitBoxText(cypG, '• CARBAMAZÉPINE → toxicité neurologique sévère !', 114, 300, 635, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
   medFitBoxText(cypG, '• Statines 3A4 (simvastatine, atorvastatine) → risque de myopathie', 114, 344, 635, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
 
-  mk('rect', { x: 116, y: 382, width: 633, height: 196, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: GREEN, 'stroke-width': 2.5 }, cypG);
-  medFitBoxText(cypG, '✓ CONDUITE OBLIGATOIRE SOUS CARBAMAZÉPINE', 116, 418, 633, { size: 18, fill: GREEN, weight: 800 });
-  medFitBoxText(cypG, '✗ Ne PAS suspendre la carbamazépine (risque de convulsions !)', 134, 462, 598, { size: 15, fill: CRIM, weight: 700, anchor: 'start' });
-  medFitBoxText(cypG, '✓ APPELER LE MÉDECIN pour remplacer la clarithromycine :', 134, 502, 598, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
-  medFitBoxText(cypG, '→ Choisir la QUADRITHÉRAPIE AU BISMUTH (PBMT, 0 macrolide) !', 134, 542, 598, { size: 16, fill: TEAL, weight: 800, anchor: 'start' });
+  mk('rect', { x: 116, y: 382, width: 633, height: 196, rx: 16, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, cypG);
+  mk('rect', { x: 116, y: 394, width: 6, height: 172, rx: 3, fill: GREEN }, cypG);
+  medFitBoxText(cypG, '✓ CONDUITE OBLIGATOIRE SOUS CARBAMAZÉPINE', 122, 418, 622, { size: 18, fill: GREEN, weight: 800 });
+  medFitBoxText(cypG, '✗ Ne PAS suspendre la carbamazépine (risque de convulsions !)', 136, 462, 596, { size: 15, fill: CRIM, weight: 700, anchor: 'start' });
+  medFitBoxText(cypG, '✓ APPELER LE MÉDECIN pour remplacer la clarithromycine :', 136, 502, 596, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
+  medFitBoxText(cypG, '→ Choisir la QUADRITHÉRAPIE AU BISMUTH (PBMT, 0 macrolide) !', 136, 542, 596, { size: 16, fill: TEAL, weight: 800, anchor: 'start' });
   tw(cypG, { o: 1, x: 0 }, m('cyp'), 0.55, out);
 
   // Right: 5 Must-Say Counseling Points + Calcium Citrate (x=815..1510, y=135..605)
   const cnsG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 695, height: 470, rx: 22, fill: 'rgba(240,180,90,0.08)', stroke: AMBER, 'stroke-width': 2.5 }, cnsG);
+  mk('rect', { x: 815, y: 135, width: 695, height: 470, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, cnsG);
+  mk('rect', { x: 837, y: 135, width: 651, height: 4, rx: 2, fill: AMBER }, cnsG);
   medFitBoxText(cnsG, 'CONSEILS D’ÉRADICATION & PIÈGE CALCIUM', 815, 176, 695, { size: 19, fill: AMBER, weight: 800 });
 
   const tips = [
@@ -341,10 +364,12 @@ const BEATS = [
   ];
   tips.forEach(([hd, desc, col], i) => {
     const y = 202 + i * 76;
-    mk('rect', { x: 840, y, width: 645, height: 64, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 1.8 }, cnsG);
-    medFitBoxText(cnsG, hd, 856, y + 25, 614, { size: 15, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(cnsG, desc, 856, y + 50, 614, { size: 13.5, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+    mk('rect', { x: 840, y, width: 645, height: 64, rx: 12, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, cnsG);
+    mk('rect', { x: 840, y: y + 8, width: 5, height: 48, rx: 2.5, fill: col }, cnsG);
+    medFitBoxText(cnsG, hd, 858, y + 25, 610, { size: 15, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(cnsG, desc, 858, y + 50, 610, { size: 13.5, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
   });
+  tw(cypG, { o: 0.36 }, m('counsel'), 0.45, out);
   tw(cnsG, { o: 1, x: 0 }, m('counsel'), 0.55, out);
 }],
 
@@ -411,6 +436,7 @@ const BEATS = [
   const sim = S.ugdSim = {
     scen: 'cbz',
     opt: 'pbmt',
+    liveEl: null,
     render() {
       scenTitle.textContent = SCENARIOS[this.scen].name;
       let eff = 75, safe = 85, cyp = 10, gi = 18, cv = 12, preg = 10;
@@ -510,18 +536,24 @@ const BEATS = [
 
       statusLbl.setText(msg, col);
       alertRibbon.setText(rib, col);
+      if (this.liveEl) this.liveEl.textContent = `${SCENARIOS[this.scen].name}. ${msg} ${rib}`;
     },
     setScen(sc) { this.scen = sc; this.render(); },
     setOpt(op) { this.opt = op; this.render(); },
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 462, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-49-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quel schéma d’éradication H. pylori choisir chez un patient épileptique sous carbamazépine'), ' ?'],
       build(body, api) {
         const sim = S.ugdSim;
+        const live = h('div', 'sr-only');
+        live.setAttribute('aria-live', 'polite');
+        sim.liveEl = live;
+        body.appendChild(live);
+
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['cbz', 'Carbamazépine + H.p'],
@@ -531,11 +563,17 @@ const BEATS = [
         ];
         const sBtns = [];
         scenList.forEach(([k, lbl]) => {
-          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          const on = sim.scen === k;
+          const b = h('button', 'sim-btn' + (on ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              const active = sim.scen === kk;
+              bb.className = 'sim-btn' + (active ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
           };
           sBtns.push([k, b]);
           row1.appendChild(b);
@@ -551,11 +589,17 @@ const BEATS = [
         ];
         const oBtns = [];
         optList.forEach(([k, lbl]) => {
-          const b = h('button', 'sim-btn' + (sim.opt === k ? ' on safe' : ''), lbl);
+          const on = sim.opt === k;
+          const b = h('button', 'sim-btn' + (on ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
           b.onclick = () => {
             sim.setOpt(k);
-            oBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.opt === kk ? ' on safe' : ''));
+            oBtns.forEach(([kk, bb]) => {
+              const active = sim.opt === kk;
+              bb.className = 'sim-btn' + (active ? ' on safe' : '');
+              bb.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
           };
           oBtns.push([k, b]);
           row2.appendChild(b);
@@ -619,7 +663,8 @@ const BEATS = [
 
   // 3 columns (x=90, 577, 1065, width=445, y=140..615)
   const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 140, width: 445, height: 475, rx: 22, fill: 'rgba(240,180,90,0.08)', stroke: AMBER, 'stroke-width': 2.5 }, c1);
+  mk('rect', { x: 90, y: 140, width: 445, height: 475, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c1);
+  mk('rect', { x: 112, y: 140, width: 401, height: 4, rx: 2, fill: AMBER }, c1);
   medFitBoxText(c1, '1. GASTROPROTECTION AINS/AAS', 90, 182, 445, { size: 20, fill: AMBER, weight: 800 });
   medPill(c1, { x: 312, y: 236, label: '1 SEUL facteur de risque suffit !', color: CRIM, size: 16 });
   medFitBoxText(c1, '• > 65 ans · Forte dose / > 1 AINS · Antécédent ulcère', 108, 294, 410, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
@@ -630,27 +675,33 @@ const BEATS = [
   tw(c1, { o: 1, y: 0 }, m('nsaid'), 0.55, out);
 
   const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 577, y: 140, width: 445, height: 475, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, c2);
+  mk('rect', { x: 577, y: 140, width: 445, height: 475, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c2);
+  mk('rect', { x: 599, y: 140, width: 401, height: 4, rx: 2, fill: BLUE }, c2);
   medFitBoxText(c2, '2. DYSPEPSIE FONCTIONNELLE', 577, 182, 445, { size: 20, fill: BLUE, weight: 800 });
   medPill(c2, { x: 800, y: 236, label: '~75 % des dyspepsies chroniques', color: BLUE, size: 16 });
   medFitBoxText(c2, '• Endoscopie normale, mais symptômes bien réels (diagnostic positif)', 596, 298, 408, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(c2, '• Éradiquer H. pylori si présent (améliore ~50 % des patients)', 596, 362, 408, { size: 15, fill: GREEN, weight: 700, anchor: 'start' });
   medFitBoxText(c2, '• Essai IPP 4–8 semaines + mesures hygiéno-diététiques (cesser AINS OTC)', 596, 426, 408, { size: 15, fill: GOLD, weight: 700, anchor: 'start' });
-  mk('rect', { x: 600, y: 486, width: 398, height: 102, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2 }, c2);
-  medFitBoxText(c2, '⚠ RÉÉVALUER L’IPP !', 600, 520, 398, { size: 17, fill: CRIM, weight: 800 });
-  medFitBoxText(c2, 'IPP 5 ans sans réévaluation → risque de fractures ostéoporotiques (hanche)', 600, 560, 398, { size: 14.5, fill: MED.chalk, weight: 600 });
+  mk('rect', { x: 600, y: 486, width: 398, height: 102, rx: 14, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c2);
+  mk('rect', { x: 600, y: 496, width: 5, height: 82, rx: 2.5, fill: CRIM }, c2);
+  medFitBoxText(c2, '⚠ RÉÉVALUER L’IPP !', 606, 520, 386, { size: 17, fill: CRIM, weight: 800 });
+  medFitBoxText(c2, 'IPP 5 ans sans réévaluation → risque de fractures ostéoporotiques (hanche)', 606, 560, 386, { size: 14.5, fill: MED.chalk, weight: 600 });
+  tw(c1, { o: 0.36 }, m('fd'), 0.45, out);
   tw(c2, { o: 1, y: 0 }, m('fd'), 0.55, out);
 
   const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1065, y: 140, width: 445, height: 475, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 2.5 }, c3);
+  mk('rect', { x: 1065, y: 140, width: 445, height: 475, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c3);
+  mk('rect', { x: 1087, y: 140, width: 401, height: 4, rx: 2, fill: PURP }, c3);
   medFitBoxText(c3, '3. ZOLLINGER-ELLISON', 1065, 182, 445, { size: 20, fill: PURP, weight: 800 });
   medPill(c3, { x: 1287, y: 236, label: 'Gastrinome → hypersécrétion acide', color: PURP, size: 16 });
   medFitBoxText(c3, '• Anti-H2 insuffisants face à l’excès massif de gastrine', 1084, 300, 408, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(c3, '✓ Traitement de choix : IPP à HAUTES DOSES, À VIE (sauf résection)', 1084, 368, 408, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
-  mk('rect', { x: 1088, y: 442, width: 398, height: 146, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2.5 }, c3);
-  medFitBoxText(c3, '★ PIÈGE BEPC : RÉFRACTAIRE', 1088, 480, 398, { size: 18, fill: GOLD, weight: 800 });
-  medFitBoxText(c3, 'Si échec sous oméprazole 40 mg BID :', 1088, 520, 398, { size: 16, fill: MED.chalk, weight: 700 });
-  medFitBoxText(c3, '→ Ajouter OCTRÉOTIDE S.C. (inhibe la gastrine)', 1088, 558, 398, { size: 16, fill: TEAL, weight: 800 });
+  mk('rect', { x: 1088, y: 442, width: 398, height: 146, rx: 14, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c3);
+  mk('rect', { x: 1088, y: 454, width: 5, height: 122, rx: 2.5, fill: GOLD }, c3);
+  medFitBoxText(c3, '★ PIÈGE BEPC : RÉFRACTAIRE', 1094, 480, 386, { size: 18, fill: GOLD, weight: 800 });
+  medFitBoxText(c3, 'Si échec sous oméprazole 40 mg BID :', 1094, 520, 386, { size: 16, fill: MED.chalk, weight: 700 });
+  medFitBoxText(c3, '→ Ajouter OCTRÉOTIDE S.C. (inhibe la gastrine)', 1094, 558, 386, { size: 16, fill: TEAL, weight: 800 });
+  tw(c2, { o: 0.36 }, m('ze'), 0.45, out);
   tw(c3, { o: 1, y: 0 }, m('ze'), 0.55, out);
 }],
 
@@ -676,14 +727,19 @@ const BEATS = [
     ['4. AINS, Dyspepsie fonct. & Zollinger-Ellison', '1 seul facteur de risque (cortico, >65 ans, AAS) → IPP DIE · Misoprostol = diarrhée & CI grossesse · Célécoxib CI MCV · Zollinger-Ellison = IPP hautes doses à vie (+ octréotide SC si réfractaire)', GREEN],
   ];
 
+  const pGroups = [];
   pillars.forEach(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start' });
-    medFitBoxText(g, body, 110, y + 76, 1380, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start' });
+    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, g);
+    mk('rect', { x: 95, y: y + 12, width: 6, height: 78, rx: 3, fill: col }, g);
+    medFitBoxText(g, hd, 120, y + 38, 1364, { size: 22, fill: col, weight: 800, anchor: 'start' });
+    medFitBoxText(g, body, 120, y + 76, 1364, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start' });
+    if (i > 0) tw(pGroups[i - 1], { o: 0.36 }, m('recap', i * 0.5), 0.4, out);
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    pGroups.push(g);
   });
+  pGroups.forEach((g) => tw(g, { o: 1 }, m('end'), 0.45, out));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" data-system="id">
+<html lang="fr" data-system="obgyn">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,8 +22,9 @@
 <script>
 'use strict';
 
-MED.accent = '#70d47e';
-const EMER  = '#70d47e';
+MED.accent = '#f472b6';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const EMER  = '#f472b6';
 const CRIM  = '#f06565';
 const ROSE  = '#e86b7a';
 const GOLD  = '#f2b84b';
@@ -218,12 +219,14 @@ const BEATS = [
     phase: i / 14,
     lane: (i % 3) - 1,
   }));
-  clockRun((t) => {
-    for (const r of rods) {
-      const u = (r.phase + t * 0.12) % 1;
-      put(r.el, { x: 280 + u * 1040, y: 554 + r.lane * 24 + Math.sin(t * 2 + r.phase * 10) * 6, r: Math.sin(t * 1.5 + r.phase * 6) * 18 });
-    }
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      for (const r of rods) {
+        const u = (r.phase + t * 0.12) % 1;
+        put(r.el, { x: 280 + u * 1040, y: 554 + r.lane * 24 + Math.sin(t * 2 + r.phase * 10) * 6, r: Math.sin(t * 1.5 + r.phase * 6) * 18 });
+      }
+    }, D);
+  }
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'MALADIES INFECTIEUSES · CHAPITRE 34 · SOGC 2021', {
@@ -267,14 +270,18 @@ const BEATS = [
   hide(cap3, m('atrophy', -0.1), 0.25);
   show(cap4, m('atrophy', 0.15));
 
-  clockRun((t) => {
-    let mode = 0;
-    if (t >= m('atrophy')) mode = 4;
-    else if (t >= m('phhigh', 4.5)) mode = 3;
-    else if (t >= m('phhigh')) mode = 2;
-    else if (t >= m('ph45')) mode = 1;
-    stage.g.tick(t, mode);
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      let mode = 0;
+      if (t >= m('atrophy')) mode = 4;
+      else if (t >= m('phhigh', 4.5)) mode = 3;
+      else if (t >= m('phhigh')) mode = 2;
+      else if (t >= m('ph45')) mode = 1;
+      stage.g.tick(t, mode);
+    }, D);
+  } else {
+    stage.g.tick(0, 0);
+  }
 }],
 
 ['differential_redflags', 'Premières questions au comptoir & Signaux d’alarme', (m, D) => {
@@ -283,8 +290,10 @@ const BEATS = [
   medBadge(p, 'exam', m('alarm'));
 
   // Left: 4-Row Differential Table (x=85..790, y=135..605)
-  mk('rect', { x: 85, y: 135, width: 705, height: 470, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: EMER, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'TABLEAU DIFFÉRENTIEL RAPIDE (BEPC)', 85, 174, 705, { size: 20, fill: EMER, weight: 800 });
+  const tblG = G(p, { o: 1 });
+  mk('rect', { x: 85, y: 135, width: 705, height: 470, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, tblG);
+  mk('rect', { x: 107, y: 135, width: 661, height: 4, rx: 2, fill: EMER }, tblG);
+  medFitBoxText(tblG, 'TABLEAU DIFFÉRENTIEL RAPIDE (BEPC)', 85, 174, 705, { size: 20, fill: EMER, weight: 800 });
 
   const rows = [
     ['Candidose (CVV)', 'pH < 4,5 · Prurit intense · Pertes « fromage cottage » sans odeur', BLUE],
@@ -294,38 +303,45 @@ const BEATS = [
   ];
   rows.forEach(([name, desc, col], i) => {
     const y = 204 + i * 94;
-    mk('rect', { x: 110, y, width: 655, height: 78, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2.5 }, p);
-    medFitBoxText(p, name, 124, y + 30, 625, { size: 18, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(p, desc, 124, y + 60, 625, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+    mk('rect', { x: 110, y, width: 655, height: 78, rx: 14, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, tblG);
+    mk('rect', { x: 110, y: y + 10, width: 5, height: 58, rx: 2.5, fill: col }, tblG);
+    medFitBoxText(tblG, name, 128, y + 30, 620, { size: 18, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(tblG, desc, 128, y + 60, 620, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
   });
 
   // Right-top: First Questions at the Counter (x=820..1515, y=135..335)
   const qG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 820, y: 135, width: 695, height: 200, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, qG);
+  mk('rect', { x: 820, y: 135, width: 695, height: 200, rx: 20, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, qG);
+  mk('rect', { x: 842, y: 135, width: 651, height: 4, rx: 2, fill: BLUE }, qG);
   medFitBoxText(qG, '1re ÉTAPE AU COMPTOIR : ÉCARTER LES DRAPEAUX ROUGES', 820, 172, 695, { size: 18, fill: BLUE, weight: 800 });
   medFitBoxText(qG, '1) « Avez-vous de la FIÈVRE ou une douleur pelvienne ? » (écarter AIP !)', 840, 222, 655, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
   medFitBoxText(qG, '2) « Quelle est la couleur et l’ODEUR des pertes ? » (sépare CVV vs VB/ITS)', 840, 268, 655, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
   medFitBoxText(qG, '3) Facteur modifiable clé : STOP douches vaginales !', 840, 312, 655, { size: 17, fill: EMER, weight: 700, anchor: 'start' });
+  tw(tblG, { o: 0.36 }, m('triage'), 0.45, out);
   tw(qG, { o: 1, x: 0 }, m('triage'), 0.55, out);
 
   // Right-bottom: Red Flags (Do NOT Self-Treat) (x=820..1515, y=358..605)
   const alG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 820, y: 358, width: 695, height: 247, rx: 20, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, alG);
+  mk('rect', { x: 820, y: 358, width: 695, height: 247, rx: 20, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, alG);
+  mk('rect', { x: 842, y: 358, width: 651, height: 4, rx: 2, fill: CRIM }, alG);
   const alDot = mk('circle', { cx: 855, cy: 392, r: 9, fill: CRIM }, alG);
   medFitBoxText(alG, '🚨 NE PAS AUTOTRAITER — ORIENTER LE MÉDECIN', 820, 398, 695, { size: 19, fill: CRIM, weight: 800 });
   medFitBoxText(alG, '• 1er épisode (jamais diagnostiqué) · Grossesse · Prépubère (< 12 ans)', 840, 444, 655, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(alG, '• Fièvre, douleur abdominale/pelvienne (AIP), saignement anormal', 840, 486, 655, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
   medFitBoxText(alG, '• Odeur de poisson, pertes mousseuses/grisâtres, pH élevé ou doute ITS', 840, 528, 655, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(alG, '• ≥ 4 épisodes/an, récidive < 2 mois, échec azolé, diabète non maîtrisé', 840, 570, 655, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  tw(qG, { o: 0.36 }, m('alarm'), 0.45, out);
   tw(alG, { o: 1, x: 0 }, m('alarm'), 0.55, out);
 
   show(medLabel(p, 'Enfant prépubère : 62 % des motifs gynéco = vulvovaginite non candidosique → hygiène + référence (pas d’antifongique !)', {
     x: 800, y: 690, size: 19, fill: GOLD, o: 0, stroke: GOLD,
   }), m('alarm', 1.4));
 
-  clockRun((t) => {
-    alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
+    }, D);
+  }
 }],
 
 ['q_part1', 'Questions BEPC · Diagnostic différentiel, Douches & Fièvre', () => { panel(0); }, {
@@ -345,7 +361,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: EMER, anchor: 'middle' });
   medLabel(p, 'pH candidose · Seuil CVV récidivante · Fluconazole PO · Alcool + Métronidazole', { x: 800, y: 440, size: 21, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -379,36 +395,43 @@ const BEATS = [
 
   // 3 columns (x=90, 577, 1065, width=445, y=140..605)
   const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 140, width: 445, height: 465, rx: 22, fill: 'rgba(112,212,126,0.08)', stroke: EMER, 'stroke-width': 3 }, c1);
+  mk('rect', { x: 90, y: 140, width: 445, height: 465, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c1);
+  mk('rect', { x: 112, y: 140, width: 401, height: 4, rx: 2, fill: EMER }, c1);
   medFitBoxText(c1, '1. AUTOTRAITABLES (MVL)', 90, 184, 445, { size: 21, fill: EMER, weight: 800 });
   medPill(c1, { x: 312, y: 242, label: 'SEULEMENT 2 situations !', color: EMER, size: 17 });
   medFitBoxText(c1, '✓ Candidose non compliquée (déjà diagnostiquée, < 4/an, non enceinte)', 110, 310, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(c1, '✓ Vaginite atrophique légère à modérée (hydratants + lubrifiants)', 110, 392, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
-  mk('rect', { x: 115, y: 468, width: 395, height: 108, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, c1);
-  medFitBoxText(c1, '★ CVV récidivante = vérifier le DIABÈTE !', 115, 508, 395, { size: 17, fill: GOLD, weight: 800 });
-  medFitBoxText(c1, 'Pas de traitement systématique du partenaire', 115, 548, 395, { size: 15, fill: MED.dim, weight: 600 });
+  mk('rect', { x: 115, y: 468, width: 395, height: 108, rx: 14, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c1);
+  mk('rect', { x: 115, y: 478, width: 5, height: 88, rx: 2.5, fill: GOLD }, c1);
+  medFitBoxText(c1, '★ CVV récidivante = vérifier le DIABÈTE !', 120, 508, 384, { size: 17, fill: GOLD, weight: 800 });
+  medFitBoxText(c1, 'Pas de traitement systématique du partenaire', 120, 548, 384, { size: 15, fill: MED.dim, weight: 600 });
   tw(c1, { o: 1, y: 0 }, m('auto'), 0.55, out);
 
   const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 577, y: 140, width: 445, height: 465, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, c2);
+  mk('rect', { x: 577, y: 140, width: 445, height: 465, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c2);
+  mk('rect', { x: 599, y: 140, width: 401, height: 4, rx: 2, fill: GOLD }, c2);
   medFitBoxText(c2, '2. VAGINOSE BACTÉRIENNE', 577, 184, 445, { size: 21, fill: GOLD, weight: 800 });
   medPill(c2, { x: 800, y: 242, label: 'ORDONNANCE · PAS une ITS !', color: GOLD, size: 17 });
   medFitBoxText(c2, '• Métronidazole PO/vag. ou Clindamycine vaginale', 597, 306, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(c2, '✗ PAS à déclaration obligatoire (non-ITS)', 597, 372, 405, { size: 18, fill: GREEN, weight: 800, anchor: 'start' });
   medFitBoxText(c2, '✗ PAS de traitement du partenaire masculin', 597, 428, 405, { size: 18, fill: CRIM, weight: 800, anchor: 'start' });
-  mk('rect', { x: 602, y: 478, width: 395, height: 98, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2 }, c2);
-  medFitBoxText(c2, 'Récidive fréquente → abstinence ou préservatif', 602, 514, 395, { size: 16, fill: TEAL, weight: 700 });
-  medFitBoxText(c2, 'jusqu’à la fin de la cure', 602, 548, 395, { size: 16, fill: MED.chalk, weight: 600 });
+  mk('rect', { x: 602, y: 478, width: 395, height: 98, rx: 14, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c2);
+  mk('rect', { x: 602, y: 488, width: 5, height: 78, rx: 2.5, fill: TEAL }, c2);
+  medFitBoxText(c2, 'Récidive fréquente → abstinence ou préservatif', 607, 514, 384, { size: 16, fill: TEAL, weight: 700 });
+  medFitBoxText(c2, 'jusqu’à la fin de la cure', 607, 548, 384, { size: 16, fill: MED.chalk, weight: 600 });
+  tw(c1, { o: 0.36 }, m('vb'), 0.45, out);
   tw(c2, { o: 1, y: 0 }, m('vb'), 0.55, out);
 
   const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1065, y: 140, width: 445, height: 465, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, c3);
+  mk('rect', { x: 1065, y: 140, width: 445, height: 465, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c3);
+  mk('rect', { x: 1087, y: 140, width: 401, height: 4, rx: 2, fill: CRIM }, c3);
   medFitBoxText(c3, '3. TRICHOMONASE (ITS)', 1065, 184, 445, { size: 21, fill: CRIM, weight: 800 });
   medPill(c3, { x: 1287, y: 242, label: 'Trichomonas vaginalis · Protozoaire', color: CRIM, size: 16 });
   medFitBoxText(c3, '• Traitement de choix : Métronidazole ORAL', 1085, 312, 405, { size: 18, fill: MED.chalk, weight: 800, anchor: 'start' });
   medFitBoxText(c3, '✓ TRAITER LE PARTENAIRE SEXUEL (obligatoire !)', 1085, 378, 405, { size: 18, fill: CRIM, weight: 800, anchor: 'start' });
   medFitBoxText(c3, '✓ Dépister les autres ITS (chlamydia, gonorrhée…)', 1085, 444, 405, { size: 17, fill: GOLD, weight: 700, anchor: 'start' });
   medFitBoxText(c3, '✓ Abstinence jusqu’à guérison des deux partenaires', 1085, 514, 405, { size: 17, fill: TEAL, weight: 700, anchor: 'start' });
+  tw(c2, { o: 0.36 }, m('trich'), 0.45, out);
   tw(c3, { o: 1, y: 0 }, m('trich'), 0.55, out);
 }],
 
@@ -480,6 +503,7 @@ const BEATS = [
     scen: 'cvv_warf',
     tx: 'none',
     partner: 0,
+    liveEl: null,
     render() {
       const sc = SCENARIOS[this.scen];
       scenTitle.textContent = sc.name;
@@ -593,6 +617,7 @@ const BEATS = [
         mRow.st.textContent = txt;
         mRow.st.setAttribute('fill', col);
       });
+      if (this.liveEl) this.liveEl.textContent = `${sc.name}. ${statusLbl.el ? (statusLbl.el.textContent || '') : ''}`;
     },
     setScen(sc) { this.scen = sc; this.tx = 'none'; this.partner = 0; this.render(); },
     setTx(t) { this.tx = (this.tx === t) ? 'none' : t; this.render(); },
@@ -600,12 +625,17 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 462, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-34-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quel traitement antifongique recommander à une patiente allaitante sous warfarine avec CVV'), ' ?'],
       build(body, api) {
         const sim = S.vagSim;
+        const live = h('div', 'sr-only');
+        live.setAttribute('aria-live', 'polite');
+        sim.liveEl = live;
+        body.appendChild(live);
+
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['cvv_warf', 'CVV + Warfarine'],
@@ -615,11 +645,17 @@ const BEATS = [
         ];
         const sBtns = [];
         scenList.forEach(([k, lbl]) => {
-          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          const on = sim.scen === k;
+          const b = h('button', 'sim-btn' + (on ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              const active = sim.scen === kk;
+              bb.className = 'sim-btn' + (active ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
             syncTx();
           };
           sBtns.push([k, b]);
@@ -636,9 +672,15 @@ const BEATS = [
         const tBtns = [];
         const pBtn = h('button', 'sim-btn', 'Traiter partenaire');
         pBtn.type = 'button';
+        pBtn.setAttribute('aria-pressed', 'false');
         const syncTx = () => {
-          tBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.tx === kk ? ' on safe' : ''));
+          tBtns.forEach(([kk, bb]) => {
+            const active = sim.tx === kk;
+            bb.className = 'sim-btn' + (active ? ' on safe' : '');
+            bb.setAttribute('aria-pressed', active ? 'true' : 'false');
+          });
           pBtn.className = 'sim-btn' + (sim.partner ? ' on warn' : '');
+          pBtn.setAttribute('aria-pressed', sim.partner ? 'true' : 'false');
         };
         txList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn', lbl);
@@ -711,7 +753,8 @@ const BEATS = [
 
   // 3 columns (x=90, 577, 1065, width=445, y=140..610)
   const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, c1);
+  mk('rect', { x: 90, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c1);
+  mk('rect', { x: 112, y: 140, width: 401, height: 4, rx: 2, fill: BLUE }, c1);
   medFitBoxText(c1, '1. CVV NON COMPLIQUÉE', 90, 184, 445, { size: 21, fill: BLUE, weight: 800 });
   medPill(c1, { x: 312, y: 242, label: 'Topique = Oral (même guérison)', color: BLUE, size: 17 });
   medFitBoxText(c1, '• Fluconazole 150 mg PO × 1 dose (préféré pour simplicité)', 110, 306, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
@@ -721,30 +764,37 @@ const BEATS = [
   tw(c1, { o: 1, y: 0 }, m('azoles'), 0.55, out);
 
   const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 577, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, c2);
+  mk('rect', { x: 577, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c2);
+  mk('rect', { x: 599, y: 140, width: 401, height: 4, rx: 2, fill: CRIM }, c2);
   medFitBoxText(c2, '2. WARFARINE & GROSSESSE', 577, 184, 445, { size: 21, fill: CRIM, weight: 800 });
 
-  mk('rect', { x: 602, y: 218, width: 395, height: 165, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2 }, c2);
-  medFitBoxText(c2, '⚠ SOUS WARFARINE (PIÈGE RNI)', 602, 250, 395, { size: 17, fill: CRIM, weight: 800 });
-  medFitBoxText(c2, '✗ Éviter Fluconazole PO ET Miconazole vag.', 602, 294, 395, { size: 16, fill: GOLD, weight: 700 });
-  medFitBoxText(c2, '✓ Choix sûr : Clotrimazole vaginal (ex. 500 mg)', 602, 342, 395, { size: 17, fill: GREEN, weight: 800 });
+  mk('rect', { x: 602, y: 218, width: 395, height: 165, rx: 14, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c2);
+  mk('rect', { x: 602, y: 228, width: 5, height: 145, rx: 2.5, fill: CRIM }, c2);
+  medFitBoxText(c2, '⚠ SOUS WARFARINE (PIÈGE RNI)', 607, 250, 384, { size: 17, fill: CRIM, weight: 800 });
+  medFitBoxText(c2, '✗ Éviter Fluconazole PO ET Miconazole vag.', 607, 294, 384, { size: 16, fill: GOLD, weight: 700 });
+  medFitBoxText(c2, '✓ Choix sûr : Clotrimazole vaginal (ex. 500 mg)', 607, 342, 384, { size: 17, fill: GREEN, weight: 800 });
 
-  mk('rect', { x: 602, y: 405, width: 395, height: 175, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2 }, c2);
-  medFitBoxText(c2, '🤰 GROSSESSE & ALLAITEMENT', 602, 438, 395, { size: 17, fill: TEAL, weight: 800 });
-  medFitBoxText(c2, '✗ Fluconazole PO contre-indiqué en grossesse', 602, 482, 395, { size: 16, fill: CRIM, weight: 700 });
-  medFitBoxText(c2, '✓ Azolé topique 7 jours (allaitement récid. : 10–14 j)', 602, 534, 395, { size: 16, fill: GREEN, weight: 800 });
+  mk('rect', { x: 602, y: 405, width: 395, height: 175, rx: 14, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c2);
+  mk('rect', { x: 602, y: 415, width: 5, height: 155, rx: 2.5, fill: TEAL }, c2);
+  medFitBoxText(c2, '🤰 GROSSESSE & ALLAITEMENT', 607, 438, 384, { size: 17, fill: TEAL, weight: 800 });
+  medFitBoxText(c2, '✗ Fluconazole PO contre-indiqué en grossesse', 607, 482, 384, { size: 16, fill: CRIM, weight: 700 });
+  medFitBoxText(c2, '✓ Azolé topique 7 jours (allaitement récid. : 10–14 j)', 607, 534, 384, { size: 16, fill: GREEN, weight: 800 });
+  tw(c1, { o: 0.36 }, m('warf'), 0.45, out);
   tw(c2, { o: 1, y: 0 }, m('warf'), 0.55, out);
 
   const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1065, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, c3);
+  mk('rect', { x: 1065, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c3);
+  mk('rect', { x: 1087, y: 140, width: 401, height: 4, rx: 2, fill: PURP }, c3);
   medFitBoxText(c3, '3. CVV RÉCIDIVANTE (≥ 4/AN)', 1065, 184, 445, { size: 21, fill: PURP, weight: 800 });
   medFitBoxText(c3, '• Attaque : Fluconazole 150 mg PO q72 h × 3 doses', 1085, 250, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(c3, '• Entretien : Fluconazole 150 mg/sem × 6 mois', 1085, 304, 405, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
   medFitBoxText(c3, '• Topique : 7–14 j puis clotrimazole 500 mg/mois', 1085, 358, 405, { size: 16, fill: MED.dim, weight: 600, anchor: 'start' });
-  mk('rect', { x: 1090, y: 408, width: 395, height: 172, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: GOLD, 'stroke-width': 2 }, c3);
-  medFitBoxText(c3, '2e INTENTION : ACIDE BORIQUE', 1090, 442, 395, { size: 17, fill: GOLD, weight: 800 });
-  medFitBoxText(c3, '300–600 mg capsule vaginale × 14 j (si échec azolé)', 1090, 488, 395, { size: 15, fill: MED.chalk, weight: 700 });
-  medFitBoxText(c3, '✗ CI GROSSESSE · ☠ TOXIQUE SI AVALÉ !', 1090, 540, 395, { size: 17, fill: CRIM, weight: 800 });
+  mk('rect', { x: 1090, y: 408, width: 395, height: 172, rx: 14, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c3);
+  mk('rect', { x: 1090, y: 418, width: 5, height: 152, rx: 2.5, fill: GOLD }, c3);
+  medFitBoxText(c3, '2e INTENTION : ACIDE BORIQUE', 1095, 442, 384, { size: 17, fill: GOLD, weight: 800 });
+  medFitBoxText(c3, '300–600 mg capsule vaginale × 14 j (si échec azolé)', 1095, 488, 384, { size: 15, fill: MED.chalk, weight: 700 });
+  medFitBoxText(c3, '✗ CI GROSSESSE · ☠ TOXIQUE SI AVALÉ !', 1095, 540, 384, { size: 17, fill: CRIM, weight: 800 });
+  tw(c2, { o: 0.36 }, m('recurr'), 0.45, out);
   tw(c3, { o: 1, y: 0 }, m('recurr'), 0.55, out);
 }],
 
@@ -769,7 +819,8 @@ const BEATS = [
 
   // Top-left: Metronidazole, Pregnancy BV & Latex (x=90..775, y=135..445)
   const mG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 90, y: 135, width: 685, height: 310, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, mG);
+  mk('rect', { x: 90, y: 135, width: 685, height: 310, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, mG);
+  mk('rect', { x: 112, y: 135, width: 641, height: 4, rx: 2, fill: GOLD }, mG);
   medFitBoxText(mG, 'MÉTRONIDAZOLE, VB GROSSESSE & LATEX', 90, 174, 685, { size: 19, fill: GOLD, weight: 800 });
   medFitBoxText(mG, '• 0 ALCOOL pendant le traitement + 48 h après (réaction disulfirame)', 112, 224, 645, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
   medFitBoxText(mG, '• Contraception barrière (préservatif) ou abstinence jusqu’à la fin', 112, 272, 645, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
@@ -780,21 +831,25 @@ const BEATS = [
 
   // Top-right: Atrophic Vaginitis (x=815..1510, y=135..445)
   const aG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 695, height: 310, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, aG);
+  mk('rect', { x: 815, y: 135, width: 695, height: 310, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, aG);
+  mk('rect', { x: 837, y: 135, width: 651, height: 4, rx: 2, fill: PURP }, aG);
   medFitBoxText(aG, 'VAGINITE ATROPHIQUE (pH 7 · MÉNOPAUSE)', 815, 174, 695, { size: 19, fill: PURP, weight: 800 });
   medFitBoxText(aG, '1) Hydratants bioadhésifs tous les 3 jours (soulagement continu)', 835, 226, 655, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(aG, '2) Lubrifiants eau/silicone pour les rapports (PAS d’huile avec latex !)', 835, 276, 655, { size: 17, fill: TEAL, weight: 700, anchor: 'start' });
   medFitBoxText(aG, '3) 2e int. : Œstrogène vaginal faible dose (progestatif non requis)', 835, 326, 655, { size: 17, fill: GREEN, weight: 800, anchor: 'start' });
   medFitBoxText(aG, '4) Alternatives : Prastérone vaginale (DHEA) ou Ospémifène oral', 835, 376, 655, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start' });
   medFitBoxText(aG, '✗ Éviter lubrifiants parfumés / chauffants (salicylate de méthyle)', 835, 418, 655, { size: 15, fill: CRIM, weight: 700, anchor: 'start' });
+  tw(mG, { o: 0.36 }, m('atroph'), 0.45, out);
   tw(aG, { o: 1, x: 0 }, m('atroph'), 0.55, out);
 
   // Bottom: Hygiene Banner (x=90..1510, y=475..640)
   const hG = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 475, width: 1420, height: 165, rx: 22, fill: 'rgba(112,212,126,0.09)', stroke: EMER, 'stroke-width': 2.5 }, hG);
-  medFitBoxText(hG, 'CONSEILS D’HYGIÈNE : SURTOUT CE QU’IL FAUT CESSER DE FAIRE', 90, 514, 1420, { size: 20, fill: EMER, weight: 800 });
-  medFitBoxText(hG, '✗ STOP douches vaginales (éliminent les lactobacilles !) · ✗ STOP savons, lingettes, déodorants parfumés · ✗ Éviter vêtements serrés / humides', 90, 562, 1420, { size: 17, fill: MED.chalk, weight: 700 });
-  medFitBoxText(hG, '✓ Laver la vulve à l’eau seulement (jamais l’intérieur) · Sous-vêtements de coton · Essuyer avant→arrière · Vérifier glycémie si CVV récidivante', 90, 608, 1420, { size: 17, fill: GOLD, weight: 800 });
+  mk('rect', { x: 90, y: 475, width: 1420, height: 165, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, hG);
+  mk('rect', { x: 90, y: 489, width: 6, height: 137, rx: 3, fill: EMER }, hG);
+  medFitBoxText(hG, 'CONSEILS D’HYGIÈNE : SURTOUT CE QU’IL FAUT CESSER DE FAIRE', 100, 514, 1400, { size: 20, fill: EMER, weight: 800 });
+  medFitBoxText(hG, '✗ STOP douches vaginales (éliminent les lactobacilles !) · ✗ STOP savons, lingettes, déodorants parfumés · ✗ Éviter vêtements serrés / humides', 100, 562, 1400, { size: 17, fill: MED.chalk, weight: 700 });
+  medFitBoxText(hG, '✓ Laver la vulve à l’eau seulement (jamais l’intérieur) · Sous-vêtements de coton · Essuyer avant→arrière · Vérifier glycémie si CVV récidivante', 100, 608, 1400, { size: 17, fill: GOLD, weight: 800 });
+  tw(aG, { o: 0.36 }, m('hygiene'), 0.45, out);
   tw(hG, { o: 1, y: 0 }, m('hygiene'), 0.55, out);
 }],
 
@@ -819,14 +874,19 @@ const BEATS = [
     ['4. VB, Trichomonase & Hygiène', 'VB ≠ ITS (sans partenaire) · Grossesse VB = Métronidazole PO 7 j + contrôle 1 mois · Trich. = traiter partenaire · 0 alcool (+48 h) · STOP douches', GOLD],
   ];
 
+  const pGroups = [];
   pillars.forEach(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start' });
-    medFitBoxText(g, body, 110, y + 76, 1380, { size: 19, fill: MED.chalk, weight: 600, anchor: 'start' });
+    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, g);
+    mk('rect', { x: 95, y: y + 12, width: 6, height: 78, rx: 3, fill: col }, g);
+    medFitBoxText(g, hd, 120, y + 38, 1364, { size: 22, fill: col, weight: 800, anchor: 'start' });
+    medFitBoxText(g, body, 120, y + 76, 1364, { size: 19, fill: MED.chalk, weight: 600, anchor: 'start' });
+    if (i > 0) tw(pGroups[i - 1], { o: 0.36 }, m('recap', i * 0.5), 0.4, out);
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    pGroups.push(g);
   });
+  pGroups.forEach((g) => tw(g, { o: 1 }, m('end'), 0.45, out));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

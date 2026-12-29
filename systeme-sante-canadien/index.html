@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" data-system="uro">
+<html lang="fr" data-system="law">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,7 +22,7 @@
 <script>
 'use strict';
 
-MED.accent = '#4ec9b0';
+MED.accent = '#94a3b8';
 const TEAL  = '#4ec9b0';
 const BLUE  = '#6ec2f7';
 const GREEN = '#6fd38a';
@@ -30,6 +30,7 @@ const GOLD  = '#f2b84b';
 const CRIM  = '#f06565';
 const ROSE  = '#e86b7a';
 const PURP  = '#b08af5';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const CHAPTER = {
   number: 115,
@@ -46,6 +47,24 @@ const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
 function glowDot(p, r, fill, o = 1) {
   return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+function studioCard(p, { x, y, w, h, color, rx = 18, strip = 'left' }) {
+  mk('rect', {
+    x, y, width: w, height: h, rx,
+    fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5,
+  }, p);
+  if (strip === 'top') {
+    mk('rect', { x: x + 16, y: y + 1, width: Math.max(24, w - 32), height: 4, rx: 2, fill: color, opacity: 0.92 }, p);
+  } else {
+    mk('rect', { x: x + 1, y: y + 16, width: 5, height: Math.max(24, h - 32), rx: 2.5, fill: color, opacity: 0.92 }, p);
+  }
+}
+
+function spotlight(groups, activeIdx, t, dur = 0.45) {
+  groups.forEach((g, i) => {
+    tw(g, { o: i === activeIdx ? 1 : 0.36 }, t, dur, out);
+  });
 }
 
 /* ---------- BEATS ---------- */
@@ -73,7 +92,8 @@ const BEATS = [
   medFitBoxText(w, 'PRESTATION PRIVÉE', 1140, 514, 340, { size: 20, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(w, 'Cliniques · Médecins · Pharmacies', 1140, 558, 340, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
 
-  path(w, 'M462 535 H626 M972 535 H1136', { stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '10 8' });
+  const link1 = path(w, 'M462 535 H626', { stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '10 8' });
+  const link2 = path(w, 'M972 535 H1136', { stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '10 8' });
 
   const flowDots = Array.from({ length: 10 }, (_, i) => ({
     el: glowDot(w, 6, i % 2 ? TEAL : GOLD, 0.9),
@@ -81,13 +101,25 @@ const BEATS = [
     lane: i < 5 ? 0 : 1,
   }));
 
-  clockRun((t) => {
-    for (const d of flowDots) {
-      const u = (d.phase + t * 0.35) % 1;
-      const x = d.lane === 0 ? 468 + u * 154 : 978 + u * 154;
-      put(d.el, { x, y: 535 + Math.sin(u * 12) * 5 });
-    }
-  }, D);
+  if (!REDUCED_MOTION) {
+    const l1Len = link1.getTotalLength();
+    const l2Len = link2.getTotalLength();
+    clockRun((t) => {
+      for (const d of flowDots) {
+        const u = (d.phase + t * 0.35) % 1;
+        const pt = d.lane === 0
+          ? link1.getPointAtLength(u * l1Len)
+          : link2.getPointAtLength(u * l2Len);
+        put(d.el, { x: pt.x, y: pt.y });
+      }
+    }, D);
+  } else {
+    flowDots.forEach((d) => {
+      const src = d.lane === 0 ? link1 : link2;
+      const pt = src.getPointAtLength(d.phase * src.getTotalLength());
+      put(d.el, { x: pt.x, y: pt.y });
+    });
+  }
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'GESTION ET SYSTÈME DE SANTÉ · CHAPITRE 115 · BEPC', {
@@ -113,11 +145,11 @@ const BEATS = [
 
   // Left: Equality vs Equity visual boxes (x=85..655, y=135..610)
   const eqG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 85, y: 135, width: 570, height: 475, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: TEAL, 'stroke-width': 2.5 }, eqG);
+  studioCard(eqG, { x: 85, y: 135, w: 570, h: 475, color: TEAL, rx: 22, strip: 'top' });
   medFitBoxText(eqG, 'ÉGALITÉ vs ÉQUITÉ (PIÈGE BEPC)', 85, 176, 570, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
 
   // Equality subcard
-  mk('rect', { x: 112, y: 206, width: 516, height: 170, rx: 16, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2 }, eqG);
+  mk('rect', { x: 112, y: 206, width: 516, height: 170, rx: 16, fill: 'rgba(242,184,75,0.08)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, eqG);
   medFitBoxText(eqG, 'ÉGALITÉ = même quantité pour tous', 112, 240, 516, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
   // 3 equal boxes
   [215, 345, 475].forEach((bx) => {
@@ -127,7 +159,7 @@ const BEATS = [
   medFitBoxText(eqG, 'Traitement identique → résultats inégaux', 112, 355, 516, { size: 16, fill: MED.dim, weight: 600, minSize: 11, maxLines: 2 });
 
   // Equity subcard
-  mk('rect', { x: 112, y: 398, width: 516, height: 186, rx: 16, fill: 'rgba(78,201,176,0.10)', stroke: TEAL, 'stroke-width': 2.5 }, eqG);
+  mk('rect', { x: 112, y: 398, width: 516, height: 186, rx: 16, fill: 'rgba(78,201,176,0.10)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, eqG);
   medFitBoxText(eqG, 'ÉQUITÉ = selon le besoin pour égaliser le résultat', 112, 432, 516, { size: 18, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
   // 3 unequal boxes bringing heads to same y=468!
   const heights = [18, 38, 58];
@@ -149,21 +181,37 @@ const BEATS = [
 
   const tierEls = tiers.map((tr) => {
     const g = G(p, { o: 0, x: 24 });
-    mk('rect', { x: 695, y: tr.y, width: 820, height: 108, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: tr.col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, tr.hd, 715, tr.y + 38, 780, { size: 20, fill: tr.col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-    medFitBoxText(g, tr.txt, 715, tr.y + 78, 780, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    studioCard(g, { x: 695, y: tr.y, w: 820, h: 108, color: tr.col, rx: 18, strip: 'left' });
+    medFitBoxText(g, tr.hd, 718, tr.y + 38, 774, { size: 20, fill: tr.col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+    medFitBoxText(g, tr.txt, 718, tr.y + 78, 774, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
     tw(g, { o: 1, x: 0 }, tr.t, 0.5, out);
     return g;
   });
+
+  // Beat-synced spotlighting
+  spotlight([eqG], 0, m('equite'), 0.45);
+  tw(eqG, { o: 0.36 }, m('prim_sec'), 0.45, out);
+  spotlight([tierEls[3], tierEls[2]], 0, m('prim_sec'), 0.4);
+  tw(tierEls[2], { o: 1 }, m('prim_sec', 0.9), 0.4, out);
+  tw(tierEls[3], { o: 0.36 }, m('prim_sec', 0.9), 0.4, out);
+  spotlight([tierEls[3], tierEls[2], tierEls[1]], 2, m('tert_quat'), 0.4);
+  spotlight([eqG, ...tierEls], 1, m('tert_quat', 0.8), 0.45);
 
   show(medLabel(p, 'Piège ICIS : Les visites à l’urgence pour des soins primaires signalent un accès insuffisant aux soins primaires', {
     x: 800, y: 690, size: 20, fill: CRIM, o: 0, stroke: CRIM,
   }), m('prim_sec', 1.6));
 
+  const pulseTrack = path(p, 'M676 552 V172', { stroke: 'rgba(148,163,184,0.22)', 'stroke-width': 2, 'stroke-dasharray': '6 6' });
   const pulseDot = glowDot(p, 8, TEAL, 0.9);
-  clockRun((t) => {
-    put(pulseDot, { x: 676, y: 552 - ((t * 55) % 380) });
-  }, D);
+  if (!REDUCED_MOTION) {
+    const ptLen = pulseTrack.getTotalLength();
+    clockRun((t) => {
+      const pt = pulseTrack.getPointAtLength(((t * 0.16) % 1) * ptLen);
+      put(pulseDot, { x: pt.x, y: pt.y });
+    }, D);
+  } else {
+    put(pulseDot, { x: 676, y: 362 });
+  }
 }],
 
 ['flux_financement', 'Flux financiers : TCS, Péréquation, Dépenses & Rémunération', (m, D) => {
@@ -173,17 +221,17 @@ const BEATS = [
 
   // Top-left: TCS vs Péréquation (x=85..775, y=135..365)
   const tcsG = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 85, y: 135, width: 690, height: 230, rx: 20, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 2.5 }, tcsG);
+  studioCard(tcsG, { x: 85, y: 135, w: 690, h: 230, color: TEAL, rx: 20, strip: 'top' });
   medFitBoxText(tcsG, 'TRANSFERTS FÉDÉRAUX → PROVINCES', 85, 174, 690, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  mk('rect', { x: 110, y: 198, width: 640, height: 66, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: GREEN, 'stroke-width': 2 }, tcsG);
+  mk('rect', { x: 110, y: 198, width: 640, height: 66, rx: 12, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, tcsG);
   medFitBoxText(tcsG, 'TCS (Transfert en santé) : CONDITIONNEL (LCS) · par habitant', 122, 236, 616, { size: 17, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 110, y: 278, width: 640, height: 66, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 2 }, tcsG);
+  mk('rect', { x: 110, y: 278, width: 640, height: 66, rx: 12, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, tcsG);
   medFitBoxText(tcsG, 'Péréquation : INCONDITIONNEL (dépensé librement par la province)', 122, 316, 616, { size: 17, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   tw(tcsG, { o: 1, y: 0 }, m('tcs'), 0.55, out);
 
   // Top-right: 71% Public vs 29% Private animated bar (x=815..1515, y=135..365)
   const expG = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 230, rx: 20, fill: 'rgba(255,255,255,0.035)', stroke: BLUE, 'stroke-width': 2.5 }, expG);
+  studioCard(expG, { x: 815, y: 135, w: 700, h: 230, color: BLUE, rx: 20, strip: 'top' });
   medFitBoxText(expG, 'DÉPENSES DE SANTÉ AU CANADA (ICIS 2025)', 815, 174, 700, { size: 20, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
   mk('rect', { x: 845, y: 204, width: 640, height: 38, rx: 14, fill: 'rgba(255,255,255,0.08)' }, expG);
   const pubBar = mk('rect', { x: 845, y: 204, width: 20, height: 38, rx: 14, fill: TEAL }, expG);
@@ -195,25 +243,33 @@ const BEATS = [
 
   // Bottom: Remuneration Models (x=85..1515, y=400..615)
   const remG = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 85, y: 400, width: 690, height: 215, rx: 20, fill: 'rgba(240,101,101,0.08)', stroke: ROSE, 'stroke-width': 2.5 }, remG);
-  medFitBoxText(remG, 'RÉTROSPECTIF : Paiement à l’acte (médecins)', 85, 442, 690, { size: 20, fill: ROSE, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(remG, 'Payé APRÈS la prestation du service · Facturation au régime public', 85, 496, 690, { size: 18, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  medFitBoxText(remG, 'Ex. : Médecin de famille en GMF ou clinique privée', 85, 558, 690, { size: 17, fill: MED.dim, weight: 600, minSize: 11, maxLines: 2 });
+  studioCard(remG, { x: 85, y: 400, w: 690, h: 215, color: ROSE, rx: 20, strip: 'left' });
+  medFitBoxText(remG, 'RÉTROSPECTIF : Paiement à l’acte (médecins)', 105, 442, 650, { size: 20, fill: ROSE, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(remG, 'Payé APRÈS la prestation du service · Facturation au régime public', 105, 496, 650, { size: 18, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  medFitBoxText(remG, 'Ex. : Médecin de famille en GMF ou clinique privée', 105, 558, 650, { size: 17, fill: MED.dim, weight: 600, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 815, y: 400, width: 700, height: 215, rx: 20, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 2.5 }, remG);
-  medFitBoxText(remG, 'PROSPECTIF : Capitation & Budgets hospitaliers', 815, 442, 700, { size: 20, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(remG, 'Payé AVANT les soins : montant fixe par patient inscrit ou budget global', 815, 496, 700, { size: 18, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  medFitBoxText(remG, 'L’argent fédéral va à la province, JAMAIS directement à l’hôpital !', 815, 558, 700, { size: 17, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
+  studioCard(remG, { x: 815, y: 400, w: 700, h: 215, color: GREEN, rx: 20, strip: 'left' });
+  medFitBoxText(remG, 'PROSPECTIF : Capitation & Budgets hospitaliers', 835, 442, 660, { size: 20, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(remG, 'Payé AVANT les soins : montant fixe par patient inscrit ou budget global', 835, 496, 660, { size: 18, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  medFitBoxText(remG, 'L’argent fédéral va à la province, JAMAIS directement à l’hôpital !', 835, 558, 660, { size: 17, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
   tw(remG, { o: 1, y: 0 }, m('remun'), 0.55, out);
+
+  // Beat-synced spotlighting
+  tw(tcsG, { o: 0.36 }, m('depenses'), 0.45, out);
+  tw(expG, { o: 0.36 }, m('remun'), 0.45, out);
 
   show(medLabel(p, 'Système provincial d’information médicaments (ex. PharmaNet C.-B.) : prévient duplication & polypharmacie', {
     x: 800, y: 690, size: 20, fill: TEAL, o: 0, stroke: TEAL,
   }), m('remun', 1.5));
 
-  clockRun((t) => {
-    const q = ramp(t, m('depenses'), m('depenses', 1.4));
-    pubBar.setAttribute('width', (20 + q * 434).toFixed(1));
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      const q = ramp(t, m('depenses'), m('depenses', 1.4));
+      pubBar.setAttribute('width', (20 + q * 434).toFixed(1));
+    }, D);
+  } else {
+    pubBar.setAttribute('width', '454.0');
+  }
 }],
 
 ['q_part1', 'Questions BEPC · Architecture, Juridiction & Financement', () => { panel(0); }, {
@@ -244,32 +300,37 @@ const BEATS = [
     ['A', 'Accessibilité', 'Aucun frais modérateur ni surfacturation · accès raisonnable', PURP],
   ];
 
-  pillars.forEach(([ltr, name, desc, col], i) => {
+  const pillarEls = pillars.map(([ltr, name, desc, col], i) => {
     const x = 70 + i * 296;
     const g = G(p, { o: 0, y: 18 });
-    mk('rect', { x, y: 135, width: 278, height: 295, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    mk('circle', { cx: x + 139, cy: 186, r: 30, fill: 'rgba(18,28,24,0.92)', stroke: col, 'stroke-width': 3 }, g);
+    studioCard(g, { x, y: 135, w: 278, h: 295, color: col, rx: 18, strip: 'top' });
+    mk('circle', { cx: x + 139, cy: 186, r: 30, fill: 'rgba(15,24,21,0.92)', stroke: col, 'stroke-width': 2.5 }, g);
     T(g, ltr, { x: x + 139, y: 196, size: 30, weight: 800, fill: col, anchor: 'middle' });
     medFitBoxText(g, name, x + 10, 250, 258, { size: 19, fill: col, weight: 800, minSize: 11, maxLines: 2 });
     medFitBoxText(g, desc, x + 12, 315, 254, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
     tw(g, { o: 1, y: 0 }, m('giuta', i * 0.25), 0.45, out);
+    return g;
   });
 
   // Bottom-left: Dollar-for-dollar deduction & 3-month max wait (x=70..785, y=455..630)
   const sancG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 70, y: 455, width: 715, height: 175, rx: 18, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 2.5 }, sancG);
-  medFitBoxText(sancG, 'SANCTION & MÉCANISME D’APPLICATION', 70, 492, 715, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(sancG, 'Surfacturation / frais modérateurs → Retrait DOLLAR POUR DOLLAR du TCS', 88, 536, 680, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(sancG, 'Délai de carence plafonné à 3 MOIS · Pharmacien vaccinateur = Accessibilité ✓', 88, 588, 680, { size: 16, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
+  studioCard(sancG, { x: 70, y: 455, w: 715, h: 175, color: CRIM, rx: 18, strip: 'left' });
+  medFitBoxText(sancG, 'SANCTION & MÉCANISME D’APPLICATION', 90, 492, 675, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(sancG, 'Surfacturation / frais modérateurs → Retrait DOLLAR POUR DOLLAR du TCS', 90, 536, 675, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(sancG, 'Délai de carence plafonné à 3 MOIS · Pharmacien vaccinateur = Accessibilité ✓', 90, 588, 675, { size: 16, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
   tw(sancG, { o: 1, x: 0 }, m('sanction'), 0.5, out);
 
   // Bottom-right: Medical necessity rule (x=815..1530, y=455..630)
   const necG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 455, width: 715, height: 175, rx: 18, fill: 'rgba(78,201,176,0.09)', stroke: TEAL, 'stroke-width': 2.5 }, necG);
-  medFitBoxText(necG, 'NÉCESSITÉ MÉDICALE ≠ LE BÂTIMENT', 815, 492, 715, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(necG, '✓ Assuré : cataracte en clinique privée · chirurgie dentaire hospitalière · physio hospitalisé', 832, 536, 680, { size: 16, fill: GREEN, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(necG, '✗ Non assuré : esthétique en hôpital public · Rx ambulatoires (hors LCS)', 832, 588, 680, { size: 16, fill: ROSE, weight: 700, minSize: 11, maxLines: 2 });
+  studioCard(necG, { x: 815, y: 455, w: 715, h: 175, color: TEAL, rx: 18, strip: 'left' });
+  medFitBoxText(necG, 'NÉCESSITÉ MÉDICALE ≠ LE BÂTIMENT', 835, 492, 675, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(necG, '✓ Assuré : cataracte en clinique privée · chirurgie dentaire hospitalière · physio hospitalisé', 835, 536, 675, { size: 16, fill: GREEN, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(necG, '✗ Non assuré : esthétique en hôpital public · Rx ambulatoires (hors LCS)', 835, 588, 675, { size: 16, fill: ROSE, weight: 700, minSize: 11, maxLines: 2 });
   tw(necG, { o: 1, x: 0 }, m('regle'), 0.5, out);
+
+  // Beat-synced spotlighting
+  pillarEls.forEach((g) => tw(g, { o: 0.36 }, m('sanction'), 0.45, out));
+  tw(sancG, { o: 0.36 }, m('regle'), 0.45, out);
 
   show(medLabel(p, 'Piège BEPC : « Abordabilité » ou « Qualité » NE font PAS partie des 5 principes de la LCS !', {
     x: 800, y: 700, size: 21, fill: GOLD, o: 0, stroke: GOLD,
@@ -283,7 +344,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: TEAL, anchor: 'middle' });
   medLabel(p, 'Principes LCS · Délai de carence · Part publique · Foyer de groupe', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -342,20 +403,21 @@ const BEATS = [
       t: m('prov_priv', 0.6) },
   ];
 
-  cols.forEach((c) => {
+  const colEls = cols.map((c) => {
     const g = G(p, { o: 0, y: 16 });
-    mk('rect', { x: c.x, y: 130, width: c.w, height: 270, rx: 20, fill: 'rgba(255,255,255,0.035)', stroke: c.col, 'stroke-width': 2.5 }, g);
+    studioCard(g, { x: c.x, y: 130, w: c.w, h: 270, color: c.col, rx: 20, strip: 'top' });
     medFitBoxText(g, c.title, c.x, 168, c.w, { size: 19, fill: c.col, weight: 800, minSize: 11, maxLines: 2 });
-    mk('rect', { x: c.x + 18, y: 196, width: c.w - 36, height: 84, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: c.col, 'stroke-width': 1.5 }, g);
+    mk('rect', { x: c.x + 18, y: 196, width: c.w - 36, height: 84, rx: 12, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, g);
     medFitBoxText(g, c.l1, c.x + 26, 232, c.w - 52, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-    mk('rect', { x: c.x + 18, y: 294, width: c.w - 36, height: 88, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: MED.dim, 'stroke-width': 1.5 }, g);
+    mk('rect', { x: c.x + 18, y: 294, width: c.w - 36, height: 88, rx: 12, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, g);
     medFitBoxText(g, c.l2, c.x + 26, 332, c.w - 52, { size: 15, fill: MED.dim, weight: 600, minSize: 11, maxLines: 3 });
     tw(g, { o: 1, y: 0 }, c.t, 0.5, out);
+    return g;
   });
 
   // Bottom: Milieux de soins strip (y=430..650)
   const milG = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 75, y: 430, width: 1450, height: 215, rx: 20, fill: 'rgba(110,194,247,0.06)', stroke: MED.dim, 'stroke-width': 2.5 }, milG);
+  studioCard(milG, { x: 75, y: 430, w: 1450, h: 215, color: BLUE, rx: 20, strip: 'top' });
   medFitBoxText(milG, 'MILIEUX DE SOINS PROVINCIAUX (≠ RÉSIDENCE PRIVÉE POUR AÎNÉS !)', 75, 466, 1450, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
 
   const lieux = [
@@ -367,11 +429,16 @@ const BEATS = [
   ];
   lieux.forEach(([hd, txt, col], i) => {
     const lx = 95 + i * 284;
-    mk('rect', { x: lx, y: 492, width: 270, height: 132, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2 }, milG);
-    medFitBoxText(milG, hd, lx + 8, 526, 254, { size: 18, fill: col, weight: 800, minSize: 11, maxLines: 2 });
-    medFitBoxText(milG, txt, lx + 10, 574, 250, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+    studioCard(milG, { x: lx, y: 492, w: 270, h: 132, color: col, rx: 14, strip: 'left' });
+    medFitBoxText(milG, hd, lx + 16, 526, 240, { size: 18, fill: col, weight: 800, minSize: 11, maxLines: 2 });
+    medFitBoxText(milG, txt, lx + 16, 574, 240, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
   });
   tw(milG, { o: 1, y: 0 }, m('milieux'), 0.55, out);
+
+  // Beat-synced spotlighting
+  tw(colEls[0], { o: 0.36 }, m('federal'), 0.45, out);
+  tw(colEls[2], { o: 0.36 }, m('federal'), 0.45, out);
+  colEls.forEach((g) => tw(g, { o: 0.36 }, m('milieux'), 0.45, out));
 
   show(medLabel(p, 'Soins à domicile = organisés par la PROVINCE (patients stables, ↓ coûts & hospitalisations)', {
     x: 800, y: 710, size: 20, fill: GREEN, o: 0, stroke: GREEN,
@@ -454,6 +521,7 @@ const BEATS = [
   const sim = S.santeSim = {
     scen: 'cataracte',
     payer: 'prov',
+    liveEl: null,
     render() {
       const sc = SCENARIOS[this.scen];
       const match = this.payer === sc.right;
@@ -477,19 +545,28 @@ const BEATS = [
         mRow.st.setAttribute('fill', col);
       });
 
-      alertRibbon.setText(match ? sc.okMsg : sc.badMsg, match ? GREEN : CRIM);
+      const rib = match ? sc.okMsg : sc.badMsg;
+      alertRibbon.setText(rib, match ? GREEN : CRIM);
+      if (this.liveEl) {
+        this.liveEl.textContent = `${sc.title}. ${rib}`;
+      }
     },
     setScen(s) { this.scen = s; this.render(); },
     setPayer(py) { this.payer = py; this.render(); },
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-115-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quel groupe est couvert par le gouvernement fédéral pour ses médicaments'), ' ?'],
       build(body, api) {
         const sim = S.santeSim;
+        const live = h('div', 'sr-only');
+        live.setAttribute('aria-live', 'polite');
+        sim.liveEl = live;
+        body.appendChild(live);
+
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['cataracte', 'Cataracte (clinique privée)'],
@@ -499,11 +576,17 @@ const BEATS = [
         ];
         const sBtns = [];
         scenList.forEach(([k, lbl]) => {
-          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          const on = sim.scen === k;
+          const b = h('button', 'sim-btn' + (on ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              const active = sim.scen === kk;
+              bb.className = 'sim-btn' + (active ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
           };
           sBtns.push([k, b]);
           row1.appendChild(b);
@@ -519,17 +602,24 @@ const BEATS = [
         ];
         const pBtns = [];
         payList.forEach(([k, lbl]) => {
-          const b = h('button', 'sim-btn' + (sim.payer === k ? ' on safe' : ''), lbl);
+          const on = sim.payer === k;
+          const b = h('button', 'sim-btn' + (on ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
           b.onclick = () => {
             sim.setPayer(k);
-            pBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.payer === kk ? ' on safe' : ''));
+            pBtns.forEach(([kk, bb]) => {
+              const active = sim.payer === kk;
+              bb.className = 'sim-btn' + (active ? ' on safe' : '');
+              bb.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
           };
           pBtns.push([k, b]);
           row2.appendChild(b);
         });
 
         body.append(row1, row2);
+        sim.render();
         const qBox = h('div', '');
         body.appendChild(qBox);
         return choice(
@@ -563,36 +653,40 @@ const BEATS = [
   // 3 living columns (x=75, 567, 1060, w=465, y=135..620)
   // Col 1: Accreditation
   const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 75, y: 135, width: 465, height: 485, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 3 }, c1);
+  studioCard(c1, { x: 75, y: 135, w: 465, h: 485, color: TEAL, rx: 22, strip: 'top' });
   medFitBoxText(c1, 'AGRÉMENT HOSPITALIER', 75, 178, 465, { size: 22, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
   medPill(c1, { x: 307, y: 238, label: 'Volontaire & non gouvernemental', color: TEAL, size: 17 });
   medFitBoxText(c1, 'Agrément Canada évalue la qualité selon les normes HSO (auto-évaluation + visite)', 92, 306, 430, { size: 17, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
-  mk('rect', { x: 98, y: 400, width: 419, height: 190, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 2 }, c1);
+  mk('rect', { x: 98, y: 400, width: 419, height: 190, rx: 16, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c1);
   medFitBoxText(c1, '⚠ DISTINCTION BEPC', 98, 440, 419, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(c1, 'Normes professionnelles de qualité ≠ conformité réglementaire législative !', 112, 505, 390, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
   tw(c1, { o: 1, y: 0 }, m('agrement'), 0.55, out);
 
   // Col 2: P&T Committee & Formulary
   const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 567, y: 135, width: 465, height: 485, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, c2);
+  studioCard(c2, { x: 567, y: 135, w: 465, h: 485, color: BLUE, rx: 22, strip: 'top' });
   medFitBoxText(c2, 'COMITÉ P&T & FORMULAIRE', 567, 178, 465, { size: 22, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
   medPill(c2, { x: 800, y: 238, label: 'Pharmaciens · Médecins · Infirmières', color: BLUE, size: 16 });
   medFitBoxText(c2, 'Critères : preuves essais cliniques · innocuité · coût total de l’épisode (≠ comité éthique)', 584, 306, 430, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
-  mk('rect', { x: 590, y: 400, width: 419, height: 190, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: CRIM, 'stroke-width': 2 }, c2);
+  mk('rect', { x: 590, y: 400, width: 419, height: 190, rx: 16, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c2);
   medFitBoxText(c2, 'SUBSTITUTION AUTOMATIQUE', 590, 440, 419, { size: 18, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(c2, 'Maîtrise les coûts · Risque = duplication au congé → Bilan comparatif obligatoire !', 604, 505, 390, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
   tw(c2, { o: 1, y: 0 }, m('pt_form'), 0.55, out);
 
   // Col 3: Cost Control, Academic Detailing & PHAC
   const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1060, y: 135, width: 465, height: 485, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, c3);
+  studioCard(c3, { x: 1060, y: 135, w: 465, h: 485, color: PURP, rx: 22, strip: 'top' });
   medFitBoxText(c3, 'MAÎTRISE DES COÛTS & ASPC', 1060, 178, 465, { size: 22, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
   medPill(c3, { x: 1292, y: 238, label: 'Visite académique (0 industrie)', color: PURP, size: 17 });
   medFitBoxText(c3, 'Financée par ministères provinciaux · Appuyée par ACMTS/AMC (évaluations objectives) & DUR', 1076, 306, 430, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
-  mk('rect', { x: 1083, y: 400, width: 419, height: 190, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: GREEN, 'stroke-width': 2 }, c3);
+  mk('rect', { x: 1083, y: 400, width: 419, height: 190, rx: 16, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c3);
   medFitBoxText(c3, 'ASPC (SANTÉ PUBLIQUE)', 1083, 440, 419, { size: 19, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(c3, '✓ Prévention maladies chroniques & urgences · ✗ Ne gère PAS l’assurance maladie !', 1098, 505, 390, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
   tw(c3, { o: 1, y: 0 }, m('couts'), 0.55, out);
+
+  // Beat-synced spotlighting
+  tw(c1, { o: 0.36 }, m('pt_form'), 0.45, out);
+  tw(c2, { o: 0.36 }, m('couts'), 0.45, out);
 
   show(medLabel(p, 'Négocier une remise fabricant = étape commerciale (peut être omise, jamais les preuves cliniques !)', {
     x: 800, y: 695, size: 20, fill: GOLD, o: 0, stroke: GOLD,
@@ -656,14 +750,20 @@ const BEATS = [
     ['4. Hôpital, Coûts & Organismes', 'Agrément Canada = volontaire (≠ règlement) · Comité P&T = preuves essais cliniques · Visite académique = ministère provincial + ACMTS · ASPC = prévention/urgences (≠ assurance maladie)', GREEN],
   ];
 
+  const sumEls = [];
   pillars.forEach(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 104, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 110, y + 36, 1380, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-    medFitBoxText(g, body, 110, y + 74, 1380, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    studioCard(g, { x: 95, y, w: 1410, h: 104, color: col, rx: 18, strip: 'left' });
+    medFitBoxText(g, hd, 118, y + 36, 1364, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+    medFitBoxText(g, body, 118, y + 74, 1364, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    if (i > 0) {
+      tw(sumEls[i - 1], { o: 0.36 }, m('recap', i * 0.5), 0.4, out);
+    }
+    sumEls.push(g);
   });
+  sumEls.forEach((g) => tw(g, { o: 1 }, m('end'), 0.45, out));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

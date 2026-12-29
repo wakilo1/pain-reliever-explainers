@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" data-system="neuro">
+<html lang="fr" data-system="psych">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,7 +22,7 @@
 <script>
 'use strict';
 
-MED.accent = '#b08af5';
+MED.accent = '#c084fc';
 const PURP  = '#b08af5';
 const BLUE  = '#6ec2f7';
 const TEAL  = '#4ec9b0';
@@ -30,6 +30,7 @@ const GREEN = '#6fd38a';
 const GOLD  = '#f2b84b';
 const CRIM  = '#f06565';
 const ROSE  = '#e86b7a';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const CHAPTER = {
   number: 80,
@@ -48,6 +49,18 @@ const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
 function glowDot(p, r, fill, o = 1) {
   return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+function studioCard(p, { x, y, w, h, color, rx = 18, strip = 'left' }) {
+  mk('rect', {
+    x, y, width: w, height: h, rx,
+    fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5,
+  }, p);
+  if (strip === 'top') {
+    mk('rect', { x: x + 16, y: y + 1, width: Math.max(24, w - 32), height: 4, rx: 2, fill: color, opacity: 0.92 }, p);
+  } else {
+    mk('rect', { x: x + 1, y: y + 16, width: 5, height: Math.max(24, h - 32), rx: 2.5, fill: color, opacity: 0.92 }, p);
+  }
 }
 
 // Reusable Prefrontal DA/NE Synapse + DSM-5 Criteria Stage
@@ -126,20 +139,32 @@ const BEATS = [
 
   // Ambient synaptic pulse wave
   const waveG = G(w, { x: 0, y: 0 });
-  path(waveG, 'M220 555 Q510 500 800 555 T1380 555', { fill: 'none', stroke: PURP, 'stroke-width': 4, opacity: 0.45 });
-  path(waveG, 'M220 585 Q510 640 800 585 T1380 585', { fill: 'none', stroke: TEAL, 'stroke-width': 3.5, opacity: 0.4 });
+  const wave1 = path(waveG, 'M220 555 Q510 500 800 555 T1380 555', { fill: 'none', stroke: PURP, 'stroke-width': 4, opacity: 0.45 });
+  const wave2 = path(waveG, 'M220 585 Q510 640 800 585 T1380 585', { fill: 'none', stroke: TEAL, 'stroke-width': 3.5, opacity: 0.4 });
   const sparks = Array.from({ length: 12 }, (_, i) => ({
     el: glowDot(waveG, 7, i % 2 === 0 ? PURP : GOLD, 0.88),
     ph: i / 12,
+    lane: i % 2,
   }));
-  clockRun((t) => {
-    for (const s of sparks) {
-      const u = (s.ph + t * 0.22) % 1;
-      const x = 220 + u * 1160;
-      const y = 570 + Math.sin(u * Math.PI * 4 + t * 2) * 28;
-      put(s.el, { x, y });
-    }
-  }, D);
+  if (!REDUCED_MOTION) {
+    const w1Len = wave1.getTotalLength();
+    const w2Len = wave2.getTotalLength();
+    clockRun((t) => {
+      for (const s of sparks) {
+        const u = (s.ph + t * 0.22) % 1;
+        const pt = s.lane === 0
+          ? wave1.getPointAtLength(u * w1Len)
+          : wave2.getPointAtLength(u * w2Len);
+        put(s.el, { x: pt.x, y: pt.y });
+      }
+    }, D);
+  } else {
+    sparks.forEach((s) => {
+      const src = s.lane === 0 ? wave1 : wave2;
+      const pt = src.getPointAtLength(s.ph * src.getTotalLength());
+      put(s.el, { x: pt.x, y: pt.y });
+    });
+  }
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'PSYCHIATRIE & DÉPENDANCES · CHAPITRE 80 · LIGNES DIRECTRICES CADDRA', {
@@ -181,9 +206,13 @@ const BEATS = [
   hide(cap2, m('trap', -0.1), 0.25);
   show(cap3, m('trap', 0.15));
 
-  clockRun((t) => {
-    stage.g.tick(t, { treated: ramp(t, m('baseline'), m('baseline', 1.4)) });
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      stage.g.tick(t, { treated: ramp(t, m('baseline'), m('baseline', 1.4)) });
+    }, D);
+  } else {
+    stage.g.tick(0, { treated: 1 });
+  }
 }],
 
 ['q_part1', 'Questions BEPC · Diagnostic, Adulte, TCC & Objectifs', () => { panel(0); }, {
@@ -203,7 +232,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: PURP, anchor: 'middle' });
   medLabel(p, 'Âge début · Suivi croissance · Délai atomoxétine · Dose Concerta', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -236,8 +265,9 @@ const BEATS = [
   medBadge(p, 'exam', m('myth'));
 
   // Left: Stepwise CADDRA Ladder (x=80..850, y=135..605)
-  mk('rect', { x: 80, y: 135, width: 770, height: 470, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: PURP, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'ESCALADE THÉRAPEUTIQUE CADDRA', 94, 174, 742, { size: 20, fill: PURP, weight: 800, maxLines: 1 });
+  const ladG = G(p, { o: 1 });
+  studioCard(ladG, { x: 80, y: 135, w: 770, h: 470, color: PURP, rx: 22, strip: 'top' });
+  medFitBoxText(ladG, 'ESCALADE THÉRAPEUTIQUE CADDRA', 94, 174, 742, { size: 20, fill: PURP, weight: 800, maxLines: 1 });
 
   const steps = [
     ['< 6 ans (Préscolaire)', 'Thérapie comportementale parentale d’ABORD · MPH seulement si sévère réfractaire', TEAL],
@@ -247,16 +277,16 @@ const BEATS = [
   ];
   steps.forEach(([hd, desc, col], i) => {
     const y = 204 + i * 96;
-    const g = G(p, { o: 0, x: -16 });
-    mk('rect', { x: 108, y, width: 714, height: 80, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 124, y + 30, 682, { size: 17, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(g, desc, 124, y + 60, 682, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start' });
+    const g = G(ladG, { o: 0, x: -16 });
+    studioCard(g, { x: 108, y, w: 714, h: 80, color: col, rx: 14, strip: 'left' });
+    medFitBoxText(g, hd, 128, y + 30, 678, { size: 17, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, desc, 128, y + 60, 678, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start' });
     tw(g, { o: 1, x: 0 }, m(i < 2 ? 'first' : 'second', i * 0.25), 0.5, out);
   });
 
   // Right-top: Why LA over IR + Starting low (x=885..1520, y=135..360)
   const laG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 885, y: 135, width: 635, height: 225, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, laG);
+  studioCard(laG, { x: 885, y: 135, w: 635, h: 225, color: BLUE, rx: 20, strip: 'top' });
   medFitBoxText(laG, 'POURQUOI L’ACTION PROLONGÉE (LA) ?', 899, 174, 607, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
   medFitBoxText(laG, '✓ 1 prise/j : meilleure observance, zéro stigmate à l’école', 903, 220, 599, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(laG, '✓ Couverture régulière + moindre risque de détournement', 903, 266, 599, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
@@ -265,12 +295,16 @@ const BEATS = [
 
   // Right-bottom: Addiction Myth + Drug Holiday (x=885..1520, y=385..605)
   const myG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 885, y: 385, width: 635, height: 220, rx: 20, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 2.5 }, myG);
+  studioCard(myG, { x: 885, y: 385, w: 635, h: 220, color: GREEN, rx: 20, strip: 'top' });
   medFitBoxText(myG, 'MYTHE TOXICOMANIE & CONGÉ THÉRAPEUTIQUE', 899, 422, 607, { size: 19, fill: GREEN, weight: 800, maxLines: 1 });
   medFitBoxText(myG, '✓ Traiter le TDAH par stimulant RÉDUIT le risque d’abus futur', 903, 470, 599, { size: 17, fill: GREEN, weight: 800, anchor: 'start' });
   medFitBoxText(myG, '✓ Congé 2–3 sem/an : réévaluer si la médication reste nécessaire', 903, 520, 599, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(myG, '✗ Pas d’arrêt tout l’été si TDAH modéré à sévère bien maîtrisé', 903, 566, 599, { size: 16, fill: CRIM, weight: 700, anchor: 'start' });
   tw(myG, { o: 1, x: 0 }, m('myth'), 0.55, out);
+
+  // Beat-synced spotlighting
+  tw(laG, { o: 0.36 }, m('myth'), 0.45, out);
+  tw(ladG, { o: 0.36 }, m('myth'), 0.45, out);
 
   show(medLabel(p, 'Enfant : MPH souvent 1er choix · Adulte : amphétamines légèrement favorisées · Combiné > mono', {
     x: 800, y: 690, size: 21, fill: GOLD, o: 0, stroke: GOLD,
@@ -322,7 +356,7 @@ const BEATS = [
   medBadge(p, 'exam', m('appetite'));
 
   // Top: Animated 0-14h Coverage Bar (x=85..1515, y=135..345)
-  mk('rect', { x: 85, y: 135, width: 1430, height: 210, rx: 22, fill: 'rgba(110,194,247,0.06)', stroke: BLUE, 'stroke-width': 2.5 }, p);
+  studioCard(p, { x: 85, y: 135, w: 1430, h: 210, color: BLUE, rx: 22, strip: 'top' });
   medFitBoxText(p, 'COUVERTURE APRÈS LA DOSE DU MATIN (7 h 00 → 21 h 00)', 100, 170, 1400, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
 
   const bars = [
@@ -339,7 +373,7 @@ const BEATS = [
 
   // Bottom 3 cards (x=85, 575, 1065, width=450, y=375..645)
   const c1 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 85, y: 375, width: 450, height: 270, rx: 20, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 2.5 }, c1);
+  studioCard(c1, { x: 85, y: 375, w: 450, h: 270, color: CRIM, rx: 20, strip: 'top' });
   medFitBoxText(c1, '1. INSOMNIE & REBOND', 99, 412, 422, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
   medFitBoxText(c1, '• LI pris à 7 h & 15 h → insomnie ! Déplacer la 2e dose à 12 h 00 (midi)', 103, 462, 414, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(c1, '• Irritabilité en fin d’effet = REBOND (pas une aggravation du TDAH)', 103, 526, 414, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
@@ -347,7 +381,7 @@ const BEATS = [
   tw(c1, { o: 1, y: 0 }, m('insomnia'), 0.55, out);
 
   const c2 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 575, y: 375, width: 450, height: 270, rx: 20, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.5 }, c2);
+  studioCard(c2, { x: 575, y: 375, w: 450, h: 270, color: GOLD, rx: 20, strip: 'top' });
   medFitBoxText(c2, '2. APPÉTIT & CROISSANCE', 589, 412, 422, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
   medFitBoxText(c2, '• Donner APRÈS un petit-déjeuner copieux et riche en calories', 593, 462, 414, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(c2, '• Maximiser le souper + collations caloriques en soirée', 593, 526, 414, { size: 16, fill: GREEN, weight: 700, anchor: 'start' });
@@ -355,19 +389,28 @@ const BEATS = [
   tw(c2, { o: 1, y: 0 }, m('appetite'), 0.55, out);
 
   const c3 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 1065, y: 375, width: 450, height: 270, rx: 20, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 2.5 }, c3);
+  studioCard(c3, { x: 1065, y: 375, w: 450, h: 270, color: PURP, rx: 20, strip: 'top' });
   medFitBoxText(c3, '3. GALÉNIQUE & SURDOSE', 1079, 412, 422, { size: 19, fill: PURP, weight: 800, maxLines: 1 });
   medFitBoxText(c3, '• NE PAS écraser ni croquer les LA (libération massive !)', 1083, 462, 414, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
   medFitBoxText(c3, '• Certaines capsules ouvrables sur compote · Vyvanse dans l’eau', 1083, 526, 414, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(c3, '• Enfant « éteint / zombie » = dose trop forte → cesser & réévaluer', 1083, 588, 414, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
   tw(c3, { o: 1, y: 0 }, m('galenic'), 0.55, out);
 
-  clockRun((t) => {
-    const u = (t * 0.16) % 1;
-    const x = 120 + u * 1340;
-    sweepLine.setAttribute('x1', x.toFixed(1));
-    sweepLine.setAttribute('x2', x.toFixed(1));
-  }, D);
+  // Beat-synced spotlighting
+  tw(c1, { o: 0.36 }, m('appetite'), 0.45, out);
+  tw(c2, { o: 0.36 }, m('galenic'), 0.45, out);
+
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      const u = (t * 0.16) % 1;
+      const x = 120 + u * 1340;
+      sweepLine.setAttribute('x1', x.toFixed(1));
+      sweepLine.setAttribute('x2', x.toFixed(1));
+    }, D);
+  } else {
+    sweepLine.setAttribute('x1', '790');
+    sweepLine.setAttribute('x2', '790');
+  }
 }],
 
 ['non_stimulants', 'Agents non stimulants : Atomoxétine & Guanfacine XR', (m, D) => {
@@ -377,13 +420,13 @@ const BEATS = [
 
   // Left: Atomoxetine (x=85..775, y=135..615)
   const atG = G(p, { o: 0, x: -18 });
-  mk('rect', { x: 85, y: 135, width: 690, height: 480, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, atG);
+  studioCard(atG, { x: 85, y: 135, w: 690, h: 480, color: PURP, rx: 22, strip: 'top' });
   medFitBoxText(atG, 'ATOMOXÉTINE (ISRN · NON STIMULANT)', 99, 176, 662, { size: 20, fill: PURP, weight: 800, maxLines: 1 });
   medPill(atG, { x: 430, y: 232, label: 'NON contrôlée · Somnolence (vs insomnie MPH)', color: PURP, size: 17 });
   medFitBoxText(atG, '• Début 3–4 sem · Effet maximal 6–8 sem (avertir les familles !)', 105, 294, 650, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(atG, '• Avaler ENTIÈRE : poudre = irritant oculaire sévère !', 105, 344, 650, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
   medFitBoxText(atG, '• Substrat CYP2D6 : prudence fluoxétine/paroxétine/bupropion (citalopram OK)', 105, 394, 650, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
-  mk('rect', { x: 110, y: 446, width: 640, height: 142, rx: 16, fill: 'rgba(240,101,101,0.13)', stroke: CRIM, 'stroke-width': 2.5 }, atG);
+  mk('rect', { x: 110, y: 446, width: 640, height: 142, rx: 16, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, atG);
   medFitBoxText(atG, '🚨 MISE EN GARDE : IDÉES SUICIDAIRES & HÉPATOTOXICITÉ', 124, 486, 612, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
   medFitBoxText(atG, 'Idées suicidaires ou instabilité d’humeur → ARRÊTER et réévaluer !', 124, 532, 612, { size: 17, fill: MED.chalk, weight: 700 });
   medFitBoxText(atG, 'CI : glaucome angle fermé · phéochromocytome · IMAO · MCV sévère', 124, 568, 612, { size: 15, fill: GOLD, weight: 600, maxLines: 1 });
@@ -391,16 +434,21 @@ const BEATS = [
 
   // Right: Guanfacine XR & Clonidine (x=815..1515, y=135..615)
   const guG = G(p, { o: 0, x: 18 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 480, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 3 }, guG);
+  studioCard(guG, { x: 815, y: 135, w: 700, h: 480, color: TEAL, rx: 22, strip: 'top' });
   medFitBoxText(guG, 'AGONISTES α₂ : GUANFACINE XR & CLONIDINE', 829, 176, 672, { size: 20, fill: TEAL, weight: 800, maxLines: 1 });
   medPill(guG, { x: 1165, y: 232, label: 'Agoniste sélectif α₂A préfrontal (2e int.)', color: TEAL, size: 17 });
   medFitBoxText(guG, '• Guanfacine XR : 2e intention · Clonidine : 3e int. hors indication', 835, 294, 660, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(guG, '• Excellente option si : tics, agressivité, insomnie ou trouble bipolaire', 835, 344, 660, { size: 17, fill: GREEN, weight: 800, anchor: 'start' });
   medFitBoxText(guG, '• EI : sédation, hypotension, bradycardie, sécheresse buccale', 835, 394, 660, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
-  mk('rect', { x: 840, y: 446, width: 650, height: 142, rx: 16, fill: 'rgba(242,184,75,0.12)', stroke: GOLD, 'stroke-width': 2.5 }, guG);
+  mk('rect', { x: 840, y: 446, width: 650, height: 142, rx: 16, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, guG);
   medFitBoxText(guG, '⚠ NE JAMAIS CESSER BRUSQUEMENT (α₂)', 854, 488, 622, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
   medFitBoxText(guG, 'Risque d’HYPERTENSION DE REBOND → Diminuer progressivement !', 854, 540, 622, { size: 18, fill: MED.chalk, weight: 800 });
   tw(guG, { o: 1, x: 0 }, m('guan'), 0.55, out);
+
+  // Beat-synced spotlighting
+  tw(atG, { o: 0.36 }, m('guan'), 0.45, out);
+  tw(atG, { o: 1 }, m('suic'), 0.45, out);
+  tw(guG, { o: 0.36 }, m('suic'), 0.45, out);
 
   show(medLabel(p, 'Privilégier l’atomoxétine si anxiété comorbide, refus de substance contrôlée ou risque de détournement', {
     x: 800, y: 690, size: 21, fill: PURP, o: 0, stroke: PURP,
@@ -428,7 +476,7 @@ const BEATS = [
 
   // Left: Comorbidities (x=85..825, y=135..615)
   const coG = G(p, { o: 0, x: -18 });
-  mk('rect', { x: 85, y: 135, width: 740, height: 480, rx: 22, fill: 'rgba(110,194,247,0.07)', stroke: BLUE, 'stroke-width': 2.5 }, coG);
+  studioCard(coG, { x: 85, y: 135, w: 740, h: 480, color: BLUE, rx: 22, strip: 'top' });
   medFitBoxText(coG, 'COMORBIDITÉS = LA RÈGLE DANS LE TDAH', 99, 174, 712, { size: 20, fill: BLUE, weight: 800, maxLines: 1 });
 
   const coms = [
@@ -439,15 +487,15 @@ const BEATS = [
   ];
   coms.forEach(([hd, desc, col], i) => {
     const y = 206 + i * 96;
-    mk('rect', { x: 112, y, width: 686, height: 80, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, coG);
-    medFitBoxText(coG, hd, 128, y + 30, 654, { size: 17, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(coG, desc, 128, y + 60, 654, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start' });
+    studioCard(coG, { x: 112, y, w: 686, h: 80, color: col, rx: 14, strip: 'left' });
+    medFitBoxText(coG, hd, 130, y + 30, 650, { size: 17, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(coG, desc, 130, y + 60, 650, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start' });
   });
   tw(coG, { o: 1, x: 0 }, m('comorb'), 0.55, out);
 
   // Right: Red Flags (x=860..1515, y=135..615)
   const rfG = G(p, { o: 0, x: 18 });
-  mk('rect', { x: 860, y: 135, width: 655, height: 480, rx: 22, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, rfG);
+  studioCard(rfG, { x: 860, y: 135, w: 655, h: 480, color: CRIM, rx: 22, strip: 'top' });
   const pulse = mk('circle', { cx: 896, cy: 172, r: 9, fill: CRIM }, rfG);
   medFitBoxText(rfG, '🚨 SIGNAUX D’ALARME (ORIENTER URGENCE)', 912, 178, 585, { size: 19, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
 
@@ -464,9 +512,14 @@ const BEATS = [
   });
   tw(rfG, { o: 1, x: 0 }, m('flags'), 0.55, out);
 
-  clockRun((t) => {
-    pulse.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
-  }, D);
+  // Beat-synced spotlighting
+  tw(coG, { o: 0.36 }, m('flags'), 0.45, out);
+
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      pulse.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
+    }, D);
+  }
 }],
 
 ['sim_tdah', 'Simulateur · Ajusteur TDAH : Couverture, Sommeil & Sécurité', (m, D) => {
@@ -522,6 +575,7 @@ const BEATS = [
   const sim = S.tdahSim = {
     scen: 'insom',
     act: { midi: 0, la: 0, dej: 0, atomo: 0, arret: 0 },
+    liveEl: null,
     render() {
       const sc = SCENARIOS[this.scen];
       const a = this.act;
@@ -628,6 +682,9 @@ const BEATS = [
 
       statusLbl.setText(stTxt, stCol);
       alertRibbon.setText(ribTxt, ribCol);
+      if (this.liveEl) {
+        this.liveEl.textContent = `${sc.name}. ${ribTxt}`;
+      }
     },
     setScen(sc) {
       this.scen = sc;
@@ -641,12 +698,17 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-80-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Enfant sous Ritalin LI 7 h et 15 h avec insomnie : quelle est la conduite immédiate'), ' ?'],
       build(body, api) {
         const sim = S.tdahSim;
+        const live = h('div', 'sr-only');
+        live.setAttribute('aria-live', 'polite');
+        sim.liveEl = live;
+        body.appendChild(live);
+
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['insom', 'Ritalin 7h/15h'],
@@ -656,11 +718,17 @@ const BEATS = [
         ];
         const sBtns = [];
         scenList.forEach(([k, lbl]) => {
-          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          const on = sim.scen === k;
+          const b = h('button', 'sim-btn' + (on ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              const active = sim.scen === kk;
+              bb.className = 'sim-btn' + (active ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
             syncActs();
           };
           sBtns.push([k, b]);
@@ -677,17 +745,22 @@ const BEATS = [
         ];
         const aBtns = [];
         const syncActs = () => aBtns.forEach(([kk, bb]) => {
-          bb.className = 'sim-btn' + (sim.act[kk] ? ' on safe' : '');
+          const active = !!sim.act[kk];
+          bb.className = 'sim-btn' + (active ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', active ? 'true' : 'false');
         });
         actList.forEach(([k, lbl]) => {
-          const b = h('button', 'sim-btn' + (sim.act[k] ? ' on safe' : ''), lbl);
+          const on = !!sim.act[k];
+          const b = h('button', 'sim-btn' + (on ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
           b.onclick = () => { sim.toggle(k); syncActs(); };
           aBtns.push([k, b]);
           row2.appendChild(b);
         });
 
         body.append(row1, row2);
+        sim.render();
         const qBox = h('div', '');
         body.appendChild(qBox);
         return choice(
@@ -732,14 +805,18 @@ const BEATS = [
     ['4. Non-stimulants & Alarmes', 'Atomoxétine (6–8 sem max, avaler entière, CYP2D6, idées suicidaires → ARRÊTER) · Guanfacine XR (tics/bipolaire, jamais arrêt brutal) · Priapisme > 4 h', GREEN],
   ];
 
+  const sumEls = [];
   pillars.forEach(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 112, y + 36, 1376, { size: 22, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(g, body, 112, y + 74, 1376, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start' });
+    studioCard(g, { x: 95, y, w: 1410, h: 102, color: col, rx: 18, strip: 'left' });
+    medFitBoxText(g, hd, 118, y + 36, 1364, { size: 22, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, body, 118, y + 74, 1364, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start' });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    if (i > 0) tw(sumEls[i - 1], { o: 0.36 }, m('recap', i * 0.5), 0.4, out);
+    sumEls.push(g);
   });
+  sumEls.forEach((g) => tw(g, { o: 1 }, m('end'), 0.45, out));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

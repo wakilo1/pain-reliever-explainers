@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" data-system="neuro">
+<html lang="fr" data-system="psych">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,14 +22,30 @@
 <script>
 'use strict';
 
-MED.accent = '#b08af5';
-const PURP  = '#b08af5';
+MED.accent = '#c084fc';
+const PURP  = '#c084fc';
 const CRIM  = '#f06565';
 const ROSE  = '#e86b7a';
 const GOLD  = '#f2b84b';
 const BLUE  = '#6ec2f7';
 const GREEN = '#6fd38a';
 const TEAL  = '#4ec9b0';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const GLASS = 'rgba(15,24,21,0.92)';
+const HAIR  = 'rgba(255,255,255,0.1)';
+
+function v3Card(p, x, y, w, h, col, side = 'top', rx = 18) {
+  mk('rect', { x, y, width: w, height: h, rx, fill: GLASS, stroke: HAIR, 'stroke-width': 1.5 }, p);
+  if (side === 'left') {
+    mk('rect', { x: x + 1, y: y + 10, width: 6, height: Math.max(8, h - 20), rx: 3, fill: col }, p);
+  } else {
+    mk('rect', { x: x + 12, y: y + 1, width: Math.max(8, w - 24), height: 5, rx: 2.5, fill: col }, p);
+  }
+}
+
+function spotlight(cards, activeIdx, t, dur = 0.4) {
+  cards.forEach((c, i) => tw(c, { o: i === activeIdx ? 1 : 0.36 }, t, dur, out));
+}
 
 const CHAPTER = {
   number: 75,
@@ -70,7 +86,7 @@ function bipolarWaveStage(w) {
   medFitBoxText(g, 'DÉPRESSION BIPOLAIRE (≥ 2 sem · hypersomnie & fatigue)', 124, 526, 610, { size: 14, fill: BLUE, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
 
   // Waveform path
-  path(g, 'M118 388 C165 388, 195 224, 255 224 C315 224, 345 512, 420 512 C495 512, 525 304, 585 304 C645 304, 675 496, 738 496', {
+  const wavePath = path(g, 'M118 388 C165 388, 195 224, 255 224 C315 224, 345 512, 420 512 C495 512, 525 304, 585 304 C645 304, 675 496, 738 496', {
     stroke: PURP, 'stroke-width': 4.5, fill: 'none',
   });
 
@@ -97,19 +113,12 @@ function bipolarWaveStage(w) {
   medFitBoxText(g, 'D istractibilité · I ndiscrétion/Impulsivité · G randiosité · F uite des idées', 840, 518, 636, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
   medFitBoxText(g, 'A ctivité augmentée · S ommeil réduit (sans fatigue !) · T alkative (logorrhée)', 840, 562, 636, { size: 15, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
 
-  const pts = [
-    [118, 388], [185, 290], [255, 224], [330, 380],
-    [420, 512], [505, 390], [585, 304], [665, 420], [738, 496],
-  ];
+  const waveLen = wavePath.getTotalLength();
   g.tick = (t, { prog = 0 } = {}) => {
     const u = (prog * 0.98 + (t * 0.08) % 1) % 1;
-    const idx = u * (pts.length - 1);
-    const i0 = Math.floor(idx), i1 = Math.min(pts.length - 1, i0 + 1);
-    const f = idx - i0;
-    const x = pts[i0][0] + (pts[i1][0] - pts[i0][0]) * f;
-    const y = pts[i0][1] + (pts[i1][1] - pts[i0][1]) * f;
-    put(pulse, { x, y });
-    pulse.setAttribute('fill', y < 290 ? CRIM : y < 355 ? GOLD : y > 430 ? BLUE : GREEN);
+    const pt = wavePath.getPointAtLength(u * waveLen);
+    put(pulse, { x: pt.x, y: pt.y });
+    pulse.setAttribute('fill', pt.y < 290 ? CRIM : pt.y < 355 ? GOLD : pt.y > 430 ? BLUE : GREEN);
   };
 
   return { g, phaseLbl };
@@ -133,11 +142,15 @@ const BEATS = [
     x: 160 + i * 56,
     ph: i * 0.44,
   }));
-  clockRun((t) => {
-    for (const d of waveDots) {
-      put(d.el, { x: d.x, y: 552 + Math.sin(t * 2.0 + d.ph) * 32 });
-    }
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      for (const d of waveDots) {
+        put(d.el, { x: d.x, y: 552 + Math.sin(t * 2.0 + d.ph) * 32 });
+      }
+    }, D);
+  } else {
+    for (const d of waveDots) put(d.el, { x: d.x, y: 552 + Math.sin(d.ph) * 24 });
+  }
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'PSYCHIATRIE & DÉPENDANCES · CHAPITRE 75 · CANMAT/ISBD 2023', {
@@ -178,9 +191,13 @@ const BEATS = [
   hide(cap2, m('mimic', -0.1), 0.25);
   show(cap3, m('mimic', 0.15));
 
-  clockRun((t) => {
-    stage.g.tick(t, { prog: ramp(t, m('wave'), m('mimic', 3.0)) });
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      stage.g.tick(t, { prog: ramp(t, m('wave'), m('mimic', 3.0)) });
+    }, D);
+  } else {
+    stage.g.tick(0, { prog: 0.45 });
+  }
 }],
 
 ['redflags_sequence', 'Urgences psychiatriques, Virage maniaque & Séquence aiguë', (m, D) => {
@@ -189,9 +206,10 @@ const BEATS = [
   medBadge(p, 'exam', m('switch'));
 
   // Left: Urgent Red Flags (x=88..775, y=132..615)
-  mk('rect', { x: 88, y: 132, width: 687, height: 483, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, p);
-  const alDot = mk('circle', { cx: 122, cy: 168, r: 9, fill: CRIM }, p);
-  medFitBoxText(p, '🚨 URGENCE PSYCHIATRIQUE → HÔPITAL / PSYCHIATRE', 102, 174, 658, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  const leftG = G(p, { o: 1 });
+  v3Card(leftG, 88, 132, 687, 483, CRIM, 'top', 22);
+  const alDot = mk('circle', { cx: 122, cy: 168, r: 9, fill: CRIM }, leftG);
+  medFitBoxText(leftG, '🚨 URGENCE PSYCHIATRIQUE → HÔPITAL / PSYCHIATRE', 102, 174, 658, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
 
   const flags = [
     ['Manie aiguë sévère', 'Logorrhée, idées de grandeur, 3 jours sans dormir plein d’énergie, impulsivité', CRIM],
@@ -201,14 +219,14 @@ const BEATS = [
   ];
   flags.forEach(([hd, desc, col], i) => {
     const y = 204 + i * 96;
-    mk('rect', { x: 112, y, width: 639, height: 80, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, hd, 126, y + 30, 611, { size: 17, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(p, desc, 126, y + 60, 611, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    v3Card(leftG, 112, y, 639, 80, col, 'left', 14);
+    medFitBoxText(leftG, hd, 128, y + 30, 609, { size: 17, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+    medFitBoxText(leftG, desc, 128, y + 60, 609, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
   });
 
   // Right: Acute Mania Sequence (x=815..1512, y=132..615)
   const seqG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 132, width: 697, height: 483, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, seqG);
+  v3Card(seqG, 815, 132, 697, 483, PURP, 'top', 22);
   medFitBoxText(seqG, 'SÉQUENCE EN MANIE AIGUË (CANMAT/ISBD)', 827, 174, 673, { size: 19, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
 
   const steps = [
@@ -219,19 +237,22 @@ const BEATS = [
   ];
   steps.forEach(([hd, desc, col], i) => {
     const y = 204 + i * 96;
-    mk('rect', { x: 840, y, width: 647, height: 80, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, seqG);
-    medFitBoxText(seqG, hd, 854, y + 30, 619, { size: 16, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(seqG, desc, 854, y + 60, 619, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    v3Card(seqG, 840, y, 647, 80, col, 'left', 14);
+    medFitBoxText(seqG, hd, 856, y + 30, 617, { size: 16, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+    medFitBoxText(seqG, desc, 856, y + 60, 617, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
   });
   tw(seqG, { o: 1, x: 0 }, m('switch'), 0.55, out);
+  spotlight([leftG, seqG], 1, m('switch'), 0.45);
 
   show(medLabel(p, 'Dans une manie modérée à sévère : associer un stabilisateur + SGA (commencer le SGA 1–3 jours avant)', {
     x: 800, y: 695, size: 20, fill: GOLD, o: 0, stroke: GOLD,
   }), m('switch', 1.4));
 
-  clockRun((t) => {
-    alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
+    }, D);
+  }
 }],
 
 ['q_part1', 'Questions BEPC · Bipolaire I/II, Urgence maniaque & Virage', () => { panel(0); }, {
@@ -251,7 +272,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: PURP, anchor: 'middle' });
   medLabel(p, 'Durée manie · Lithémie aiguë · Lithémie entretien · Prélèvement creux', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -285,42 +306,46 @@ const BEATS = [
 
   // 3 Columns (x=88, 577, 1066, width=446, y=132..615)
   const c1 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 88, y: 132, width: 446, height: 483, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, c1);
+  v3Card(c1, 88, 132, 446, 483, CRIM, 'top', 22);
   medFitBoxText(c1, '1. MANIE AIGUË (1re INT.)', 100, 170, 422, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(c1, 'Lithium · Quétiapine · Divalproex', 102, 218, 418, { size: 17, fill: MED.chalk, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(c1, 'Asénapine (SL : rien 10 min) · Aripiprazole · Rispéridone · Palipéridone (>6 mg) · Cariprazine', 102, 268, 418, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  mk('rect', { x: 110, y: 332, width: 402, height: 120, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, c1);
-  medFitBoxText(c1, '★ BITHÉRAPIE (Li/DVP + SGA)', 122, 366, 378, { size: 16, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c1, 'Maintenir le SGA 6 MOIS post-rémission : meilleur ratio rechutes / poids !', 122, 414, 378, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  mk('rect', { x: 110, y: 468, width: 402, height: 124, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2 }, c1);
-  medFitBoxText(c1, '✗ INEFFICES / 2e INTENTION', 122, 500, 378, { size: 16, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c1, 'Lamotrigine, Topiramate, Gabapentine = NON · Olanzapine = 2e int. (métabolique)', 122, 548, 378, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  v3Card(c1, 110, 332, 402, 120, GOLD, 'left', 14);
+  medFitBoxText(c1, '★ BITHÉRAPIE (Li/DVP + SGA)', 124, 366, 376, { size: 16, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(c1, 'Maintenir le SGA 6 MOIS post-rémission : meilleur ratio rechutes / poids !', 124, 414, 376, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  v3Card(c1, 110, 468, 402, 124, CRIM, 'left', 14);
+  medFitBoxText(c1, '✗ INEFFICES / 2e INTENTION', 124, 500, 376, { size: 16, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(c1, 'Lamotrigine, Topiramate, Gabapentine = NON · Olanzapine = 2e int. (métabolique)', 124, 548, 376, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
   tw(c1, { o: 1, y: 0 }, m('mania'), 0.55, out);
 
   const c2 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 577, y: 132, width: 446, height: 483, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, c2);
+  v3Card(c2, 577, 132, 446, 483, BLUE, 'top', 22);
   medFitBoxText(c2, '2. DÉPRESSION BIPOLAIRE', 589, 170, 422, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(c2, '1re int. : Quétiapine · Lurasidone · Lithium · Lamotrigine · Cariprazine', 591, 224, 418, { size: 16, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
-  mk('rect', { x: 599, y: 282, width: 402, height: 152, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2 }, c2);
-  medFitBoxText(c2, '★ PERLES EXAMEN (DÉPRESSION)', 611, 314, 378, { size: 16, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c2, '• Quétiapine : seul agent fort dans les 3 phases !', 613, 354, 374, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c2, '• Lurasidone : ≥ 350 kcal (repas) · EI = akathisie & somnolence (poids neutre !)', 613, 404, 374, { size: 15, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 599, y: 452, width: 402, height: 140, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2 }, c2);
-  medFitBoxText(c2, '⚠ ANTIDÉPRESSEURS (2e INT. SEULEMENT)', 611, 484, 378, { size: 15, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c2, 'JAMAIS seuls ! Toujours sur stabilisateur : ISRS ou bupropion (éviter venlafaxine/ATC, jamais si mixte ou ≥ 4 cycles/an)', 611, 542, 378, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  v3Card(c2, 599, 282, 402, 152, TEAL, 'left', 14);
+  medFitBoxText(c2, '★ PERLES EXAMEN (DÉPRESSION)', 613, 314, 376, { size: 16, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(c2, '• Quétiapine : seul agent fort dans les 3 phases !', 615, 354, 372, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(c2, '• Lurasidone : ≥ 350 kcal (repas) · EI = akathisie & somnolence (poids neutre !)', 615, 404, 372, { size: 15, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  v3Card(c2, 599, 452, 402, 140, CRIM, 'left', 14);
+  medFitBoxText(c2, '⚠ ANTIDÉPRESSEURS (2e INT. SEULEMENT)', 613, 484, 376, { size: 15, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(c2, 'JAMAIS seuls ! Toujours sur stabilisateur : ISRS ou bupropion (éviter venlafaxine/ATC, jamais si mixte ou ≥ 4 cycles/an)', 613, 542, 376, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
   tw(c2, { o: 1, y: 0 }, m('dep'), 0.55, out);
 
   const c3 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 1066, y: 132, width: 446, height: 483, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, c3);
+  v3Card(c3, 1066, 132, 446, 483, GREEN, 'top', 22);
   medFitBoxText(c3, '3. ENTRETIEN (À VIE)', 1078, 170, 422, { size: 19, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(c3, 'Sans traitement : rechute 70 % à 1 an · 95 % à 5 ans !', 1080, 222, 418, { size: 16, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(c3, 'Poursuivre l’agent efficace : Lithium · Quétiapine · Divalproex · Lamotrigine (rechutes dépressives) · Asénapine · Aripiprazole', 1080, 304, 418, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  mk('rect', { x: 1088, y: 374, width: 402, height: 104, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: PURP, 'stroke-width': 2 }, c3);
-  medFitBoxText(c3, '★ NON-OBSERVANCE = 1re CAUSE DE RECHUTE', 1100, 408, 378, { size: 15, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c3, 'Psychoéducation annuelle + questionner sans jugement.', 1100, 448, 378, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  mk('rect', { x: 1088, y: 494, width: 402, height: 98, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: ROSE, 'stroke-width': 2 }, c3);
-  medFitBoxText(c3, 'Halopéridol : favorise rechutes dépressives + dyskinésie tardive (éviter long terme)', 1100, 542, 378, { size: 15, fill: ROSE, weight: 700, minSize: 11, maxLines: 2 });
+  v3Card(c3, 1088, 374, 402, 104, PURP, 'left', 14);
+  medFitBoxText(c3, '★ NON-OBSERVANCE = 1re CAUSE DE RECHUTE', 1102, 408, 376, { size: 15, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(c3, 'Psychoéducation annuelle + questionner sans jugement.', 1102, 448, 376, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  v3Card(c3, 1088, 494, 402, 98, ROSE, 'left', 14);
+  medFitBoxText(c3, 'Halopéridol : favorise rechutes dépressives + dyskinésie tardive (éviter long terme)', 1102, 542, 376, { size: 15, fill: ROSE, weight: 700, minSize: 11, maxLines: 2 });
   tw(c3, { o: 1, y: 0 }, m('maint'), 0.55, out);
+
+  tw(c1, { o: 0.36 }, m('dep'), 0.4, out);
+  tw(c1, { o: 0.36 }, m('maint'), 0.4, out);
+  tw(c2, { o: 0.36 }, m('maint'), 0.4, out);
 
   show(medLabel(p, 'Choisir l’agent aigu en pensant déjà à l’entretien : le médicament qui a permis la rémission reste en place !', {
     x: 800, y: 695, size: 20, fill: GREEN, o: 0, stroke: GREEN,
@@ -371,8 +396,9 @@ const BEATS = [
   medBadge(p, 'exam', m('nat'));
 
   // Left: Therapeutic Window & Toxicity Ladder (x=88..775, y=132..615)
-  mk('rect', { x: 88, y: 132, width: 687, height: 483, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, p);
-  medFitBoxText(p, 'FENÊTRE THÉRAPEUTIQUE & TOXICITÉ DU LITHIUM', 100, 170, 663, { size: 19, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
+  const leftG = G(p, { o: 1 });
+  v3Card(leftG, 88, 132, 687, 483, PURP, 'top', 22);
+  medFitBoxText(leftG, 'FENÊTRE THÉRAPEUTIQUE & TOXICITÉ DU LITHIUM', 100, 170, 663, { size: 19, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
 
   const zones = [
     ['0,5 – 0,8 mmol/L · Entretien', 'Tremblement postural FIN = bénin (↓ dose, ↓ caféine ou propranolol)', GREEN],
@@ -382,27 +408,28 @@ const BEATS = [
   ];
   zones.forEach(([hd, desc, col], i) => {
     const y = 200 + i * 98;
-    mk('rect', { x: 112, y, width: 639, height: 82, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2.5 }, p);
-    medFitBoxText(p, hd, 126, y + 30, 611, { size: 17, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(p, desc, 126, y + 60, 611, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    v3Card(leftG, 112, y, 639, 82, col, 'left', 14);
+    medFitBoxText(leftG, hd, 128, y + 30, 609, { size: 17, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+    medFitBoxText(leftG, desc, 128, y + 60, 609, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
   });
 
   // Right: Renal Excretion & NAT Interactions (x=815..1512, y=132..615)
   const natG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 132, width: 697, height: 483, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, natG);
+  v3Card(natG, 815, 132, 697, 483, CRIM, 'top', 22);
   medFitBoxText(natG, 'ÉLIMINATION 100 % RÉNALE & INTERACTIONS « NAT »', 827, 170, 673, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
 
-  mk('rect', { x: 840, y: 200, width: 647, height: 196, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2.5 }, natG);
-  medFitBoxText(natG, '⬆ AUGMENTENT LA LITHÉMIE (TOXICITÉ !)', 854, 234, 619, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(natG, '• N (AINS : ibuprofène, naproxène) → préférer l’acétaminophène !', 856, 276, 615, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(natG, '• A (IECA / ARA ex. candésartan) → surveiller lithémie & ajuster dose', 856, 322, 615, { size: 15, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(natG, '• T (Thiazidiques) + Déshydratation / gastro / régime hyposodé / IR', 856, 368, 615, { size: 15, fill: ROSE, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  v3Card(natG, 840, 200, 647, 196, CRIM, 'left', 16);
+  medFitBoxText(natG, '⬆ AUGMENTENT LA LITHÉMIE (TOXICITÉ !)', 856, 234, 617, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(natG, '• N (AINS : ibuprofène, naproxène) → préférer l’acétaminophène !', 858, 276, 613, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(natG, '• A (IECA / ARA ex. candésartan) → surveiller lithémie & ajuster dose', 858, 322, 613, { size: 15, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(natG, '• T (Thiazidiques) + Déshydratation / gastro / régime hyposodé / IR', 858, 368, 613, { size: 15, fill: ROSE, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 840, y: 416, width: 647, height: 176, rx: 16, fill: 'rgba(111,211,138,0.10)', stroke: GREEN, 'stroke-width': 2.5 }, natG);
-  medFitBoxText(natG, '⬇ ABAISSENT LA LITHÉMIE (ÉCHEC) · RÈGLE D’OR', 854, 450, 619, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(natG, '• Régime riche en sel & forte caféine → ↑ élimination rénale du lithium', 856, 496, 615, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(natG, '★ Conseil clé : garder SEL, EAU (1,5–2 L/j) et CAFÉINE CONSTANTS ! (Tabac = 0 effet)', 856, 550, 615, { size: 15, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  v3Card(natG, 840, 416, 647, 176, GREEN, 'left', 16);
+  medFitBoxText(natG, '⬇ ABAISSENT LA LITHÉMIE (ÉCHEC) · RÈGLE D’OR', 856, 450, 617, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(natG, '• Régime riche en sel & forte caféine → ↑ élimination rénale du lithium', 858, 496, 613, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(natG, '★ Conseil clé : garder SEL, EAU (1,5–2 L/j) et CAFÉINE CONSTANTS ! (Tabac = 0 effet)', 858, 550, 613, { size: 15, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   tw(natG, { o: 1, x: 0 }, m('nat'), 0.55, out);
+  spotlight([leftG, natG], 1, m('nat'), 0.45);
 
   show(medLabel(p, 'Un IECA ou un ARA s’associe sous surveillance étroite et ajustement de dose (sans cesser brutalement le lithium !)', {
     x: 800, y: 695, size: 19, fill: GOLD, o: 0, stroke: GOLD,
@@ -416,36 +443,43 @@ const BEATS = [
 
   // 4 Quadrant Cards (x=88..775 and x=815..1512, y=132..362 and y=384..614)
   const q1 = G(p, { o: 0, y: 14 });
-  mk('rect', { x: 88, y: 132, width: 687, height: 230, rx: 20, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 2.5 }, q1);
-  medFitBoxText(q1, '1. DIVALPROEX (ACIDE VALPROÏQUE)', 100, 168, 663, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(q1, '✗ TÉRATOGÈNE MAJEUR (anomalies tube neural) + irrégularités menstruelles / SOPK', 100, 214, 663, { size: 15, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(q1, '• Labos : ↓ PLAQUETTES (thrombocytopénie), ↑ ALT (hépatotoxicité), hyperammoniémie', 100, 268, 663, { size: 15, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(q1, '• Dose de charge possible (20 mg/kg) · Cible 350–700 mcmol/L · Inhibe UGT (↑ lamotrigine)', 100, 322, 663, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  v3Card(q1, 88, 132, 687, 230, CRIM, 'left', 20);
+  medFitBoxText(q1, '1. DIVALPROEX (ACIDE VALPROÏQUE)', 104, 168, 659, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(q1, '✗ TÉRATOGÈNE MAJEUR (anomalies tube neural) + irrégularités menstruelles / SOPK', 104, 214, 659, { size: 15, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(q1, '• Labos : ↓ PLAQUETTES (thrombocytopénie), ↑ ALT (hépatotoxicité), hyperammoniémie', 104, 268, 659, { size: 15, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(q1, '• Dose de charge possible (20 mg/kg) · Cible 350–700 mcmol/L · Inhibe UGT (↑ lamotrigine)', 104, 322, 659, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
   tw(q1, { o: 1, y: 0 }, m('dvp'), 0.5, out);
 
   const q2 = G(p, { o: 0, y: 14 });
-  mk('rect', { x: 815, y: 132, width: 697, height: 230, rx: 20, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.5 }, q2);
-  medFitBoxText(q2, '2. LAMOTRIGINE (DÉPRESSION BIPOLAIRE)', 827, 168, 673, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(q2, '🚨 Risque de SYNDROME DE STEVENS-JOHNSON (SJS / NET) → TITRATION TRÈS LENTE !', 827, 216, 673, { size: 15, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(q2, '• Avec valproate : diviser la dose de lamotrigine par 2 (risque SJS majeur !)', 827, 270, 673, { size: 15, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(q2, '• Avec carbamazépine : clairance doublée · Aucune efficacité en manie aiguë !', 827, 324, 673, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  v3Card(q2, 815, 132, 697, 230, GOLD, 'left', 20);
+  medFitBoxText(q2, '2. LAMOTRIGINE (DÉPRESSION BIPOLAIRE)', 831, 168, 669, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(q2, '🚨 Risque de SYNDROME DE STEVENS-JOHNSON (SJS / NET) → TITRATION TRÈS LENTE !', 831, 216, 669, { size: 15, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(q2, '• Avec valproate : diviser la dose de lamotrigine par 2 (risque SJS majeur !)', 831, 270, 669, { size: 15, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(q2, '• Avec carbamazépine : clairance doublée · Aucune efficacité en manie aiguë !', 831, 324, 669, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
   tw(q2, { o: 1, y: 0 }, m('lamo'), 0.5, out);
 
   const q3 = G(p, { o: 0, y: 14 });
-  mk('rect', { x: 88, y: 384, width: 687, height: 230, rx: 20, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 2.5 }, q3);
-  medFitBoxText(q3, '3. CARBAMAZÉPINE (2e INTENTION)', 100, 420, 663, { size: 19, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(q3, '🚨 DYSCRASIES SANGUINES : ↓ WBC (leucopénie / agranulocytose) → FSC PÉRIODIQUE !', 100, 466, 663, { size: 15, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(q3, '• Puissant inducteur CYP + AUTO-INDUCTION (2–4 sem) → abaisse les taux des autres Rx', 100, 520, 663, { size: 15, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(q3, '• Dépister HLA-B*1502 chez patients d’ascendance asiatique (SJS) · Risque SIADH', 100, 574, 663, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  v3Card(q3, 88, 384, 687, 230, PURP, 'left', 20);
+  medFitBoxText(q3, '3. CARBAMAZÉPINE (2e INTENTION)', 104, 420, 659, { size: 19, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(q3, '🚨 DYSCRASIES SANGUINES : ↓ WBC (leucopénie / agranulocytose) → FSC PÉRIODIQUE !', 104, 466, 659, { size: 15, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(q3, '• Puissant inducteur CYP + AUTO-INDUCTION (2–4 sem) → abaisse les taux des autres Rx', 104, 520, 659, { size: 15, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(q3, '• Dépister HLA-B*1502 chez patients d’ascendance asiatique (SJS) · Risque SIADH', 104, 574, 659, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
   tw(q3, { o: 1, y: 0 }, m('cbz'), 0.5, out);
 
   const q4 = G(p, { o: 0, y: 14 });
-  mk('rect', { x: 815, y: 384, width: 697, height: 230, rx: 20, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 2.5 }, q4);
-  medFitBoxText(q4, '4. ANTIPSYCHOTIQUES ATYPIQUES (SGA)', 827, 420, 673, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(q4, '• Suivi métabolique : POIDS mensuel × 3 mois puis q3m ; TA, glycémie, lipides à 3m, 6m, annuel', 827, 466, 673, { size: 15, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(q4, '• Rispéridone/palipéridone : ↑ prolactine · Cariprazine/lurasidone : akathisie', 827, 522, 673, { size: 15, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(q4, '• Chaleur estivale : les antipsychotiques perturbent la thermorégulation (hydratation + soleil)', 827, 576, 673, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  v3Card(q4, 815, 384, 697, 230, TEAL, 'left', 20);
+  medFitBoxText(q4, '4. ANTIPSYCHOTIQUES ATYPIQUES (SGA)', 831, 420, 669, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(q4, '• Suivi métabolique : POIDS mensuel × 3 mois puis q3m ; TA, glycémie, lipides à 3m, 6m, annuel', 831, 466, 669, { size: 15, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(q4, '• Rispéridone/palipéridone : ↑ prolactine · Cariprazine/lurasidone : akathisie', 831, 522, 669, { size: 15, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(q4, '• Chaleur estivale : les antipsychotiques perturbent la thermorégulation (hydratation + soleil)', 831, 576, 669, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
   tw(q4, { o: 1, y: 0 }, m('sga'), 0.5, out);
+
+  tw(q1, { o: 0.36 }, m('lamo'), 0.4, out);
+  tw(q1, { o: 0.36 }, m('cbz'), 0.4, out);
+  tw(q2, { o: 0.36 }, m('cbz'), 0.4, out);
+  tw(q1, { o: 0.36 }, m('sga'), 0.4, out);
+  tw(q2, { o: 0.36 }, m('sga'), 0.4, out);
+  tw(q3, { o: 0.36 }, m('sga'), 0.4, out);
 }],
 
 ['q_part3', 'Questions BEPC · Tremblement, IECA/ARA, Ibuprofène & Carbamazépine', () => { panel(0); }, {
@@ -469,7 +503,7 @@ const BEATS = [
 
   // Left: Monitoring Schedule (x=88..775, y=135..610)
   const monG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 88, y: 135, width: 687, height: 475, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, monG);
+  v3Card(monG, 88, 135, 687, 475, BLUE, 'top', 22);
   medFitBoxText(monG, 'CALENDRIER DE SURVEILLANCE DU LITHIUM', 100, 175, 663, { size: 20, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
 
   const sched = [
@@ -480,29 +514,30 @@ const BEATS = [
   ];
   sched.forEach(([hd, desc, col], i) => {
     const y = 204 + i * 96;
-    mk('rect', { x: 112, y, width: 639, height: 80, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, monG);
-    medFitBoxText(monG, hd, 126, y + 30, 611, { size: 16, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(monG, desc, 126, y + 60, 611, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    v3Card(monG, 112, y, 639, 80, col, 'left', 14);
+    medFitBoxText(monG, hd, 128, y + 30, 609, { size: 16, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+    medFitBoxText(monG, desc, 128, y + 60, 609, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
   });
   tw(monG, { o: 1, x: 0 }, m('tdm'), 0.55, out);
 
   // Right: Severe Lithium Overdose Management (x=815..1512, y=135..610)
   const odG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 697, height: 475, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, odG);
+  v3Card(odG, 815, 135, 697, 475, CRIM, 'top', 22);
   medFitBoxText(odG, '🚨 INTOXICATION AIGUË AU LITHIUM : CONDUITE', 827, 175, 673, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
 
-  mk('rect', { x: 840, y: 208, width: 647, height: 110, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GREEN, 'stroke-width': 2.5 }, odG);
-  medFitBoxText(odG, '1. ARRÊT + RÉHYDRATATION NaCl 0,9 % IV', 854, 242, 619, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(odG, 'Rétablit la volémie et relance l’excrétion rénale · Doser lithémie q4–6 h', 854, 286, 619, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  v3Card(odG, 840, 208, 647, 110, GREEN, 'left', 14);
+  medFitBoxText(odG, '1. ARRÊT + RÉHYDRATATION NaCl 0,9 % IV', 856, 242, 617, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(odG, 'Rétablit la volémie et relance l’excrétion rénale · Doser lithémie q4–6 h', 856, 286, 617, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 840, y: 336, width: 647, height: 118, rx: 14, fill: 'rgba(242,184,75,0.12)', stroke: GOLD, 'stroke-width': 2.5 }, odG);
-  medFitBoxText(odG, '2. HÉMODIALYSE D’URGENCE (TRAITEMENT DE CHOIX)', 854, 370, 619, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(odG, 'Indiquée si lithémie ≥ 4,0 mmol/L (aigu) OU ≥ 2,5 mmol/L avec signes neuro sévères ou insuffisance rénale !', 854, 418, 619, { size: 15, fill: MED.chalk, weight: 800, minSize: 11, maxLines: 2 });
+  v3Card(odG, 840, 336, 647, 118, GOLD, 'left', 14);
+  medFitBoxText(odG, '2. HÉMODIALYSE D’URGENCE (TRAITEMENT DE CHOIX)', 856, 370, 617, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(odG, 'Indiquée si lithémie ≥ 4,0 mmol/L (aigu) OU ≥ 2,5 mmol/L avec signes neuro sévères ou insuffisance rénale !', 856, 418, 617, { size: 15, fill: MED.chalk, weight: 800, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 840, y: 472, width: 647, height: 114, rx: 14, fill: 'rgba(240,101,101,0.14)', stroke: CRIM, 'stroke-width': 2.5 }, odG);
-  medFitBoxText(odG, '✗ PIÈGES BEPC À ÉVITER ABSOLUMENT', 854, 504, 619, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(odG, '• Charbon activé = INUTILE (ne lie pas l’ion lithium) · Diurétiques = AGGRAVENT · Dialyse péritonéale = trop lente', 854, 550, 619, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  v3Card(odG, 840, 472, 647, 114, CRIM, 'left', 14);
+  medFitBoxText(odG, '✗ PIÈGES BEPC À ÉVITER ABSOLUMENT', 856, 504, 617, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(odG, '• Charbon activé = INUTILE (ne lie pas l’ion lithium) · Diurétiques = AGGRAVENT · Dialyse péritonéale = trop lente', 856, 550, 617, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
   tw(odG, { o: 1, x: 0 }, m('od'), 0.55, out);
+  spotlight([monG, odG], 1, m('od'), 0.45);
 
   show(medLabel(p, 'Le lithium n’est PAS métabolisé par le foie : on surveille créatinine/DFGe et TSH (jamais AST/ALT ni HbA1c) !', {
     x: 800, y: 695, size: 20, fill: BLUE, o: 0, stroke: BLUE,
@@ -647,18 +682,22 @@ const BEATS = [
 
       statusLbl.setText(stTxt, stCol);
       alertRibbon.setText(ribTxt, ribCol);
+      if (this.liveEl) this.liveEl.textContent = `${SCENARIOS[this.scen].name}. ${stTxt} ${ribTxt}`;
     },
     setScen(sc) { this.scen = sc; this.pick = 'none'; this.render(); },
     setPick(pk) { this.pick = pk; this.render(); },
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 468, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-75-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quelle est la conduite d’urgence devant une lithémie aiguë à 4,2 mmol/L avec ataxie et confusion'), ' ?'],
       build(body, api) {
         const sim = S.bipSim;
+        const live = h('div', 'sr-only');
+        live.setAttribute('aria-live', 'polite');
+        sim.liveEl = live;
         const row1 = h('div', 'sim-controls');
         const scens = [
           ['nsaids', 'Lithium + Ibuprofène'],
@@ -670,9 +709,13 @@ const BEATS = [
         scens.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', String(sim.scen === k));
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', String(sim.scen === kk));
+            });
             syncPicks();
           };
           sBtns.push([k, b]);
@@ -690,16 +733,19 @@ const BEATS = [
         const pBtns = [];
         const syncPicks = () => pBtns.forEach(([kk, bb]) => {
           bb.className = 'sim-btn' + (sim.pick === kk ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', String(sim.pick === kk));
         });
         picks.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.pick === k ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', String(sim.pick === k));
           b.onclick = () => { sim.setPick(k); syncPicks(); };
           pBtns.push([k, b]);
           row2.appendChild(b);
         });
 
-        body.append(row1, row2);
+        body.append(live, row1, row2);
+        sim.render();
         const qBox = h('div', '');
         body.appendChild(qBox);
         return choice(
@@ -743,14 +789,19 @@ const BEATS = [
     ['4. Autres agents & Surdose', 'Li = Créat/DFGe & TSH (pas foie) · Surdose ≥ 4 mmol/L = NaCl IV + Hémodialyse (pas charbon !) · DVP = tératogène/↑ALT/↓plaquettes · Lamo = SJS · CBZ = ↓WBC (FSC) & auto-induction', GREEN],
   ];
 
-  pillars.forEach(([hd, body, col], i) => {
+  const cards = pillars.map(([hd, body, col], i) => {
     const y = 132 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 104, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 112, y + 36, 1376, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(g, body, 112, y + 74, 1376, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    v3Card(g, 95, y, 1410, 104, col, 'left', 18);
+    medFitBoxText(g, hd, 118, y + 36, 1370, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+    medFitBoxText(g, body, 118, y + 74, 1370, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    return g;
   });
+  cards.forEach((g, i) => {
+    if (i > 0) tw(cards[i - 1], { o: 0.36 }, m('recap', i * 0.5), 0.4, out);
+  });
+  cards.forEach((g) => tw(g, { o: 1 }, m('end'), 0.4, out));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
