@@ -23,28 +23,6 @@
 'use strict';
 
 MED.accent = '#94a3b8';
-const TEAL  = '#4ec9b0';
-const BLUE  = '#6ec2f7';
-const GOLD  = '#f2b84b';
-const GREEN = '#6fd38a';
-const CRIM  = '#f06565';
-const PURP  = '#b08af5';
-const ROSE  = '#e86b7a';
-const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const CARD_BG = 'rgba(15,24,21,0.92)';
-const CARD_BD = 'rgba(255,255,255,0.1)';
-function studioCard(parent, { x, y, w, h, color, rx = 18, strip = 'top' }) {
-  mk('rect', { x, y, width: w, height: h, rx, fill: CARD_BG, stroke: CARD_BD, 'stroke-width': 1.5 }, parent);
-  if (strip === 'left') {
-    mk('rect', { x, y: y + 10, width: 6, height: Math.max(12, h - 20), rx: 3, fill: color }, parent);
-  } else {
-    mk('rect', { x: x + 14, y, width: Math.max(24, w - 28), height: 5, rx: 2.5, fill: color }, parent);
-  }
-}
-function spotCards(groups, activeIdx, t, dur = 0.45) {
-  groups.forEach((g, idx) => tw(g, { o: idx === activeIdx ? 1 : 0.36 }, t, dur, out));
-}
-
 const CHAPTER = {
   number: 118,
   label: 118,
@@ -55,46 +33,43 @@ const CHAPTER = {
 };
 
 const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
-const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
-/* ---------- Reusable vector primitives for Chapter 118 ---------- */
-
-function glowDot(p, r, fill, o = 1) {
-  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
-}
-
+/* ---------- Bespoke 5-Party Billing Pipeline Diagram ---------- */
 function fivePartiesStage(w) {
   const g = G(w);
 
-  // Connecting rail
-  const railPath = path(g, 'M165 310 H1435', { stroke: 'rgba(148,163,184,0.34)', 'stroke-width': 10, 'stroke-linecap': 'round' });
+  const railPath = path(g, 'M165 300 H1435', { class: 'at-accent-stroke', 'stroke-width': 3, 'stroke-dasharray': '8 6', opacity: 0.45 });
   const railLen = railPath.getTotalLength();
-  const dots = Array.from({ length: 10 }, (_, i) => ({
-    el: glowDot(g, 7, TEAL, 0.9),
-    phase: i / 10,
+  const dots = Array.from({ length: 8 }, (_, i) => ({
+    el: mk('circle', { cx: 0, cy: 0, r: 5.5, class: i % 2 === 0 ? 'at-accent-fill' : 'at-good-fill' }, g),
+    phase: i / 8,
   }));
 
   const actors = [
-    { x: 90,   w: 255, col: GOLD,  hd: '1. PROMOTEUR',  l1: 'Employeur / Syndicat',        l2: 'Fixe règles (modifiables/an) · Risque ASO' },
-    { x: 375,  w: 255, col: BLUE,  hd: '2. ASSUREUR',   l1: 'Détient le contrat',          l2: 'Pleinement assuré = porte le risque' },
-    { x: 660,  w: 270, col: CRIM,  hd: '3. PBM (ADJUD.)', l1: 'Traite les demandes + Audits', l2: 'Parle SEULEMENT pharmacie & assureur !' },
-    { x: 960,  w: 255, col: TEAL,  hd: '4. PHARMACIE',  l1: 'Entente par PBM · 1 Rx=1 dem.', l2: 'Soumet coût + major. + honoraires' },
-    { x: 1245, w: 265, col: GREEN, hd: '5. ADHÉRENT',   l1: 'Bénéficiaire & pers. à charge', l2: 'Adhésion facultative = besoin futur' },
+    { x: 86,   w: 256, cls: 'at-warn',   box: 'at-surface2', hd: '1. Promoteur',   l1: 'Employeur / syndicat',         l2: 'Fixe les règles · risque ASO' },
+    { x: 378,  w: 256, cls: 'at-accent', box: 'at-surface2', hd: '2. Assureur',    l1: 'Détient le contrat',           l2: 'Pleinement assuré = risque' },
+    { x: 670,  w: 260, cls: 'at-bad',    box: 'at-bad-box',  hd: '3. PBM (adjud.)',l1: 'Demandes & audits',            l2: 'Parle pharmacie & assureur' },
+    { x: 966,  w: 256, cls: 'at-ink',    box: 'at-surface2', hd: '4. Pharmacie',   l1: 'Entente par PBM · 1 Rx = 1',   l2: 'Coût + major. + honoraires' },
+    { x: 1258, w: 256, cls: 'at-good',   box: 'at-good-box', hd: '5. Adhérent',    l1: 'Bénéficiaire / à charge',      l2: 'Adhésion facult. = besoin' },
   ];
 
-  actors.forEach((a) => {
-    studioCard(g, { x: a.x, y: 185, w: a.w, h: 245, rx: 20, color: a.col });
-    medFitBoxText(g, a.hd, a.x, 226, a.w, { size: 19, fill: a.col, weight: 800, minSize: 11, maxLines: 2 });
-    medFitBoxText(g, a.l1, a.x, 294, a.w, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-    medFitBoxText(g, a.l2, a.x, 366, a.w, { size: 15, fill: MED.dim, weight: 600, minSize: 11, maxLines: 2 });
+  const actorGs = actors.map((a) => {
+    const ag = G(g);
+    mk('rect', { x: a.x, y: 196, width: a.w, height: 210, rx: 14, class: a.box, 'stroke-width': 1.2 }, ag);
+    AT.fitText(ag, a.hd, a.x + 18, 240, a.w - 36, { size: 18.5, weight: 700, cls: a.cls + ' at-display', maxLines: 1 });
+    AT.rule(ag, a.x + 18, 258, a.x + a.w - 18, 258, 1);
+    AT.fitText(ag, a.l1, a.x + 18, 306, a.w - 36, { size: 15, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
+    AT.fitText(ag, a.l2, a.x + 18, 352, a.w - 36, { size: 14, weight: 500, cls: 'at-ink2 at-sans', maxLines: 1 });
+    return ag;
   });
 
-  // Public architecture strip at bottom (y=470..618)
-  studioCard(g, { x: 90, y: 470, w: 1420, h: 148, rx: 20, color: BLUE, strip: 'left' });
-  medFitBoxText(g, 'ARCHITECTURE PUBLIQUE CANADIENNE & LOI SUR L’ASSURANCE MÉDICAMENTS (2024)', 106, 508, 1390, { size: 18, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(g, 'Provinces : formulaires & prix max (RAMQ, ODB, PharmaCare) · ACMTS (PCEM) & INESSS (Qc) : pharmacoéconomie · CEPMB : prix brevetés', 106, 554, 1390, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  medFitBoxText(g, 'Loi 2024 (ententes bilatérales C.-B., MB, Î.-P.-É., YK) : contraception & diabète couverts au 1er dollar (payeur unique)', 106, 594, 1390, { size: 16, fill: GREEN, weight: 700, minSize: 11, maxLines: 2 });
+  const pubG = G(g);
+  mk('rect', { x: 86, y: 452, width: 1428, height: 158, rx: 14, class: 'at-surface', 'stroke-width': 1.2 }, pubG);
+  AT.icon(pubG, 'shield', 118, 492, 'at-accent-stroke');
+  AT.fitText(pubG, 'Architecture publique canadienne & Loi sur l’assurance médicaments (2024)', 144, 498, 1340, { size: 19, weight: 700, cls: 'at-accent at-display', maxLines: 1 });
+  AT.fitText(pubG, 'Provinces : formulaires & prix max (RAMQ, ODB, PharmaCare) · ACMTS (PCEM) & INESSS (Qc) · CEPMB : prix brevetés', 118, 544, 1368, { size: 15.5, weight: 500, cls: 'at-ink2 at-sans', maxLines: 1 });
+  AT.icon(pubG, 'check', 118, 580, 'at-good-stroke');
+  AT.fitText(pubG, 'Loi 2024 (ententes bilatérales C.-B., MB, Î.-P.-É., YK) : contraception & diabète couverts au 1er dollar (payeur unique).', 144, 585, 1340, { size: 15.5, weight: 600, cls: 'at-good at-sans', maxLines: 1 });
 
   g.tick = (t) => {
     for (const d of dots) {
@@ -104,91 +79,61 @@ function fivePartiesStage(w) {
     }
   };
 
-  return { g };
+  return { g, actorGs, pubG };
 }
 
 /* ---------- BEATS ---------- */
 const BEATS = [
 
-// ============================================================================
-// PART 1: FIVE PARTIES & PUBLIC ARCHITECTURE
-// ============================================================================
 ['intro', 'Chapitre 118 : Régimes d’assurance médicaments et facturation aux tiers', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.90 });
-  cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.0);
-  const w = cam.world;
-
-  // Animated 5-party billing track in background
-  mk('rect', { x: 160, y: 500, width: 1280, height: 96, rx: 48, fill: 'rgba(78,201,176,0.08)', stroke: 'rgba(78,201,176,0.38)', 'stroke-width': 2.5 }, w);
-  const steps = ['Promoteur', 'Assureur', 'PBM', 'Pharmacie', 'Patient'];
-  steps.forEach((st, i) => {
-    const cx = 280 + i * 260;
-    mk('circle', { cx, cy: 548, r: 22, fill: '#152522', stroke: TEAL, 'stroke-width': 3 }, w);
-    T(w, `${i + 1}`, { x: cx, y: 555, size: 18, weight: 800, fill: TEAL, anchor: 'middle' });
-    medFitBoxText(w, st, cx - 95, 588, 190, { size: 16, fill: MED.dim, weight: 700, minSize: 11, maxLines: 2 });
+  AT.intro(p, D, {
+    tag: 'Chapitre 118 · Gestion & Droit · Assurance médicaments',
+    title: 'Assurance & Facturation',
+    subtitle: '5 parties, calculs, coordination (COB), fraude & accès',
+    rule1: 'Demande = coût + majoration + honoraires d’exécution (chacun plafonné séparément).',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['5 parties', 'flux de facturation'],
+      ['45,33 $', 'calcul classique BEPC'],
+      ['Anniversaire', 'règle COB enfant'],
+      ['PSP', 'accès médicaments chers'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  const introPath = path(w, 'M240 548 C480 520, 620 576, 800 548 C980 520, 1120 576, 1360 548', {
-    stroke: 'rgba(148,163,184,0.28)', 'stroke-width': 3, fill: 'none',
-  });
-  const introLen = introPath.getTotalLength();
-  const dots = Array.from({ length: 10 }, (_, i) => ({ el: glowDot(w, 6, GOLD, 0.9), phase: i / 10 }));
-
-  if (!REDUCED_MOTION) {
-    clockRun((t) => {
-      for (const d of dots) {
-        const u = (d.phase + t * 0.20) % 1;
-        const pt = introPath.getPointAtLength(u * introLen);
-        put(d.el, { x: pt.x, y: pt.y });
-      }
-    }, D);
-  } else {
-    dots.forEach((d) => {
-      const pt = introPath.getPointAtLength(d.phase * introLen);
-      put(d.el, { x: pt.x, y: pt.y });
-    });
-  }
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'GESTION & DROIT · CHAPITRE 118 · ASSURANCE MÉDICAMENTS', {
-    x: 800, y: 116, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
-  });
-  T(titleG, 'Assurance & Facturation', { x: 800, y: 210, size: 72, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, '5 parties, Calculs, Coordination (COB), Fraude & Accès', { x: 800, y: 282, size: 38, weight: 800, fill: TEAL, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, 'Demande = Coût + Majoration + Honoraires d’exécution (chacun plafonné séparément !)', {
-    x: 800, y: 405, size: 24, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Coordination : Règle de l’anniversaire (enfant) · Ordre public/privé fixé par chaque province', {
-    x: 800, y: 705, size: 22, fill: MED.chalk, o: 0, stroke: TEAL,
-  }), m('rule2'));
 }],
 
 ['cinq_parties', 'Les 5 parties, ASO vs Pleinement assuré & PBM', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 405, z: 0.95 });
-  const stage = fivePartiesStage(cam.world);
+  AT.header(p, 'Les 5 acteurs & l’architecture canadienne', 'Qui fixe les règles, qui porte le risque et avec qui le PBM communique');
+  const stage = fivePartiesStage(p);
 
-  medSectionTag(p, 'Partie 1 · Les 5 acteurs & l’architecture canadienne');
-  medBadge(p, 'exam', m('pbm'));
+  const cap1 = AT.caption(p, 'ASO : le promoteur porte le risque · Pleinement assuré : l’assureur porte le risque.', 'at-warn');
+  const cap2 = AT.caption(p, 'Le PBM ne parle JAMAIS aux bénéficiaires ni aux promoteurs — seulement pharmacies & assureurs.', 'at-bad');
+  const cap3 = AT.caption(p, 'Chaque province fixe son formulaire · ACMTS (PCEM) & INESSS émettent les recommandations pharmacoéconomiques.', 'at-accent');
 
-  cam.to({ x: 360, y: 310, z: 1.22 }, m('prom', 0.2), 1.2);
-  cam.to({ x: 795, y: 310, z: 1.24 }, m('pbm', 0.2), 1.2);
-  cam.to({ x: 800, y: 430, z: 0.95 }, m('public', 0.1), 1.2);
-
-  const cap1 = medLabel(p, 'ASO : le promoteur porte le risque · Pleinement assuré : l’assureur porte le risque', { x: 800, y: 736, size: 22, fill: GOLD, o: 0, stroke: GOLD });
-  const cap2 = medLabel(p, 'Le PBM ne parle JAMAIS aux bénéficiaires ni aux promoteurs — seulement pharmacies & assureurs !', { x: 800, y: 736, size: 21, fill: CRIM, o: 0, stroke: CRIM });
-  const cap3 = medLabel(p, 'Chaque province fixe son formulaire · ACMTS (PCEM) & INESSS émettent les recommandations pharmacoéconomiques', { x: 800, y: 736, size: 20, fill: BLUE, o: 0, stroke: BLUE });
-
-  show(cap1, m('prom', 0.3));
+  show(cap1, m('prom', 0.25));
   hide(cap1, m('pbm', -0.1), 0.25);
   show(cap2, m('pbm', 0.15));
   hide(cap2, m('public', -0.1), 0.25);
   show(cap3, m('public', 0.15));
 
-  if (!REDUCED_MOTION) clockRun((t) => stage.g.tick(t), D);
+  put(stage.pubG, { o: 0.35 });
+  stage.actorGs.forEach((ag, i) => put(ag, { o: i <= 1 ? 1 : 0.4 }));
+  tw(stage.actorGs[2], { o: 1 }, m('pbm'), 0.4, out);
+  tw(stage.actorGs[0], { o: 0.4 }, m('pbm'), 0.4, out);
+  tw(stage.actorGs[1], { o: 0.4 }, m('pbm'), 0.4, out);
+  tw(stage.actorGs[3], { o: 0.9 }, m('pbm'), 0.4, out);
+  tw(stage.pubG, { o: 1 }, m('public'), 0.45, out);
+  stage.actorGs.forEach((ag) => tw(ag, { o: 0.45 }, m('public'), 0.45, out));
+
+  AT.moodTrack(D, [
+    [0,           'neutral', 'Les 5 parties · Promoteur & Assureur'],
+    [m('pbm'),    'alert',   'Piège BEPC · Rôle exclusif du PBM'],
+    [m('public'), 'nuance',  'Architecture publique canadienne'],
+  ]);
+
+  if (!AT.REDUCED_MOTION) clockRun((t) => stage.g.tick(t), D);
   else stage.g.tick(0);
 }],
 
@@ -202,61 +147,54 @@ const BEATS = [
   ], done, 'Questions BEPC · Régimes & Institutions'),
 }],
 
-// ============================================================================
-// PART 2: CLAIM ANATOMY, COST SHARING & CALCULATIONS
-// ============================================================================
 ['demande_partage', 'Anatomie d’une demande, partage des coûts & calcul BEPC', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Construction de la demande & calculs');
-  medBadge(p, 'exam', m('calcul'));
-
-  // Left: Claim components + 3 Cost-sharing types (x=85..775, y=135..610)
-  const lG = G(p, { o: 0, x: -18 });
-  studioCard(lG, { x: 85, y: 135, w: 690, h: 475, rx: 22, color: TEAL });
-  medFitBoxText(lG, 'LA DEMANDE & LES 3 PARTAGES DE COÛTS', 85, 174, 690, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-
-  studioCard(lG, { x: 112, y: 202, w: 636, h: 96, rx: 14, color: TEAL, strip: 'left' });
-  medFitBoxText(lG, '1 Rx = 1 demande · 4 identifiants : ID, Nom, DDN, DIN', 124, 236, 616, { size: 17, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(lG, 'Coût + Majoration + Honoraires → chacun rogné → Avis de versement', 124, 272, 616, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-
-  const shares = [
-    ['Franchise (Deductible)', 'Payée de sa poche AVANT le début de la couverture (annuelle)', GOLD],
-    ['Copaiement (Copayment)', 'Montant FIXE par ordonnance (ex. 5 $ générique vs 15 $ marque)', BLUE],
-    ['Coassurance (Coinsurance)', 'POURCENTAGE fixe du coût admissible (ex. 10 % ou 20 %)', PURP],
-  ];
-  shares.forEach(([k, v, col], i) => {
-    const y = 316 + i * 92;
-    studioCard(lG, { x: 112, y, w: 636, h: 78, rx: 14, color: col, strip: 'left' });
-    medFitBoxText(lG, k, 130, y + 30, 604, { size: 17, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-    medFitBoxText(lG, v, 130, y + 60, 604, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+  AT.header(p, 'Construction de la demande et calculs', 'Trois mécanismes de partage des coûts et exemple classique à 45,33 $');
+  AT.twoCol(p, {
+    leftMark: m('claim'),
+    splitMark: m('calcul'),
+    left: {
+      header: { icon: 'pill', title: 'La demande & les 3 partages de coûts', cls: 'at-accent' },
+      calloutFirst: true,
+      callout: {
+        tone: 'surface', icon: 'check', title: '1 Rx = 1 demande · 4 identifiants : ID, Nom, DDN, DIN', h: 118,
+        lines: [
+          { text: 'Coût + Majoration + Honoraires → chacun rogné → Avis de versement.', cls: 'at-ink2' },
+        ],
+      },
+      rows: [
+        { title: 'Franchise (Deductible)', desc: 'Payée de sa poche avant le début de la couverture (annuelle).' },
+        { title: 'Copaiement (Copayment)', desc: 'Montant fixe par ordonnance (ex. 5 $ générique vs 15 $ marque).' },
+        { title: 'Coassurance (Coinsurance)', desc: 'Pourcentage fixe du coût admissible (ex. 10 % ou 20 %).' },
+      ],
+    },
+    right: {
+      header: { icon: 'spark', title: 'Exemple classique BEPC : 45,33 $', cls: 'at-warn' },
+      calloutFirst: true,
+      callout: {
+        tone: 'surface', icon: 'clock', title: 'Rx 87,50 $ · Honoraires 15 $ (plafond 10 $) · Fr. 100 $ (63,25 $ payés)', h: 106,
+        lines: [
+          { text: 'Coassurance de 10 % sur le solde admissible après franchise.', cls: 'at-ink2' },
+        ],
+      },
+      rows: [
+        { title: '1. Franchise restante : 36,75 $', desc: '100,00 $ − 63,25 $ restant à payer avant remboursement.' },
+        { title: '2. Écart d’honoraires : 5,00 $', desc: '15,00 $ facturés − 10,00 $ plafond régime = part patient.' },
+        { title: '3. Solde admissible : 35,75 $ → Coass. 10 % = 3,58 $', desc: '(87,50 − 15,00) − 36,75 = 35,75 $ · Total = 45,33 $.' },
+      ],
+      footer: { text: 'Total à percevoir du patient : 36,75 + 5,00 + 3,575 = 45,33 $.', cls: 'at-good' },
+    },
   });
-  tw(lG, { o: 1, x: 0 }, m('claim'), 0.5, out);
 
-  // Right: Step-by-step BEPC Calculation Card (x=815..1515, y=135..610)
-  const rG = G(p, { o: 0, x: 18 });
-  studioCard(rG, { x: 815, y: 135, w: 700, h: 475, rx: 22, color: GOLD });
-  medFitBoxText(rG, 'EXEMPLE CLASSIQUE BEPC : 45,33 $', 815, 174, 700, { size: 20, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(rG, 'Rx 87,50 $ (dont honoraires 15 $) · Plafond 10 $ · Franchise 100 $ (63,25 $ payés) · Coass. 10 %', 830, 214, 670, { size: 15, fill: MED.dim, weight: 700, minSize: 11, maxLines: 2 });
+  const cap = AT.caption(p, 'L’écart d’honoraires d’exécution (facturé − plafond du régime) est légitimement facturé au patient.', 'at-warn');
+  show(cap, m('partage'));
 
-  const steps = [
-    ['1. Franchise restante',     '100,00 $ − 63,25 $ = 36,75 $',        GOLD],
-    ['2. Écart d’honoraires',     '15,00 $ − 10,00 $ = 5,00 $ (patient)', CRIM],
-    ['3. Solde admissible',       '(87,50 − 15,00) − 36,75 = 35,75 $',    BLUE],
-    ['4. Coassurance (10 %)',     '35,75 $ × 10 % = 3,575 $',             PURP],
-    ['TOTAL À PERCEVOIR',         '36,75 + 5,00 + 3,575 = 45,33 $',       GREEN],
-  ];
-  steps.forEach(([k, v, col], i) => {
-    const y = 248 + i * 68;
-    studioCard(rG, { x: 842, y, w: 646, h: 56, rx: 12, color: col, strip: 'left' });
-    medFitBoxText(rG, `${k} : ${v}`, 860, y + 34, 612, { size: 17, fill: i === 4 ? GREEN : MED.chalk, weight: i === 4 ? 800 : 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  });
-  tw(lG, { o: 0.36 }, m('calcul'), 0.45, out);
-  tw(rG, { o: 1, x: 0 }, m('calcul'), 0.5, out);
-
-  show(medLabel(p, 'L’écart d’honoraires d’exécution (facturé − plafond du régime) est légitimement facturé au patient !', {
-    x: 800, y: 690, size: 21, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('partage'));
-}],
+  AT.moodTrack(D, [
+    [0,            'neutral', 'Anatomie de la demande & partage des coûts'],
+    [m('calcul'),  'action',  'Calcul classique BEPC · 45,33 $'],
+    [m('partage'), 'nuance',  'Règle · Écart d’honoraires'],
+  ]);
+}, { lead: false }],
 
 ['q_calcul', 'Questions BEPC · Quote-part & Calculs de facturation', () => { panel(0); }, {
   dur: 0.4,
@@ -270,12 +208,12 @@ const BEATS = [
 
 ['blanks_facturation', 'Rappel éclair · 4 termes clés de la facturation', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Vocabulaire de la facturation');
-  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 termes', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: TEAL, anchor: 'middle' });
-  medLabel(p, 'Composantes · Montant fixe · Pourcentage fixe · Personne à charge', { x: 800, y: 440, size: 22, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Vocabulaire de la facturation',
+    subtitle: 'Complétez les quatre termes essentiels à haute rentabilité BEPC',
+    bigLabel: '4 termes',
+    subLabel: 'Composantes · Fixe · % · COB',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -299,55 +237,53 @@ const BEATS = [
   ], done, 'Rappel éclair · Facturation'),
 }],
 
-// ============================================================================
-// PART 3: COB, MANAGED CARE & INTERACTIVE SIMULATOR
-// ============================================================================
 ['coordination_soins', 'Coordination (COB), Règle de l’anniversaire & Soins gérés', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 3 · Coordination des prestations & Maîtrise des coûts');
-  medBadge(p, 'exam', m('managed'));
+  AT.header(p, 'Coordination des prestations et maîtrise des coûts', 'Règle de l’anniversaire pour les enfants et leviers des soins gérés');
+  AT.twoCol(p, {
+    leftMark: m('cob'),
+    splitMark: m('managed'),
+    left: {
+      header: { icon: 'shield', title: 'Coordination des prestations (COB)', cls: 'at-accent' },
+      calloutFirst: true,
+      callout: {
+        tone: 'warn', icon: 'spark', title: 'Règle de l’anniversaire (enfant à charge)', h: 122,
+        lines: [
+          { text: 'Parent dont l’anniversaire tombe le plus tôt dans l’année civile = 1er payeur.', cls: 'at-ink', weight: 600 },
+          { text: 'Jamais l’année de naissance ni le revenu des parents.', cls: 'at-ink2' },
+        ],
+      },
+      rows: [
+        { title: 'Adulte & second payeur', desc: 'Propre régime en 1er → solde admissible au 2e payeur (pas toujours 100 %).' },
+        { title: 'Ordre public vs privé (provincial)', desc: 'OHIP+ (ON) : privé en 1er · Québec : privé obligatoire · BC PharmaCare : dernier ressort.' },
+      ],
+    },
+    right: {
+      header: { icon: 'check', title: 'Soins gérés & évaluation du formulaire', cls: 'at-warn' },
+      calloutFirst: true,
+      callout: {
+        tone: 'bad', icon: 'alert', title: 'Substitution thérapeutique (limite le plus le MD)', h: 122,
+        lines: [
+          { text: 'Paie un agent privilégié différent de la même classe (≠ générique).', cls: 'at-ink', weight: 600 },
+          { text: 'Contraint directement le choix clinique du prescripteur.', cls: 'at-ink2' },
+        ],
+      },
+      rows: [
+        { title: 'Autres leviers de maîtrise des coûts', desc: 'Autorisation préalable, thérapie par paliers, quantités d’essai, plafond honoraires, réseau.' },
+        { title: 'Comité P&T (CPT) & pharmacoéconomie', desc: 'Critère 1 : efficacité et innocuité · Analyse coût-utilité (ACU) = coût / QALY.' },
+      ],
+    },
+  });
 
-  // Left: COB & Birthday Rule (x=85..775, y=135..605)
-  const lG = G(p, { o: 0, x: -18 });
-  studioCard(lG, { x: 85, y: 135, w: 690, h: 470, rx: 22, color: TEAL });
-  medFitBoxText(lG, 'COORDINATION DES PRESTATIONS (COB)', 85, 174, 690, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
+  const cap = AT.caption(p, 'Rôle du pharmacien en soins gérés (APhC) : optimiser la pharmacothérapie, pas seulement réduire les coûts.', 'at-good');
+  show(cap, m('eval'));
 
-  studioCard(lG, { x: 112, y: 204, w: 636, h: 110, rx: 14, color: GOLD, strip: 'left' });
-  medFitBoxText(lG, '🎂 RÈGLE DE L’ANNIVERSAIRE (ENFANT À CHARGE)', 124, 238, 616, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(lG, 'Parent dont l’anniversaire tombe le plus tôt dans l’année civile = 1er payeur (≠ année de naissance, ≠ revenu !)', 124, 282, 616, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-
-  studioCard(lG, { x: 112, y: 332, w: 636, h: 110, rx: 14, color: BLUE, strip: 'left' });
-  medFitBoxText(lG, 'ADULTE & SECOND PAYEUR', 124, 366, 616, { size: 17, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(lG, 'Propre régime en 1er → Solde admissible au 2e payeur (peut ne pas couvrir 100 % du solde)', 124, 408, 616, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-
-  studioCard(lG, { x: 112, y: 460, w: 636, h: 120, rx: 14, color: PURP, strip: 'left' });
-  medFitBoxText(lG, 'ORDRE PUBLIC vs PRIVÉ : VARIE SELON LA PROVINCE', 124, 494, 616, { size: 17, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(lG, 'OHIP+ (ON) : privé en 1er · Québec : privé obligatoire si admissible · BC PharmaCare AS : dernier ressort', 124, 540, 616, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  tw(lG, { o: 1, x: 0 }, m('cob'), 0.5, out);
-
-  // Right: Managed Care & Formulary Evaluation (x=815..1515, y=135..605)
-  const rG = G(p, { o: 0, x: 18 });
-  studioCard(rG, { x: 815, y: 135, w: 700, h: 470, rx: 22, color: GOLD });
-  medFitBoxText(rG, 'SOINS GÉRÉS & ÉVALUATION DU FORMULAIRE', 815, 174, 700, { size: 20, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-
-  studioCard(rG, { x: 842, y: 204, w: 646, h: 114, rx: 14, color: CRIM, strip: 'left' });
-  medFitBoxText(rG, '★ SUBSTITUTION THÉRAPEUTIQUE (LIMITE LE PLUS LE MD)', 854, 238, 624, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(rG, 'Paie un agent privilégié différent de la même classe (≠ générique) → contraint le choix clinique !', 854, 282, 624, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-
-  studioCard(rG, { x: 842, y: 336, w: 646, h: 120, rx: 14, color: TEAL, strip: 'left' });
-  medFitBoxText(rG, 'AUTRES LEVIERS DE MAÎTRISE DES COÛTS', 854, 368, 624, { size: 17, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(rG, 'Autorisation préalable / Méd. d’exception · Thérapie par paliers · Quantités d’essai · Plafond honoraires · Réseau privilégié', 854, 414, 624, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-
-  studioCard(rG, { x: 842, y: 474, w: 646, h: 106, rx: 14, color: GREEN, strip: 'left' });
-  medFitBoxText(rG, 'COMITÉ P&T (CPT) & PHARMACOÉCONOMIE', 854, 506, 624, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(rG, 'Critère 1 : efficacité & innocuité (essais cliniques) · Analyse coût-utilité (ACU) = coût par QALY', 854, 548, 624, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  tw(lG, { o: 0.36 }, m('managed'), 0.45, out);
-  tw(rG, { o: 1, x: 0 }, m('managed'), 0.5, out);
-
-  show(medLabel(p, 'Rôle du pharmacien en soins gérés (APhC) : optimiser la pharmacothérapie, pas seulement réduire les coûts !', {
-    x: 800, y: 690, size: 20, fill: GREEN, o: 0, stroke: GREEN,
-  }), m('eval'));
-}],
+  AT.moodTrack(D, [
+    [0,            'neutral', 'Coordination des prestations (COB)'],
+    [m('managed'), 'nuance',  'Soins gérés & substitution thérapeutique'],
+    [m('eval'),    'action',  'Rôle du pharmacien · Optimisation'],
+  ]);
+}, { lead: false }],
 
 ['q_soins_geres', 'Questions BEPC · Soins gérés, Formulaires & Pharmacoéconomie', () => { panel(0); }, {
   dur: 0.4,
@@ -361,53 +297,45 @@ const BEATS = [
 
 ['sim_assur', 'Simulateur · Assurance médicaments & Coordination (COB)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Drug Insurance & COB Builder');
+  AT.header(p, 'Simulateur assurance & COB', 'Comparez la part des régimes et le déboursé net selon les règles activées');
 
-  // Top-left panel (y=96..392)
-  studioCard(p, { x: 80, y: 96, w: 700, h: 296, rx: 20, color: TEAL });
-  const scenTitle = medFitBoxText(p, 'Scénario : Franchise + 10 % + Plafond honoraires', 80, 128, 700, { size: 18, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
+  const scenTitle = AT.fitText(p, 'Rx 87,50 $ · Franchise 36,75 $ · Coass. 10 % · Écart 5 $', 86, 162, 660, { size: 18, weight: 700, cls: 'at-accent at-display', maxLines: 1 });
 
-  T(p, 'Part couverte par le(s) régime(s) ($)', { x: 112, y: 174, size: 16, weight: 800, fill: MED.chalk });
-  const insValT = T(p, '42,17 $', { x: 745, y: 174, size: 20, weight: 800, fill: GREEN, anchor: 'end' });
-  mk('rect', { x: 112, y: 188, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const insBar = mk('rect', { x: 112, y: 188, width: 310, height: 26, rx: 13, fill: GREEN }, p);
+  AT.text(p, 'Part couverte par le(s) régime(s) ($)', { x: 86, y: 214, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const insValT = AT.text(p, '42,17 $', { x: 736, y: 214, 'font-size': 18, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-good at-sans' });
+  mk('rect', { x: 86, y: 228, width: 650, height: 14, rx: 7, class: 'at-surface2' }, p);
+  const insBar = mk('rect', { x: 86, y: 228, width: 310, height: 14, rx: 7, class: 'at-good-fill' }, p);
 
-  T(p, 'Déboursé net du patient ($)', { x: 112, y: 266, size: 16, weight: 800, fill: MED.chalk });
-  const patValT = T(p, '45,33 $', { x: 745, y: 266, size: 20, weight: 800, fill: GOLD, anchor: 'end' });
-  mk('rect', { x: 112, y: 280, width: 633, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, p);
-  const patBar = mk('rect', { x: 112, y: 280, width: 320, height: 24, rx: 12, fill: GOLD }, p);
+  AT.text(p, 'Déboursé net du patient ($)', { x: 86, y: 286, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const patValT = AT.text(p, '45,33 $', { x: 736, y: 286, 'font-size': 18, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-warn at-sans' });
+  mk('rect', { x: 86, y: 300, width: 650, height: 14, rx: 7, class: 'at-surface2' }, p);
+  const patBar = mk('rect', { x: 86, y: 300, width: 320, height: 14, rx: 7, class: 'at-warn-fill' }, p);
 
-  const statusLbl = medLabel(p, 'Franchise 36,75 + Écart 5,00 + Coass. 3,58 = 45,33 $', { x: 430, y: 364, size: 17, fill: GOLD, stroke: GOLD });
+  const statusLbl = AT.fitText(p, '', 86, 368, 650, { size: 16, weight: 700, cls: 'at-warn at-sans', maxLines: 1 });
+  const alertRibbon = AT.fitText(p, '', 86, 398, 650, { size: 14, weight: 500, cls: 'at-ink2 at-sans', maxLines: 1 });
 
-  // Top-right panel (y=96..392)
-  studioCard(p, { x: 810, y: 96, w: 710, h: 296, rx: 20, color: GOLD });
-  medFitBoxText(p, 'COORDINATION, ACCÈS & CONFORMITÉ PBM', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, minSize: 11, maxLines: 2 });
+  AT.rule(p, 784, 150, 784, 412, 1);
 
+  AT.text(p, 'Coordination, accès & conformité PBM', { x: 824, y: 162, 'font-size': 18, 'font-weight': 700, cls: 'at-ink at-display' });
   const meters = [
-    { key: 'payer', name: '1er payeur (COB)',     y: 174, col: TEAL },
-    { key: 'share', name: 'Partage des coûts',    y: 228, col: GOLD },
-    { key: 'acc',   name: 'Accès / Substitution', y: 282, col: PURP },
-    { key: 'audit', name: 'Conformité & Audit',   y: 336, col: GREEN },
+    { key: 'payer', name: '1er payeur (COB)',     y: 214 },
+    { key: 'share', name: 'Partage des coûts',    y: 266 },
+    { key: 'acc',   name: 'Accès / Substitution', y: 318 },
+    { key: 'audit', name: 'Conformité & Audit',   y: 370 },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 836, mt.y + 6, 235, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-    mk('rect', { x: 1090, y: mt.y - 10, width: 250, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
-    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 14, weight: 800, fill: MED.dim, anchor: 'middle' });
+    AT.text(p, mt.name, { x: 824, y: mt.y, 'font-size': 14.5, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+    mk('rect', { x: 1054, y: mt.y - 10, width: 320, height: 10, rx: 5, class: 'at-surface2' }, p);
+    const bar = mk('rect', { x: 1054, y: mt.y - 10, width: 60, height: 10, rx: 5, class: 'at-good-fill' }, p);
+    const st  = AT.text(p, 'BASE', { x: 1514, y: mt.y, 'font-size': 14, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-dim at-sans' });
     return { ...mt, bar, st };
   });
 
-  // Alert ribbon at y=424
-  const alertRibbon = medLabel(p, 'Sélectionnez un scénario et activez les règles de facturation ci-dessous', {
-    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
-  });
-
   const SCENARIOS = {
-    calcul: { name: 'Scénario : Rx 87,50 $ · Franchise 36,75 $ · Coass. 10 % · Écart 5 $', total: 87.50 },
-    enfant: { name: 'Scénario : Enfant (Mère 12 mars · Père 5 oct.) · Rx 120,00 $', total: 120.00 },
-    refus:  { name: 'Scénario : Biologique / Marque refusée (1 200 $) · Accès', total: 1200.00 },
-    audit:  { name: 'Scénario : Vérification PBM · Rx non récupérée (150 $)', total: 150.00 },
+    calcul: { name: 'Rx 87,50 $ · Franchise 36,75 $ · Coass. 10 % · Écart 5 $', total: 87.50 },
+    enfant: { name: 'Enfant (Mère 12 mars · Père 5 oct.) · Rx 120,00 $', total: 120.00 },
+    refus:  { name: 'Biologique / Marque refusée (1 200 $) · Accès', total: 1200.00 },
+    audit:  { name: 'Vérification PBM · Rx non récupérée (150 $)', total: 150.00 },
   };
 
   const sim = S.assurSim = {
@@ -419,92 +347,89 @@ const BEATS = [
       scenTitle.textContent = sc.name;
 
       let ins = 0, pat = sc.total;
-      let statusTxt = '', statusCol = GOLD;
-      let ribbonTxt = '', ribbonCol = GOLD;
-      let payerV = [50, '1ER PAYEUR', TEAL];
-      let shareV = [50, 'PARTAGE', GOLD];
-      let accV   = [50, 'STANDARD', PURP];
-      let auditV = [95, 'CONFORME ✓', GREEN];
+      let statusTxt = '', statusCls = 'at-warn', mood = 'exam';
+      let ribbonTxt = '';
+      let payerV = [50, '1er payeur', 'at-accent-fill', 'at-accent'];
+      let shareV = [50, 'Partage', 'at-warn-fill', 'at-warn'];
+      let accV   = [50, 'Standard', 'at-surface2', 'at-dim'];
+      let auditV = [95, 'Conforme', 'at-good-fill', 'at-good'];
 
       if (this.scen === 'calcul') {
         pat = 45.33; ins = 42.17;
         if (o.cob) { ins = 82.50; pat = 5.00; }
         if (o.gen) { pat = Math.max(5.00, pat - 10.00); ins = sc.total - pat; }
         statusTxt = o.cob ? 'COB activée : 2e payeur couvre franchise/coass. → reste 5,00 $' : 'Franchise 36,75 + Écart 5,00 + Coass. 3,58 = 45,33 $';
-        statusCol = o.cob ? GREEN : GOLD;
-        ribbonTxt = '✓ L’écart d’honoraires (15 $ − 10 $ = 5 $) est légitimement facturé au patient (ou soumis au 2e payeur)';
-        ribbonCol = GREEN;
-        payerV = [o.cob ? 100 : 65, o.cob ? '1ER + 2E ✓' : '1ER SEUL', TEAL];
-        shareV = [o.cob ? 95 : 55, o.cob ? 'MINIMISÉ' : '45,33 $', o.cob ? GREEN : GOLD];
+        statusCls = o.cob ? 'at-good' : 'at-warn';
+        mood = o.cob ? 'action' : 'exam';
+        ribbonTxt = 'L’écart d’honoraires (15 $ − 10 $ = 5 $) est facturé au patient (ou 2e payeur).';
+        payerV = [o.cob ? 100 : 65, o.cob ? '1er + 2e' : '1er seul', 'at-accent-fill', 'at-accent'];
+        shareV = [o.cob ? 95 : 55, o.cob ? 'Minimisé' : '45,33 $', o.cob ? 'at-good-fill' : 'at-warn-fill', o.cob ? 'at-good' : 'at-warn'];
       } else if (this.scen === 'enfant') {
         if (o.cob) {
           ins = 120.00; pat = 0.00;
-          statusTxt = '✓ Règle anniversaire : Mère (12 mars) 1er payeur → Père (5 oct.) 2e payeur';
-          statusCol = GREEN;
-          ribbonTxt = '✓ COB ENFANT : mois/jour le plus tôt dans l’année civile (jamais l’année de naissance ni le revenu !)';
-          ribbonCol = GREEN;
-          payerV = [100, 'MÈRE → PÈRE', GREEN];
-          shareV = [100, '0,00 $ ✓', GREEN];
+          statusTxt = 'Règle anniversaire : Mère (12 mars) 1er payeur → Père (5 oct.)';
+          statusCls = 'at-good'; mood = 'action';
+          ribbonTxt = 'Mois/jour le plus tôt dans l’année civile (jamais l’année ni le revenu).';
+          payerV = [100, 'Mère → Père', 'at-good-fill', 'at-good'];
+          shareV = [100, '0,00 $', 'at-good-fill', 'at-good'];
         } else {
           ins = 96.00; pat = 24.00;
-          statusTxt = '1er payeur seul (80 %) → activez la COB pour soumettre les 24 $ au 2e parent';
-          statusCol = GOLD;
-          ribbonTxt = 'Activez la règle de l’anniversaire (COB) pour coordonner les deux régimes parentaux';
-          ribbonCol = GOLD;
-          payerV = [55, '1 PARENT', GOLD];
+          statusTxt = '1er payeur seul (80 %) → activez la COB pour le 2e parent';
+          statusCls = 'at-warn'; mood = 'nuance';
+          ribbonTxt = 'Activez la règle de l’anniversaire pour coordonner les deux régimes.';
+          payerV = [55, '1 parent', 'at-warn-fill', 'at-warn'];
         }
       } else if (this.scen === 'refus') {
         if (o.sa || o.psp || o.gen) {
           ins = o.sa ? 1080 : (o.psp ? 1020 : 850);
           pat = sc.total - ins;
-          statusTxt = o.sa ? '✓ Autorisation spéciale / Méd. d’exception approuvée' : (o.psp ? '✓ Programme de soutien fabricant (PSP) / carte copaiement' : '✓ Substitution générique (prix le plus bas)');
-          statusCol = GREEN;
-          ribbonTxt = o.psp ? '✓ PSP FABRICANT : voie la plus rapide pour un biologique/anticancéreux coûteux sans couverture !' : '✓ Autorisation spéciale (AS/LU/EDS) ou générique : évite l’interruption du traitement !';
-          ribbonCol = GREEN;
-          accV = [100, o.sa ? 'AS / EDS ✓' : (o.psp ? 'PSP ✓' : 'GÉNÉRIQUE'), GREEN];
-          shareV = [90, `${pat.toFixed(0)} $ NET`, GREEN];
+          statusTxt = o.sa ? 'Autorisation spéciale / méd. d’exception approuvée' : (o.psp ? 'Programme de soutien fabricant (PSP) activé' : 'Substitution générique (prix le plus bas)');
+          statusCls = 'at-good'; mood = 'action';
+          ribbonTxt = o.psp ? 'PSP fabricant : voie la plus rapide pour un biologique coûteux.' : 'AS/LU/EDS ou générique : évite l’interruption du traitement.';
+          accV = [100, o.sa ? 'AS / EDS' : (o.psp ? 'PSP' : 'Générique'), 'at-good-fill', 'at-good'];
+          shareV = [90, `${pat.toFixed(0)} $ net`, 'at-good-fill', 'at-good'];
         } else {
           ins = 0; pat = 1200;
-          statusTxt = '✗ Refus assureur : patient paierait 1 200 $ (activez AS, PSP ou Générique)';
-          statusCol = CRIM;
-          ribbonTxt = '⚠ REFUS : vérifiez d’abord les 4 identifiants, puis générique / autorisation spéciale / PSP fabricant !';
-          ribbonCol = CRIM;
-          accV = [15, 'REFUSÉ', CRIM];
+          statusTxt = 'Refus assureur : patient paierait 1 200 $ (activez AS, PSP ou Gén.)';
+          statusCls = 'at-bad'; mood = 'alert';
+          ribbonTxt = 'Vérifiez les 4 identifiants, puis générique / AS / PSP fabricant.';
+          accV = [15, 'Refusé', 'at-bad-fill', 'at-bad'];
         }
       } else if (this.scen === 'audit') {
         if (o.annul) {
           ins = 0; pat = 0;
-          statusTxt = '✓ Demande annulée pour ordonnance non récupérée → Audit PBM réussi !';
-          statusCol = GREEN;
-          ribbonTxt = '✓ CONFORME : omettre d’annuler une Rx jamais récupérée est la 1re constatation d’audit PBM !';
-          ribbonCol = GREEN;
-          auditV = [100, 'AUDIT OK ✓', GREEN];
+          statusTxt = 'Demande annulée (Rx non récupérée) → Audit PBM réussi';
+          statusCls = 'at-good'; mood = 'action';
+          ribbonTxt = 'Omettre d’annuler une Rx jamais récupérée = 1re constatation PBM.';
+          auditV = [100, 'Audit OK', 'at-good-fill', 'at-good'];
         } else {
           ins = 150; pat = 0;
-          statusTxt = '⚠ ALERTE FRAUDE ACCIDENTELLE : Rx jamais récupérée mais facturée !';
-          statusCol = CRIM;
-          ribbonTxt = '⚠ AUDIT PBM : une demande non annulée pour Rx non récupérée = FAUSSE DEMANDE (récupération rétroactive) !';
-          ribbonCol = CRIM;
-          auditV = [10, 'FRAUDE !', CRIM];
+          statusTxt = 'ALERTE fraude accidentelle : Rx non récupérée facturée';
+          statusCls = 'at-bad'; mood = 'alert';
+          ribbonTxt = 'Audit PBM : fausse demande avec récupération rétroactive.';
+          auditV = [10, 'Fraude !', 'at-bad-fill', 'at-bad'];
         }
       }
 
+      AT.mood(mood, mood === 'alert' ? 'Alerte conformité' : mood === 'action' ? 'Conduite optimale' : 'Simulateur clinique');
       const tot = Math.max(1, sc.total);
       insValT.textContent = `${ins.toFixed(2).replace('.', ',')} $`;
       patValT.textContent = `${pat.toFixed(2).replace('.', ',')} $`;
-      insBar.setAttribute('width', Math.max(16, (ins / tot) * 633).toFixed(1));
-      patBar.setAttribute('width', Math.max(16, (pat / tot) * 633).toFixed(1));
-      patBar.setAttribute('fill', pat === 0 ? GREEN : pat > tot * 0.5 ? CRIM : GOLD);
-      statusLbl.setText(statusTxt, statusCol);
-      alertRibbon.setText(ribbonTxt, ribbonCol);
+      insBar.setAttribute('width', Math.max(16, (ins / tot) * 650).toFixed(1));
+      patBar.setAttribute('width', Math.max(16, (pat / tot) * 650).toFixed(1));
+      patBar.setAttribute('class', pat === 0 ? 'at-good-fill' : pat > tot * 0.5 ? 'at-bad-fill' : 'at-warn-fill');
+      patValT.setAttribute('class', (pat === 0 ? 'at-good' : pat > tot * 0.5 ? 'at-bad' : 'at-warn') + ' at-sans');
+      statusLbl.textContent = statusTxt;
+      statusLbl.setAttribute('class', statusCls + ' at-sans');
+      alertRibbon.textContent = ribbonTxt;
 
       const vals = { payer: payerV, share: shareV, acc: accV, audit: auditV };
       mUI.forEach((mRow) => {
-        const [pct, txt, col] = vals[mRow.key];
-        mRow.bar.setAttribute('width', (2.5 * pct).toFixed(1));
-        mRow.bar.setAttribute('fill', col);
+        const [pct, txt, fillCls, txtCls] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (3.2 * pct).toFixed(1));
+        mRow.bar.setAttribute('class', fillCls);
         mRow.st.textContent = txt;
-        mRow.st.setAttribute('fill', col);
+        mRow.st.setAttribute('class', txtCls + ' at-sans');
       });
       if (this.liveNode) {
         this.liveNode.textContent = `${sc.name}. Régimes ${ins.toFixed(2)} $, patient ${pat.toFixed(2)} $. ${statusTxt}`;
@@ -522,7 +447,7 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band sim-band', maxH: 418 }, [
+  ask: (done) => quiz({ x: 80, y: 454, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-118-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Enfant couvert par 2 parents (Mère 12 mars 1988, Père 5 oct. 1982) : 1er payeur'), ' ?'],
@@ -599,63 +524,48 @@ const BEATS = [
             'L’année de naissance ne compte pas : seule la date d’anniversaire dans l’année civile (mois/jour) détermine le premier payeur.',
             'Le revenu des parents n’intervient pas dans la règle de l’anniversaire.',
           ],
-          () => floatText('Règle de l’anniversaire : 12 mars ✓', 800, 400, GREEN)
+          () => floatText('Règle de l’anniversaire : 12 mars', 800, 400, '#6fd39c')
         )(qBox, api);
       },
     },
   ], done, 'Simulateur · Assurance & COB'),
 }],
 
-// ============================================================================
-// PART 4: FRAUD, UNPAID CLAIMS, PATIENT ACCESS & SUMMARY
-// ============================================================================
 ['fraude_impayees', 'Fraude, abus, refus au comptoir & escalade d’accès', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 4 · Conformité de facturation & accès financier');
-  medBadge(p, 'exam', m('fraude'));
-
-  // Left: Fraud vs Abuse + 2 Accidental PBM Traps (x=85..775, y=135..605)
-  const lG = G(p, { o: 0, x: -18 });
-  studioCard(lG, { x: 85, y: 135, w: 690, h: 470, rx: 22, color: CRIM });
-  medFitBoxText(lG, 'FRAUDE vs ABUS & PIÈGES D’AUDIT PBM', 85, 174, 690, { size: 20, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-
-  studioCard(lG, { x: 112, y: 204, w: 636, h: 118, rx: 14, color: CRIM, strip: 'left' });
-  medFitBoxText(lG, 'FRAUDE (tromperie intentionnelle) ≠ ABUS (gaspillage)', 124, 238, 616, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(lG, 'Ex. : fausse indication (finastéride HBP pour alopécie), facturer marque en servant générique, quantité inférieure', 124, 282, 616, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-
-  studioCard(lG, { x: 112, y: 340, w: 636, h: 114, rx: 14, color: GOLD, strip: 'left' });
-  medFitBoxText(lG, '⚠ 2 FRAUDES ACCIDENTELLES EN AUDIT PBM', 124, 374, 616, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(lG, '1) Omettre d’annuler une Rx jamais récupérée · 2) Fractionnement d’ordonnance non documenté (honoraires en trop)', 124, 418, 616, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-
-  studioCard(lG, { x: 112, y: 472, w: 636, h: 108, rx: 14, color: ROSE, strip: 'left' });
-  medFitBoxText(lG, 'REFUS AU COMPTOIR (PERTE / DIN NON COUVERT)', 124, 506, 616, { size: 17, fill: ROSE, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(lG, 'Empathie + patient paie · Offrir service partiel jusqu’au renouvellement · JAMAIS espacer les doses !', 124, 548, 616, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  tw(lG, { o: 1, x: 0 }, m('fraude'), 0.5, out);
-
-  // Right: 4-Step Escalation when patient cannot pay (x=815..1515, y=135..605)
-  const rG = G(p, { o: 0, x: 18 });
-  studioCard(rG, { x: 815, y: 135, w: 700, h: 470, rx: 22, color: GREEN });
-  medFitBoxText(rG, 'AUCUNE COUVERTURE & INCAPACITÉ DE PAYER (ORDRE 1–4)', 815, 174, 700, { size: 19, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
-
-  const esc = [
-    ['1. Échantillons (pont court)', 'Quelques jours seulement · Commande signée, étiquetés, Rx valide', BLUE],
-    ['2. Générique / Alternative', 'Générique interchangeable · Autre molécule = nouvelle Rx (ex. IPP)', TEAL],
-    ['3. Programme fabricant (PSP)', 'Voie #1 pour anticancéreux / biologiques coûteux (≠ PAS Santé Canada !)', GOLD],
-    ['4. Régime provincial / Social', 'Accès exceptionnel, travailleur social (plusieurs Rx), organismes (SCC)', PURP],
-  ];
-  esc.forEach(([k, v, col], i) => {
-    const y = 208 + i * 94;
-    studioCard(rG, { x: 842, y, w: 646, h: 80, rx: 14, color: col, strip: 'left' });
-    medFitBoxText(rG, k, 860, y + 30, 614, { size: 17, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-    medFitBoxText(rG, v, 860, y + 60, 614, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+  AT.header(p, 'Conformité de facturation et accès financier', 'Distinguer fraude et abus, réussir l’audit PBM et aider le patient sans assurance');
+  AT.twoCol(p, {
+    leftMark: m('fraude'),
+    splitMark: m('acces'),
+    left: {
+      header: { icon: 'alert', title: 'Fraude vs abus & pièges d’audit PBM', cls: 'at-bad' },
+      rows: [
+        { title: 'Fraude (intention) ≠ Abus (gaspillage)', desc: 'Fausse indication (finastéride HBP pour alopécie), marque facturée pour générique.' },
+        { title: '2 fraudes accidentelles en audit PBM', desc: '1) Omettre d’annuler une Rx non récupérée · 2) Fractionnement non documenté.' },
+        { title: 'Refus au comptoir (perte / DIN non couvert)', desc: 'Empathie + patient paie · Service partiel possible · jamais espacer les doses.' },
+      ],
+      footer: { text: 'Médicament approuvé mais trop cher → PSP fabricant (jamais le PAS).', cls: 'at-warn' },
+    },
+    right: {
+      header: { icon: 'check', title: 'Incapacité de payer (ordre 1 à 4)', cls: 'at-good' },
+      rows: [
+        { title: '1. Échantillons (pont court)', desc: 'Quelques jours seulement · Commande signée, étiquetés, Rx valide.' },
+        { title: '2. Générique / alternative', desc: 'Générique interchangeable · Autre molécule = nouvelle Rx (ex. IPP).' },
+        { title: '3. Programme fabricant (PSP)', desc: 'Voie #1 pour anticancéreux / biologiques coûteux (≠ PAS Santé Canada).' },
+        { title: '4. Régime provincial / social', desc: 'Accès exceptionnel, travailleur social (plusieurs Rx), organismes (SCC).' },
+      ],
+    },
   });
-  tw(lG, { o: 0.36 }, m('acces'), 0.45, out);
-  tw(rG, { o: 1, x: 0 }, m('acces'), 0.5, out);
 
-  show(medLabel(p, 'Un médicament déjà approuvé au Canada mais trop cher → PSP fabricant (jamais le PAS de Santé Canada !)', {
-    x: 800, y: 690, size: 20, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('refus'));
-}],
+  const cap = AT.caption(p, 'Un médicament déjà approuvé au Canada mais trop cher → PSP fabricant (jamais le PAS de Santé Canada).', 'at-warn');
+  show(cap, m('refus'));
+
+  AT.moodTrack(D, [
+    [0,           'alert',  'Vigilance · Fraude, abus & audit PBM'],
+    [m('acces'),  'action', 'Conduite · Escalade d’accès (1–4)'],
+    [m('refus'),  'nuance', 'Nuance · PSP fabricant vs PAS'],
+  ]);
+}, { lead: false }],
 
 ['grid_facturation', 'Triage rapide · Décision de facturation au comptoir', () => { panel(0); }, {
   ask: (done) => quiz(SCREEN, [
@@ -704,34 +614,18 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 118 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 118 · Synthèse finale');
-
-  const pillars = [
-    ['1. Les 5 parties & Public', 'Promoteur (règles, risque ASO) · Assureur (pleinement assuré) · PBM (parle SEULEMENT pharmacie/assureur) · Provinces + ACMTS/INESSS + Loi 2024', TEAL],
-    ['2. Demande & Partage', 'Coût + Majoration + Honoraires (rognés séparément) · Franchise (avant couverture) · Copaiement (fixe) · Coassurance (%) · Écart honoraires = patient', GOLD],
-    ['3. COB & Soins gérés', 'Règle de l’anniversaire (enfant) · Ordre public/privé par province · Substitution thérapeutique = restreint le plus le MD · CPT : efficacité/sécurité + ACU', BLUE],
-    ['4. Fraude & Accès', 'Fraude (intention) ≠ Abus · Annuler Rx non récupérée · Perte → patient paie (partiel OK, ≠ espacer doses) · Escalade : échantillons → générique → PSP → social', GREEN],
-  ];
-
-  const pillarGs = pillars.map(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    studioCard(g, { x: 95, y, w: 1410, h: 102, rx: 18, color: col, strip: 'left' });
-    medFitBoxText(g, hd, 118, y + 36, 1370, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-    medFitBoxText(g, body, 118, y + 76, 1370, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-    return g;
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe Assurance & Facturation',
+    subtitle: 'Quatre automatismes essentiels pour l’examen BEPC',
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['1. Les 5 parties & Public', 'Promoteur (règles, risque ASO) · Assureur (pleinement assuré) · PBM (parle pharmacie/assureur seulement).', 'Provinces + ACMTS/INESSS + Loi 2024 (contraception & diabète).'],
+      ['2. Demande & Partage', 'Coût + Majoration + Honoraires (rognés séparément) · Franchise · Copaiement (fixe) · Coassurance (%).', 'Écart d’honoraires = facturé au patient (ou 2e payeur).'],
+      ['3. COB & Soins gérés', 'Règle de l’anniversaire (enfant) · Ordre public/privé fixé par chaque province.', 'Substitution thérapeutique = restreint le plus le MD · CPT : efficacité/sécurité + ACU.'],
+      ['4. Fraude & Accès', 'Fraude (intention) ≠ Abus · Annuler Rx non récupérée · Perte → patient paie (partiel OK).', 'Escalade : échantillons → générique → PSP fabricant → aide sociale.'],
+    ],
   });
-  pillarGs.forEach((g, i) => {
-    const t = m('recap', i * 0.5);
-    tw(g, { o: 1, x: 0 }, t, 0.5, out);
-    if (i > 0) spotCards(pillarGs.slice(0, i), -1, t, 0.4);
-  });
-  pillarGs.forEach((g) => tw(g, { o: 1 }, m('end'), 0.45, out));
-
-  const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: TEAL, o: 0, stroke: TEAL,
-  }), m('end'));
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

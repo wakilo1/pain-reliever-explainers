@@ -23,28 +23,6 @@
 'use strict';
 
 MED.accent = '#f07167';
-const CRIM  = '#f07167';
-const ROSE  = '#e86b7a';
-const GOLD  = '#f2b84b';
-const BLUE  = '#6ec2f7';
-const GREEN = '#6fd38a';
-const PURP  = '#b08af5';
-const TEAL  = '#4ec9b0';
-const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const CARD_BG = 'rgba(15,24,21,0.92)';
-const CARD_BD = 'rgba(255,255,255,0.1)';
-function studioCard(parent, { x, y, w, h, color, rx = 18, strip = 'top' }) {
-  mk('rect', { x, y, width: w, height: h, rx, fill: CARD_BG, stroke: CARD_BD, 'stroke-width': 1.5 }, parent);
-  if (strip === 'left') {
-    mk('rect', { x, y: y + 10, width: 6, height: Math.max(12, h - 20), rx: 3, fill: color }, parent);
-  } else {
-    mk('rect', { x: x + 14, y, width: Math.max(24, w - 28), height: 5, rx: 2.5, fill: color }, parent);
-  }
-}
-function spotCards(groups, activeIdx, t, dur = 0.45) {
-  groups.forEach((g, idx) => tw(g, { o: idx === activeIdx ? 1 : 0.36 }, t, dur, out));
-}
-
 const CHAPTER = {
   number: 11,
   label: 11,
@@ -55,166 +33,195 @@ const CHAPTER = {
 };
 
 const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
-const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
-function glowDot(p, r, fill, o = 1) {
-  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+/* ---------- Bespoke Triphasic Digital Arteriole Stage ---------- */
+function raynaudTriphasicStage(w) {
+  const g = G(w);
+
+  AT.fitText(g, 'Séquence vasospastique triphasique des artérioles digitales', 86, 168, 1080, { size: 19, weight: 600, cls: 'at-ink at-display', maxLines: 1 });
+  const vessel = medVessel(g, { x: 110, y: 192, w: 1380, h: 78, rbcCount: 14, o: 0.9 });
+
+  const phases = [
+    { x: 110, label: '1. Pâleur', sub: 'Ischémie · Vasospasme artériolaire', cls: 'at-ink', box: 'at-surface2' },
+    { x: 580, label: '2. Cyanose', sub: 'Stase · Sang désoxygéné', cls: 'at-accent', box: 'at-surface2' },
+    { x: 1050, label: '3. Hyperémie', sub: 'Reperfusion · Rougeur battante', cls: 'at-bad', box: 'at-bad-box' },
+  ];
+  const phaseEls = phases.map((ph) => {
+    const pg = G(g);
+    mk('rect', { x: ph.x, y: 282, width: 440, height: 64, rx: 12, class: ph.box, 'stroke-width': 1.2 }, pg);
+    AT.text(pg, ph.label, { x: ph.x + 22, y: 310, 'font-size': 16.5, 'font-weight': 700, cls: ph.cls + ' at-sans' });
+    AT.fitText(pg, ph.sub, ph.x + 22, 333, 396, { size: 14, weight: 500, cls: 'at-ink2 at-sans', maxLines: 1 });
+    return pg;
+  });
+
+  g.tick = (t) => {
+    const ph = Math.floor((t * 0.7) % 3);
+    vessel.tick(t, ph === 0 ? 0.08 : ph === 1 ? 0.14 : 0.34);
+    phaseEls.forEach((el, i) => put(el, { o: i === ph ? 1 : 0.55 }));
+  };
+
+  return g;
 }
 
 /* ---------- BEATS ---------- */
 const BEATS = [
 
-// ============================================================================
-// PART 1: TRIPHASIC VASOSPASM, PRIMARY VS SECONDARY & DRUG TRIGGERS
-// ============================================================================
 ['intro', 'Chapitre 11 : Phénomène de Raynaud', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.9 });
-  cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.2);
-  const w = cam.world;
-
-  // Living digital arteriole + triphasic color pills
-  const vessel = medVessel(w, { x: 240, y: 555, w: 1120, h: 98, rbcCount: 14, o: 0.85 });
-  const p1 = medPill(w, { x: 470, y: 455, label: '1. Pâleur (Ischémie)', color: '#e6eef2', size: 18 });
-  const p2 = medPill(w, { x: 800, y: 455, label: '2. Cyanose (Désoxygéné)', color: BLUE, size: 18 });
-  const p3 = medPill(w, { x: 1130, y: 455, label: '3. Hyperémie (Reperfusion)', color: CRIM, size: 18 });
-
-  if (!REDUCED_MOTION) {
-    clockRun((t) => {
-      const ph = Math.floor((t * 0.7) % 3);
-      vessel.tick(t, ph === 0 ? 0.08 : ph === 1 ? 0.14 : 0.34);
-      put(p1, { s: ph === 0 ? 1.07 : 0.96 });
-      put(p2, { s: ph === 1 ? 1.07 : 0.96 });
-      put(p3, { s: ph === 2 ? 1.07 : 0.96 });
-    }, D);
-  } else {
-    vessel.tick(0, 0.22);
-  }
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'CARDIOVASCULAIRE · CHAPITRE 11 · ÉNONCÉ CRA 2024', {
-    x: 800, y: 120, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  AT.intro(p, D, {
+    tag: 'Chapitre 11 · Cardiovasculaire · Énoncé CRA 2024',
+    title: 'Phénomène de Raynaud',
+    subtitle: 'Vasospasme digital, déclencheurs & BCC dihydropyridines',
+    rule1: 'Déclenché par le froid ou le stress émotionnel · Résolution spontanée au réchauffement.',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['40–60 %', 'réponse BCC DHP'],
+      ['~5 %', 'évolution secondaire'],
+      ['> 40 ans', 'âge d’alarme'],
+      ['30 mg', 'nifédipine LP'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  T(titleG, 'Phénomène de Raynaud', { x: 800, y: 215, size: 70, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'Vasospasme digital, déclencheurs & BCC dihydropyridines', { x: 800, y: 286, size: 35, weight: 800, fill: CRIM, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, 'Déclenché par le froid ou le stress émotionnel · Résolution spontanée au réchauffement', {
-    x: 800, y: 378, size: 23, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Réflexe BEPC : Écarter forme secondaire & bêtabloquants → Chaleur + Tabac → Nifédipine XL / Amlodipine', {
-    x: 800, y: 710, size: 21, fill: MED.chalk, o: 0, stroke: CRIM,
-  }), m('rule2'));
 }],
 
 ['phases_primary_sec', 'Primaire vs Secondaire & Signaux d’alarme', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 1 · Diagnostic clinique, Primaire vs Secondaire');
-  medBadge(p, 'exam', m('redflags'));
+  AT.header(p, 'Diagnostic clinique, primaire vs secondaire', 'Écarter les drapeaux rouges avant de conclure à une forme bénigne');
 
-  // Top pearl: Skin tone & diagnostic history
-  const topG = G(p, { o: 0, y: -12 });
-  studioCard(topG, { x: 95, y: 125, w: 1410, h: 84, rx: 16, color: BLUE, strip: 'left' });
-  medFitBoxText(topG, '★ Peau foncée : séquence blanc-bleu-rouge moins visible → symptômes épisodiques déclenchés par le froid suffisent !', 110, 174, 1380, { size: 19, fill: BLUE, weight: 700, maxLines: 1 });
+  const topG = G(p, { o: 0, y: -10 });
+  mk('rect', { x: 86, y: 148, width: 1428, height: 58, rx: 12, class: 'at-surface2', 'stroke-width': 1.2 }, topG);
+  AT.icon(topG, 'spark', 114, 177, 'at-accent-stroke');
+  AT.fitText(topG, 'Peau foncée : séquence blanc-bleu-rouge moins visible — symptômes épisodiques déclenchés par le froid suffisent.', 140, 182, 1348, { size: 16, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
   tw(topG, { o: 1, y: 0 }, m('phases'), 0.45, out);
 
-  // Left: Primary Raynaud (x=95..545, y=235..635)
-  const prG = G(p, { o: 0, y: 16 });
-  studioCard(prG, { x: 95, y: 235, w: 450, h: 400, rx: 22, color: GREEN });
-  medFitBoxText(prG, 'RAYNAUD PRIMAIRE', 95, 278, 450, { size: 22, fill: GREEN, weight: 800 });
-  medPill(prG, { x: 320, y: 334, label: 'Grande majorité · ~5 % → secondaire', color: GREEN, size: 16 });
-  medFitBoxText(prG, '✓ Atteinte symétrique (doigts/orteils)', 95, 404, 450, { size: 18, fill: MED.chalk, weight: 700 });
-  medFitBoxText(prG, '✓ Aucune ulcération digitale', 95, 458, 450, { size: 18, fill: MED.chalk, weight: 700 });
-  medFitBoxText(prG, '✓ Capillaires péri-unguéaux normaux', 95, 512, 450, { size: 18, fill: MED.chalk, weight: 600 });
-  medFitBoxText(prG, '✓ Marqueurs inflammatoires normaux', 95, 566, 450, { size: 17, fill: TEAL, weight: 700 });
-  tw(prG, { o: 1, y: 0 }, m('primary'), 0.5, out);
+  const stage = raynaudTriphasicStage(p);
+  put(stage, { y: 66, s: 0.92, o: 0.95 });
+  tw(stage, { o: 0.14 }, m('primary'), 0.35, out);
+  hide(stage, m('primary', 0.1), 0.25);
 
-  // Center: Secondary Raynaud (x=575..1025, y=235..635)
-  const scG = G(p, { o: 0, y: 16 });
-  studioCard(scG, { x: 575, y: 235, w: 450, h: 400, rx: 22, color: GOLD });
-  medFitBoxText(scG, 'RAYNAUD SECONDAIRE', 575, 278, 450, { size: 22, fill: GOLD, weight: 800 });
-  medPill(scG, { x: 800, y: 334, label: 'La maladie cause les complications', color: GOLD, size: 16 });
-  medFitBoxText(scG, '• Sclérodermie systémique (#1), lupus', 575, 404, 450, { size: 18, fill: MED.chalk, weight: 700 });
-  medFitBoxText(scG, '• Outils vibrants / traumatismes répétés', 575, 458, 450, { size: 17, fill: MED.chalk, weight: 600 });
-  medFitBoxText(scG, '• Hypothyroïdie · Tunnel carpien', 575, 512, 450, { size: 17, fill: MED.chalk, weight: 600 });
-  medFitBoxText(scG, '• Maladie vasculaire périphérique', 575, 566, 450, { size: 17, fill: GOLD, weight: 700 });
-  tw(scG, { o: 0.36 }, m('secondary'), 0.45, out);
-  tw(prG, { o: 0.36 }, m('secondary'), 0.45, out);
-  tw(scG, { o: 1, y: 0 }, m('secondary'), 0.5, out);
+  const cols = [
+    {
+      x: 86, w: 452, title: 'Raynaud primaire', icon: 'check', cls: 'at-good', icCls: 'at-good-stroke',
+      sub: 'Grande majorité · ~5 % → secondaire',
+      rows: [
+        ['Atteinte symétrique', 'Doigts et orteils touchés des deux côtés.'],
+        ['Aucune ulcération', 'Pas de nécrose ni de perte tissulaire digitale.'],
+        ['Capillaires normaux', 'Lit péri-unguéal sans anomalie visible.'],
+        ['Bilan négatif', 'Marqueurs inflammatoires normaux.'],
+      ],
+      mark: m('primary'),
+    },
+    {
+      x: 574, w: 452, title: 'Raynaud secondaire', icon: 'spark', cls: 'at-warn', icCls: 'at-warn-stroke',
+      sub: 'La maladie cause les complications',
+      rows: [
+        ['Connectivites', 'Sclérodermie systémique (#1), lupus.'],
+        ['Expositions locales', 'Outils vibrants, traumatismes répétés.'],
+        ['Endocrinien / nerveux', 'Hypothyroïdie, syndrome du canal carpien.'],
+        ['Vasculaire', 'Maladie vasculaire périphérique.'],
+      ],
+      mark: m('secondary'),
+    },
+    {
+      x: 1062, w: 452, title: 'Signaux d’alarme', icon: 'alert', cls: 'at-bad', icCls: 'at-bad-stroke',
+      sub: 'Orientent vers une cause secondaire',
+      rows: [
+        ['Ulcération digitale', 'Perte tissulaire ou douleur ischémique fixe.'],
+        ['Asymétrie nette', 'Un seul doigt touché ou distribution inégale.'],
+        ['Début après 40 ans', 'Âge atypique pour une forme primaire.'],
+        ['Signes systémiques', 'Peau épaissie, télangiectasies, dysphagie.'],
+      ],
+      mark: m('redflags'),
+    },
+  ];
 
-  // Right: Red Flags (x=1055..1505, y=235..635)
-  const rfG = G(p, { o: 0, y: 16 });
-  studioCard(rfG, { x: 1055, y: 235, w: 450, h: 400, rx: 22, color: CRIM });
-  medFitBoxText(rfG, '⚠ SIGNAUX D’ALARME', 1055, 278, 450, { size: 22, fill: CRIM, weight: 800 });
-  medFitBoxText(rfG, '• Ulcération digitale ou perte tissulaire', 1055, 344, 450, { size: 18, fill: CRIM, weight: 800 });
-  medFitBoxText(rfG, '• Atteinte asymétrique ou d’un seul doigt', 1055, 402, 450, { size: 18, fill: MED.chalk, weight: 700 });
-  medFitBoxText(rfG, '• Début APRÈS 40 ANS', 1055, 460, 450, { size: 19, fill: GOLD, weight: 800 });
-  medFitBoxText(rfG, '• Peau épaissie · Télangiectasies · Dysphagie', 1055, 518, 450, { size: 16, fill: MED.chalk, weight: 600 });
-  medFitBoxText(rfG, '• Crise ne cédant pas au réchauffement', 1055, 574, 450, { size: 17, fill: ROSE, weight: 700 });
-  tw(prG, { o: 0.36 }, m('redflags'), 0.45, out);
-  tw(scG, { o: 0.36 }, m('redflags'), 0.45, out);
-  tw(rfG, { o: 1, y: 0 }, m('redflags'), 0.5, out);
+  const colGs = cols.map((c, idx) => {
+    const cg = G(p, { o: 0, y: 14 });
+    AT.icon(cg, c.icon, c.x + 16, 248, c.icCls);
+    AT.fitText(cg, c.title, c.x + 42, 254, c.w - 48, { size: 20, weight: 700, cls: c.cls + ' at-display', maxLines: 1 });
+    AT.fitText(cg, c.sub, c.x, 282, c.w, { size: 14.5, weight: 600, cls: 'at-ink2 at-sans', maxLines: 1 });
+    AT.rule(cg, c.x, 298, c.x + c.w, 298, 1);
 
-  const rfDot = mk('circle', { cx: 1476, cy: 264, r: 9, fill: CRIM }, rfG);
-  if (!REDUCED_MOTION) {
+    c.rows.forEach(([hd, desc], i) => {
+      const y = 336 + i * 74;
+      AT.fitText(cg, hd, c.x, y, c.w, { size: 16.5, weight: 700, cls: 'at-ink at-sans', maxLines: 1 });
+      AT.fitText(cg, desc, c.x, y + 26, c.w, { size: 14.5, weight: 500, cls: 'at-ink2 at-sans', maxLines: 1 });
+      if (i < c.rows.length - 1) AT.rule(cg, c.x, y + 44, c.x + c.w, y + 44, 1);
+    });
+    if (idx < 2) AT.rule(p, c.x + c.w + 18, 232, c.x + c.w + 18, 636, 1);
+    return cg;
+  });
+
+  const rfDot = mk('circle', { cx: 1492, cy: 248, r: 6, class: 'at-bad-fill' }, colGs[2]);
+
+  tw(colGs[0], { o: 1, y: 0 }, m('primary'), 0.5, out);
+  tw(colGs[0], { o: 0.36 }, m('secondary'), 0.4, out);
+  tw(colGs[1], { o: 1, y: 0 }, m('secondary'), 0.5, out);
+  tw(colGs[0], { o: 0.32 }, m('redflags'), 0.4, out);
+  tw(colGs[1], { o: 0.32 }, m('redflags'), 0.4, out);
+  tw(colGs[2], { o: 1, y: 0 }, m('redflags'), 0.5, out);
+
+  const capRf = AT.caption(p, 'Crise ne cédant pas au réchauffement, asymétrie, ulcère ou début > 40 ans → bilan secondaire.', 'at-bad');
+  show(capRf, m('redflags', 0.25));
+
+  AT.moodTrack(D, [
+    [0,              'neutral', 'Séquence triphasique · Diagnostic clinique'],
+    [m('primary'),   'action',  'Raynaud primaire · Critères rassurants'],
+    [m('secondary'), 'nuance',  'Raynaud secondaire · Maladies associées'],
+    [m('redflags'),  'alert',   'Vigilance · Signaux d’alarme BEPC'],
+  ]);
+
+  if (!AT.REDUCED_MOTION) {
     clockRun((t) => {
-      rfDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 3.5))).toFixed(1));
+      stage.tick(t);
+      rfDot.setAttribute('r', (5 + 2.5 * Math.abs(Math.sin(t * 3.5))).toFixed(1));
     }, D);
+  } else {
+    stage.tick(0);
   }
 }],
 
 ['drug_triggers', 'Causes médicamenteuses & Mesures non pharmacologiques', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 1 · Traquer les vasoconstricteurs & Protéger du froid');
-  medBadge(p, 'exam', m('bb'));
-
-  // Left: Drug Triggers (x=90..780, y=135..625)
-  const dG = G(p, { o: 0, x: -20 });
-  studioCard(dG, { x: 90, y: 135, w: 690, h: 490, rx: 22, color: CRIM });
-  medFitBoxText(dG, 'MÉDICAMENTS DÉCLENCHEURS À ÉCARTER', 90, 178, 690, { size: 20, fill: CRIM, weight: 800 });
-
-  studioCard(dG, { x: 118, y: 206, w: 634, h: 112, rx: 14, color: CRIM, strip: 'left' });
-  medFitBoxText(dG, '★ BÊTABLOQUANTS (surtout non sélectifs : Nadolol / Propranolol)', 130, 244, 610, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(dG, 'Blocage β₂ → vasoconstriction α sans opposition · Métoprolol/Bisoprolol haute dose aussi !', 130, 286, 610, { size: 15, minSize: 12, fill: MED.chalk, weight: 600, maxLines: 2 });
-
-  const others = [
-    ['Psychostimulants SNC', 'Méthylphénidate, dexamphétamine, cocaïne (+ décongestionnants)', GOLD],
-    ['Cyclosporine & Ergots', 'Cyclosporine (non liée à la dose !) · Bromocriptine, ergonovine', PURP],
-    ['Chimiothérapie & IFN', 'Bléomycine, cisplatine, vinblastine · Interférons (persiste des mois !)', BLUE],
-  ];
-  others.forEach(([t1, t2, col], i) => {
-    const y = 340 + i * 86;
-    studioCard(dG, { x: 118, y, w: 634, h: 70, rx: 12, color: col, strip: 'left' });
-    medFitBoxText(dG, `${t1} : ${t2}`, 134, y + 40, 608, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start' });
+  AT.header(p, 'Traquer les vasoconstricteurs et protéger du froid', 'Supprimer les déclencheurs avant d’escalader vers un vasodilatateur');
+  AT.twoCol(p, {
+    leftMark: m('bb'),
+    splitMark: m('nonpharm'),
+    left: {
+      header: { icon: 'ban', title: 'Médicaments déclencheurs à écarter', cls: 'at-bad' },
+      calloutFirst: true,
+      callout: {
+        tone: 'bad', icon: 'alert', title: 'Bêtabloquants (nadolol, propranolol)', h: 126,
+        lines: [
+          { text: 'Blocage β₂ → vasoconstriction α sans opposition.', cls: 'at-ink', weight: 600 },
+          { text: 'Métoprolol / bisoprolol haute dose aussi impliqués.', cls: 'at-ink2' },
+        ],
+      },
+      rows: [
+        { title: 'Psychostimulants SNC', desc: 'Méthylphénidate, dexamphétamine, cocaïne, décongestionnants.' },
+        { title: 'Cyclosporine & ergots', desc: 'Cyclosporine (indépendant de la dose) · Bromocriptine, ergonovine.' },
+        { title: 'Chimiothérapie & interférons', desc: 'Bléomycine, cisplatine, vinblastine · IFN (persiste des mois).' },
+      ],
+    },
+    right: {
+      header: { icon: 'check', title: 'Mesures non pharmacologiques (base)', cls: 'at-good' },
+      rows: [
+        { title: 'Garder TOUT le corps au chaud', desc: 'Tronc, tête et cou (réflexes sympathiques), pas seulement les mains.' },
+        { title: 'Mitaines > gants + moulinet', desc: 'Les doigts se réchauffent ensemble · Faire tournoyer les bras.' },
+        { title: 'Éviter le froid brusque', desc: 'Allée des congélateurs, eau froide · Utiliser des verres isolants.' },
+        { title: 'Abandon du tabac & stress', desc: 'Nicotine = vasoconstricteur direct · Gérer le stress émotionnel.' },
+      ],
+      footer: { text: 'Piège BEPC : l’acupuncture n’a pas de preuves suffisantes en prévention.', cls: 'at-warn' },
+    },
   });
-  tw(dG, { o: 1, x: 0 }, m('bb'), 0.5, out);
+  const capAcu = AT.caption(p, 'Piège BEPC : l’acupuncture n’a pas de preuves suffisantes pour prévenir les crises de Raynaud.', 'at-warn');
+  show(capAcu, m('nonpharm', 1.5));
 
-  // Right: Non-Pharmacological Core (x=820..1510, y=135..625)
-  const nG = G(p, { o: 0, x: 20 });
-  studioCard(nG, { x: 820, y: 135, w: 690, h: 490, rx: 22, color: GREEN });
-  medFitBoxText(nG, 'MESURES NON PHARMACOLOGIQUES (BASE DU TRAITEMENT)', 820, 178, 690, { size: 19, fill: GREEN, weight: 800 });
-
-  const tips = [
-    ['✓ Garder TOUT le corps au chaud', 'Tronc, tête & cou (réflexes sympathiques), pas seulement les mains !', GREEN],
-    ['✓ Mitaines > Gants + Moulinet', 'Les doigts se réchauffent ensemble · Faire tournoyer les bras', TEAL],
-    ['✓ Éviter le froid brusque', 'Allée des congélateurs, eau froide · Verres isolants', BLUE],
-    ['✓ Abandon du tabac & Stress', 'Nicotine = vasoconstricteur direct · Gérer le stress émotionnel', GOLD],
-  ];
-  tips.forEach(([t1, t2, col], i) => {
-    const y = 212 + i * 96;
-    studioCard(nG, { x: 848, y, w: 634, h: 80, rx: 14, color: col, strip: 'left' });
-    medFitBoxText(nG, t1, 868, y + 32, 600, { size: 18, fill: col, weight: 800, anchor: 'start' });
-    medFitBoxText(nG, t2, 868, y + 62, 600, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start' });
-  });
-  tw(dG, { o: 0.36 }, m('nonpharm'), 0.45, out);
-  tw(nG, { o: 1, x: 0 }, m('nonpharm'), 0.5, out);
-
-  show(medLabel(p, 'Piège BEPC : L’acupuncture n’a PAS de preuves suffisantes pour prévenir les crises de Raynaud !', {
-    x: 800, y: 695, size: 20, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('nonpharm', 1.5));
-}],
+  AT.moodTrack(D, [
+    [0,             'alert',  'Vigilance · Médicaments vasoconstricteurs'],
+    [m('nonpharm'), 'action', 'Conduite · Mesures thermiques & tabac'],
+  ]);
+}, { lead: false }],
 
 ['q_part1', 'Questions BEPC · Non-pharm & Déclencheurs bêtabloquants', () => { panel(0); }, {
   dur: 0.4,
@@ -227,12 +234,12 @@ const BEATS = [
 
 ['blanks_raynaud', 'Rappel éclair · 4 chiffres clés en Raynaud (CRA 2024)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Repères chiffrés CRA 2024');
-  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 chiffres', { x: 800, y: 278, size: 30, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: CRIM, anchor: 'middle' });
-  medLabel(p, 'Réponse BCC DHP · Évolution secondaire · Âge d’alarme · Dose nifédipine XL', { x: 800, y: 440, size: 22, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Quatre chiffres clés en Raynaud (CRA 2024)',
+    subtitle: 'Complétez les repères chiffrés à haute rentabilité BEPC',
+    bigLabel: '4 chiffres',
+    subLabel: 'DHP · Secondaire · Âge · Dose',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -256,46 +263,65 @@ const BEATS = [
   ], done, 'Rappel éclair · Chiffres Raynaud'),
 }],
 
-// ============================================================================
-// PART 2: VASODILATORS LADDER, PREGNANCY, SIMULATOR & TRIAGE
-// ============================================================================
 ['vasodilators_ladder', 'Escalade vasodilatatrice : BCC DHP, 2e int., iPDE5 & Grossesse', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Pharmacothérapie & Conseils saisonniers');
-  medBadge(p, 'exam', m('dhp'));
+  AT.header(p, 'Escalade vasodilatatrice et grossesse', 'Réponse BCC dihydropyridine, options de 2e ligne et recours spécialiste');
 
-  const cards = [
-    { x: 90,  y: 135, col: GREEN, t: m('dhp'),        hd: '1. 1re INTENTION : BCC DIHYDROPYRIDINES',
+  const items = [
+    {
+      x: 86, y: 170, icon: 'check', icCls: 'at-good-stroke', cls: 'at-good', mark: m('dhp'),
+      hd: '1. 1re intention : BCC dihydropyridines',
       l1: 'Nifédipine LP 30 mg · Félodipine LP 5–10 mg · Amlodipine 5 mg',
-      l2: 'Réduisent surtout la FRÉQUENCE (40–60 %) plus que l’intensité',
-      l3: 'Double bénéfice si HTA ou angor associé ! (Non-DHP = moins efficaces)' },
-    { x: 825, y: 135, col: GOLD,  t: m('second'),     hd: '2. 2e INTENTION & AGENTS INEFFICACES',
-      l1: 'Prazosine 1–2 mg BID : prise RÉGULIÈRE (évite syncope 1re dose)',
-      l2: 'Losartan 50 mg DIE : données limitées · CONTRE-INDIQUÉ en grossesse !',
-      l3: 'Nitroglycérine 2 % topique (céphalées) · IECA / Antiplaquettaires / Pentoxifylline = INEFFICACES' },
-    { x: 90,  y: 410, col: PURP,  t: m('specialist'), hd: '3. SPÉCIALISTE (FORME SÉVÈRE / ULCÈRES)',
-      l1: 'Inhibiteurs PDE5 (Sildénafil / Tadalafil) : ↓ fréquence ET durée',
-      l2: 'Iloprost IV · Bosentan (ulcères digitaux récidivants)',
-      l3: 'Échec ou intolérance DHP → réévaluer le diagnostic & orienter' },
-    { x: 825, y: 410, col: BLUE,  t: m('preg_daily'), hd: '4. PRISE QUOTIDIENNE & GROSSESSE',
-      l1: '★ Prise QUOTIDIENNE en hiver > au besoin : tolérance céphalée / œdème !',
-      l2: 'Grossesse : s’atténue souvent · Non-pharm en 1re intention',
-      l3: 'Si Rx requis en grossesse / allaitement : NIFÉDIPINE LP = choix sûr !' },
+      l2: 'Réduisent surtout la fréquence (40–60 %) plus que l’intensité.',
+      l3: 'Double bénéfice si HTA ou angor (non-DHP = moins efficaces).',
+    },
+    {
+      x: 822, y: 170, icon: 'pill', icCls: 'at-warn-stroke', cls: 'at-warn', mark: m('second'),
+      hd: '2. 2e intention & agents inefficaces',
+      l1: 'Prazosine 1–2 mg BID : prise régulière (évite syncope 1re dose).',
+      l2: 'Losartan 50 mg DIE : données limitées · contre-indiqué en grossesse.',
+      l3: 'Nitroglycérine 2 % topique · IECA / antiplaquettaires / pentoxifylline inefficaces.',
+    },
+    {
+      x: 86, y: 424, icon: 'alert', icCls: 'at-bad-stroke', cls: 'at-bad', mark: m('specialist'),
+      hd: '3. Spécialiste (forme sévère / ulcères)',
+      l1: 'Inhibiteurs PDE5 (sildénafil / tadalafil) : fréquence et durée réduites.',
+      l2: 'Iloprost IV · Bosentan (ulcères digitaux récidivants).',
+      l3: 'Échec ou intolérance DHP → réévaluer le diagnostic et orienter.',
+    },
+    {
+      x: 822, y: 424, icon: 'spark', icCls: 'at-accent-stroke', cls: 'at-accent', mark: m('preg_daily'),
+      hd: '4. Prise quotidienne & grossesse',
+      l1: 'Prise quotidienne en hiver > au besoin (tolérance céphalée / œdème).',
+      l2: 'Grossesse : s’atténue souvent · non-pharm en 1re intention.',
+      l3: 'Si Rx requis en grossesse / allaitement : nifédipine LP (choix sûr).',
+    },
   ];
 
-  const cardGroups = cards.map((c) => {
-    const g = G(p, { o: 0, y: 18 });
-    studioCard(g, { x: c.x, y: c.y, w: 685, h: 245, rx: 20, color: c.col });
-    medFitBoxText(g, c.hd, c.x, c.y + 42, 685, { size: 19, fill: c.col, weight: 800 });
-    medFitBoxText(g, c.l1, c.x, c.y + 100, 685, { size: 17, fill: MED.chalk, weight: 700 });
-    medFitBoxText(g, c.l2, c.x, c.y + 152, 685, { size: 16, fill: GOLD, weight: 600 });
-    medFitBoxText(g, c.l3, c.x, c.y + 204, 685, { size: 15, fill: MED.dim, weight: 600 });
+  AT.rule(p, 796, 162, 796, 628, 1);
+  AT.rule(p, 86, 396, 1514, 396, 1);
+
+  const gs = items.map((c) => {
+    const g = G(p, { o: 0, y: 14 });
+    AT.icon(g, c.icon, c.x + 14, c.y + 18, c.icCls);
+    AT.fitText(g, c.hd, c.x + 40, c.y + 24, 650, { size: 20, weight: 700, cls: c.cls + ' at-display', maxLines: 1 });
+    AT.fitText(g, c.l1, c.x, c.y + 78, 690, { size: 16, weight: 700, cls: 'at-ink at-sans', maxLines: 1 });
+    AT.fitText(g, c.l2, c.x, c.y + 124, 690, { size: 15.5, weight: 500, cls: 'at-ink2 at-sans', maxLines: 1 });
+    AT.fitText(g, c.l3, c.x, c.y + 168, 690, { size: 14.5, weight: 500, cls: 'at-dim at-sans', maxLines: 1 });
     return g;
   });
-  cards.forEach((c, idx) => {
-    tw(cardGroups[idx], { o: 1, y: 0 }, c.t, 0.5, out);
-    if (idx > 0) spotCards(cardGroups.slice(0, idx), -1, c.t, 0.4);
+
+  items.forEach((c, i) => {
+    tw(gs[i], { o: 1, y: 0 }, c.mark, 0.5, out);
+    for (let j = 0; j < i; j++) tw(gs[j], { o: 0.34 }, c.mark, 0.4, out);
   });
+
+  AT.moodTrack(D, [
+    [0,               'action',  '1re intention · BCC dihydropyridines'],
+    [m('second'),     'nuance',  '2e intention & agents inefficaces'],
+    [m('specialist'), 'alert',   'Forme sévère / ulcères · Spécialiste'],
+    [m('preg_daily'), 'action',  'Grossesse · Nifédipine LP quotidienne'],
+  ]);
 }],
 
 ['q_part2', 'Questions BEPC · Cas bêtabloquants & Switch BCC DHP', () => { panel(0); }, {
@@ -310,53 +336,45 @@ const BEATS = [
 
 ['sim_raynaud', 'Simulateur · Vasospasme, Déclencheurs & Vasodilatation', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Raynaud Vasospasm & Trigger Builder');
+  AT.header(p, 'Simulateur interactif Raynaud', 'Ajustez le scénario et les interventions pour observer la perfusion digitale');
 
-  // Top-left panel (y=96..392)
-  studioCard(p, { x: 80, y: 96, w: 700, h: 296, rx: 20, color: CRIM });
-  const scenTitle = medFitBoxText(p, 'Scénario : HTA + Raynaud aggravé sous métoprolol haute dose', 80, 128, 700, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+  const scenTitle = AT.fitText(p, 'HTA + Raynaud aggravé sous métoprolol haute dose', 86, 162, 660, { size: 18, weight: 700, cls: 'at-accent at-display', maxLines: 1 });
 
-  T(p, 'Perfusion digitale au froid', { x: 112, y: 174, size: 17, weight: 800, fill: MED.chalk });
-  const flowValT = T(p, '30 %', { x: 745, y: 174, size: 22, weight: 800, fill: CRIM, anchor: 'end' });
-  mk('rect', { x: 112, y: 188, width: 633, height: 28, rx: 14, fill: 'rgba(255,255,255,0.08)' }, p);
-  const flowBar = mk('rect', { x: 112, y: 188, width: 190, height: 28, rx: 14, fill: CRIM }, p);
+  AT.text(p, 'Perfusion digitale au froid', { x: 86, y: 214, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const flowValT = AT.text(p, '30 %', { x: 736, y: 214, 'font-size': 18, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-bad at-sans' });
+  mk('rect', { x: 86, y: 228, width: 650, height: 14, rx: 7, class: 'at-surface2' }, p);
+  const flowBar = mk('rect', { x: 86, y: 228, width: 190, height: 14, rx: 7, class: 'at-bad-fill' }, p);
 
-  T(p, 'Réduction de la fréquence des crises', { x: 112, y: 264, size: 17, weight: 800, fill: MED.chalk });
-  const freqValT = T(p, '10 %', { x: 745, y: 264, size: 22, weight: 800, fill: GOLD, anchor: 'end' });
-  mk('rect', { x: 112, y: 278, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const freqBar = mk('rect', { x: 112, y: 278, width: 70, height: 26, rx: 13, fill: GOLD }, p);
+  AT.text(p, 'Réduction de la fréquence des crises', { x: 86, y: 286, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const freqValT = AT.text(p, '10 %', { x: 736, y: 286, 'font-size': 18, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-warn at-sans' });
+  mk('rect', { x: 86, y: 300, width: 650, height: 14, rx: 7, class: 'at-surface2' }, p);
+  const freqBar = mk('rect', { x: 86, y: 300, width: 70, height: 14, rx: 7, class: 'at-warn-fill' }, p);
 
-  const statusLbl = medLabel(p, 'Retirez le déclencheur et activez la bonne vasodilatation', { x: 430, y: 358, size: 17, fill: GOLD, stroke: GOLD });
+  const statusLbl = AT.fitText(p, '', 86, 368, 650, { size: 16, weight: 700, cls: 'at-warn at-sans', maxLines: 1 });
+  const alertRibbon = AT.fitText(p, '', 86, 398, 650, { size: 14, weight: 500, cls: 'at-ink2 at-sans', maxLines: 1 });
 
-  // Top-right panel (y=96..392)
-  studioCard(p, { x: 810, y: 96, w: 710, h: 296, rx: 20, color: BLUE });
-  medFitBoxText(p, 'CONTRÔLE DES DÉCLENCHEURS & INNOCUITÉ CRA 2024', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
+  AT.rule(p, 784, 150, 784, 412, 1);
 
+  AT.text(p, 'Contrôle des déclencheurs & innocuité CRA 2024', { x: 824, y: 162, 'font-size': 18, 'font-weight': 700, cls: 'at-ink at-display' });
   const meters = [
-    { key: 'trig', name: 'Déclencheurs écartés', y: 175, col: GREEN },
-    { key: 'vaso', name: 'Vasodilatation DHP',   y: 228, col: BLUE },
-    { key: 'safe', name: 'Sécurité / Grossesse', y: 281, col: TEAL },
-    { key: 'spec', name: 'Alerte secondaire',    y: 334, col: CRIM },
+    { key: 'trig', name: 'Déclencheurs écartés', y: 214 },
+    { key: 'vaso', name: 'Vasodilatation DHP',   y: 266 },
+    { key: 'safe', name: 'Sécurité / Grossesse', y: 318 },
+    { key: 'spec', name: 'Alerte secondaire',    y: 370 },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 836, mt.y + 6, 235, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
-    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
-    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    AT.text(p, mt.name, { x: 824, y: mt.y, 'font-size': 14.5, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+    mk('rect', { x: 1054, y: mt.y - 10, width: 320, height: 10, rx: 5, class: 'at-surface2' }, p);
+    const bar = mk('rect', { x: 1054, y: mt.y - 10, width: 60, height: 10, rx: 5, class: 'at-good-fill' }, p);
+    const st  = AT.text(p, 'BASE', { x: 1514, y: mt.y, 'font-size': 14, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-dim at-sans' });
     return { ...mt, bar, st };
   });
 
-  // Alert ribbon at y=424
-  const alertRibbon = medLabel(p, 'Ajustez les leviers ci-dessous selon le profil de Raynaud', {
-    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
-  });
-
   const SCENARIOS = {
-    bb_hta:    { name: 'Scénario : HTA + Raynaud aggravé sous métoprolol haute dose' },
-    prim_mild: { name: 'Scénario : Raynaud primaire léger, 28 ans, fumeuse (crises rares)' },
-    preg_ray:  { name: 'Scénario : Grossesse 20 sem. + Raynaud sévère sur sclérodermie' },
-    ulcer_sec: { name: 'Scénario : Début à 52 ans + ulcère digital asymétrique réfractaire' },
+    bb_hta:    { name: 'HTA + Raynaud aggravé sous métoprolol haute dose' },
+    prim_mild: { name: 'Raynaud primaire léger, 28 ans, fumeuse (crises rares)' },
+    preg_ray:  { name: 'Grossesse 20 sem. + Raynaud sévère sur sclérodermie' },
+    ulcer_sec: { name: 'Début à 52 ans + ulcère digital asymétrique réfractaire' },
   };
 
   const sim = S.raynaudSim = {
@@ -373,14 +391,14 @@ const BEATS = [
       freq = Math.min(100, freq);
 
       flowValT.textContent = `${flow} %`;
-      flowBar.setAttribute('width', Math.max(24, (flow / 100) * 633).toFixed(1));
-      flowBar.setAttribute('fill', flow >= 75 ? GREEN : flow >= 45 ? GOLD : CRIM);
-      flowValT.setAttribute('fill', flow >= 75 ? GREEN : flow >= 45 ? GOLD : CRIM);
+      flowBar.setAttribute('width', Math.max(20, 6.5 * flow).toFixed(1));
+      flowBar.setAttribute('class', flow >= 75 ? 'at-good-fill' : flow >= 45 ? 'at-warn-fill' : 'at-bad-fill');
+      flowValT.setAttribute('class', (flow >= 75 ? 'at-good' : flow >= 45 ? 'at-warn' : 'at-bad') + ' at-sans');
 
       freqValT.textContent = `${freq} %`;
-      freqBar.setAttribute('width', Math.max(24, (freq / 100) * 633).toFixed(1));
-      freqBar.setAttribute('fill', freq >= 70 ? GREEN : freq >= 40 ? GOLD : CRIM);
-      freqValT.setAttribute('fill', freq >= 70 ? GREEN : freq >= 40 ? GOLD : CRIM);
+      freqBar.setAttribute('width', Math.max(20, 6.5 * freq).toFixed(1));
+      freqBar.setAttribute('class', freq >= 70 ? 'at-good-fill' : freq >= 40 ? 'at-warn-fill' : 'at-bad-fill');
+      freqValT.setAttribute('class', (freq >= 70 ? 'at-good' : freq >= 40 ? 'at-warn' : 'at-bad') + ' at-sans');
 
       const trigP = (a.warm_stop ? 55 : 10) + (a.stop_bb ? 45 : 0);
       const vasoP = a.dhp ? 95 : a.spec_pde5 ? 85 : a.losartan ? 45 : 10;
@@ -390,46 +408,60 @@ const BEATS = [
       const specP = this.scen === 'ulcer_sec' ? (a.spec_pde5 ? 95 : 15) : 90;
 
       const vals = {
-        trig: [Math.min(100, trigP), trigP >= 80 ? 'OPTIMAL ✓' : trigP >= 50 ? 'PARTIEL' : 'EXPOSÉ', trigP >= 80 ? GREEN : trigP >= 50 ? GOLD : CRIM],
-        vaso: [vasoP, a.dhp ? 'DHP ACTIF ✓' : a.spec_pde5 ? 'iPDE5' : a.losartan ? '2e INT.' : 'AUCUN', vasoP >= 80 ? GREEN : vasoP >= 40 ? GOLD : MED.dim],
-        safe: [safeP, safeP >= 80 ? 'SÛR ✓' : safeP >= 35 ? 'PRUDENCE' : 'CONTRE-IND !', safeP >= 80 ? GREEN : safeP >= 35 ? GOLD : CRIM],
-        spec: [specP, this.scen === 'ulcer_sec' ? (a.spec_pde5 ? 'ORIENTÉ ✓' : 'ULCÈRE !') : 'STABLE ✓', specP >= 80 ? GREEN : CRIM],
+        trig: [Math.min(100, trigP), trigP >= 80 ? 'Optimal' : trigP >= 50 ? 'Partiel' : 'Exposé', trigP >= 80 ? 'at-good-fill' : trigP >= 50 ? 'at-warn-fill' : 'at-bad-fill', trigP >= 80 ? 'at-good' : trigP >= 50 ? 'at-warn' : 'at-bad'],
+        vaso: [vasoP, a.dhp ? 'DHP actif' : a.spec_pde5 ? 'iPDE5' : a.losartan ? '2e int.' : 'Aucun', vasoP >= 80 ? 'at-good-fill' : vasoP >= 40 ? 'at-warn-fill' : 'at-surface2', vasoP >= 80 ? 'at-good' : vasoP >= 40 ? 'at-warn' : 'at-dim'],
+        safe: [safeP, safeP >= 80 ? 'Sûr' : safeP >= 35 ? 'Prudence' : 'CI !', safeP >= 80 ? 'at-good-fill' : safeP >= 35 ? 'at-warn-fill' : 'at-bad-fill', safeP >= 80 ? 'at-good' : safeP >= 35 ? 'at-warn' : 'at-bad'],
+        spec: [specP, this.scen === 'ulcer_sec' ? (a.spec_pde5 ? 'Orienté' : 'Ulcère !') : 'Stable', specP >= 80 ? 'at-good-fill' : 'at-bad-fill', specP >= 80 ? 'at-good' : 'at-bad'],
       };
       mUI.forEach((mRow) => {
-        const [pct, txt, col] = vals[mRow.key];
-        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
-        mRow.bar.setAttribute('fill', col);
+        const [pct, txt, fillCls, txtCls] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (3.2 * pct).toFixed(1));
+        mRow.bar.setAttribute('class', fillCls);
         mRow.st.textContent = txt;
-        mRow.st.setAttribute('fill', col);
+        mRow.st.setAttribute('class', txtCls + ' at-sans');
       });
 
+      let msg = '', rib = '', mood = 'exam', msgCls = 'at-warn';
       if (this.scen === 'preg_ray' && a.losartan) {
-        statusLbl.setText('✗ DANGER : LOSARTAN (ARA) CONTRE-INDIQUÉ EN GROSSESSE !', CRIM);
-        alertRibbon.setText('✗ Retirer le losartan immédiatement ! En grossesse sévère → NIFÉDIPINE LP 30 mg (sûre) !', CRIM);
+        msg = 'DANGER : losartan (ARA) contre-indiqué en grossesse';
+        rib = 'Retirer immédiatement · En grossesse sévère → nifédipine LP 30 mg.';
+        mood = 'alert'; msgCls = 'at-bad';
       } else if (this.scen === 'ulcer_sec' && !a.spec_pde5) {
-        statusLbl.setText('⚠ ULCÈRE DIGITAL + DÉBUT > 40 ANS = SECONDAIRE → ORIENTER SPÉCIALISTE !', CRIM);
-        alertRibbon.setText('⚠ Activez l’orientation spécialiste (iPDE5 sildénafil/tadalafil, iloprost IV ou bosentan) !', CRIM);
+        msg = 'Ulcère digital + début > 40 ans = secondaire → orienter spécialiste';
+        rib = 'Activez l’orientation spécialiste (iPDE5, iloprost IV ou bosentan).';
+        mood = 'alert'; msgCls = 'at-bad';
       } else if (this.scen === 'ulcer_sec' && a.spec_pde5 && a.warm_stop) {
-        statusLbl.setText('✓ ORIENTATION SPÉCIALISTE : iPDE5 (↓ fréquence & durée) + bilan sclérodermie !', GREEN);
-        alertRibbon.setText('✓ Prise en charge optimale d’un Raynaud secondaire avec ulcère digital (CRA 2024) !', GREEN);
+        msg = 'Orientation spécialiste : iPDE5 + bilan sclérodermie';
+        rib = 'Prise en charge optimale d’un Raynaud secondaire avec ulcère (CRA 2024).';
+        mood = 'action'; msgCls = 'at-good';
       } else if (this.scen === 'bb_hta' && a.stop_bb && a.dhp) {
-        statusLbl.setText('✓ SWITCH OPTIMAL : Remplacer le métoprolol par un BCC DHP (Amlodipine / Nifédipine XL) !', GREEN);
-        alertRibbon.setText('✓ Un BCC DHP traite simultanément l’HTA ET réduit la fréquence des crises de Raynaud (40–60 %) !', GREEN);
+        msg = 'Switch optimal : métoprolol → BCC DHP (amlodipine / nifédipine XL)';
+        rib = 'Traite simultanément l’HTA et réduit les crises (40–60 %).';
+        mood = 'action'; msgCls = 'at-good';
       } else if (this.scen === 'bb_hta' && !a.stop_bb) {
-        statusLbl.setText('⚠ Le métoprolol haute dose aggrave le vasospasme → remplacer par un BCC DHP !', GOLD);
-        alertRibbon.setText('⚠ Réflexe BEPC : devant HTA + Raynaud, remplacer le bêtabloquant par amlodipine ou nifédipine XL !', GOLD);
+        msg = 'Le métoprolol haute dose aggrave le vasospasme → BCC DHP';
+        rib = 'Réflexe BEPC : remplacer le bêtabloquant par amlodipine ou nifédipine XL.';
+        mood = 'nuance'; msgCls = 'at-warn';
       } else if (this.scen === 'preg_ray' && a.warm_stop && a.dhp && !a.losartan) {
-        statusLbl.setText('✓ GROSSESSE SÉVÈRE : Mesures thermiques + Nifédipine LP 30 mg (sûre en grossesse & allaitement)', GREEN);
-        alertRibbon.setText('✓ Parfait ! La nifédipine à libération prolongée est l’unique choix pharmacologique sûr en grossesse.', GREEN);
+        msg = 'Grossesse sévère : chaleur + nifédipine LP 30 mg (sûre)';
+        rib = 'La nifédipine LP est l’unique choix pharmacologique sûr en grossesse.';
+        mood = 'action'; msgCls = 'at-good';
       } else if (this.scen === 'prim_mild' && a.warm_stop && !a.losartan && !a.spec_pde5) {
-        statusLbl.setText('✓ RAYNAUD PRIMAIRE LÉGER : Chaleur corps entier + mitaines + arrêt tabac en 1re intention !', GREEN);
-        alertRibbon.setText('✓ L’essentiel du bénéfice vient des mesures non pharmacologiques · Ajouter BCC DHP seulement si gênant.', GREEN);
+        msg = 'Primaire léger : chaleur corps entier + mitaines + arrêt tabac';
+        rib = 'Mesures non pharmacologiques en 1re intention · BCC DHP si gênant.';
+        mood = 'action'; msgCls = 'at-good';
       } else {
-        statusLbl.setText('Ajustez les leviers pour optimiser la perfusion digitale sans risque', GOLD);
-        alertRibbon.setText('Vérifiez toujours : déclencheurs Rx, chaleur corps entier, 1re int. BCC DHP, et drapeaux rouges !', GOLD);
+        msg = 'Ajustez les leviers pour optimiser la perfusion digitale';
+        rib = 'Vérifiez déclencheurs Rx, chaleur, BCC DHP et drapeaux rouges.';
+        mood = 'exam'; msgCls = 'at-warn';
       }
+
+      AT.mood(mood, mood === 'alert' ? 'Alerte clinique' : mood === 'action' ? 'Conduite optimale' : 'Simulateur clinique');
+      statusLbl.textContent = msg;
+      statusLbl.setAttribute('class', msgCls + ' at-sans');
+      alertRibbon.textContent = rib;
       if (this.liveNode) {
-        this.liveNode.textContent = `${sc.name}. Perfusion ${flow} %, réduction fréquence ${freq} %.`;
+        this.liveNode.textContent = `${sc.name}. Perfusion ${flow} %, réduction fréquence ${freq} %. ${msg}`;
       }
     },
     setScen(sc) { this.scen = sc; this.render(); },
@@ -437,7 +469,7 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band sim-band', maxH: 418 }, [
+  ask: (done) => quiz({ x: 80, y: 454, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-11-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quelle classe est de 1re intention en Raynaud primaire et secondaire'), ' ?'],
@@ -513,7 +545,7 @@ const BEATS = [
             'Les bêtabloquants (surtout non sélectifs) aggravent la vasoconstriction digitale et sont à éviter autant que possible.',
             'Les IECA, les antiplaquettaires et la pentoxifylline sont inefficaces dans le phénomène de Raynaud.',
           ],
-          () => floatText('BCC dihydropyridine = 1re intention ✓', 800, 400, GREEN)
+          () => floatText('BCC dihydropyridine = 1re intention', 800, 400, '#6fd39c')
         )(qBox, api);
       },
     },
@@ -557,34 +589,18 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 11 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 11 · Synthèse finale');
-
-  const pillars = [
-    ['1. Reconnaissance & Primaire vs Secondaire', '3 phases (pâleur → cyanose → rougeur), mais histoire clinique suffisante sur peau foncée · ~5 % deviennent secondaires · Alarmes : ulcère, asymétrie, début > 40 ans', CRIM],
-    ['2. Déclencheurs & Non-pharm', 'Écarter BB (nadolol, métoprolol haute dose), stimulants, ergots, cyclosporine, bléomycine/cisplatine, IFN · Chaleur corps entier, mitaines, moulinet, arrêt tabac', GOLD],
-    ['3. 1re intention : BCC DHP', 'Nifédipine LP 30 mg · Amlodipine · Félodipine : ↓ fréquence chez 40–60 % · Prise QUOTIDIENNE en hiver (tolérance céphalées) · Sûr en grossesse & allaitement', GREEN],
-    ['4. 2e intention & Spécialiste', 'Prazosine (régulière → évite syncope) · Losartan (CI grossesse) · IECA/pentoxifylline inefficaces · Ulcères / sévère → spécialiste : iPDE5 (↓ fréq + durée), iloprost IV, bosentan', PURP],
-  ];
-
-  const pillarGs = pillars.map(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    studioCard(g, { x: 95, y, w: 1410, h: 102, rx: 18, color: col, strip: 'left' });
-    medFitBoxText(g, hd, 118, y + 38, 1370, { size: 22, fill: col, weight: 800, anchor: 'start' });
-    medFitBoxText(g, body, 118, y + 76, 1370, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start' });
-    return g;
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe Raynaud',
+    subtitle: 'Quatre automatismes essentiels (CRA 2024)',
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['1. Reconnaissance & Primaire vs Secondaire', '3 phases (pâleur → cyanose → rougeur), histoire clinique suffisante sur peau foncée.', '~5 % secondaires · Alarmes : ulcère, asymétrie, début > 40 ans.'],
+      ['2. Déclencheurs & Non-pharm', 'Écarter BB (nadolol, métoprolol haute dose), stimulants, ergots, cyclosporine, bléomycine/cisplatine, IFN.', 'Chaleur corps entier, mitaines, moulinet, arrêt tabac.'],
+      ['3. 1re intention : BCC DHP', 'Nifédipine LP 30 mg · Amlodipine · Félodipine : ↓ fréquence chez 40–60 %.', 'Prise quotidienne en hiver (tolérance céphalées) · Sûr en grossesse & allaitement.'],
+      ['4. 2e intention & Spécialiste', 'Prazosine (régulière → syncope) · Losartan (CI grossesse) · IECA/pentoxifylline inefficaces.', 'Ulcères / sévère → spécialiste : iPDE5, iloprost IV, bosentan.'],
+    ],
   });
-  pillarGs.forEach((g, i) => {
-    const t = m('recap', i * 0.5);
-    tw(g, { o: 1, x: 0 }, t, 0.5, out);
-    if (i > 0) spotCards(pillarGs.slice(0, i), -1, t, 0.4);
-  });
-  pillarGs.forEach((g) => tw(g, { o: 1 }, m('end'), 0.45, out));
-
-  const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: CRIM, o: 0, stroke: CRIM,
-  }), m('end'));
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

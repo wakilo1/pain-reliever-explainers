@@ -23,24 +23,6 @@
 'use strict';
 
 MED.accent = '#67e8f9';
-const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-function studioCard(parent, { x, y, w, h, rx = 20, color = MED.accent, side = 'top' }) {
-  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, parent);
-  if (side === 'left') {
-    mk('rect', { x: x + 1, y: y + 10, width: 5, height: Math.max(8, h - 20), rx: 3, fill: color }, parent);
-  } else {
-    mk('rect', { x: x + 12, y: y + 1, width: Math.max(8, w - 24), height: 4, rx: 2, fill: color }, parent);
-  }
-}
-function dimCard(el, at, dur = 0.4) { tw(el, { o: 0.36 }, at, dur, out); }
-function focusCard(el, at, dur = 0.4) { tw(el, { o: 1 }, at, dur, out); }
-const GREEN = '#70d47e';
-const TEAL  = '#4ec9b0';
-const BLUE  = '#6ec2f7';
-const GOLD  = '#f2b84b';
-const CRIM  = '#f06565';
-const ROSE  = '#e86b7a';
-const PURP  = '#b08af5';
 
 const CHAPTER = {
   number: 21,
@@ -55,70 +37,64 @@ const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
-/* ---------- Reusable vector primitives for Chapter 21 ---------- */
-
-function glowDot(p, r, fill, o = 1) {
-  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
-}
-
-// Living Trajectory Graph (Viral vs Persistent >=10d vs Double Sickening) + NNT/NNH
+/* ---------- Bespoke Trajectory Graph + NNT/NNH Stage ---------- */
 function sinusTimelineStage(w) {
   const g = G(w);
 
-  // Left: Living Symptom Trajectory Chart (x=90..870, y=150..595)
-  mk('rect', { x: 90, y: 150, width: 780, height: 445, rx: 26, fill: 'rgba(112,212,126,0.06)', stroke: GREEN, 'stroke-width': 3 }, g);
-  medFitBoxText(g, 'LA TRAJECTOIRE DANS LE TEMPS (NON LA COULEUR !)', 104, 190, 752, { size: 19, fill: GREEN, weight: 800, maxLines: 1 });
+  const leftG = G(g);
+  AT.fitText(leftG, 'La trajectoire dans le temps (non la couleur du mucus)', 86, 168, 740, { size: 19, weight: 600, cls: 'at-ink at-display', maxLines: 1 });
 
-  // Axes
-  path(g, 'M155 485 H825 M155 235 V485', { stroke: MED.dim, 'stroke-width': 2.5 });
-  // Day 10 vertical threshold
-  const xD10 = 155 + (10 / 14) * 650;
-  path(g, `M${xD10.toFixed(1)} 235 V485`, { stroke: CRIM, 'stroke-width': 2.5, 'stroke-dasharray': '6 5' });
-  T(g, 'Jour 0', { x: 155, y: 512, size: 15, weight: 700, fill: MED.dim, anchor: 'middle' });
-  T(g, 'Jour 5', { x: 155 + (5 / 14) * 650, y: 512, size: 15, weight: 700, fill: GOLD, anchor: 'middle' });
-  T(g, 'JOUR 10', { x: xD10, y: 512, size: 16, weight: 800, fill: CRIM, anchor: 'middle' });
-  T(g, 'Jour 14', { x: 805, y: 512, size: 15, weight: 700, fill: MED.dim, anchor: 'middle' });
+  mk('rect', { x: 86, y: 204, width: 740, height: 320, rx: 16, class: 'at-surface', 'stroke-width': 1.2 }, leftG);
+  path(leftG, 'M138 470 H788 M138 232 V470', { class: 'at-hairline', 'stroke-width': 2 });
+  const xD10 = 138 + (10 / 14) * 630;
+  path(leftG, `M${xD10.toFixed(1)} 232 V470`, { class: 'at-bad-stroke', 'stroke-width': 2, 'stroke-dasharray': '6 5' });
+  AT.text(leftG, 'Jour 0', { x: 138, y: 498, 'font-size': 13.5, 'font-weight': 600, 'text-anchor': 'middle', cls: 'at-ink2 at-sans' });
+  AT.text(leftG, 'Jour 5', { x: 138 + (5 / 14) * 630, y: 498, 'font-size': 13.5, 'font-weight': 600, 'text-anchor': 'middle', cls: 'at-warn at-sans' });
+  AT.text(leftG, 'Jour 10', { x: xD10, y: 498, 'font-size': 14, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-bad at-sans' });
+  AT.text(leftG, 'Jour 14', { x: 768, y: 498, 'font-size': 13.5, 'font-weight': 600, 'text-anchor': 'middle', cls: 'at-ink2 at-sans' });
 
-  // Viral curve (peaks Day 3, improves Day 4-9, resolves ~70% by Day 14)
-  const viralPath = path(g, 'M155 465 C220 270, 320 265, 420 355 C520 425, 650 462, 805 474', {
-    fill: 'none', stroke: BLUE, 'stroke-width': 4.5, 'stroke-linecap': 'round',
+  const viralPath = path(leftG, 'M138 452 C202 268, 298 262, 396 346 C494 414, 620 448, 768 460', {
+    fill: 'none', class: 'at-accent-stroke', 'stroke-width': 4, 'stroke-linecap': 'round',
   });
-  T(g, 'Viral (~70 % résolus en 2 sem.)', { x: 465, y: 448, size: 15, weight: 800, fill: BLUE });
+  AT.text(leftG, 'Viral (~70 % résolus en 2 sem.)', { x: 430, y: 438, 'font-size': 14, 'font-weight': 700, cls: 'at-accent at-sans' });
 
-  // Persistent >=10 days bacterial curve
-  const persPath = path(g, 'M155 465 C220 280, 330 275, 500 280 L805 280', {
-    fill: 'none', stroke: GOLD, 'stroke-width': 4, 'stroke-dasharray': '10 6', opacity: 0.35,
+  const persPath = path(leftG, 'M138 452 C202 276, 308 272, 472 276 L768 276', {
+    fill: 'none', class: 'at-warn-stroke', 'stroke-width': 3.5, 'stroke-dasharray': '10 6', opacity: 0.35,
   });
-  T(g, 'Persistance ≥ 10 j (bactérien)', { x: 645, y: 266, size: 15, weight: 800, fill: GOLD, anchor: 'middle' });
+  AT.text(leftG, 'Persistance ≥ 10 j (bactérien)', { x: 620, y: 262, 'font-size': 13.5, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-warn at-sans' });
 
-  // Double sickening curve
-  const dblPath = path(g, 'M370 322 C425 385, 465 390, 520 248 L790 238', {
-    fill: 'none', stroke: CRIM, 'stroke-width': 4.5, opacity: 0.35,
+  const dblPath = path(leftG, 'M346 318 C400 378, 440 382, 492 246 L754 236', {
+    fill: 'none', class: 'at-bad-stroke', 'stroke-width': 4, opacity: 0.35,
   });
-  T(g, 'Aggravation secondaire', { x: 585, y: 228, size: 15, weight: 800, fill: CRIM, anchor: 'middle' });
+  AT.text(leftG, 'Aggravation secondaire', { x: 560, y: 224, 'font-size': 13.5, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-bad at-sans' });
 
-  const dotViral = glowDot(g, 8, BLUE, 1);
-  const dotBact  = glowDot(g, 8, CRIM, 0.9);
-  const trajLbl = medLabel(g, 'Jour 5 + mucus vert = VIRAL attendu (débris de neutrophiles)', { x: 480, y: 558, size: 17, fill: BLUE, stroke: BLUE });
+  const dotViral = mk('circle', { cx: 0, cy: 0, r: 7, class: 'at-accent-fill' }, leftG);
+  const dotBact  = mk('circle', { cx: 0, cy: 0, r: 7, class: 'at-bad-fill', opacity: 0.9 }, leftG);
 
-  // Right-top: NNT 19 vs NNH 8 (x=905..1510, y=150..365)
-  mk('rect', { x: 905, y: 150, width: 605, height: 215, rx: 24, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 2.5 }, g);
-  medFitBoxText(g, 'BALANCE BÉNÉFICE / RISQUE DES ANTIBIOTIQUES', 919, 188, 577, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(g, '0,5–2 % des IVRS adultes deviennent bactériennes (6–13 % enfants)', 919, 232, 577, { size: 16, fill: MED.chalk, weight: 700, maxLines: 1 });
+  const trajBox = mk('rect', { x: 86, y: 544, width: 740, height: 52, rx: 12, class: 'at-surface', 'stroke-width': 1.2 }, leftG);
+  const trajTxt = AT.fitText(leftG, 'Jour 5 + mucus vert = viral attendu (débris de neutrophiles).', 110, 575, 696, { size: 15, weight: 600, cls: 'at-accent at-sans', maxLines: 1 });
 
-  mk('rect', { x: 932, y: 258, width: 262, height: 86, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GREEN, 'stroke-width': 2 }, g);
-  medFitBoxText(g, 'NNT = 19', 944, 294, 238, { size: 22, fill: GREEN, weight: 800, maxLines: 1 });
-  medFitBoxText(g, 'pour qu’1 guérisse plus vite', 944, 326, 238, { size: 14, fill: MED.chalk, weight: 600, maxLines: 1 });
+  AT.rule(g, 858, 152, 858, 606, 1);
 
-  mk('rect', { x: 1220, y: 258, width: 262, height: 86, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2 }, g);
-  medFitBoxText(g, 'NNH = 8', 1232, 294, 238, { size: 22, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(g, 'pour qu’1 subisse un EI !', 1232, 326, 238, { size: 14, fill: GOLD, weight: 700, maxLines: 1 });
+  const rightG = G(g);
+  AT.fitText(rightG, 'Balance bénéfice / risque des antibiotiques', 892, 168, 622, { size: 19, weight: 600, cls: 'at-ink at-display', maxLines: 1 });
+  AT.fitText(rightG, '0,5–2 % des IVRS adultes deviennent bactériennes (6–13 % enfants).', 892, 204, 622, { size: 14.5, cls: 'at-ink2 at-sans', maxLines: 1 });
 
-  // Right-bottom: Rhinite allergique vs Sinusite (x=905..1510, y=388..595)
-  mk('rect', { x: 905, y: 388, width: 605, height: 207, rx: 24, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, g);
-  medFitBoxText(g, 'DIFFÉRENTIEL : SINUSITE vs RHINITE ALLERGIQUE', 919, 426, 577, { size: 18, fill: BLUE, weight: 800, maxLines: 1 });
-  medFitBoxText(g, '• Allergie : éternuements, prurit (nez/yeux), larmoiement, écoulement clair', 925, 474, 565, { size: 16, fill: TEAL, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(g, '• Sinusite : DOULEUR FACIALE (pire penché) + FIÈVRE · Aiguë <4 sem · Chronique ≥12 sem', 925, 536, 565, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 2 });
+  mk('rect', { x: 892, y: 234, width: 298, height: 112, rx: 14, class: 'at-good-box', 'stroke-width': 1.2 }, rightG);
+  AT.text(rightG, 'NNT = 19', { x: 1041, y: 282, 'font-size': 28, 'font-weight': 800, 'text-anchor': 'middle', cls: 'at-good at-display' });
+  AT.text(rightG, 'pour qu’1 guérisse plus vite', { x: 1041, y: 318, 'font-size': 13.5, 'font-weight': 600, 'text-anchor': 'middle', cls: 'at-ink2 at-sans' });
+
+  mk('rect', { x: 1216, y: 234, width: 298, height: 112, rx: 14, class: 'at-bad-box', 'stroke-width': 1.2 }, rightG);
+  AT.text(rightG, 'NNH = 8', { x: 1365, y: 282, 'font-size': 28, 'font-weight': 800, 'text-anchor': 'middle', cls: 'at-bad at-display' });
+  AT.text(rightG, 'pour qu’1 subisse un EI', { x: 1365, y: 318, 'font-size': 13.5, 'font-weight': 600, 'text-anchor': 'middle', cls: 'at-warn at-sans' });
+
+  AT.rule(rightG, 892, 384, 1514, 384, 1);
+
+  AT.fitText(rightG, 'Différentiel : sinusite vs rhinite allergique', 892, 422, 622, { size: 18, weight: 700, cls: 'at-ink at-display', maxLines: 1 });
+  AT.text(rightG, 'Rhinite allergique', { x: 892, y: 464, 'font-size': 15.5, 'font-weight': 700, cls: 'at-accent at-sans' });
+  AT.fitText(rightG, 'Éternuements, prurit (nez/yeux), larmoiement, écoulement clair.', 892, 490, 622, { size: 14.5, cls: 'at-ink2 at-sans', maxLines: 1 });
+  AT.text(rightG, 'Rhinosinusite aiguë', { x: 892, y: 536, 'font-size': 15.5, 'font-weight': 700, cls: 'at-warn at-sans' });
+  AT.fitText(rightG, 'Douleur faciale (pire penché) + fièvre · Aiguë < 4 sem · Chronique ≥ 12 sem.', 892, 562, 622, { size: 14.5, cls: 'at-ink2 at-sans', maxLines: 1 });
 
   const viralLen = viralPath.getTotalLength();
   const dblLen = dblPath.getTotalLength();
@@ -137,92 +113,81 @@ function sinusTimelineStage(w) {
     const st = nnt > 0.5 ? 2 : bact > 0.5 ? 1 : 0;
     if (st !== lastSt) {
       lastSt = st;
-      if (st === 0) trajLbl.setText('Jour 5 + mucus vert = VIRAL attendu (débris de neutrophiles)', BLUE);
-      else if (st === 1) trajLbl.setText('Bactérien : ≥ 10 j OU aggravation secondaire OU fièvre ≥ 39 °C × 3 j', CRIM);
-      else trajLbl.setText('NNT 19 vs NNH 8 : plus de patients lésés qu’aidés par un ATB inutile !', GOLD);
+      if (st === 0) {
+        trajBox.setAttribute('class', 'at-surface');
+        trajTxt.setAttribute('class', 'at-accent at-sans');
+        trajTxt.textContent = 'Jour 5 + mucus vert = viral attendu (débris de neutrophiles).';
+      } else if (st === 1) {
+        trajBox.setAttribute('class', 'at-bad-box');
+        trajTxt.setAttribute('class', 'at-bad at-sans');
+        trajTxt.textContent = 'Bactérien : ≥ 10 j OU aggravation secondaire OU fièvre ≥ 39 °C × 3 j.';
+      } else {
+        trajBox.setAttribute('class', 'at-warn-box');
+        trajTxt.setAttribute('class', 'at-warn at-sans');
+        trajTxt.textContent = 'NNT 19 vs NNH 8 : plus de patients lésés qu’aidés par un ATB inutile.';
+      }
     }
   };
 
-  return { g };
+  return { g, leftG, rightG };
 }
 
 /* ---------- BEATS ---------- */
 const BEATS = [
 
-// ============================================================================
-// PART 1: MENTAL MODEL, TRAJECTORY VS COLOR, NNT/NNH & DIFFERENTIAL
-// ============================================================================
 ['intro', 'Chapitre 21 : Rhinosinusite aiguë', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.9 });
-  cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.2);
-  const w = cam.world;
-
-  // Living airflow particles gliding through nasal/sinus arcs
-  const airPath = path(w, 'M260 560 Q520 480 800 560 Q1080 640 1340 560', {
-    fill: 'none', stroke: 'rgba(112,212,126,0.22)', 'stroke-width': 18, 'stroke-linecap': 'round',
+  AT.intro(p, D, {
+    tag: 'Chapitre 21 · Maladies infectieuses I · Choisir avec soin 2024',
+    title: 'La rhinosinusite aiguë',
+    subtitle: 'Trajectoire dans le temps, symptômes d’abord et bon usage des ATB',
+    rule1: 'La couleur du mucus ne veut rien dire — seule l’évolution dans le temps distingue la bactérie.',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['≥ 10 jours', 'ou double aggravation'],
+      ['NNT = 19', 'pour guérir plus vite'],
+      ['NNH = 8', 'effet indésirable'],
+      ['5–7 jours', 'amoxicilline adulte'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  const airLen = airPath.getTotalLength();
-  const puffs = Array.from({ length: 14 }, (_, i) => ({
-    el: glowDot(w, 7, i % 2 === 0 ? GREEN : BLUE, 0.85),
-    phase: i / 14,
-  }));
-  const renderPuffs = (t) => {
-    for (const pf of puffs) {
-      const u = (pf.phase + t * 0.16) % 1;
-      const pt = airPath.getPointAtLength(u * airLen);
-      put(pf.el, { x: pt.x, y: pt.y });
-    }
-  };
-  renderPuffs(0);
-  if (!REDUCED_MOTION) clockRun(renderPuffs, D);
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'MALADIES INFECTIEUSES I · CHAPITRE 21 · GUIDE CANADIEN · CHOISIR AVEC SOIN 2024', {
-    x: 800, y: 122, size: 19, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
-  });
-  T(titleG, 'La rhinosinusite aiguë', { x: 800, y: 218, size: 70, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'Trajectoire dans le temps, symptômes d’abord & bon usage des ATB', { x: 800, y: 290, size: 36, weight: 800, fill: GREEN, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, 'La couleur du mucus NE VEUT RIEN DIRE · Seule l’évolution dans le temps distingue la bactérie !', {
-    x: 800, y: 405, size: 23, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Repères BEPC : ≥ 10 jours ou double aggravation · NNT 19 vs NNH 8 · Amoxicilline 5–7 j (adulte)', {
-    x: 800, y: 705, size: 22, fill: MED.chalk, o: 0, stroke: GREEN,
-  }), m('rule2'));
 }],
 
 ['viral_timeline', 'Viral vs bactérien, NNT 19 / NNH 8 & diagnostic différentiel', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 425, z: 0.94 });
-  const stage = sinusTimelineStage(cam.world);
+  AT.header(p, 'Trajectoire clinique, NNT/NNH et allergie', 'La durée et la biphasicité priment toujours sur la couleur des sécrétions');
+  const stage = sinusTimelineStage(p);
 
-  medSectionTag(p, 'Partie 1 · Trajectoire clinique, NNT/NNH & allergie');
-  medBadge(p, 'exam', m('bact'));
-
-  cam.to({ x: 480, y: 375, z: 1.15 }, m('viral', 0.2), 1.3);
-  cam.to({ x: 1180, y: 270, z: 1.18 }, m('nnt', 0.2), 1.3);
-  cam.to({ x: 800, y: 425, z: 0.94 }, m('diff', 0.1), 1.2);
-
-  const cap1 = medLabel(p, '70 % des rhinosinusites guérissent en 2 sem. sans ATB · Mucus vert = neutrophiles normaux', { x: 800, y: 740, size: 21, fill: BLUE, o: 0, stroke: BLUE });
-  const cap2 = medLabel(p, '3 profils bactériens : ≥ 10 j sans amélioration · Aggravation secondaire · Sévère (fièvre ≥ 39 °C × 3 j)', { x: 800, y: 740, size: 20, fill: CRIM, o: 0, stroke: CRIM });
-  const cap3 = medLabel(p, 'Allergie = prurit + éternuements + écoulement clair · Sinusite = douleur faciale + fièvre (< 4 sem = aiguë/intermittente)', { x: 800, y: 740, size: 20, fill: GOLD, o: 0, stroke: GOLD });
-
+  const cap1 = AT.caption(p, '70 % des rhinosinusites guérissent en 2 sem. sans ATB · Mucus vert = neutrophiles normaux.', 'at-accent');
+  const cap2 = AT.caption(p, '3 profils bactériens : ≥ 10 j sans amélioration · Aggravation secondaire · Sévère (fièvre ≥ 39 °C × 3 j).', 'at-bad');
+  const cap3 = AT.caption(p, 'Allergie = prurit + éternuements + clair · Sinusite = douleur faciale + fièvre (< 4 sem = aiguë).', 'at-warn');
   show(cap1, m('viral', 0.3));
   hide(cap1, m('bact', -0.1), 0.25);
   show(cap2, m('bact', 0.15));
   hide(cap2, m('diff', -0.1), 0.25);
   show(cap3, m('diff', 0.15));
 
+  put(stage.rightG, { o: 0.42 });
+  tw(stage.leftG, { o: 0.38 }, m('nnt'), 0.45, out);
+  tw(stage.rightG, { o: 1 }, m('nnt'), 0.45, out);
+  tw(stage.leftG, { o: 1 }, m('diff'), 0.45, out);
+
+  AT.moodTrack(D, [
+    [0,          'neutral', 'Trajectoire virale · < 10 jours'],
+    [m('bact'),  'alert',   'Critères bactériens · ≥ 10 j ou biphasique'],
+    [m('nnt'),   'nuance',  'Balance · NNT 19 vs NNH 8'],
+    [m('diff'),  'exam',    'Différentiel · Sinusite vs Allergie'],
+  ]);
+
   stage.g.tick(0, { bact: 0, nnt: 0 });
-  if (!REDUCED_MOTION) clockRun((t) => {
-    stage.g.tick(t, {
-      bact: ramp(t, m('bact'), m('bact', 1.3)),
-      nnt: ramp(t, m('nnt'), m('nnt', 1.2)),
-    });
-  }, D);
+  if (!AT.REDUCED_MOTION) {
+    clockRun((t) => {
+      stage.g.tick(t, {
+        bact: ramp(t, m('bact'), m('bact', 1.3)),
+        nnt: ramp(t, m('nnt'), m('nnt', 1.2)),
+      });
+    }, D);
+  }
 }],
 
 ['q_diag', 'Questions BEPC · Diagnostic, Différentiel Allergie & Critères ARIA', () => { panel(0); }, {
@@ -235,61 +200,51 @@ const BEATS = [
   ], done, 'Questions BEPC · Diagnostic & Différentiel'),
 }],
 
-// ============================================================================
-// PART 2: SYMPTOMS FIRST, STEWARDSHIP & KEY FIGURES
-// ============================================================================
 ['symptoms_stewardship', 'Symptômes d’abord, mométasone 72 h, attente vigilante & pédiatrie', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Stratégie par défaut & réduction des antibiotiques');
-  medBadge(p, 'exam', m('steward'));
-
-  // Left: Symptom Management Default Strategy (x=85..775, y=138..600)
-  const symG = G(p, { o: 1 });
-  studioCard(symG, { x: 85, y: 138, w: 690, h: 462, rx: 22, color: GREEN, side: 'top' });
-  medFitBoxText(symG, '1. PRISE EN CHARGE DES SYMPTÔMES (PAR DÉFAUT)', 99, 178, 662, { size: 19, fill: GREEN, weight: 800, maxLines: 1 });
-
-  const items = [
-    ['✓ Analgésie', 'Acétaminophène ou AINS pour douleur faciale et fièvre', GREEN],
-    ['✓ Irrigation saline', 'Sûre, peu coûteuse, efficace et souvent négligée', TEAL],
-    ['✓ Corticoïde nasal', 'Mométasone 200 mcg BID (400 mcg/j) · Réévaluer à 72 HEURES !', GOLD],
-    ['⚠ Décongestionnant', 'Topique (oxymétazoline) : MAX 3 JOURS (sinon congestion rebond !)', CRIM],
-    ['✗ Antihistaminiques', 'Inutiles (sauf allergie) · Effet asséchant aggrave la congestion !', CRIM],
-  ];
-  items.forEach(([hd, desc, col], i) => {
-    const y = 206 + i * 74;
-    mk('rect', { x: 108, y, width: 644, height: 60, rx: 12, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, symG);
-    mk('rect', { x: 109, y: y + 8, width: 4, height: 44, rx: 2, fill: col }, symG);
-    medFitBoxText(symG, `${hd} : ${desc}`, 124, y + 36, 612, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  AT.header(p, 'Symptômes d’abord et épargne antibiotique', 'Stratégie par défaut, attente vigilante et règles pédiatriques');
+  AT.twoCol(p, {
+    splitMark: m('steward'),
+    left: {
+      header: { icon: 'check', title: '1. Prise en charge des symptômes (défaut)', cls: 'at-good' },
+      rows: [
+        { icon: 'check', title: 'Analgésie et irrigation saline', desc: 'Acétaminophène / AINS · Irrigation saline sûre et efficace.' },
+        { icon: 'spark', iconCls: 'at-warn-stroke', title: 'Corticoïde intranasal (mométasone)', desc: '200 mcg BID (400 mcg/j) · Réévaluer impérativement à 72 heures.' },
+        { icon: 'alert', iconCls: 'at-bad-stroke', cls: 'at-bad', title: 'Décongestionnant topique : max 3 jours', desc: 'Oxymétazoline au-delà de 3 j → congestion rebond.' },
+        { icon: 'ban', iconCls: 'at-bad-stroke', title: 'Antihistaminiques inutiles', desc: 'Sauf allergie : l’effet asséchant aggrave la congestion.' },
+      ],
+    },
+    right: {
+      header: { icon: 'clock', title: '2. Épargne ATB et piège pédiatrique', cls: 'at-warn' },
+      rows: [
+        { title: 'Attente vigilante', desc: 'Reporter l’ATB jusqu’à 7 j après diagnostic RSBA si réévaluation garantie.' },
+        { title: 'Ordonnance de secours (différée)', desc: 'Exécuter seulement si aucune amélioration à 7 j ou aggravation.' },
+      ],
+      callout: {
+        tone: 'bad', icon: 'alert', title: 'Piège pédiatrie (< 6 ans · Santé Canada)', mark: m('peds'), y: 430, h: 196,
+        lines: [
+          { text: 'Aucun OTC toux/rhume, antihistaminique ou oxymétazoline < 6 ans.', cls: 'at-ink', weight: 600 },
+          { text: 'Saline et hydratation uniquement.', cls: 'at-good', weight: 600 },
+          { text: 'Fièvre/symptômes > 10–14 j chez un enfant de 3 ans → référer MD.', cls: 'at-warn', weight: 600 },
+        ],
+      },
+    },
   });
-
-  // Right-top: Two Antibiotic-Sparing Strategies (x=815..1515, y=138..388)
-  const stG = G(p, { o: 0, x: 20 });
-  studioCard(stG, { x: 815, y: 138, w: 700, h: 250, rx: 22, color: GOLD, side: 'top' });
-  medFitBoxText(stG, '2. STRATÉGIES D’ÉPARGNE ANTIBIOTIQUE', 829, 176, 672, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
-  medFitBoxText(stG, '• Attente vigilante : reporter l’ATB jusqu’à 7 jours après diagnostic RSBA SI réévaluation garantie', 835, 226, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(stG, '• Ordonnance de secours (différée) : exécuter SEULEMENT si pas d’amélioration à 7 j ou aggravation', 835, 286, 660, { size: 16, fill: TEAL, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(stG, '★ Au comptoir : toujours vérifier depuis combien de jours et l’évolution avant d’exécuter !', 835, 346, 660, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 2 });
-  tw(stG, { o: 1, x: 0 }, m('steward'), 0.55, out);
-  dimCard(symG, m('steward'));
-
-  // Right-bottom: Pediatric OTC Trap (x=815..1515, y=412..600)
-  const pedG = G(p, { o: 0, x: 20 });
-  studioCard(pedG, { x: 815, y: 412, w: 700, h: 188, rx: 22, color: CRIM, side: 'left' });
-  medFitBoxText(pedG, '⚠ PIÈGE PÉDIATRIE (< 6 ANS · SANTÉ CANADA)', 829, 450, 672, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(pedG, '✗ AUCUN OTC toux/rhume, antihistaminique ou oxymétazoline chez l’enfant < 6 ans !', 835, 498, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(pedG, '✓ Saline + hydratation · Fièvre/symptômes > 10–14 j chez un enfant de 3 ans → RÉFÉRER médecin !', 835, 554, 660, { size: 16, fill: GREEN, weight: 800, anchor: 'start', maxLines: 2 });
-  tw(pedG, { o: 1, x: 0 }, m('peds'), 0.55, out);
-  dimCard(stG, m('peds'));
+  AT.moodTrack(D, [
+    [0,            'action', 'Défaut · Symptômes d’abord'],
+    [m('steward'), 'nuance', 'Épargne ATB · Attente vigilante'],
+    [m('peds'),    'alert',  'Piège pédiatrique · Interdit < 6 ans'],
+  ]);
 }],
 
 ['blanks_reperes', 'Rappel éclair · 4 repères chiffrés de la rhinosinusite', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Repères numériques BEPC');
-  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(112,212,126,0.08)', stroke: GREEN, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: GREEN, anchor: 'middle' });
-  medLabel(p, 'Seuil bactérien · NNT · NNH · Max décongestionnant topique', { x: 800, y: 440, size: 22, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Quatre repères chiffrés de la rhinosinusite',
+    subtitle: 'Seuil bactérien, NNT, NNH et plafond décongestionnant topique',
+    bigLabel: '4 repères',
+    subLabel: 'Seuil · NNT · NNH · Topique',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -313,244 +268,239 @@ const BEATS = [
   ], done, 'Rappel éclair · Repères Rhinosinusite'),
 }],
 
-// ============================================================================
-// PART 3: ANTIBIOTIC SELECTION, 3-MONTH RULE, ALLERGIES & SIMULATOR
-// ============================================================================
 ['antibio_resistance', 'Antibiothérapie, règle des 3 mois, allergies & piège macrolides', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 3 · Choix antibiotique, durées & résistances');
-  medBadge(p, 'exam', m('macro'));
+  AT.header(p, 'Antibiothérapie, règle des 3 mois et résistances', 'Amoxicilline en 1re intention · Proscrire les macrolides');
 
-  // 3 columns (x=90, 577, 1065, width=445, y=140..580)
-  const c1 = G(p, { o: 0, y: 16 });
-  studioCard(c1, { x: 90, y: 140, w: 445, h: 440, rx: 22, color: GREEN, side: 'top' });
-  medFitBoxText(c1, '1. PREMIÈRE INTENTION', 104, 184, 417, { size: 21, fill: GREEN, weight: 800, maxLines: 1 });
-  medPill(c1, { x: 312, y: 240, label: 'Amoxicilline (S. pneumoniae)', color: GREEN, size: 17 });
-  medFitBoxText(c1, '• Adulte : 500 mg–1 g TID × 5 À 7 JOURS', 108, 304, 409, { size: 16, fill: MED.chalk, weight: 800, anchor: 'start', maxLines: 2 });
-  medFitBoxText(c1, '• Enfant : 40 mg/kg/j (ou 90 mg/kg/j si risque résistance) × 10 JOURS', 108, 364, 409, { size: 16, fill: TEAL, weight: 700, anchor: 'start', maxLines: 2 });
-  mk('rect', { x: 112, y: 422, width: 401, height: 134, rx: 14, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c1);
-  mk('rect', { x: 113, y: 430, width: 4, height: 118, rx: 2, fill: GOLD }, c1);
-  medFitBoxText(c1, 'Amoxicilline / clavulanate si :', 126, 456, 373, { size: 17, fill: GOLD, weight: 800, maxLines: 1 });
-  medFitBoxText(c1, 'Échec J7 · Sévère · Récidive < 3 mois (H. influenzae / M. catarrhalis β-lact+)', 126, 504, 373, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  tw(c1, { o: 1, y: 0 }, m('amox'), 0.55, out);
+  const c1 = G(p, { o: 0, y: 14 });
+  AT.text(c1, '1. Première intention', { x: 86, y: 170, 'font-size': 18, 'font-weight': 700, cls: 'at-good at-display' });
+  AT.text(c1, 'Amoxicilline (S. pneumoniae)', { x: 86, y: 210, 'font-size': 15.5, 'font-weight': 700, cls: 'at-ink at-sans' });
+  AT.fitText(c1, 'Adulte : 500 mg–1 g TID × 5 à 7 jours.', 86, 240, 424, { size: 14.5, weight: 600, cls: 'at-good at-sans', maxLines: 1 });
+  AT.fitText(c1, 'Enfant : 40 mg/kg/j (90 mg/kg/j si risque résistance) × 10 jours.', 86, 272, 424, { size: 14, cls: 'at-ink2 at-sans', maxLines: 2 });
+  mk('rect', { x: 86, y: 342, width: 424, height: 158, rx: 14, class: 'at-warn-box', 'stroke-width': 1.2 }, c1);
+  AT.fitText(c1, 'Amoxicilline / clavulanate si :', 108, 380, 380, { size: 16, weight: 700, cls: 'at-warn at-sans', maxLines: 1 });
+  AT.fitText(c1, 'Échec à J7 · Forme sévère · Récidive < 3 mois (H. influenzae / M. catarrhalis producteurs de β-lactamases).', 108, 422, 380, { size: 14, cls: 'at-ink at-sans', maxLines: 3 });
+  tw(c1, { o: 1, y: 0 }, m('amox'), 0.5, out);
 
-  const c2 = G(p, { o: 0, y: 16 });
-  studioCard(c2, { x: 577, y: 140, w: 445, h: 440, rx: 22, color: BLUE, side: 'top' });
-  medFitBoxText(c2, '2. ALLERGIE & RÈGLE 3 MOIS', 591, 184, 417, { size: 21, fill: BLUE, weight: 800, maxLines: 1 });
-  medFitBoxText(c2, '• Allergie pénicilline : Doxycycline (1er choix) · Céfuroxime si réaction non vitale', 595, 240, 409, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(c2, '• Anaphylaxie sévère OU ATB < 3 mois (ex. H. pylori) : FQ respiratoire (Lévofloxacine 5 j / Moxi)', 595, 318, 405, { size: 15, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 599, y: 422, width: 401, height: 134, rx: 14, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, c2);
-  mk('rect', { x: 600, y: 430, width: 4, height: 118, rx: 2, fill: PURP }, c2);
-  medFitBoxText(c2, 'GROSSESSE : éviter doxy & FQ !', 613, 458, 373, { size: 17, fill: PURP, weight: 800, maxLines: 1 });
-  medFitBoxText(c2, 'Céfuroxime (ou azithromycine si aucune β-lactamine possible). Tendons/QT sous FQ !', 613, 506, 373, { size: 15, fill: MED.chalk, weight: 600, maxLines: 2 });
-  tw(c2, { o: 1, y: 0 }, m('alt'), 0.55, out);
-  dimCard(c1, m('alt'));
+  AT.rule(p, 536, 150, 536, 540, 1);
 
-  const c3 = G(p, { o: 0, y: 16 });
-  studioCard(c3, { x: 1065, y: 140, w: 445, h: 440, rx: 22, color: CRIM, side: 'top' });
-  medFitBoxText(c3, '3. AGENTS À ÉVITER (PIÈGES)', 1079, 184, 417, { size: 21, fill: CRIM, weight: 800, maxLines: 1 });
-  medPill(c3, { x: 1287, y: 240, label: '✗ MACROLIDES = ÉCHEC !', color: CRIM, size: 17 });
-  medFitBoxText(c3, '• Clarithro / Azithro : résistance S. pneumoniae (>20–30 %) + faible sur H. influenzae', 1083, 304, 405, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c3, '• Céfalexine (1G) : inefficace sur H. influenzae & M. catarrhalis', 1083, 398, 409, { size: 16, fill: GOLD, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(c3, '• Clindamycine seule (0 H. influenzae) & TMP/SMX (résistance pneumocoque)', 1083, 472, 409, { size: 16, fill: ROSE, weight: 700, anchor: 'start', maxLines: 2 });
-  tw(c3, { o: 1, y: 0 }, m('macro'), 0.55, out);
-  dimCard(c2, m('macro'));
+  const c2 = G(p, { o: 0, y: 14 });
+  AT.text(c2, '2. Allergie et règle 3 mois', { x: 566, y: 170, 'font-size': 18, 'font-weight': 700, cls: 'at-accent at-display' });
+  AT.text(c2, 'Allergie pénicilline', { x: 566, y: 210, 'font-size': 15.5, 'font-weight': 700, cls: 'at-ink at-sans' });
+  AT.fitText(c2, 'Doxycycline (1er choix) · Céfuroxime si réaction non vitale.', 566, 238, 444, { size: 14, cls: 'at-ink2 at-sans', maxLines: 2 });
+  AT.text(c2, 'Anaphylaxie ou ATB < 3 mois', { x: 566, y: 292, 'font-size': 15.5, 'font-weight': 700, cls: 'at-warn at-sans' });
+  AT.fitText(c2, 'FQ respiratoire (lévofloxacine 5 j ou moxifloxacine).', 566, 320, 444, { size: 14, cls: 'at-ink at-sans', maxLines: 2 });
+  mk('rect', { x: 566, y: 374, width: 444, height: 126, rx: 14, class: 'at-surface', 'stroke-width': 1.2 }, c2);
+  AT.fitText(c2, 'Grossesse : éviter doxycycline et FQ', 588, 412, 400, { size: 15.5, weight: 700, cls: 'at-accent at-sans', maxLines: 1 });
+  AT.fitText(c2, 'Céfuroxime (ou azithromycine si aucune β-lactamine possible). Tendons/QT sous FQ.', 588, 452, 400, { size: 13.5, cls: 'at-ink2 at-sans', maxLines: 2 });
+  tw(c2, { o: 1, y: 0 }, m('alt'), 0.5, out);
+  tw(c1, { o: 0.36 }, m('alt'), 0.4, out);
 
-  show(medLabel(p, 'Test d’efficacité : AMÉLIORATION (non résolution complète) au JOUR 7 · Détérioration = réévaluation immédiate', {
-    x: 800, y: 668, size: 20, fill: GREEN, o: 0, stroke: GREEN,
-  }), m('macro', 1.4));
+  AT.rule(p, 1040, 150, 1040, 540, 1);
+
+  const c3 = G(p, { o: 0, y: 14 });
+  AT.text(c3, '3. Agents à éviter (pièges)', { x: 1070, y: 170, 'font-size': 18, 'font-weight': 700, cls: 'at-bad at-display' });
+  mk('rect', { x: 1070, y: 198, width: 444, height: 48, rx: 10, class: 'at-bad-box', 'stroke-width': 1.2 }, c3);
+  AT.icon(c3, 'ban', 1098, 222, 'at-bad-stroke');
+  AT.fitText(c3, 'Macrolides = échec fréquent', 1122, 227, 374, { size: 15.5, weight: 700, cls: 'at-bad at-sans', maxLines: 1 });
+  AT.fitText(c3, 'Clarithro / azithro : résistance S. pneumoniae (> 20–30 %) + faible sur H. influenzae.', 1070, 286, 444, { size: 14, cls: 'at-ink at-sans', maxLines: 2 });
+  AT.fitText(c3, 'Céfalexine (1G) : inefficace sur H. influenzae et M. catarrhalis.', 1070, 358, 444, { size: 14, cls: 'at-warn at-sans', maxLines: 2 });
+  AT.fitText(c3, 'Clindamycine seule (0 H. influenzae) et TMP/SMX (résistance pneumocoque).', 1070, 428, 444, { size: 14, cls: 'at-bad at-sans', maxLines: 2 });
+  tw(c3, { o: 1, y: 0 }, m('macro'), 0.5, out);
+  tw(c2, { o: 0.36 }, m('macro'), 0.4, out);
+
+  const foot = AT.caption(p, 'Test d’efficacité : amélioration (non résolution complète) au jour 7 · Détérioration = réévaluation immédiate.', 'at-good');
+  show(foot, m('macro', 1.4));
+
+  AT.moodTrack(D, [
+    [0,          'action', '1re intention · Amoxicilline 5–7 j'],
+    [m('alt'),   'nuance', 'Allergie & règle des 3 mois'],
+    [m('macro'), 'alert',  'Pièges · Macrolides & céfalexine'],
+  ]);
 }],
 
 ['sim_sinus', 'Simulateur · Rhinosinusite : Trajectoire & Choix Thérapeutique', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Triage Viral/Bactérien & Antibiothérapie');
+  AT.header(p, 'Simulateur clinique — Rhinosinusite', 'Triage viral vs bactérien et respect de la règle des 3 mois');
 
-  // Top-left: Scenario Profile & Duration/Severity Gauges (y=96..392)
-  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  const scenTitle = medFitBoxText(p, 'Scénario : Jour 5 · Mucus vert · Pression faciale légère', 94, 128, 672, { size: 18, fill: GREEN, weight: 800, maxLines: 1 });
+  const scenTitle = AT.fitText(p, 'RSBA 3 sem. + Amox/Clarithro pris il y a 3 sem.', 86, 162, 660, { size: 18, weight: 700, cls: 'at-accent at-display', maxLines: 1 });
 
-  T(p, 'Probabilité bactérienne (RSBA)', { x: 112, y: 176, size: 17, weight: 800, fill: MED.chalk });
-  const bactValT = T(p, 'Faible (viral)', { x: 745, y: 176, size: 20, weight: 800, fill: BLUE, anchor: 'end' });
-  mk('rect', { x: 112, y: 190, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const bactBar = mk('rect', { x: 112, y: 190, width: 95, height: 26, rx: 13, fill: BLUE }, p);
+  AT.text(p, 'Probabilité bactérienne (RSBA)', { x: 86, y: 214, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const bactValT = AT.text(p, 'Faible (viral)', { x: 736, y: 214, 'font-size': 16, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-accent at-sans' });
+  mk('rect', { x: 86, y: 228, width: 650, height: 14, rx: 7, class: 'at-surface2' }, p);
+  const bactBar = mk('rect', { x: 86, y: 228, width: 95, height: 14, rx: 7, class: 'at-accent-fill' }, p);
 
-  T(p, 'Couverture S. pneumoniae + H. influenzae', { x: 112, y: 266, size: 17, weight: 800, fill: MED.chalk });
-  const covValT = T(p, 'Non requis', { x: 745, y: 266, size: 20, weight: 800, fill: GREEN, anchor: 'end' });
-  mk('rect', { x: 112, y: 280, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const covBar = mk('rect', { x: 112, y: 280, width: 580, height: 26, rx: 13, fill: GREEN }, p);
+  AT.text(p, 'Couverture S. pneumoniae + H. influenzae', { x: 86, y: 286, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const covValT = AT.text(p, 'Non requis', { x: 736, y: 286, 'font-size': 16, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-good at-sans' });
+  mk('rect', { x: 86, y: 300, width: 650, height: 14, rx: 7, class: 'at-surface2' }, p);
+  const covBar = mk('rect', { x: 86, y: 300, width: 580, height: 14, rx: 7, class: 'at-good-fill' }, p);
 
-  const statusLbl = medLabel(p, 'Sélectionnez une conduite thérapeutique ci-dessous', { x: 430, y: 360, size: 17, fill: GOLD, stroke: GOLD });
+  const statusLbl = AT.text(p, '', { x: 86, y: 368, 'font-size': 16.5, 'font-weight': 700, cls: 'at-warn at-sans' });
+  const alertRibbon = AT.text(p, '', { x: 86, y: 398, 'font-size': 14.5, 'font-weight': 500, cls: 'at-ink2 at-sans' });
 
-  // Top-right: 4 Safety & Stewardship Meters (y=96..392)
-  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'PERTINENCE CLINIQUE & ALERTES DE SÉCURITÉ', 824, 128, 682, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
+  AT.rule(p, 784, 150, 784, 412, 1);
 
+  AT.text(p, 'Pertinence clinique et alertes', { x: 824, y: 162, 'font-size': 18, 'font-weight': 700, cls: 'at-ink at-display' });
   const meters = [
-    { key: 'eff',   name: 'Efficacité clinique',   y: 176, col: GREEN },
-    { key: 'res',   name: 'Risque résistance',     y: 232, col: CRIM },
-    { key: 'alg',   name: 'Sécurité allergie/EI',  y: 288, col: BLUE },
-    { key: 'ste',   name: 'Bon usage (NNT/NNH)',   y: 344, col: GOLD },
+    { key: 'eff', name: 'Efficacité clinique',  y: 214 },
+    { key: 'res', name: 'Risque résistance',    y: 266 },
+    { key: 'alg', name: 'Sécurité allergie/EI', y: 318 },
+    { key: 'ste', name: 'Bon usage (NNT/NNH)',  y: 370 },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 834, y: mt.y - 18, width: 225, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 844, mt.y + 6, 205, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
-    mk('rect', { x: 1076, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1076, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
-    const st  = T(p, '—', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    AT.text(p, mt.name, { x: 824, y: mt.y, 'font-size': 14.5, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+    mk('rect', { x: 1054, y: mt.y - 10, width: 320, height: 10, rx: 5, class: 'at-surface2' }, p);
+    const bar = mk('rect', { x: 1054, y: mt.y - 10, width: 60, height: 10, rx: 5, class: 'at-good-fill' }, p);
+    const st = AT.text(p, '—', { x: 1514, y: mt.y, 'font-size': 14, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-ink2 at-sans' });
     return { ...mt, bar, st };
   });
 
-  const alertRibbon = medLabel(p, 'Choisissez un scénario patient puis testez chaque traitement', {
-    x: 800, y: 424, size: 18, fill: GOLD, stroke: GOLD,
-  });
-
   const SCENS = {
-    j5:      { name: 'Scénario : Jour 5 · Mucus vert · Pression faciale légère',    bactPct: 14, bactTxt: 'Viral (< 10 j)' },
-    j11:     { name: 'Scénario : Jour 11 sans amélioration · Sommeil perturbé',     bactPct: 84, bactTxt: 'RSBA (≥ 10 j)' },
-    anaph:   { name: 'Scénario : RSBA sévère + Anaphylaxie pénicilline',            bactPct: 92, bactTxt: 'RSBA sévère' },
-    hpylori: { name: 'Scénario : RSBA 3 sem. + Amox/Clarithro pris il y a 3 sem.',  bactPct: 90, bactTxt: 'RSBA (ATB <3 m)' },
+    j5:      { name: 'Jour 5 · Mucus vert · Pression faciale légère',    bactPct: 14, bactTxt: 'Viral (< 10 j)' },
+    j11:     { name: 'Jour 11 sans amélioration · Sommeil perturbé',     bactPct: 84, bactTxt: 'RSBA (≥ 10 j)' },
+    anaph:   { name: 'RSBA sévère + Anaphylaxie pénicilline',            bactPct: 92, bactTxt: 'RSBA sévère' },
+    hpylori: { name: 'RSBA 3 sem. + Amox/Clarithro pris il y a 3 sem.',  bactPct: 90, bactTxt: 'RSBA (ATB <3 m)' },
   };
 
   const sim = S.sinusSim = {
     scen: 'hpylori',
-    tx: 'salin', // 'salin', 'amox', 'clarithro', 'levo', 'oxy10'
+    tx: 'salin',
     render() {
       const sc = SCENS[this.scen];
       scenTitle.textContent = sc.name;
       bactValT.textContent = sc.bactTxt;
-      bactBar.setAttribute('width', ((sc.bactPct / 100) * 633).toFixed(1));
-      const bCol = sc.bactPct < 30 ? BLUE : CRIM;
-      bactBar.setAttribute('fill', bCol);
-      bactValT.setAttribute('fill', bCol);
+      bactBar.setAttribute('width', (6.5 * sc.bactPct).toFixed(1));
+      const bCls = sc.bactPct < 30 ? 'at-accent' : 'at-bad';
+      bactBar.setAttribute('class', bCls + '-fill');
+      bactValT.setAttribute('class', bCls + ' at-sans');
 
-      let cov = 80, covTxt = 'Adéquat', covCol = GREEN;
+      let cov = 80, covTxt = 'Adéquat', covCls = 'at-good';
       let eff = 50, res = 20, alg = 90, ste = 80;
-      let stTxt = '', ribTxt = '', ribCol = GOLD;
+      let stTxt = '', ribTxt = '', mood = 'exam', stCls = 'at-warn';
 
       if (this.tx === 'oxy10') {
-        cov = 10; covTxt = 'Aucun'; covCol = CRIM;
+        cov = 10; covTxt = 'Aucun'; covCls = 'at-bad';
         eff = 15; res = 20; alg = 15; ste = 10;
-        stTxt = '⚠ RHINITE MÉDICAMENTEUSE (CONGESTION REBOND) !';
-        ribTxt = '✗ JAMAIS d’oxymétazoline pendant 10 jours : limite stricte de 3 jours maximum !';
-        ribCol = CRIM;
+        stTxt = 'Rhinite médicamenteuse (congestion rebond)';
+        ribTxt = 'Jamais d’oxymétazoline pendant 10 jours : limite stricte de 3 jours.';
+        mood = 'alert'; stCls = 'at-bad';
       } else if (this.scen === 'j5') {
         if (this.tx === 'salin') {
-          cov = 95; covTxt = 'ATB non requis ✓'; covCol = GREEN;
+          cov = 95; covTxt = 'ATB non requis'; covCls = 'at-good';
           eff = 95; res = 5; alg = 98; ste = 98;
-          stTxt = '✓ Stratégie optimale (NNT 19 vs NNH 8)';
-          ribTxt = '✓ PARFAIT : Jour 5 avec mucus vert = viral ! Irrigation saline + analgésie + réévaluation si ≥ 10 j.';
-          ribCol = GREEN;
+          stTxt = 'Stratégie optimale (NNT 19 vs NNH 8)';
+          ribTxt = 'Jour 5 + mucus vert = viral : irrigation saline + analgésie.';
+          mood = 'action'; stCls = 'at-good';
         } else {
-          cov = 40; covTxt = 'ATB inutile !'; covCol = CRIM;
+          cov = 40; covTxt = 'ATB inutile'; covCls = 'at-bad';
           eff = 20; res = 90; alg = 35; ste = 10;
-          stTxt = '⚠ Surprescription : NNT 19 vs NNH 8 !';
-          ribTxt = '⚠ Mucus vert au jour 5 ≠ bactérien ! Un antibiotique nuit plus qu’il n’aide ici.';
-          ribCol = CRIM;
+          stTxt = 'Surprescription : NNT 19 vs NNH 8';
+          ribTxt = 'Mucus vert au jour 5 ≠ bactérien : un ATB nuit plus qu’il n’aide.';
+          mood = 'alert'; stCls = 'at-bad';
         }
       } else if (this.scen === 'j11') {
         if (this.tx === 'amox') {
-          cov = 94; covTxt = 'Amoxicilline 5–7 j ✓'; covCol = GREEN;
+          cov = 94; covTxt = 'Amoxicilline 5–7 j'; covCls = 'at-good';
           eff = 94; res = 15; alg = 92; ste = 95;
-          stTxt = '✓ 1re intention parfaite chez l’adulte !';
-          ribTxt = '✓ PARFAIT : Amoxicilline 500 mg–1 g TID pendant 5–7 jours (+ irrigation saline / mométasone).';
-          ribCol = GREEN;
+          stTxt = '1re intention parfaite chez l’adulte';
+          ribTxt = 'Amoxicilline 500 mg–1 g TID pendant 5–7 j (+ saline / mométasone).';
+          mood = 'action'; stCls = 'at-good';
         } else if (this.tx === 'salin') {
-          cov = 55; covTxt = 'Essai 72 h possible'; covCol = GOLD;
+          cov = 55; covTxt = 'Essai 72 h possible'; covCls = 'at-warn';
           eff = 65; res = 10; alg = 95; ste = 90;
           stTxt = 'Mométasone 200 mcg BID → contrôle 72 h';
-          ribTxt = '✓ Acceptable en forme légère/modérée (réévaluation 72 h), mais si sommeil perturbé : Amoxicilline 5–7 j.';
-          ribCol = GOLD;
+          ribTxt = 'Acceptable si léger/modéré ; si sommeil perturbé : amoxicilline 5–7 j.';
+          mood = 'nuance'; stCls = 'at-warn';
         } else if (this.tx === 'clarithro') {
-          cov = 22; covTxt = 'Résistance élevée !'; covCol = CRIM;
+          cov = 22; covTxt = 'Résistance élevée'; covCls = 'at-bad';
           eff = 20; res = 95; alg = 60; ste = 15;
-          stTxt = '✗ Échec attendu (S. pneumo & H. flu) !';
-          ribTxt = '✗ MACROLIDES NON RECOMMANDÉS : résistance >20–30 % S. pneumoniae + faible activité H. influenzae !';
-          ribCol = CRIM;
+          stTxt = 'Échec attendu (S. pneumo et H. flu)';
+          ribTxt = 'Macrolides non recommandés : résistance > 20–30 % S. pneumoniae.';
+          mood = 'alert'; stCls = 'at-bad';
         } else {
-          cov = 90; covTxt = 'Sur-spectre (2e ligne)'; covCol = GOLD;
+          cov = 90; covTxt = 'Sur-spectre (2e ligne)'; covCls = 'at-warn';
           eff = 88; res = 70; alg = 45; ste = 30;
-          stTxt = '⚠ Réserver les FQ à la 2e ligne / anaphylaxie';
-          ribTxt = '⚠ Lévofloxacine = 2e intention seulement (risques tendinite, QT, SNC) → Préférer Amoxicilline !';
-          ribCol = GOLD;
+          stTxt = 'Réserver les FQ à la 2e ligne / anaphylaxie';
+          ribTxt = 'Tendinite, QT, SNC → préférer l’amoxicilline.';
+          mood = 'nuance'; stCls = 'at-warn';
         }
       } else if (this.scen === 'anaph') {
         if (this.tx === 'levo') {
-          cov = 96; covTxt = 'Lévofloxacine 5 j ✓'; covCol = GREEN;
+          cov = 96; covTxt = 'Lévofloxacine 5 j'; covCls = 'at-good';
           eff = 95; res = 15; alg = 92; ste = 92;
-          stTxt = '✓ Choix de 1re ligne si anaphylaxie + sévère !';
-          ribTxt = '✓ PARFAIT : Lévofloxacine 5 j (ou moxifloxacine) : 0 réactivité croisée et couverture optimale !';
-          ribCol = GREEN;
+          stTxt = '1re ligne si anaphylaxie et forme sévère';
+          ribTxt = 'Lévofloxacine 5 j (ou moxifloxacine) : 0 réactivité croisée.';
+          mood = 'action'; stCls = 'at-good';
         } else if (this.tx === 'amox') {
-          cov = 10; covTxt = 'ANAPHYLAXIE !'; covCol = CRIM;
+          cov = 10; covTxt = 'Anaphylaxie'; covCls = 'at-bad';
           eff = 10; res = 20; alg = 5; ste = 10;
-          stTxt = '🚨 CONTRE-INDICATION ABSOLUE (ANAPHYLAXIE)';
-          ribTxt = '🚨 DANGER MORTEL : Amoxicilline formellement contre-indiquée après anaphylaxie à la pénicilline !';
-          ribCol = CRIM;
+          stTxt = 'Contre-indication absolue (anaphylaxie)';
+          ribTxt = 'Amoxicilline formellement contre-indiquée après anaphylaxie pénicilline.';
+          mood = 'alert'; stCls = 'at-bad';
         } else if (this.tx === 'clarithro') {
-          cov = 20; covTxt = 'Résistance élevée !'; covCol = CRIM;
+          cov = 20; covTxt = 'Résistance élevée'; covCls = 'at-bad';
           eff = 20; res = 95; alg = 75; ste = 15;
-          stTxt = '✗ Macrolides inadaptés en RSBA !';
-          ribTxt = '✗ Échec thérapeutique fréquent : résistance S. pneumoniae + faible spectre H. influenzae.';
-          ribCol = CRIM;
+          stTxt = 'Macrolides inadaptés en RSBA';
+          ribTxt = 'Échec fréquent : résistance S. pneumoniae + faible spectre H. influenzae.';
+          mood = 'alert'; stCls = 'at-bad';
         } else {
-          cov = 20; covTxt = 'Insuffisant (sévère)'; covCol = CRIM;
+          cov = 20; covTxt = 'Insuffisant (sévère)'; covCls = 'at-bad';
           eff = 25; res = 15; alg = 95; ste = 35;
-          stTxt = '⚠ RSBA sévère → antibiotique requis';
-          ribTxt = '⚠ Forme sévère avec anaphylaxie : requiert Lévofloxacine 5 j (ou doxycycline si non sévère).';
-          ribCol = GOLD;
+          stTxt = 'RSBA sévère → antibiotique requis';
+          ribTxt = 'Requiert lévofloxacine 5 j (ou doxycycline si non sévère).';
+          mood = 'nuance'; stCls = 'at-warn';
         }
       } else {
-        // hpylori (amox + clarithro 3 weeks ago)
         if (this.tx === 'levo') {
-          cov = 96; covTxt = 'Changement de classe ✓'; covCol = GREEN;
+          cov = 96; covTxt = 'Changement de classe'; covCls = 'at-good';
           eff = 95; res = 12; alg = 90; ste = 94;
-          stTxt = '✓ Règle des 3 mois respectée !';
-          ribTxt = '✓ PARFAIT : Exposé à amoxicilline + clarithromycine < 3 mois → Changer de classe : Lévofloxacine !';
-          ribCol = GREEN;
+          stTxt = 'Règle des 3 mois respectée';
+          ribTxt = 'Exposé à amox + clarithro < 3 mois → lévofloxacine.';
+          mood = 'action'; stCls = 'at-good';
         } else if (this.tx === 'amox' || this.tx === 'clarithro') {
-          cov = 20; covTxt = 'Même classe < 3 mois !'; covCol = CRIM;
+          cov = 20; covTxt = 'Même classe < 3 mois'; covCls = 'at-bad';
           eff = 18; res = 96; alg = 70; ste = 15;
-          stTxt = '⚠ RÈGLE DES 3 MOIS VIOLÉE !';
-          ribTxt = '✗ Le patient a pris amoxicilline ET clarithromycine il y a 3 semaines → risque majeur de résistance !';
-          ribCol = CRIM;
+          stTxt = 'Règle des 3 mois violée';
+          ribTxt = 'Amox + clarithro pris il y a 3 sem → risque majeur de résistance.';
+          mood = 'alert'; stCls = 'at-bad';
         } else {
-          cov = 35; covTxt = 'Insuffisant (3 sem.)'; covCol = GOLD;
+          cov = 35; covTxt = 'Insuffisant (3 sem.)'; covCls = 'at-warn';
           eff = 35; res = 15; alg = 95; ste = 45;
           stTxt = 'Symptômes 3 sem. + sommeil atteint → ATB indiqué';
-          ribTxt = '⚠ 3 semaines d’évolution avec impact sur le sommeil → Changer de classe (Lévofloxacine) !';
-          ribCol = GOLD;
+          ribTxt = 'Changer de classe vers une FQ respiratoire (lévofloxacine).';
+          mood = 'nuance'; stCls = 'at-warn';
         }
       }
 
+      AT.mood(mood, mood === 'alert' ? 'Alerte clinique' : mood === 'action' ? 'Conduite optimale' : 'Simulateur clinique');
       covValT.textContent = covTxt;
-      covValT.setAttribute('fill', covCol);
-      covBar.setAttribute('width', ((cov / 100) * 633).toFixed(1));
-      covBar.setAttribute('fill', covCol);
-      statusLbl.setText(stTxt, ribCol);
-      alertRibbon.setText(ribTxt, ribCol);
+      covValT.setAttribute('class', covCls + ' at-sans');
+      covBar.setAttribute('width', (6.5 * cov).toFixed(1));
+      covBar.setAttribute('class', covCls + '-fill');
+      statusLbl.textContent = stTxt;
+      statusLbl.setAttribute('class', stCls + ' at-sans');
+      alertRibbon.textContent = ribTxt;
 
       const vals = {
-        eff: [eff, eff >= 80 ? 'OPTIMAL ✓' : eff >= 50 ? 'PARTIEL' : 'ÉCHEC', eff >= 80 ? GREEN : eff >= 50 ? GOLD : CRIM],
-        res: [res, res >= 70 ? 'ÉLEVÉ !' : 'FAIBLE ✓', res >= 70 ? CRIM : GREEN],
-        alg: [alg, alg <= 30 ? 'DANGER !' : 'SÛR ✓', alg <= 30 ? CRIM : GREEN],
-        ste: [ste, ste >= 80 ? 'BON USAGE' : 'À REVOIR', ste >= 80 ? GREEN : GOLD],
+        eff: [eff, eff >= 80 ? 'Optimal' : eff >= 50 ? 'Partiel' : 'Échec', eff >= 80 ? 'at-good' : eff >= 50 ? 'at-warn' : 'at-bad'],
+        res: [res, res >= 70 ? 'Élevé' : 'Faible', res >= 70 ? 'at-bad' : 'at-good'],
+        alg: [alg, alg <= 30 ? 'Danger' : 'Sûr', alg <= 30 ? 'at-bad' : 'at-good'],
+        ste: [ste, ste >= 80 ? 'Bon usage' : 'À revoir', ste >= 80 ? 'at-good' : 'at-warn'],
       };
       mUI.forEach((mRow) => {
-        const [pct, txt, col] = vals[mRow.key];
-        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
-        mRow.bar.setAttribute('fill', col);
+        const [pct, txt, cls] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (3.2 * pct).toFixed(1));
+        mRow.bar.setAttribute('class', cls + '-fill');
         mRow.st.textContent = txt;
-        mRow.st.setAttribute('fill', col);
+        mRow.st.setAttribute('class', cls + ' at-sans');
       });
-      if (this.liveEl) {
-        this.liveEl.textContent = `${sc.name}. Traitement: ${this.tx}. ${stTxt}`;
-      }
+      if (this.liveEl) this.liveEl.textContent = `${sc.name}. Traitement: ${this.tx}. ${stTxt}`;
     },
     liveEl: null,
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 472, w: 1440, maxH: 418, cls: 'band sim-band' }, [
+  ask: (done) => quiz({ x: 80, y: 454, w: 1440, maxH: 418, cls: 'band sim-band' }, [
     {
       id: 'c-21-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Patient avec RSBA depuis 3 semaines ayant pris amoxicilline + clarithromycine il y a 3 semaines (H. pylori) : quel antibiotique'), ' ?'],
@@ -616,7 +566,7 @@ const BEATS = [
             'Le patient a pris de l’amoxicilline il y a 3 semaines : risque élevé de S. pneumoniae résistant.',
             'Non seulement il a pris un macrolide il y a 3 semaines (résistance croisée), mais les macrolides sont déjà déconseillés en RSBA.',
           ],
-          () => floatText('Règle des 3 mois → Lévofloxacine ✓', 800, 400, GREEN)
+          () => floatText('Règle des 3 mois → Lévofloxacine ✓', 800, 400, '#70d47e')
         )(qBox, api);
       },
     },
@@ -634,59 +584,42 @@ const BEATS = [
   ], done, 'Questions BEPC · Choix Antibiotique'),
 }],
 
-// ============================================================================
-// PART 4: COMPLICATIONS, RED FLAGS, REFERRAL & SUMMARY
-// ============================================================================
 ['complications_referral', 'Complications rares, signaux d’alarme & orientation médecin/ORL', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 4 · Complications, urgences oculaires & orientation');
-  medBadge(p, 'exam', m('eye'));
-
-  // Left: Urgent Red Flags (x=85..775, y=138..605)
-  const rfG = G(p, { o: 0, x: -20 });
-  studioCard(rfG, { x: 85, y: 138, w: 690, h: 467, rx: 22, color: CRIM, side: 'top' });
-  const rfDot = mk('circle', { cx: 120, cy: 174, r: 9, fill: CRIM }, rfG);
-  medFitBoxText(rfG, '🚨 SIGNAUX D’ALARME → URGENCE LE JOUR MÊME', 136, 180, 625, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(rfG, 'Complications rares (1/12 000 enfants · 1/32 000 adultes) et NON prévenues par les ATB !', 105, 226, 650, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 2 });
-
-  const redItems = [
-    ['Orbitaires (+ fréquentes, enfant)', 'Œdème/rougeur périorbitaire, exophtalmie, douleur aux mouvements de l’œil, diplopie, baisse vision', CRIM],
-    ['Intracrâniennes (adulte < 40 ans)', 'Céphalée intense, raideur de la nuque, altération conscience, signes neurologiques focaux', GOLD],
-    ['Osseuses / Systémiques', 'Œdème/sensibilité frontale · Aspect toxique, immunodéprimé · Fièvre persistante + myalgies graves', ROSE],
-  ];
-  redItems.forEach(([hd, desc, col], i) => {
-    const y = 276 + i * 104;
-    mk('rect', { x: 108, y, width: 644, height: 88, rx: 14, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, rfG);
-    mk('rect', { x: 109, y: y + 8, width: 4, height: 72, rx: 2, fill: col }, rfG);
-    medFitBoxText(rfG, hd, 124, y + 32, 612, { size: 17, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(rfG, desc, 124, y + 64, 612, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
+  AT.header(p, 'Complications rares et orientation', 'Signaux d’urgence le jour même, réévaluation médicale et référence ORL');
+  AT.twoCol(p, {
+    leftMark: m('eye'),
+    splitMark: m('orl'),
+    left: {
+      header: { icon: 'alert', title: 'Urgence le jour même (non prévenues par ATB)', cls: 'at-bad' },
+      calloutFirst: true,
+      callout: {
+        tone: 'bad', icon: 'alert', title: 'Incidence rare mais grave', h: 108,
+        lines: [
+          { text: '1 / 12 000 enfants · 1 / 32 000 adultes.', cls: 'at-ink', weight: 600 },
+          { text: 'Ne pas retarder l’imagerie ni l’hospitalisation.', cls: 'at-warn' },
+        ],
+      },
+      rows: [
+        { icon: 'alert', title: 'Orbitaires (+ fréquentes chez l’enfant)', desc: 'Œdème/rougeur périorbitaire, exophtalmie, douleur oculaire, diplopie, baisse vision.' },
+        { icon: 'alert', title: 'Intracrâniennes (adulte < 40 ans)', desc: 'Céphalée intense, raideur de nuque, altération conscience, signes focaux.' },
+        { icon: 'alert', title: 'Osseuses et systémiques', desc: 'Œdème frontal, aspect toxique, immunodéprimé, fièvre + myalgies graves.' },
+      ],
+    },
+    right: {
+      header: { icon: 'check', title: 'Quelle orientation, et vers qui ?', cls: 'at-accent' },
+      rows: [
+        { title: 'Réévaluation médicale (> 10–14 jours)', desc: 'Symptômes sans amélioration après 2 semaines.' },
+        { title: 'Échec au jour 7 sous ATB', desc: 'Aucune amélioration à J7 ou détérioration à tout moment.' },
+        { title: 'Fièvre persistante + myalgies post-ATB', desc: 'Ne jamais prolonger l’ATB sans réévaluation médicale.' },
+        { icon: 'spark', iconCls: 'at-warn-stroke', title: 'Orientation ORL (spécialiste)', desc: '> 4 sem (chronique ≥ 12 sem) · Échec 2e ligne · ≥ 4 épisodes/an · Anomalies anatomiques.' },
+      ],
+    },
   });
-  tw(rfG, { o: 1, x: 0 }, m('eye'), 0.55, out);
-
-  // Right: Medical vs ENT Referral (x=815..1515, y=138..605)
-  const orlG = G(p, { o: 0, x: 20 });
-  studioCard(orlG, { x: 815, y: 138, w: 700, h: 467, rx: 22, color: BLUE, side: 'top' });
-  medFitBoxText(orlG, 'QUELLE ORIENTATION, ET VERS QUI ?', 829, 178, 672, { size: 20, fill: BLUE, weight: 800, maxLines: 1 });
-
-  mk('rect', { x: 838, y: 210, width: 654, height: 175, rx: 16, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, orlG);
-  mk('rect', { x: 839, y: 218, width: 4, height: 159, rx: 2, fill: TEAL }, orlG);
-  medFitBoxText(orlG, 'RÉÉVALUATION MÉDICALE (non chirurgicale)', 854, 246, 622, { size: 18, fill: TEAL, weight: 800, anchor: 'start', maxLines: 1 });
-  medFitBoxText(orlG, '• Symptômes durant > 10–14 jours (2 semaines) sans amélioration', 854, 286, 622, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(orlG, '• Aucune amélioration au jour 7 sous ATB (ou détérioration à tout moment)', 854, 322, 622, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(orlG, '• Fièvre persistante + myalgies sévères post-ATB (ne PAS prolonger l’ATB !)', 854, 358, 622, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 1 });
-
-  mk('rect', { x: 838, y: 406, width: 654, height: 175, rx: 16, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, orlG);
-  mk('rect', { x: 839, y: 414, width: 4, height: 159, rx: 2, fill: PURP }, orlG);
-  medFitBoxText(orlG, 'ORIENTATION EN ORL (spécialiste)', 854, 442, 622, { size: 18, fill: PURP, weight: 800, anchor: 'start', maxLines: 1 });
-  medFitBoxText(orlG, '• Symptômes persistant > 4 semaines (subaiguë / chronique ≥ 12 sem.)', 854, 482, 622, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(orlG, '• Échec d’un traitement antibiotique de 2e intention', 854, 518, 622, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(orlG, '• ≥ 4 épisodes bactériens / an · Anomalies anatomiques · Complication', 854, 554, 616, { size: 16, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-  tw(orlG, { o: 1, x: 0 }, m('orl'), 0.55, out);
-  dimCard(rfG, m('orl'));
-
-  if (!REDUCED_MOTION) clockRun((t) => {
-    rfDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
-  }, D);
+  AT.moodTrack(D, [
+    [0,        'alert',  'Urgences · Orbitaires & intracrâniennes'],
+    [m('orl'), 'nuance', 'Orientation · Médecin vs ORL'],
+  ]);
 }],
 
 ['q_referral', 'Questions BEPC · Référence Médecin/ORL, Pédiatrie & Signaux d’alarme', () => { panel(0); }, {
@@ -727,31 +660,18 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 21 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 21 · Synthèse finale');
-
-  const pillars = [
-    ['1. Trajectoire > Couleur', '70 % résolus en 2 sem. sans ATB · Mucus vert ≠ bactérien · RSBA = ≥ 10 j OU double aggravation OU fièvre ≥ 39 °C × 3 j · NNT 19 vs NNH 8', BLUE],
-    ['2. Symptômes & Épargne ATB', 'Analgésie + irrigation saline + mométasone 200 mcg BID (contrôle 72 h) · Topique max 3 j · Pas d’antihistaminique · Attente vigilante / ordonnance de secours', GREEN],
-    ['3. Antibiotiques & Résistances', 'Amoxicilline 5–7 j adulte (10 j enfant) · Amox-clav si échec/sévère · Règle des 3 mois ou anaphylaxie sévère = Lévofloxacine · ÉVITER macrolides !', GOLD],
-    ['4. Complications & Orientation', 'Complications rares non prévenues par ATB · Œil rouge/œdème/diplopie = urgence · Fièvre + myalgies post-ATB ou ≥ 2–4 sem. ou enfant < 6 ans = référer', CRIM],
-  ];
-
-  const pGs = pillars.map(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    studioCard(g, { x: 95, y, w: 1410, h: 102, rx: 18, color: col, side: 'left' });
-    medFitBoxText(g, hd, 118, y + 38, 1366, { size: 22, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(g, body, 118, y + 76, 1366, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
-    if (i > 0) dimCard(pGs[i - 1], m('recap', i * 0.5));
-    return g;
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe — Rhinosinusite',
+    subtitle: 'Quatre automatismes essentiels pour l’examen BEPC',
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['Trajectoire > couleur', '70 % résolus en 2 sem. sans ATB · Mucus vert ≠ bactérien.', 'RSBA = ≥ 10 j OU double aggravation OU fièvre ≥ 39 °C × 3 j · NNT 19 vs NNH 8.'],
+      ['Symptômes et épargne ATB', 'Analgésie + irrigation saline + mométasone 200 mcg BID (contrôle 72 h).', 'Topique max 3 j · Pas d’antihistaminique · Attente vigilante / ordonnance de secours.'],
+      ['Antibiotiques et résistances', 'Amoxicilline 5–7 j adulte (10 j enfant) · Amox-clav si échec/sévère.', 'Règle des 3 mois ou anaphylaxie sévère = lévofloxacine · Éviter macrolides.'],
+      ['Complications et orientation', 'Complications rares non prévenues par ATB · Œil rouge/œdème/diplopie = urgence.', 'Fièvre + myalgies post-ATB ou ≥ 2–4 sem. ou enfant < 6 ans = référer.'],
+    ],
   });
-  pGs.forEach((g) => focusCard(g, m('end')));
-
-  const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: GREEN, o: 0, stroke: GREEN,
-  }), m('end'));
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

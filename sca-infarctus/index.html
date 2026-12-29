@@ -23,15 +23,6 @@
 'use strict';
 
 MED.accent = '#f07167';
-const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const CRIM  = '#f07167';
-const ROSE  = '#e86b7a';
-const GOLD  = '#f2b84b';
-const BLUE  = '#6ec2f7';
-const GREEN = '#6fd38a';
-const PURP  = '#b08af5';
-const TEAL  = '#4ec9b0';
-
 const CHAPTER = {
   number: 4,
   label: 4,
@@ -45,115 +36,102 @@ const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
-/* ---------- Reusable vector primitives for Chapter 4 ---------- */
-
-function glowDot(p, r, fill, o = 1) {
-  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
-}
-
-function v3Card(parent, x, y, w, h, col, { rx = 18, strip = 'top' } = {}) {
-  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.2 }, parent);
-  if (strip === 'left') {
-    mk('rect', { x: x + 1, y: y + 12, width: 5, height: Math.max(8, h - 24), rx: 2.5, fill: col }, parent);
-  } else {
-    mk('rect', { x: x + 16, y: y + 1, width: Math.max(16, w - 32), height: 4, rx: 2, fill: col }, parent);
-  }
-}
-
-function spotlight(items, atTime) {
-  items.forEach(({ el, active }) => tw(el, { o: active ? 1 : 0.36 }, atTime, 0.45, out));
-}
-
-// Reusable ACS Spectrum Stage: ECG monitor + Troponin + TIMI/Occlusion
+/* ---------- Bespoke ACS Spectrum Stage: ECG monitor + Troponin HS + 3 Syndromes ---------- */
 function acsSpectrumStage(w) {
   const g = G(w);
 
-  // 1. Live ECG Monitor (top-left, x=85..890, y=155..410)
-  mk('rect', { x: 85, y: 155, width: 805, height: 255, rx: 24, fill: 'rgba(12,24,20,0.92)', stroke: GREEN, 'stroke-width': 3 }, g);
-  medFitBoxText(g, 'MONITEUR ECG (OBTENU EN ≤ 10 MIN)', 85, 192, 805, { size: 18, fill: GREEN, weight: 800 });
+  // 1. Live ECG Monitor (top-left, x=86..876, y=156..410)
+  const ecgG = G(g);
+  mk('rect', { x: 86, y: 156, width: 790, height: 254, rx: 16, class: 'at-surface', 'stroke-width': 1.4 }, ecgG);
+  AT.fitText(ecgG, 'Moniteur ECG (obtenu en ≤ 10 min)', 114, 192, 734, { size: 18, weight: 700, cls: 'at-good at-display', maxLines: 1 });
 
-  // Grid lines inside ECG
-  for (let gx = 135; gx <= 850; gx += 65) {
-    path(g, `M${gx} 210 V385`, { stroke: 'rgba(111,211,138,0.12)', 'stroke-width': 1 });
+  for (let gx = 136; gx <= 840; gx += 64) {
+    path(ecgG, `M${gx} 214 V366`, { class: 'at-hairline', 'stroke-width': 0.8, opacity: 0.45 });
   }
-  for (let gy = 230; gy <= 370; gy += 35) {
-    path(g, `M115 ${gy} H860`, { stroke: 'rgba(111,211,138,0.12)', 'stroke-width': 1 });
+  for (let gy = 234; gy <= 354; gy += 30) {
+    path(ecgG, `M114 ${gy} H848`, { class: 'at-hairline', 'stroke-width': 0.8, opacity: 0.45 });
   }
 
-  const ecgTrace = path(g, '', { stroke: GREEN, 'stroke-width': 4.5, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
-  const ecgModeLbl = medLabel(g, 'Angine instable : ST non sus-décalé · Troponine N', { x: 488, y: 382, size: 18, fill: GOLD, stroke: GOLD });
+  const ecgTrace = path(ecgG, '', { class: 'at-good-stroke', 'stroke-width': 3.8, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+  const ecgModeLbl = AT.fitText(ecgG, 'Angine instable : ST non sus-décalé · Troponine N', 114, 390, 734, { size: 16, weight: 700, cls: 'at-warn at-sans', maxLines: 1 });
 
-  // 2. Troponin HS Meter (top-right, x=925..1515, y=155..410)
-  mk('rect', { x: 925, y: 155, width: 590, height: 255, rx: 24, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, g);
-  medFitBoxText(g, 'TROPONINE CARDIAQUE (hs-cTn I / T)', 925, 194, 590, { size: 19, fill: CRIM, weight: 800 });
-  mk('rect', { x: 960, y: 235, width: 520, height: 32, rx: 16, fill: 'rgba(255,255,255,0.08)' }, g);
-  const tropBar = mk('rect', { x: 960, y: 235, width: 70, height: 32, rx: 16, fill: GREEN }, g);
-  const tropTxt = medLabel(g, 'Normale → Ischémie sans nécrose', { x: 1220, y: 312, size: 18, fill: GREEN, stroke: GREEN });
-  medFitBoxText(g, '⚠ Sensible, NON spécifique · Créatinine ≠ marqueur myocardique', 925, 368, 590, { size: 15, fill: GOLD, weight: 700, maxLines: 1 });
+  // 2. Troponin HS Meter (top-right, x=906..1514, y=156..410)
+  const tropG = G(g);
+  mk('rect', { x: 906, y: 156, width: 608, height: 254, rx: 16, class: 'at-surface', 'stroke-width': 1.4 }, tropG);
+  AT.fitText(tropG, 'Troponine cardiaque (hs-cTn I / T)', 934, 192, 552, { size: 18, weight: 700, cls: 'at-bad at-display', maxLines: 1 });
+  mk('rect', { x: 934, y: 236, width: 552, height: 22, rx: 11, class: 'at-surface2' }, tropG);
+  const tropBar = mk('rect', { x: 934, y: 236, width: 78, height: 22, rx: 11, class: 'at-good-fill' }, tropG);
+  const tropTxt = AT.fitText(tropG, 'Normale → Ischémie sans nécrose', 934, 304, 552, { size: 17, weight: 700, cls: 'at-good at-sans', maxLines: 1 });
+  AT.icon(tropG, 'alert', 948, 362, 'at-warn-stroke');
+  AT.fitText(tropG, 'Sensible, non spécifique · Créatinine ≠ marqueur myocardique', 974, 367, 514, { size: 14.5, weight: 600, cls: 'at-warn at-sans', maxLines: 1 });
 
-  // 3. Bottom 3 Spectrum Syndrome Cards (y=440..625)
+  // 3. Bottom 3 Spectrum Syndromes (y=446..618)
   const cards = [
-    { x: 85,   w: 455, col: GOLD, title: '1. ANGINE INSTABLE',  sub: 'Pas de sus-décalage ST · Troponine N', foot: 'Score TIMI ≥ 3 → stratégie invasive' },
-    { x: 572,  w: 455, col: ROSE, title: '2. NSTEMI',           sub: 'Pas de sus-décalage ST · Troponine ↑', foot: 'Occlusion partielle → coro précoce' },
-    { x: 1060, w: 455, col: CRIM, title: '3. STEMI (URGENCE)',  sub: 'Sus-décalage ST · Troponine ↑↑',       foot: 'Occlusion complète → ICP ≤90 / Lyse ≤30' },
+    { x: 86,   w: 456, cls: 'at-warn', box: 'at-warn-box', title: '1. Angine instable',  sub: 'Pas de sus-décalage ST · Troponine N', foot: 'Score TIMI ≥ 3 → stratégie invasive' },
+    { x: 572,  w: 456, cls: 'at-accent', box: 'at-surface', title: '2. NSTEMI',          sub: 'Pas de sus-décalage ST · Troponine ↑', foot: 'Occlusion partielle → coro précoce' },
+    { x: 1058, w: 456, cls: 'at-bad', box: 'at-bad-box', title: '3. STEMI (urgence)',    sub: 'Sus-décalage ST · Troponine ↑↑',       foot: 'Occlusion complète → ICP ≤ 90 / Lyse ≤ 30' },
   ];
   const cardBoxes = cards.map((c) => {
     const cg = G(g);
-    const rect = mk('rect', { x: c.x, y: 440, width: c.w, height: 185, rx: 18, fill: 'rgba(255,255,255,0.035)', stroke: c.col, 'stroke-width': 2.5 }, cg);
-    medFitBoxText(cg, c.title, c.x, 480, c.w, { size: 21, fill: c.col, weight: 800 });
-    medFitBoxText(cg, c.sub, c.x, 532, c.w, { size: 17, fill: MED.chalk, weight: 700 });
-    medFitBoxText(cg, c.foot, c.x, 586, c.w, { size: 16, fill: c.col, weight: 700 });
-    return rect;
+    const rect = mk('rect', { x: c.x, y: 446, width: c.w, height: 172, rx: 14, class: c.box, 'stroke-width': 1.4 }, cg);
+    AT.fitText(cg, c.title, c.x + 24, 488, c.w - 48, { size: 19, weight: 700, cls: c.cls + ' at-display', maxLines: 1 });
+    AT.fitText(cg, c.sub, c.x + 24, 534, c.w - 48, { size: 15.5, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
+    AT.fitText(cg, c.foot, c.x + 24, 582, c.w - 48, { size: 15, weight: 600, cls: c.cls + ' at-sans', maxLines: 1 });
+    return { cg, rect };
   });
 
-  // Build repeating ECG wave with controllable ST shift (-20 depression to +48 elevation)
   function buildEcgPath(stShift, phase) {
     let d = '';
-    const baseY = 308;
-    for (let x = 120; x <= 855; x += 6) {
-      const u = ((x - 120) / 220 + phase) % 1;
+    const baseY = 304;
+    for (let x = 116; x <= 846; x += 6) {
+      const u = ((x - 116) / 220 + phase) % 1;
       let dy = 0;
-      if (u > 0.10 && u < 0.18) dy = -12 * Math.sin(((u - 0.10) / 0.08) * Math.PI); // P
-      else if (u >= 0.24 && u < 0.27) dy = 14; // Q
-      else if (u >= 0.27 && u < 0.31) dy = -78 * Math.sin(((u - 0.27) / 0.04) * Math.PI); // R
-      else if (u >= 0.31 && u < 0.35) dy = 22; // S
+      if (u > 0.10 && u < 0.18) dy = -11 * Math.sin(((u - 0.10) / 0.08) * Math.PI);
+      else if (u >= 0.24 && u < 0.27) dy = 13;
+      else if (u >= 0.27 && u < 0.31) dy = -72 * Math.sin(((u - 0.27) / 0.04) * Math.PI);
+      else if (u >= 0.31 && u < 0.35) dy = 20;
       else if (u >= 0.35 && u < 0.56) {
-        // ST segment + T wave
         const tFrac = (u - 0.35) / 0.21;
-        dy = -stShift * Math.sin(tFrac * Math.PI) - 18 * Math.sin(Math.max(0, (tFrac - 0.35) / 0.65) * Math.PI);
+        dy = -stShift * Math.sin(tFrac * Math.PI) - 16 * Math.sin(Math.max(0, (tFrac - 0.35) / 0.65) * Math.PI);
       }
-      d += (x === 120 ? 'M' : 'L') + `${x} ${(baseY + dy).toFixed(1)} `;
+      d += (x === 116 ? 'M' : 'L') + `${x} ${(baseY + dy).toFixed(1)} `;
     }
     return d;
   }
 
   let lastMode = -1;
   g.tick = (t, { mode = 0 } = {}) => {
-    // mode: 0 = UA, 1 = NSTEMI (ST dep + trop high), 2 = STEMI (ST elev + trop max)
-    const stShift = mode === 2 ? 44 : mode === 1 ? -18 : -4;
-    const col = mode === 2 ? CRIM : mode === 1 ? ROSE : GREEN;
+    const stShift = mode === 2 ? 40 : mode === 1 ? -16 : -4;
+    const strokeCls = mode === 2 ? 'at-bad-stroke' : mode === 1 ? 'at-accent-stroke' : 'at-good-stroke';
     ecgTrace.setAttribute('d', buildEcgPath(stShift, (t * 0.22) % 1));
-    ecgTrace.setAttribute('stroke', col);
+    ecgTrace.setAttribute('class', strokeCls);
 
-    const tropW = mode === 2 ? 490 : mode === 1 ? 340 : 75;
+    const tropW = mode === 2 ? 524 : mode === 1 ? 360 : 78;
     tropBar.setAttribute('width', tropW.toFixed(1));
-    tropBar.setAttribute('fill', mode === 0 ? GREEN : CRIM);
+    tropBar.setAttribute('class', mode === 0 ? 'at-good-fill' : 'at-bad-fill');
 
-    cardBoxes.forEach((r, idx) => {
-      r.setAttribute('stroke-width', idx === mode ? '4.5' : '2');
+    cardBoxes.forEach(({ cg, rect }, idx) => {
+      rect.setAttribute('stroke-width', idx === mode ? '2.6' : '1.2');
+      cg.setAttribute('opacity', idx === mode ? '1' : '0.52');
     });
 
     if (mode !== lastMode) {
       lastMode = mode;
       if (mode === 0) {
-        ecgModeLbl.setText('Angine instable : pas de sus-décalage ST · Troponine N', GOLD);
-        tropTxt.setText('Normale → Ischémie sans nécrose', GREEN);
+        ecgModeLbl.textContent = 'Angine instable : pas de sus-décalage ST · Troponine N';
+        ecgModeLbl.setAttribute('class', 'at-warn at-sans');
+        tropTxt.textContent = 'Normale → Ischémie sans nécrose';
+        tropTxt.setAttribute('class', 'at-good at-sans');
       } else if (mode === 1) {
-        ecgModeLbl.setText('NSTEMI : sous-décalage ST · Troponine ↑ (TIMI ≥ 3 → coro)', ROSE);
-        tropTxt.setText('Troponine ÉLEVÉE → Infarctus sans sus-ST', ROSE);
+        ecgModeLbl.textContent = 'NSTEMI : sous-décalage ST · Troponine ↑ (TIMI ≥ 3 → coro)';
+        ecgModeLbl.setAttribute('class', 'at-accent at-sans');
+        tropTxt.textContent = 'Troponine élevée → Infarctus sans sus-ST';
+        tropTxt.setAttribute('class', 'at-accent at-sans');
       } else {
-        ecgModeLbl.setText('🚨 STEMI : SUS-DÉCALAGE ST → OCCLUSION COMPLÈTE !', CRIM);
-        tropTxt.setText('Troponine ↑↑ → Reperfusion IMMÉDIATE !', CRIM);
+        ecgModeLbl.textContent = 'STEMI : sus-décalage ST → occlusion complète urgente';
+        ecgModeLbl.setAttribute('class', 'at-bad at-sans');
+        tropTxt.textContent = 'Troponine ↑↑ → Reperfusion immédiate';
+        tropTxt.setAttribute('class', 'at-bad at-sans');
       }
     }
   };
@@ -164,54 +142,32 @@ function acsSpectrumStage(w) {
 /* ---------- BEATS ---------- */
 const BEATS = [
 
-// ============================================================================
-// PART 1: MENTAL MODEL, ECG/TROPONIN SPECTRUM & REPERFUSION CLOCK
-// ============================================================================
 ['intro', 'Chapitre 4 : Infarctus du myocarde et SCA (SCC 2026)', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.88 });
-  cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.2);
-  const w = cam.world;
-
-  const vessel = medVessel(w, { x: 240, y: 555, w: 1120, h: 108, rbcCount: 14, o: 0.85 });
-  // Ruptured plaque + fibrin/platelet thrombus in intro artery
-  path(w, 'M700 505 Q800 555 900 505 Z', { fill: 'rgba(242,184,75,0.45)', stroke: GOLD, 'stroke-width': 3 });
-  mk('circle', { cx: 800, cy: 552, r: 22, fill: 'rgba(240,101,101,0.55)', stroke: CRIM, 'stroke-width': 3 }, w);
-  vessel.tick(0, 0.22);
-  if (!REDUCED_MOTION) clockRun((t) => vessel.tick(t, 0.22), D);
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'CARDIOVASCULAIRE · CHAPITRE 4 · LIGNES DIRECTRICES SCC 2026', {
-    x: 800, y: 122, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  AT.intro(p, D, {
+    tag: 'Chapitre 4 · Cardiovasculaire · Lignes directrices SCC 2026',
+    title: 'Syndromes coronariens aigus',
+    subtitle: 'STEMI, NSTEMI, bithérapie P2Y12 et 5 classes au congé',
+    rule1: 'AAS croqué d’emblée dans tout SCA · ECG en ≤ 10 min · Troponine hs dès l’arrivée.',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['≤ 10 min', 'ECG initial'],
+      ['≤ 90 min', 'ICP primaire'],
+      ['≤ 30 min', 'fibrinolyse'],
+      ['5 classes', 'au congé'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  T(titleG, 'Syndromes coronariens aigus', { x: 800, y: 220, size: 68, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'STEMI, NSTEMI, bithérapie P2Y12 & 5 classes au congé', { x: 800, y: 292, size: 38, weight: 800, fill: CRIM, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, 'AAS croqué d’emblée dans tout SCA · ECG en ≤ 10 min · Troponine hs', {
-    x: 800, y: 405, size: 25, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('rule1'));
-
-  show(medLabel(p, 'STEMI = horloge reperfusion (90 / 30 min) · Congé = 5 classes (AAS · P2Y12i · Statine · BB · IECA)', {
-    x: 800, y: 710, size: 22, fill: MED.chalk, o: 0, stroke: CRIM,
-  }), m('rule2'));
 }],
 
 ['spectrum_ecg', 'Spectre SCA : ECG, Troponine & Score TIMI', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 425, z: 0.95 });
-  const stage = acsSpectrumStage(cam.world);
+  AT.header(p, 'Diagnostic ECG, troponine et stratification TIMI', 'Distinguer l’angine instable, le NSTEMI et le STEMI dès les 10 premières minutes');
+  const stage = acsSpectrumStage(p);
 
-  medSectionTag(p, 'Partie 1 · Diagnostic ECG, Troponine & Stratification TIMI');
-  medBadge(p, 'exam', m('stemi'));
-
-  cam.to({ x: 520, y: 290, z: 1.18 }, m('ecg', 0.2), 1.3);
-  cam.to({ x: 1120, y: 320, z: 1.16 }, m('nstemi', 0.2), 1.3);
-  cam.to({ x: 800, y: 425, z: 0.95 }, m('stemi', 0.1), 1.2);
-
-  const cap1 = medLabel(p, 'ECG ≤ 10 min + hs-cTn séparent Angine instable, NSTEMI et STEMI', { x: 800, y: 740, size: 23, fill: GREEN, o: 0, stroke: GREEN });
-  const cap2 = medLabel(p, 'NSTEMI / AI : TIMI ≥ 3, troponine +, ST modifié ou instabilité → coronarographie précoce', { x: 800, y: 740, size: 21, fill: ROSE, o: 0, stroke: ROSE });
-  const cap3 = medLabel(p, 'Troponine ≠ paramètre de suivi au congé · Douleur atypique (âgés, ♀, diabète) → 911 !', { x: 800, y: 740, size: 21, fill: CRIM, o: 0, stroke: CRIM });
+  const cap1 = AT.caption(p, 'ECG ≤ 10 min + hs-cTn séparent Angine instable, NSTEMI et STEMI.', 'at-good');
+  const cap2 = AT.caption(p, 'NSTEMI / AI : TIMI ≥ 3, troponine +, ST modifié ou instabilité → coronarographie précoce.', 'at-accent');
+  const cap3 = AT.caption(p, 'Troponine ≠ suivi au congé · Douleur atypique (âgés, femmes, diabète) → 911.', 'at-bad');
 
   show(cap1, m('ecg', 0.3));
   hide(cap1, m('nstemi', -0.1), 0.25);
@@ -219,9 +175,15 @@ const BEATS = [
   hide(cap2, m('stemi', -0.1), 0.25);
   show(cap3, m('stemi', 0.15));
 
+  AT.moodTrack(D, [
+    [0,           'neutral', 'Diagnostic · ECG & Troponine hs'],
+    [m('nstemi'), 'nuance',  'Stratification · NSTEMI & score TIMI'],
+    [m('stemi'),  'alert',   'Urgence · STEMI & douleur atypique'],
+  ]);
+
   const tNs = m('nstemi'), tSt = m('stemi');
   stage.g.tick(0, { mode: 0 });
-  if (!REDUCED_MOTION) clockRun((t) => {
+  if (!AT.REDUCED_MOTION) clockRun((t) => {
     const mode = t >= tSt ? 2 : t >= tNs ? 1 : 0;
     stage.g.tick(t, { mode });
   }, D);
@@ -229,64 +191,70 @@ const BEATS = [
 
 ['reperfusion_clock', 'Horloge de reperfusion STEMI, Fibrinolyse & VD', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 1 · Reperfusion STEMI & Contre-indications aiguës');
-  medBadge(p, 'exam', m('lysis'));
+  AT.header(p, 'Horloge de reperfusion STEMI et exceptions aiguës', 'Délais mesurés à partir du 1er contact médical');
 
-  // Top: Living Reperfusion Timeline (x=90..1510, y=140..335)
+  // Top living reperfusion timeline (y=148..294)
   const clockG = G(p);
-  v3Card(clockG, 90, 140, 1420, 195, CRIM, { rx: 22, strip: 'top' });
-  medFitBoxText(clockG, 'HORLOGE DE REPERFUSION DU STEMI (À PARTIR DU 1er CONTACT MÉDICAL)', 90, 176, 1420, { size: 20, fill: CRIM, weight: 800 });
-
-  path(clockG, 'M170 245 H1430', { stroke: 'rgba(255,255,255,0.18)', 'stroke-width': 8, 'stroke-linecap': 'round' });
-  const progLine = path(clockG, 'M170 245 H170', { stroke: CRIM, 'stroke-width': 8, 'stroke-linecap': 'round' });
+  mk('rect', { x: 86, y: 148, width: 1428, height: 146, rx: 14, class: 'at-surface', 'stroke-width': 1.2 }, clockG);
+  path(clockG, 'M172 222 H1428', { class: 'at-hairline', 'stroke-width': 6, 'stroke-linecap': 'round' });
+  const progLine = path(clockG, 'M172 222 H172', { class: 'at-bad-stroke', 'stroke-width': 6, 'stroke-linecap': 'round' });
   const stops = [
-    [170,  '10 min',  'ECG obtenu',          GREEN],
-    [485,  '≤ 30 min','Fibrinolyse (aiguille)', GOLD],
-    [800,  '≤ 90 min','ICP primaire (ballon)', BLUE],
-    [1115, '≤ 120 min','ICP avec transfert',  PURP],
-    [1415, '≤ 12 h',  'Lyse max 6 h', CRIM],
+    [172,  '10 min',    'ECG obtenu',            'at-good', 'at-good-fill'],
+    [486,  '≤ 30 min',  'Fibrinolyse (aiguille)', 'at-warn', 'at-warn-fill'],
+    [800,  '≤ 90 min',  'ICP primaire (ballon)', 'at-accent', 'at-accent-fill'],
+    [1114, '≤ 120 min', 'ICP avec transfert',    'at-ink', 'at-accent-fill'],
+    [1414, '≤ 12 h',    'Lyse max 6 h',          'at-bad', 'at-bad-fill'],
   ];
-  stops.forEach(([sx, tLbl, desc, col]) => {
-    mk('circle', { cx: sx, cy: 245, r: 12, fill: col, stroke: '#101815', 'stroke-width': 3 }, clockG);
-    T(clockG, tLbl, { x: sx, y: 222, size: 19, weight: 800, fill: col, anchor: 'middle' });
-    T(clockG, desc, { x: sx, y: 286, size: 16, weight: 700, fill: MED.chalk, anchor: 'middle' });
+  stops.forEach(([sx, tLbl, desc, txtCls, fillCls]) => {
+    mk('circle', { cx: sx, cy: 222, r: 9, class: fillCls }, clockG);
+    AT.text(clockG, tLbl, { x: sx, y: 196, 'font-size': 17, 'font-weight': 700, 'text-anchor': 'middle', cls: txtCls + ' at-sans' });
+    AT.text(clockG, desc, { x: sx, y: 262, 'font-size': 14.5, 'font-weight': 600, 'text-anchor': 'middle', cls: 'at-ink2 at-sans' });
   });
 
-  // Bottom-left: Fibrinolysis & Absolute CI (x=90..775, y=365..635)
-  const lyG = G(p, { o: 0, x: -20 });
-  v3Card(lyG, 90, 365, 685, 270, GOLD, { rx: 22, strip: 'left' });
-  medFitBoxText(lyG, 'FIBRINOLYSE (ALTÉPLASE / TÉNECTÉPLASE)', 90, 405, 685, { size: 20, fill: GOLD, weight: 800 });
-  medFitBoxText(lyG, 'Si ICP primaire impossible en ≤ 120 min → Lyse en ≤ 30 min (priorité #1 !)', 118, 452, 635, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(lyG, 'Partenaires obligatoires : Clopidogrel + Héparine non fractionnée IV', 118, 496, 635, { size: 17, fill: TEAL, weight: 700, anchor: 'start' });
-  mk('rect', { x: 118, y: 530, width: 628, height: 82, rx: 14, fill: 'rgba(240,113,103,0.14)', stroke: CRIM, 'stroke-width': 2 }, lyG);
-  medFitBoxText(lyG, '✗ CI ABSOLUE : Antécédent d’HÉMORRAGIE INTRACRÂNIENNE', 118, 562, 628, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(lyG, '(Peu importe la date ! Risque HIC ≈ 1 %)', 118, 594, 628, { size: 16, fill: MED.chalk, weight: 600, maxLines: 1 });
-  tw(lyG, { o: 1, x: 0 }, m('lysis'), 0.55, out);
-  spotlight([{ el: clockG, active: false }, { el: lyG, active: true }], m('lysis'));
+  // Bottom 2-col layout (y=328..636)
+  const lyG = G(p, { o: 0, x: -16 });
+  mk('rect', { x: 86, y: 328, width: 690, height: 304, rx: 14, class: 'at-surface', 'stroke-width': 1.2 }, lyG);
+  AT.icon(lyG, 'clock', 118, 366, 'at-warn-stroke');
+  AT.fitText(lyG, 'Fibrinolyse (altéplase / ténectéplase)', 144, 372, 608, { size: 19, weight: 700, cls: 'at-warn at-display', maxLines: 1 });
+  AT.fitText(lyG, 'Si ICP primaire impossible en ≤ 120 min → lyse en ≤ 30 min.', 114, 422, 636, { size: 16, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(lyG, 'Partenaires obligatoires : clopidogrel + HNF IV.', 114, 464, 636, { size: 16, weight: 600, cls: 'at-good at-sans', maxLines: 1 });
+  mk('rect', { x: 114, y: 500, width: 634, height: 104, rx: 12, class: 'at-bad-box', 'stroke-width': 1.2 }, lyG);
+  AT.icon(lyG, 'ban', 142, 538, 'at-bad-stroke');
+  AT.fitText(lyG, 'CI absolue : antécédent d’hémorragie intracrânienne', 168, 543, 560, { size: 16, weight: 700, cls: 'at-bad at-sans', maxLines: 1 });
+  AT.fitText(lyG, 'Peu importe la date (risque HIC ≈ 1 %).', 168, 578, 560, { size: 15, cls: 'at-ink2 at-sans', maxLines: 1 });
+  tw(lyG, { o: 1, x: 0 }, m('lysis'), 0.5, out);
 
-  // Bottom-right: RVMI & No CCB in STEMI (x=815..1510, y=365..635)
-  const rvG = G(p, { o: 0, x: 20 });
-  v3Card(rvG, 815, 365, 695, 270, CRIM, { rx: 22, strip: 'left' });
-  medFitBoxText(rvG, '⚠ EXCEPTIONS CRITIQUES EN PHASE AIGUË', 815, 405, 695, { size: 20, fill: CRIM, weight: 800 });
-  mk('rect', { x: 845, y: 432, width: 635, height: 82, rx: 14, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.2 }, rvG);
-  medFitBoxText(rvG, 'Infarctus du ventricule droit (dépendant précharge)', 845, 462, 635, { size: 18, fill: GOLD, weight: 800, maxLines: 1 });
-  medFitBoxText(rvG, '✗ PAS de nitrates · PAS de diurétiques → Liquides IV !', 845, 496, 635, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
-  mk('rect', { x: 845, y: 530, width: 635, height: 82, rx: 14, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.2 }, rvG);
-  medFitBoxText(rvG, 'Bloqueurs des canaux calciques (Diltiazem / Vérapamil)', 845, 560, 635, { size: 18, fill: MED.chalk, weight: 800, maxLines: 1 });
-  medFitBoxText(rvG, '✗ NON recommandés dans le STEMI (↑ mortalité / bloc AV)', 845, 594, 635, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
-  tw(rvG, { o: 1, x: 0 }, m('rvmi'), 0.55, out);
-  spotlight([{ el: lyG, active: false }, { el: rvG, active: true }], m('rvmi'));
+  const rvG = G(p, { o: 0, x: 16 });
+  mk('rect', { x: 824, y: 328, width: 690, height: 304, rx: 14, class: 'at-surface', 'stroke-width': 1.2 }, rvG);
+  AT.icon(rvG, 'alert', 856, 366, 'at-bad-stroke');
+  AT.fitText(rvG, 'Exceptions critiques en phase aiguë', 882, 372, 608, { size: 19, weight: 700, cls: 'at-bad at-display', maxLines: 1 });
+  mk('rect', { x: 852, y: 404, width: 634, height: 96, rx: 12, class: 'at-warn-box', 'stroke-width': 1.2 }, rvG);
+  AT.fitText(rvG, 'Infarctus du ventricule droit (dépendant de la précharge)', 876, 440, 588, { size: 16, weight: 700, cls: 'at-warn at-sans', maxLines: 1 });
+  AT.fitText(rvG, 'Pas de nitrates · Pas de diurétiques → liquides IV.', 876, 476, 588, { size: 15.5, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
+  mk('rect', { x: 852, y: 516, width: 634, height: 90, rx: 12, class: 'at-bad-box', 'stroke-width': 1.2 }, rvG);
+  AT.fitText(rvG, 'BCC non-DHP (diltiazem / vérapamil)', 876, 550, 588, { size: 16, weight: 700, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(rvG, 'Non recommandés dans le STEMI (mortalité / bloc AV).', 876, 584, 588, { size: 15.5, weight: 600, cls: 'at-bad at-sans', maxLines: 1 });
+  tw(rvG, { o: 1, x: 0 }, m('rvmi'), 0.5, out);
 
-  if (REDUCED_MOTION) {
-    progLine.setAttribute('d', 'M170 245 H1430');
+  tw(clockG, { o: 0.45 }, m('lysis'), 0.4, out);
+  tw(lyG, { o: 0.42 }, m('rvmi'), 0.4, out);
+
+  AT.moodTrack(D, [
+    [0,          'action', 'Horloge · Reperfusion STEMI'],
+    [m('lysis'), 'alert',  'Fibrinolyse · CI absolue HIC'],
+    [m('rvmi'),  'alert',  'Exceptions · VD & BCC dans STEMI'],
+  ]);
+
+  if (AT.REDUCED_MOTION) {
+    progLine.setAttribute('d', 'M172 222 H1428');
   } else {
     clockRun((t) => {
       const q = ramp(t, m('clock'), m('clock', 3.0));
-      const xEnd = 170 + q * 1260;
-      progLine.setAttribute('d', `M170 245 H${xEnd.toFixed(1)}`);
+      const xEnd = 172 + q * 1256;
+      progLine.setAttribute('d', `M172 222 H${xEnd.toFixed(1)}`);
     }, D);
   }
-}],
+}, { lead: false }],
 
 ['q_part1', 'Questions BEPC · Triage 911, Troponine, AAS & Priorité Lyse', () => { panel(0); }, {
   dur: 0.4,
@@ -301,12 +269,12 @@ const BEATS = [
 
 ['blanks_sca', 'Rappel éclair · 4 repères clés du SCA', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Repères numériques SCA');
-  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 chiffres', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: CRIM, anchor: 'middle' });
-  medLabel(p, 'AAS entretien · ICP primaire · Fibrinolyse · Durée DAPT', { x: 800, y: 440, size: 22, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Quatre repères incontournables du SCA',
+    subtitle: 'Complétez les chiffres clés avant la pharmacothérapie',
+    bigLabel: '4 chiffres',
+    subLabel: 'AAS · ICP · Lyse · DAPT',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -330,44 +298,40 @@ const BEATS = [
   ], done, 'Rappel éclair · Chiffres SCA'),
 }],
 
-// ============================================================================
-// PART 2: ANTICOAGULATION, BETA-BLOCKERS & SIMULATOR
-// ============================================================================
 ['anticoag_acute', 'Anticoagulation aiguë & Bêtabloquants précoces', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Anticoagulants selon ClCr & Bêtabloquant précoce');
-  medBadge(p, 'exam', m('ac'));
-
-  // Left: Anticoagulation decision tree (x=85..835, y=135..605)
-  const acG = G(p);
-  v3Card(acG, 85, 135, 750, 470, BLUE, { rx: 22, strip: 'top' });
-  medFitBoxText(acG, 'CHOIX DE L’ANTICOAGULANT EN PHASE AIGUË', 85, 176, 750, { size: 20, fill: BLUE, weight: 800 });
-
-  const acRows = [
-    ['Énoxaparine (HBPM)', 'AI / NSTEMI si ClCr > 30 mL/min (durée 2–5 j)', TEAL],
-    ['Héparine non fractionnée', 'Si ClCr ≤ 30 mL/min ET avec toute fibrinolyse STEMI (≥ 48 h)', GOLD],
-    ['Fondaparinux', 'Option NSTEMI : moins de saignements majeurs que l’énoxaparine', GREEN],
-    ['Bivalirudine', 'Lors d’ICP : profil de sécurité supérieur (↓ saignements vs HNF)', PURP],
-  ];
-  acRows.forEach(([name, desc, col], i) => {
-    const y = 212 + i * 92;
-    v3Card(acG, 112, y, 696, 76, col, { rx: 14, strip: 'left' });
-    medFitBoxText(acG, name, 132, y + 30, 656, { size: 19, fill: col, weight: 800, anchor: 'start' });
-    medFitBoxText(acG, desc, 132, y + 60, 656, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start' });
+  AT.header(p, 'Anticoagulation aiguë et bêtabloquant précoce', 'Adapter l’anticoagulant à la ClCr et vérifier les contre-indications du bêtabloquant');
+  AT.twoCol(p, {
+    leftMark: m('ac'),
+    splitMark: m('bb'),
+    left: {
+      header: { icon: 'pill', title: 'Choix de l’anticoagulant en phase aiguë', cls: 'at-ink' },
+      rows: [
+        { title: 'Énoxaparine (HBPM)', desc: 'AI / NSTEMI si ClCr > 30 mL/min (durée 2–5 j).' },
+        { title: 'Héparine non fractionnée (HNF)', desc: 'Si ClCr ≤ 30 mL/min ET avec toute fibrinolyse STEMI (≥ 48 h).' },
+        { title: 'Fondaparinux', desc: 'Option NSTEMI : moins de saignements majeurs que l’énoxaparine.' },
+        { title: 'Bivalirudine', desc: 'Lors d’ICP : profil de sécurité supérieur (↓ saignements vs HNF).' },
+      ],
+    },
+    right: {
+      header: { icon: 'check', title: 'Bêtabloquant oral (≤ 24 h)', cls: 'at-good' },
+      rows: [
+        { title: 'Métoprolol ou bisoprolol', desc: 'FC cible 50–60 · ↓ réinfarctus, arythmies ventriculaires et mortalité.' },
+      ],
+      callout: {
+        tone: 'bad', icon: 'ban', title: 'Contre-indications à l’initiation', y: 310, h: 170,
+        lines: [
+          { text: 'FC < 50 · TAS < 100 · Bloc AV 2e/3e degré', cls: 'at-ink', weight: 600 },
+          { text: 'IC aiguë décompensée · Asthme actif', cls: 'at-ink2' },
+        ],
+      },
+      footer: { text: 'Arrêter diltiazem / vérapamil lors d’un STEMI.', cls: 'at-warn' },
+    },
   });
-
-  // Right: Early Beta-Blocker Card (x=870..1515, y=135..605)
-  const bbG = G(p, { o: 0, x: 20 });
-  v3Card(bbG, 870, 135, 645, 470, GREEN, { rx: 22, strip: 'top' });
-  medFitBoxText(bbG, 'BÊTABLOQUANT ORAL (≤ 24 H)', 870, 176, 645, { size: 20, fill: GREEN, weight: 800 });
-  medPill(bbG, { x: 1192, y: 238, label: 'Métoprolol · Bisoprolol (FC cible 50–60)', color: GREEN, size: 18 });
-  medFitBoxText(bbG, '✓ Réduit les réinfarctus, arythmies ventriculaires et la mortalité', 895, 306, 595, { size: 18, fill: MED.chalk, weight: 700, anchor: 'start' });
-  mk('rect', { x: 895, y: 360, width: 595, height: 120, rx: 14, fill: 'rgba(240,113,103,0.12)', stroke: CRIM, 'stroke-width': 2 }, bbG);
-  medFitBoxText(bbG, 'CONTRE-INDICATIONS À L’INITIATION :', 895, 394, 595, { size: 17, fill: CRIM, weight: 800 });
-  medFitBoxText(bbG, 'FC < 50 · TAS < 100 · Bloc AV 2e/3e degré · IC aiguë décompensée · Asthme actif', 895, 442, 595, { size: 16, fill: MED.chalk, weight: 600 });
-  medFitBoxText(bbG, '✗ Arrêter diltiazem / vérapamil lors d’un STEMI !', 870, 542, 645, { size: 18, fill: GOLD, weight: 800 });
-  tw(bbG, { o: 1, x: 0 }, m('bb'), 0.55, out);
-  spotlight([{ el: acG, active: false }, { el: bbG, active: true }], m('bb'));
+  AT.moodTrack(D, [
+    [0,       'neutral', 'Anticoagulation selon ClCr'],
+    [m('bb'), 'action',  'Bêtabloquant précoce & CI'],
+  ]);
 }],
 
 ['q_part2', 'Questions BEPC · Fibrinolyse CI, BB, Diltiazem, Bivalirudine & Tadalafil', () => { panel(0); }, {
@@ -383,54 +347,45 @@ const BEATS = [
 
 ['sim_sca', 'Simulateur · Stratégie SCA aiguë & Bithérapie P2Y12', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · ACS Acute & DAPT Builder');
+  AT.header(p, 'Simulateur clinique SCA et DAPT', 'Composez le schéma antithrombotique selon le profil et observez les alertes');
 
-  // Top-left: Coronary Patency & Bleeding Risk Bars (compact y=96..392)
-  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  const scenTitle = medFitBoxText(p, 'Scénario : STEMI + ICP primaire (62 ans · ClCr 75)', 80, 128, 700, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+  const scenTitle = AT.fitText(p, 'STEMI + ICP primaire (62 ans · ClCr 75)', 86, 162, 660, { size: 18, weight: 700, cls: 'at-accent at-display', maxLines: 1 });
 
-  // Anti-ischemic / Stent protection bar
-  T(p, 'Protection anti-thrombose (stent / artère)', { x: 112, y: 174, size: 17, weight: 800, fill: MED.chalk });
-  const protValT = T(p, '35 %', { x: 745, y: 174, size: 22, weight: 800, fill: GOLD, anchor: 'end' });
-  mk('rect', { x: 112, y: 188, width: 633, height: 28, rx: 14, fill: 'rgba(255,255,255,0.08)' }, p);
-  const protBar = mk('rect', { x: 112, y: 188, width: 220, height: 28, rx: 14, fill: GOLD }, p);
+  AT.text(p, 'Protection anti-thrombose (stent / artère)', { x: 86, y: 214, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const protValT = AT.text(p, '35 %', { x: 736, y: 214, 'font-size': 18, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-warn at-sans' });
+  mk('rect', { x: 86, y: 228, width: 650, height: 14, rx: 7, class: 'at-surface2' }, p);
+  const protBar = mk('rect', { x: 86, y: 228, width: 220, height: 14, rx: 7, class: 'at-warn-fill' }, p);
 
-  // Bleeding risk bar
-  T(p, 'Risque hémorragique majeur / ICH', { x: 112, y: 274, size: 17, weight: 800, fill: MED.chalk });
-  const bldValT = T(p, 'FAIBLE', { x: 745, y: 274, size: 22, weight: 800, fill: GREEN, anchor: 'end' });
-  mk('rect', { x: 112, y: 286, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const bldBar = mk('rect', { x: 112, y: 286, width: 120, height: 26, rx: 13, fill: GREEN }, p);
+  AT.text(p, 'Risque hémorragique majeur / HIC', { x: 86, y: 286, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const bldValT = AT.text(p, 'ACCEPTABLE', { x: 736, y: 286, 'font-size': 18, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-good at-sans' });
+  mk('rect', { x: 86, y: 300, width: 650, height: 14, rx: 7, class: 'at-surface2' }, p);
+  const bldBar = mk('rect', { x: 86, y: 300, width: 120, height: 14, rx: 7, class: 'at-good-fill' }, p);
 
-  const statusLbl = medLabel(p, 'Ajouter un inhibiteur P2Y12 puissant (Ticagrélor / Prasugrel)', { x: 430, y: 372, size: 17, fill: GOLD, stroke: GOLD });
+  const statusLbl = AT.fitText(p, '', 86, 366, 650, { size: 16, weight: 700, cls: 'at-warn at-sans', maxLines: 1 });
+  const alertRibbon = AT.fitText(p, '', 86, 398, 650, { size: 14, weight: 500, cls: 'at-ink2 at-sans', maxLines: 1 });
 
-  // Top-right: 4 Clinical Check Meters (compact y=96..392)
-  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'VÉRIFICATION ANTITHROMBOTIQUE & SÉCURITÉ', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
+  AT.rule(p, 784, 150, 784, 412, 1);
 
+  AT.text(p, 'Vérification antithrombotique et sécurité', { x: 824, y: 162, 'font-size': 18, 'font-weight': 700, cls: 'at-ink at-display' });
   const meters = [
-    { key: 'dapt',  name: 'Bithérapie P2Y12',   y: 175, col: GREEN },
-    { key: 'ac',    name: 'Anticoagulant sûr',  y: 230, col: BLUE },
-    { key: 'ci',    name: 'CI AVC / Âge >75',   y: 285, col: CRIM },
-    { key: 'sec',   name: 'Prévention II (5)',  y: 340, col: GOLD },
+    { key: 'dapt', name: 'Bithérapie P2Y12',   y: 214 },
+    { key: 'ac',   name: 'Anticoagulant sûr',  y: 266 },
+    { key: 'ci',   name: 'CI AVC / Âge > 75',  y: 318 },
+    { key: 'sec',  name: 'Prévention II (5)',  y: 370 },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 836, mt.y + 6, 235, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
-    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
-    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    AT.text(p, mt.name, { x: 824, y: mt.y, 'font-size': 14.5, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+    mk('rect', { x: 1054, y: mt.y - 10, width: 320, height: 10, rx: 5, class: 'at-surface2' }, p);
+    const bar = mk('rect', { x: 1054, y: mt.y - 10, width: 60, height: 10, rx: 5, class: 'at-good-fill' }, p);
+    const st  = AT.text(p, 'BASE', { x: 1514, y: mt.y, 'font-size': 14, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-ink2 at-sans' });
     return { ...mt, bar, st };
   });
 
-  const alertRibbon = medLabel(p, 'Composez le schéma antithrombotique optimal selon le profil SCA', {
-    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
-  });
-
   const SCENARIOS = {
-    stemi:  { name: 'Scénario : STEMI + ICP primaire (62 ans · ClCr 75)',           stroke: false, ckd: false, afib: false },
-    stroke: { name: 'Scénario : NSTEMI + ICP · ATCD d’AVC/AIT (78 ans)',            stroke: true,  ckd: false, afib: false },
-    ckd:    { name: 'Scénario : NSTEMI + Fibrinolyse/IR sévère (ClCr 22 mL/min)',   stroke: false, ckd: true,  afib: false },
-    afib:   { name: 'Scénario : FA sous Apixaban 5 mg BID + Stent coronarien',      stroke: false, ckd: false, afib: true  },
+    stemi:  { name: 'STEMI + ICP primaire (62 ans · ClCr 75)',            stroke: false, ckd: false, afib: false },
+    stroke: { name: 'NSTEMI + ICP · ATCD d’AVC/AIT (78 ans)',             stroke: true,  ckd: false, afib: false },
+    ckd:    { name: 'NSTEMI + Fibrinolyse/IR sévère (ClCr 22 mL/min)',    stroke: false, ckd: true,  afib: false },
+    afib:   { name: 'FA sous apixaban 5 mg BID + stent coronarien',       stroke: false, ckd: false, afib: true  },
   };
 
   const sim = S.scaSim = {
@@ -442,8 +397,7 @@ const BEATS = [
       const d = this.drugs;
       scenTitle.textContent = sc.name;
 
-      let prot = 15;
-      let bld = 18;
+      let prot = 15, bld = 18;
       if (d.aas)   { prot += 28; bld += 14; }
       if (d.tica)  { prot += 48; bld += 22; }
       if (d.prasu) { prot += 48; bld += 28; }
@@ -458,59 +412,73 @@ const BEATS = [
       bld = Math.min(100, bld);
 
       protValT.textContent = `${prot} %`;
-      protBar.setAttribute('width', (6.33 * prot).toFixed(1));
-      protBar.setAttribute('fill', prot >= 80 ? GREEN : GOLD);
-      protValT.setAttribute('fill', prot >= 80 ? GREEN : GOLD);
+      protBar.setAttribute('width', (6.5 * prot).toFixed(1));
+      protBar.setAttribute('class', prot >= 80 ? 'at-good-fill' : 'at-warn-fill');
+      protValT.setAttribute('class', (prot >= 80 ? 'at-good' : 'at-warn') + ' at-sans');
 
-      bldValT.textContent = bld >= 75 ? 'CRITIQUE !' : bld >= 45 ? 'MODÉRÉ' : 'ACCEPTABLE';
-      bldBar.setAttribute('width', (6.33 * bld).toFixed(1));
-      bldBar.setAttribute('fill', bld >= 75 ? CRIM : bld >= 45 ? GOLD : GREEN);
-      bldValT.setAttribute('fill', bld >= 75 ? CRIM : bld >= 45 ? GOLD : GREEN);
+      bldValT.textContent = bld >= 75 ? 'CRITIQUE' : bld >= 45 ? 'MODÉRÉ' : 'ACCEPTABLE';
+      bldBar.setAttribute('width', (6.5 * bld).toFixed(1));
+      bldBar.setAttribute('class', bld >= 75 ? 'at-bad-fill' : bld >= 45 ? 'at-warn-fill' : 'at-good-fill');
+      bldValT.setAttribute('class', (bld >= 75 ? 'at-bad' : bld >= 45 ? 'at-warn' : 'at-good') + ' at-sans');
 
       const daptOk = sc.afib ? (d.clopi && !d.tica && !d.prasu) : (d.aas && (d.tica || d.prasu || d.clopi));
       const acOk = sc.ckd ? d.hnf === 1 : true;
       const ciHit = (sc.stroke && d.prasu) || (sc.afib && (d.tica || d.prasu));
 
       const vals = {
-        dapt: [daptOk ? 95 : 25, daptOk ? 'ACTIF ✓' : 'INCOMPLET', daptOk ? GREEN : GOLD],
-        ac:   [acOk ? 90 : 20,   acOk ? 'ADAPTÉ ✓' : 'HNF REQ.', acOk ? BLUE : CRIM],
-        ci:   [ciHit ? 100 : 10, ciHit ? 'CI ABSOLUE!' : 'SÛR ✓', ciHit ? CRIM : GREEN],
-        sec:  [d.aas || sc.afib ? 85 : 30, d.aas || sc.afib ? 'PRÊT ✓' : 'À COMPLÉTER', d.aas || sc.afib ? GOLD : MED.dim],
+        dapt: [daptOk ? 95 : 25, daptOk ? 'Actif' : 'Incomplet', daptOk ? 'at-good-fill' : 'at-warn-fill', daptOk ? 'at-good' : 'at-warn'],
+        ac:   [acOk ? 90 : 20,   acOk ? 'Adapté' : 'HNF req.', acOk ? 'at-accent-fill' : 'at-bad-fill', acOk ? 'at-accent' : 'at-bad'],
+        ci:   [ciHit ? 100 : 10, ciHit ? 'CI absolue' : 'Sûr', ciHit ? 'at-bad-fill' : 'at-good-fill', ciHit ? 'at-bad' : 'at-good'],
+        sec:  [d.aas || sc.afib ? 85 : 30, d.aas || sc.afib ? 'Prêt' : 'À compléter', d.aas || sc.afib ? 'at-good-fill' : 'at-warn-fill', d.aas || sc.afib ? 'at-good' : 'at-ink2'],
       };
       mUI.forEach((mRow) => {
-        const [pct, txt, col] = vals[mRow.key];
-        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
-        mRow.bar.setAttribute('fill', col);
+        const [pct, txt, fillCls, txtCls] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (3.2 * pct).toFixed(1));
+        mRow.bar.setAttribute('class', fillCls);
         mRow.st.textContent = txt;
-        mRow.st.setAttribute('fill', col);
+        mRow.st.setAttribute('class', txtCls + ' at-sans');
       });
 
+      let msg = '', rib = '', mood = 'exam', msgCls = 'at-warn';
       if (sc.stroke && d.prasu) {
-        statusLbl.setText('🚨 PRASUGREL CONTRE-INDIQUÉ : ATCD AVC/AIT + >75 ans !', CRIM);
-        alertRibbon.setText('🚨 CI ABSOLUE : Prasugrel interdit si ATCD AVC/AIT (et évité >75 ans) → Choisir Ticagrélor ou Clopidogrel !', CRIM);
+        msg = 'Prasugrel contre-indiqué : ATCD AVC/AIT + > 75 ans';
+        rib = 'CI absolue : choisir ticagrélor ou clopidogrel.';
+        mood = 'alert'; msgCls = 'at-bad';
       } else if (sc.afib && (d.tica || d.prasu)) {
-        statusLbl.setText('⚠ RISQUE HÉMORRAGIQUE MAJEUR AVEC APIXABAN !', CRIM);
-        alertRibbon.setText('⚠ FA + STENT : Éviter ticagrélor/prasugrel avec apixaban → Double thérapie Apixaban + Clopidogrel !', CRIM);
+        msg = 'Risque hémorragique majeur avec apixaban';
+        rib = 'FA + stent : double thérapie apixaban + clopidogrel.';
+        mood = 'alert'; msgCls = 'at-bad';
       } else if (sc.afib && d.clopi && !d.aas) {
-        statusLbl.setText('✓ DOUBLE THÉRAPIE : Apixaban + Clopidogrel (12 mois)', GREEN);
-        alertRibbon.setText('✓ PARFAIT EN FA + STENT : Apixaban poursuivi + Clopidogrel (AAS 1–30 j seulement puis cessé) !', GREEN);
+        msg = 'Double thérapie : apixaban + clopidogrel (12 mois)';
+        rib = 'AAS 1–30 j seulement puis cessé → AOD seul après 1 an.';
+        mood = 'action'; msgCls = 'at-good';
       } else if (sc.ckd && !d.hnf) {
-        statusLbl.setText('⚠ ClCr 22 mL/min (≤ 30) : activer l’Héparine non fractionnée !', GOLD);
-        alertRibbon.setText('⚠ ClCr ≤ 30 mL/min : éviter énoxaparine/fondaparinux → Héparine non fractionnée (HNF) requise !', GOLD);
+        msg = 'ClCr 22 mL/min (≤ 30) : activer l’héparine non fractionnée';
+        rib = 'Éviter énoxaparine/fondaparinux → HNF requise.';
+        mood = 'nuance'; msgCls = 'at-warn';
       } else if (sc.ckd && d.hnf && d.aas && (d.clopi || d.tica)) {
-        statusLbl.setText('✓ HNF + DAPT sécuritaire en IR sévère !', GREEN);
-        alertRibbon.setText('✓ OPTIMAL EN ClCr ≤ 30 : HNF IV + AAS + P2Y12 (Clopidogrel obligatoire si fibrinolyse) !', GREEN);
+        msg = 'HNF + DAPT sécuritaire en IR sévère';
+        rib = 'Clopidogrel obligatoire si fibrinolyse.';
+        mood = 'action'; msgCls = 'at-good';
       } else if (this.scen === 'stemi' && d.aas && (d.tica || d.prasu)) {
-        statusLbl.setText('✓ DAPT PUISSANTE POST-ICP (12 mois par défaut)', GREEN);
-        alertRibbon.setText('✓ OPTIMAL STEMI + ICP : AAS 81 mg + Ticagrélor (ou Prasugrel) + Statine haute intensité + BB + IECA !', GREEN);
+        msg = 'DAPT puissante post-ICP (12 mois par défaut)';
+        rib = 'Ajouter statine haute intensité, bêtabloquant et IECA.';
+        mood = 'action'; msgCls = 'at-good';
       } else if (this.scen === 'stroke' && d.aas && d.tica && !d.prasu) {
-        statusLbl.setText('✓ Ticagrélor + AAS sûr malgré ATCD d’AVC !', GREEN);
-        alertRibbon.setText('✓ BON CHOIX : Ticagrélor (ou Clopidogrel) évite la CI absolue du prasugrel après AVC/AIT !', GREEN);
+        msg = 'Ticagrélor + AAS sûr malgré ATCD d’AVC';
+        rib = 'Évite la contre-indication absolue du prasugrel.';
+        mood = 'action'; msgCls = 'at-good';
       } else {
-        statusLbl.setText('Activez les agents ci-dessous pour sécuriser le SCA', GOLD);
-        alertRibbon.setText('Testez les scénarios (STEMI, AVC, ClCr 22, FA) et vérifiez les alertes', GOLD);
+        msg = 'Activez les agents ci-dessous pour sécuriser le SCA';
+        rib = 'Testez les scénarios (STEMI, AVC, ClCr 22, FA) et vérifiez les alertes.';
+        mood = 'exam'; msgCls = 'at-warn';
       }
-      if (this.liveEl) this.liveEl.textContent = `${sc.name} — Protection ${prot} %, saignement ${bldValT.textContent}. ${alertRibbon.textContent || ''}`;
+
+      AT.mood(mood, mood === 'alert' ? 'Alerte clinique' : mood === 'action' ? 'Schéma optimal' : 'Simulateur clinique');
+      statusLbl.textContent = msg;
+      statusLbl.setAttribute('class', msgCls + ' at-sans');
+      alertRibbon.textContent = rib;
+      if (this.liveEl) this.liveEl.textContent = `${sc.name} — Protection ${prot} %, saignement ${bldValT.textContent}. ${msg}. ${rib}`;
     },
     setScen(sc) {
       this.scen = sc;
@@ -528,7 +496,7 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 472, w: 1440, cls: 'band sim-band', maxH: 418 }, [
+  ask: (done) => quiz({ x: 80, y: 454, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-04-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quel inhibiteur P2Y12 est formellement contre-indiqué en cas d’ATCD d’AVC/AIT'), ' ?'],
@@ -602,7 +570,7 @@ const BEATS = [
             'Le ticagrélor n’est pas contre-indiqué après un AVC ischémique (son EI typique est la dyspnée).',
             'Le clopidogrel est même utilisé en prévention secondaire de l’AVC.',
           ],
-          () => floatText('Prasugrel CI si AVC/AIT ✓', 800, 400, GREEN)
+          () => floatText('Prasugrel CI si AVC/AIT ✓', 800, 400, '#6fd39c')
         )(qBox, api);
       },
     },
@@ -634,52 +602,45 @@ const BEATS = [
   ], done, 'Triage rapide · SCA'),
 }],
 
-// ============================================================================
-// PART 3: P2Y12 MATRIX, CABG HOLDS & CYP2C19
-// ============================================================================
 ['dapt_matrix', 'Inhibiteurs P2Y12 : Ticagrélor, Prasugrel, Clopidogrel & Pontage', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 3 · Maîtriser les 3 inhibiteurs P2Y12');
-  medBadge(p, 'exam', m('cabg'));
+  AT.header(p, 'Maîtriser les 3 inhibiteurs P2Y12', 'Puissance, contre-indications, interactions CYP2C19 et délais d’arrêt avant pontage');
 
-  // 3 Columns (x=90, 577, 1065, width=445, y=140..545)
-  const c1 = G(p, { o: 0, y: 18 });
-  v3Card(c1, 90, 140, 445, 405, CRIM, { rx: 22, strip: 'top' });
-  medFitBoxText(c1, 'TICAGRÉLOR (Brilinta)', 90, 182, 445, { size: 22, fill: CRIM, weight: 800 });
-  medPill(c1, { x: 312, y: 238, label: 'Préféré ICP & médical · BID', color: CRIM, size: 17 });
-  medFitBoxText(c1, 'Actif directement (0 CYP2C19) · ↓ mortalité (PLATO)', 90, 304, 445, { size: 17, fill: MED.chalk, weight: 700 });
-  medFitBoxText(c1, '★ EI typique : DYSPNÉE (adénosine) → passer au clopidogrel si intolérée', 90, 376, 445, { size: 17, fill: GOLD, weight: 800 });
-  medFitBoxText(c1, 'Arrêt avant pontage : 2–3 jours', 90, 488, 445, { size: 19, fill: TEAL, weight: 800 });
-  tw(c1, { o: 1, y: 0 }, m('tica'), 0.55, out);
+  const tbl = AT.table(p, {
+    headers: ['Agent P2Y12', 'Particularités clés & EI / CI', 'Délai pontage', 'Place'],
+    rows: [
+      { name: 'Ticagrélor (Brilinta)',  desc: 'Actif direct (0 CYP2C19) · ↓ mortalité (PLATO) · EI : dyspnée (adénosine)', pct: 94, tag: 'ICP & médical (BID)', highlight: true },
+      { name: 'Prasugrel (Effient)',    desc: 'CI absolue : ATCD AVC/AIT · Prudence si ≥ 75 ans ou < 60 kg (saignements ↑)', pct: 88, tag: 'ICP (anatomie connue)' },
+      { name: 'Clopidogrel (Plavix)',   desc: 'Prodrogue CYP2C19 : éviter oméprazole/ésoméprazole/fluconazole → pantoprazole', pct: 68, tag: 'Lyse · FA · Grossesse' },
+    ],
+  });
 
-  const c2 = G(p, { o: 0, y: 18 });
-  v3Card(c2, 577, 140, 445, 405, PURP, { rx: 22, strip: 'top' });
-  medFitBoxText(c2, 'PRASUGREL (Effient)', 577, 182, 445, { size: 22, fill: PURP, weight: 800 });
-  medPill(c2, { x: 800, y: 238, label: 'Co-préféré ICP (anatomie connue)', color: PURP, size: 17 });
-  medFitBoxText(c2, '✗ CI ABSOLUE : ATCD d’AVC ou d’AIT', 577, 306, 445, { size: 18, fill: CRIM, weight: 800 });
-  medFitBoxText(c2, '⚠ Prudence / éviter si ≥ 75 ans ou < 60 kg (saignements ↑↑)', 577, 376, 445, { size: 17, fill: GOLD, weight: 700 });
-  medFitBoxText(c2, 'Arrêt avant pontage : 7 jours', 577, 488, 445, { size: 19, fill: TEAL, weight: 800 });
-  tw(c2, { o: 1, y: 0 }, m('prasu'), 0.55, out);
-  spotlight([{ el: c1, active: false }, { el: c2, active: true }], m('prasu'));
+  const noteG = G(p, { o: 0, y: 12 });
+  mk('rect', { x: 86, y: 472, width: 1428, height: 80, rx: 14, class: 'at-bad-box', 'stroke-width': 1.2 }, noteG);
+  AT.icon(noteG, 'alert', 118, 512, 'at-bad-stroke');
+  AT.fitText(noteG, 'Ne jamais laisser un patient post-stent sous AAS seul (rupture ticagrélor → relais prasugrel ou clopidogrel).', 146, 518, 1340, { size: 17, weight: 700, cls: 'at-ink at-sans', maxLines: 1 });
+  tw(noteG, { o: 1, y: 0 }, m('clopi', 0.8), 0.5, out);
 
-  const c3 = G(p, { o: 0, y: 18 });
-  v3Card(c3, 1065, 140, 445, 405, GOLD, { rx: 22, strip: 'top' });
-  medFitBoxText(c3, 'CLOPIDOGREL (Plavix)', 1065, 182, 445, { size: 22, fill: GOLD, weight: 800 });
-  medPill(c3, { x: 1287, y: 238, label: 'Fibrinolyse · FA · Grossesse', color: GOLD, size: 17 });
-  medFitBoxText(c3, 'Prodrogue CYP2C19 : éviter Oméprazole, Ésoméprazole & Fluconazole (→ Pantoprazole !)', 1065, 314, 445, { size: 16, fill: MED.chalk, weight: 700 });
-  medFitBoxText(c3, 'Rare : PTT / leucopénie · Allergie AAS → Clopidogrel', 1065, 404, 445, { size: 16, fill: ROSE, weight: 700 });
-  medFitBoxText(c3, 'Arrêt avant pontage : 5 jours', 1065, 488, 445, { size: 19, fill: TEAL, weight: 800 });
-  tw(c3, { o: 1, y: 0 }, m('clopi'), 0.55, out);
-  spotlight([{ el: c1, active: false }, { el: c2, active: false }, { el: c3, active: true }], m('clopi'));
-  spotlight([{ el: c1, active: true }, { el: c2, active: true }, { el: c3, active: true }], m('cabg'));
+  const cabgG = AT.steps(p, {
+    y: 590,
+    title: 'Mnémonique arrêt avant pontage coronarien (PAC)',
+    items: [
+      { num: 1, title: 'Ticagrélor',  desc: '2 à 3 jours avant' },
+      { num: 2, title: 'Clopidogrel', desc: '5 jours avant' },
+      { num: 3, title: 'Prasugrel',   desc: '7 jours avant' },
+    ],
+  });
+  put(cabgG, { o: 0, y: 12 });
+  tw(cabgG, { o: 1, y: 0 }, m('cabg'), 0.5, out);
+  tw(tbl, { o: 0.72 }, m('cabg'), 0.4, out);
 
-  // Bottom golden rule strip
-  show(medLabel(p, '★ NE JAMAIS laisser un patient post-stent sous AAS seul (rupture ticagrélor → prasugrel ou clopidogrel) !', {
-    x: 800, y: 635, size: 21, fill: CRIM, o: 0, stroke: CRIM,
-  }), m('clopi', 1.2));
-  show(medLabel(p, 'Mnémonique arrêt avant pontage : Ticagrélor 2–3 j  ·  Clopidogrel 5 j  ·  Prasugrel 7 j', {
-    x: 800, y: 705, size: 21, fill: GREEN, o: 0, stroke: GREEN,
-  }), m('cabg'));
+  AT.moodTrack(D, [
+    [0,          'neutral', 'Comparaison · 3 inhibiteurs P2Y12'],
+    [m('tica'),  'action',  'Ticagrélor · Actif direct (PLATO)'],
+    [m('prasu'), 'alert',   'Prasugrel · CI absolue AVC/AIT'],
+    [m('clopi'), 'nuance',  'Clopidogrel · CYP2C19 & pantoprazole'],
+    [m('cabg'),  'exam',    'Délais avant pontage · 2–3 / 5 / 7 j'],
+  ]);
 }],
 
 ['q_dapt', 'Questions BEPC · Stent, Dyspnée Ticagrélor, Prasugrel & CYP2C19', () => { panel(0); }, {
@@ -693,54 +654,43 @@ const BEATS = [
   ], done, 'Questions BEPC · Inhibiteurs P2Y12'),
 }],
 
-// ============================================================================
-// PART 4: 5-CLASS DISCHARGE BUNDLE, AFIB, PREGNANCY & SUMMARY
-// ============================================================================
 ['discharge_5', 'L’ensemble de congé (5 classes), FA & Grossesse', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 4 · Prévention secondaire post-SCA & Situations spéciales');
-  medBadge(p, 'exam', m('five'));
-
-  // Left: 5 Discharge Classes Checklist (x=85..845, y=135..610)
-  const fiveG = G(p);
-  v3Card(fiveG, 85, 135, 760, 475, GREEN, { rx: 22, strip: 'top' });
-  medFitBoxText(fiveG, 'LES 5 CLASSES OBLIGATOIRES AU CONGÉ POST-SCA', 85, 174, 760, { size: 20, fill: GREEN, weight: 800 });
-
-  const five = [
-    ['1. AAS 81 mg/j', 'À vie (sauf allergie → clopidogrel ; ou arrêt précoce si FA)', CRIM],
-    ['2. Inhibiteur P2Y12', '12 mois par défaut (1–3 mois si haut risque hémorragique)', GOLD],
-    ['3. Statine haute intensité', 'Atorvastatine 40–80 ou Rosuvastatine 20–40 (intensifier si LDL ≥ 1,8)', BLUE],
-    ['4. Bêtabloquant', 'Bisoprolol / Métoprolol (↓ réinfarctus & mortalité)', TEAL],
-    ['5. IECA (ou ARA)', 'Dans les 24 h (surtout si FEVG ↓, IC, diabète ou HTA)', PURP],
-  ];
-  five.forEach(([t1, t2, col], i) => {
-    const y = 204 + i * 76;
-    v3Card(fiveG, 112, y, 706, 64, col, { rx: 12, strip: 'left' });
-    medFitBoxText(fiveG, `${t1} — ${t2}`, 132, y + 38, 672, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  AT.header(p, 'Prévention secondaire post-SCA et situations spéciales', 'Les 5 classes obligatoires au congé et les pièges fréquents à l’examen');
+  AT.twoCol(p, {
+    leftMark: m('five'),
+    splitMark: m('extra'),
+    left: {
+      header: { icon: 'check', title: 'Les 5 classes obligatoires au congé', cls: 'at-good' },
+      rows: [
+        { title: '1. AAS 81 mg/j', desc: 'À vie (sauf allergie → clopidogrel ; arrêt précoce si FA).' },
+        { title: '2. Inhibiteur P2Y12', desc: '12 mois par défaut (1–3 mois si risque hémorragique élevé).' },
+        { title: '3. Statine haute intensité', desc: 'Atorva 40–80 ou Rosuva 20–40 (intensifier si LDL ≥ 1,8).' },
+        { title: '4. Bêtabloquant · 5. IECA (ou ARA)', desc: 'Bisoprolol/métoprolol + IECA ≤ 24 h (FEVG ↓, IC, diabète, HTA).' },
+      ],
+      footer: { text: 'Abandon du tabagisme + réadaptation cardiaque = priorité #1.', cls: 'at-accent' },
+    },
+    right: {
+      header: { icon: 'alert', title: 'Ajouts ciblés, FA et grossesse', cls: 'at-ink' },
+      rows: [
+        { icon: 'check', iconCls: 'at-good-stroke', title: 'FEVG ≤ 40 % + IC/diabète → Éplérénone (ARM)', desc: 'Furosémide non systématique (uniquement si surcharge).' },
+        { icon: 'ban', iconCls: 'at-bad-stroke', cls: 'at-bad', title: 'AINS (ex. diclofénac) à proscrire', desc: 'Augmentent fortement les saignements GI et le risque CV.' },
+      ],
+      callout: {
+        tone: 'surface', icon: 'spark', title: 'FA + stent & Grossesse', mark: m('afib'), y: 432, h: 192,
+        lines: [
+          { text: 'FA sous AOD (apixaban) + stent : apixaban + clopidogrel (AAS 1–30 j puis stop).', cls: 'at-ink', weight: 600 },
+          { text: 'Grossesse : AAS 81, BB, nitrates, clopidogrel sûrs.', cls: 'at-good', weight: 600 },
+          { text: 'Contre-indiqués en grossesse : IECA, ARA, statines.', cls: 'at-bad', weight: 600 },
+        ],
+      },
+    },
   });
-
-  // Right-top: Add-ons & Traps (x=880..1515, y=135..360)
-  const exG = G(p, { o: 0, x: 20 });
-  v3Card(exG, 880, 135, 635, 225, CRIM, { rx: 20, strip: 'left' });
-  medFitBoxText(exG, 'AJOUTS CIBLÉS & PIÈGES BEPC', 880, 174, 635, { size: 19, fill: CRIM, weight: 800 });
-  medFitBoxText(exG, '✓ FEVG ≤ 40 % + IC/diabète → Ajouter Éplérénone (ARM)', 904, 222, 590, { size: 17, fill: GREEN, weight: 700, anchor: 'start' });
-  medFitBoxText(exG, '✗ Furosémide NON systématique (uniquement si surcharge !)', 904, 268, 590, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
-  medFitBoxText(exG, '✗ AINS (ex. diclofénac) : ↑↑ saignements GI + risque CV !', 904, 314, 590, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
-  tw(exG, { o: 1, x: 0 }, m('extra'), 0.55, out);
-  spotlight([{ el: fiveG, active: false }, { el: exG, active: true }], m('extra'));
-
-  // Right-bottom: AFib + Pregnancy (x=880..1515, y=385..610)
-  const afG = G(p, { o: 0, x: 20 });
-  v3Card(afG, 880, 385, 635, 225, BLUE, { rx: 20, strip: 'left' });
-  medFitBoxText(afG, 'FA + STENT & GROSSESSE', 880, 424, 635, { size: 19, fill: BLUE, weight: 800 });
-  medFitBoxText(afG, 'FA sous AOD (ex. apixaban) + stent : Apixaban + Clopidogrel (AAS 1–30 j puis stop → AOD seul après 1 an)', 904, 480, 590, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(afG, 'Grossesse : ✓ AAS 81, BB, Nitrates, Clopidogrel · ✗ IECA, ARA, Statines CI', 904, 556, 590, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
-  tw(afG, { o: 1, x: 0 }, m('afib'), 0.55, out);
-  spotlight([{ el: exG, active: false }, { el: afG, active: true }], m('afib'));
-
-  show(medLabel(p, '★ Abandon du tabagisme = mesure de prévention secondaire la plus puissante · Réadaptation cardiaque !', {
-    x: 800, y: 695, size: 21, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('afib', 1.2));
+  AT.moodTrack(D, [
+    [0,          'action', 'Congé · 5 classes de prévention secondaire'],
+    [m('extra'), 'alert',  'Pièges · Éplérénone, furosémide & AINS'],
+    [m('afib'),  'nuance', 'Situations spéciales · FA & Grossesse'],
+  ]);
 }],
 
 ['q_part4', 'Questions BEPC · Durée DAPT, FA/Apixaban, Furosémide, AINS & Post-IM', () => { panel(0); }, {
@@ -756,33 +706,18 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 4 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 4 · Synthèse finale');
-
-  const pillars = [
-    ['1. Diagnostic & Horloge STEMI', 'ECG ≤ 10 min + hs-cTn (≠ suivi au congé) · AAS croqué d’emblée · ICP ≤ 90 min (120 transfert) · Fibrinolyse ≤ 30 min (CI absolue : ATCD HIC)', CRIM],
-    ['2. Anticoagulation & Pièges aigus', 'Énoxaparine si ClCr > 30 · HNF si ClCr ≤ 30 ou fibrinolyse · Bivalirudine ↓ saignements · VD = 0 nitrate/diurétique · Pas de BCC dans STEMI', BLUE],
-    ['3. Choix P2Y12 & Délais pontage', 'ICP = Ticagrélor (dyspnée) ou Prasugrel (CI AVC/AIT, >75 ans) · Lyse/FA/Grossesse = Clopidogrel (CYP2C19 : pantoprazole) · Pontage : 2–3 / 5 / 7 j', GOLD],
-    ['4. Ensemble de congé (5 classes)', 'AAS 81 + P2Y12 (12 mois) + Statine haute intensité + BB + IECA/ARA (+ Éplérénone si FEVG ≤ 40 %) · Pas de furosémide systématique · 0 AINS', GREEN],
-  ];
-
-  const pEls = pillars.map(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    v3Card(g, 95, y, 1410, 102, col, { rx: 18, strip: 'left' });
-    medFitBoxText(g, hd, 118, y + 38, 1368, { size: 22, fill: col, weight: 800, anchor: 'start' });
-    medFitBoxText(g, body, 118, y + 76, 1368, { size: 19, fill: MED.chalk, weight: 600, anchor: 'start' });
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
-    return g;
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe SCA',
+    subtitle: 'Quatre automatismes essentiels pour l’examen BEPC',
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['Diagnostic & Horloge STEMI', 'ECG ≤ 10 min + hs-cTn (≠ suivi) · AAS croqué d’emblée.', 'ICP ≤ 90 min (120 transfert) · Lyse ≤ 30 min (CI : ATCD HIC).'],
+      ['Anticoagulation & Pièges aigus', 'Énoxaparine si ClCr > 30 · HNF si ClCr ≤ 30 ou lyse.', 'Bivalirudine ↓ saignements · VD = 0 nitrate · 0 BCC dans STEMI.'],
+      ['Choix P2Y12 & Pontage', 'ICP : ticagrélor (dyspnée) ou prasugrel (CI AVC/AIT, > 75 ans).', 'Lyse/FA/Grossesse : clopidogrel · Arrêt pontage : 2–3 / 5 / 7 j.'],
+      ['Congé (5 classes)', 'AAS 81 + P2Y12 (12 mois) + statine HI + BB + IECA/ARA.', 'Éplérénone si FEVG ≤ 40 % · Pas de furosémide syst. · 0 AINS.'],
+    ],
   });
-  pEls.forEach((_, idx) => {
-    if (idx > 0) spotlight(pEls.map((el, j) => ({ el, active: j === idx })), m('recap', idx * 0.5));
-  });
-  spotlight(pEls.map((el) => ({ el, active: true })), m('end'));
-
-  const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: CRIM, o: 0, stroke: CRIM,
-  }), m('end'));
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
