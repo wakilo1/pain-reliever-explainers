@@ -46,39 +46,6 @@ const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
-function glowDot(p, r, fill, o = 1) {
-  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
-}
-
-function glassCard(p, { x, y, w, h, rx = 20, accent = ACC }) {
-  const g = G(p);
-  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, g);
-  mk('rect', { x: x + 16, y: y + 1, width: Math.max(0, w - 32), height: 4, rx: 2, fill: accent, opacity: 0.92 }, g);
-  return g;
-}
-
-function runSpotlight(cards, D, extraTick, allOnAt) {
-  clockRun((t) => {
-    const showAll = allOnAt !== undefined && t >= allOnAt;
-    let activeT = -Infinity;
-    if (!showAll) {
-      for (const [, st] of cards) {
-        if (st <= t && st > activeT) activeT = st;
-      }
-    }
-    for (const [el, st] of cards) {
-      if (st <= t) {
-        const o = showAll || Math.abs(st - activeT) < 0.001 ? 1 : 0.36;
-        if (el._spotO !== o) {
-          el._spotO = o;
-          put(el, { o });
-        }
-      }
-    }
-    if (extraTick) extraTick(t);
-  }, D);
-}
-
 /* ---------- BEATS ---------- */
 const BEATS = [
 
@@ -87,193 +54,148 @@ const BEATS = [
 // ============================================================================
 ['intro', 'Chapitre 131 : Biostatistique et lecture critique', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.90 });
-  cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.0);
-  const w = cam.world;
-
-  // Living forest-plot / statistical decision trio in background (y=465..605)
-  glassCard(w, { x: 110, y: 465, w: 410, h: 140, rx: 22, accent: ACC });
-  medFitBoxText(w, 'PUISSANCE = 1 − β', 124, 512, 382, { size: 22, fill: ACC, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(w, '80–90 % · N ↑ réduit β (faux négatif)', 124, 562, 382, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-
-  glassCard(w, { x: 595, y: 465, w: 410, h: 140, rx: 22, accent: BLUE });
-  medFitBoxText(w, 'IC QUI TRAVERSE 1 OU 0', 609, 512, 382, { size: 22, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(w, 'Ratio → 1 · Différence → 0 (Non significatif)', 609, 562, 382, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-
-  glassCard(w, { x: 1080, y: 465, w: 410, h: 140, rx: 22, accent: GOLD });
-  medFitBoxText(w, 'ANALYSE ITT', 1094, 512, 382, { size: 22, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(w, 'Préserve la randomisation · Conservatrice', 1094, 562, 382, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-
-  path(w, 'M522 535 H593 M1007 535 H1078', { stroke: ACC, 'stroke-width': 4, 'stroke-dasharray': '10 8' });
-
-  const flowDots = Array.from({ length: 8 }, (_, i) => ({
-    el: glowDot(w, 6, i % 2 ? ACC : GOLD, 0.9),
-    phase: i / 8,
-    lane: i < 4 ? 0 : 1,
-  }));
-
-  const tickDots = (t) => {
-    for (const d of flowDots) {
-      const u = (d.phase + t * 0.42) % 1;
-      const x = d.lane === 0 ? 526 + u * 64 : 1011 + u * 64;
-      put(d.el, { x, y: 535 + Math.sin(u * 10) * 5 });
-    }
-  };
-  tickDots(0);
-  if (!REDUCED_MOTION) clockRun(tickDots, D);
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'DONNÉES PROBANTES & LECTURE CRITIQUE · CHAPITRE 131 · BEPC', {
-    x: 800, y: 112, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  AT.intro(p, D, {
+    tag: 'DONNÉES PROBANTES & LECTURE CRITIQUE · CHAPITRE 131 · BEPC',
+    title: 'Biostatistique et lecture critique',
+    subtitle: 'Hypothèses, essais, IC, RR/RC/RRI, NNT & analyse ITT',
+    rule1: 'Un essai ne prouve jamais Hₐ directement : il REJETTE H₀ ou NE REJETTE PAS H₀',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['1 − β', 'Puissance (80–90 %)'],
+      ['1 vs 0', 'Ligne nulle (ratio / diff.)'],
+      ['1 / RAR', 'NNT clinique'],
+      ['ITT', 'Préserve la randomisation'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  T(titleG, 'Biostatistique et lecture critique', { x: 800, y: 204, size: 64, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'Hypothèses, essais, IC, RR/RC/RRI, NNT & analyse ITT', { x: 800, y: 272, size: 32, weight: 800, fill: ACC, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, 'Un essai ne prouve jamais Hₐ directement : il REJETTE H₀ ou NE REJETTE PAS H₀', {
-    x: 800, y: 378, size: 23, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Règle d’or BEPC : Ne confondez jamais signification statistique (p) et importance clinique (IC, RAR, NNT) !', {
-    x: 800, y: 695, size: 21, fill: MED.chalk, o: 0, stroke: ACC,
-  }), m('rule2'));
 }],
 
 ['hypotheses_essais', 'Hypothèses, 3 types d’essais & Marges de non-infériorité', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 1 · H₀ vs Hₐ, Trois types d’essais & Non-infériorité');
+  AT.header(p, 'Hypothèses, 3 types d’essais & non-infériorité', 'Partie 1 · H₀ vs Hₐ et lecture de la marge');
   medBadge(p, 'exam', m('essais'));
 
-  // Top strip: H0 vs Ha (x=80..1520, y=126..218)
-  const hypG = G(p, { o: 0, y: -12 });
-  const hypSpot = G(hypG);
-  glassCard(hypSpot, { x: 80, y: 126, w: 700, h: 92, rx: 16, accent: TEAL });
-  medFitBoxText(hypSpot, 'H₀ (Hypothèse nulle) : aucune différence — hypothèse testée', 94, 162, 672, { size: 18, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(hypSpot, 'p ≤ 0,05 → rejeter H₀ · p > 0,05 → ne pas rejeter H₀ (≠ preuve d’équivalence)', 94, 196, 672, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Hypothèses'],
+    [m('hyp'), 'nuance', 'H₀ vs Hₐ'],
+    [m('essais'), 'action', '3 types d’essais'],
+    [m('marges'), 'warn', 'Marge de non-infériorité'],
+  ], { lead: false });
 
-  glassCard(hypSpot, { x: 820, y: 126, w: 700, h: 92, rx: 16, accent: BLUE });
-  medFitBoxText(hypSpot, 'Hₐ (Hypothèse alternative) : une différence existe', 834, 162, 672, { size: 18, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(hypSpot, 'Jamais prouvée directement ; acceptée par implication si H₀ est rejetée', 834, 196, 672, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  tw(hypG, { o: 1, y: 0 }, m('hyp'), 0.5, out);
-
-  // Middle: 3 Trial Types (y=240..448)
-  const trials = [
-    { x: 80, w: 460, col: GREEN, hd: '1. SUPÉRIORITÉ',
-      sub: 'Chercheurs veulent REJETER H₀',
-      body: 'Nouveau > témoin (placebo ou actif). Contre témoin actif → exige un grand N. Résultat négatif = aucune différence démontrée.',
-      t: m('essais') },
-    { x: 570, w: 460, col: GOLD, hd: '2. NON-INFÉRIORITÉ',
-      sub: 'Veulent que H₀ SUBSISTE (selon marge)',
-      body: 'Accepte une légère perte d’efficacité (δ ou ratio ≥ 0,9) en échange d’un avantage (PO vs IV, 1×/j, moins de toxicité).',
-      t: m('essais', 0.6) },
-    { x: 1060, w: 460, col: PURP, hd: '3. ÉQUIVALENCE',
-      sub: 'Veulent que H₀ SUBSISTE',
-      body: 'Montre que le traitement n’est ni pire ni meilleur que le témoin standard. ⚠ Un essai mal mené biaise vers non-infériorité !',
-      t: m('essais', 1.2) },
-  ];
-  const trSpots = trials.map((tr) => {
-    const g = G(p, { o: 0, y: 18 });
-    const sp = glassCard(g, { x: tr.x, y: 240, w: tr.w, h: 206, rx: 18, accent: tr.col });
-    medFitBoxText(sp, tr.hd, tr.x + 14, 276, tr.w - 28, { size: 20, fill: tr.col, weight: 800, minSize: 11, maxLines: 2 });
-    mk('rect', { x: tr.x + 18, y: 298, width: tr.w - 36, height: 40, rx: 10, fill: 'rgba(18,28,24,0.9)', stroke: tr.col, 'stroke-width': 1.5 }, sp);
-    medFitBoxText(sp, tr.sub, tr.x + 28, 323, tr.w - 56, { size: 15, fill: MED.chalk, weight: 800, minSize: 11, maxLines: 1 });
-    medFitBoxText(sp, tr.body, tr.x + 16, 384, tr.w - 32, { size: 15, fill: MED.dim, weight: 600, minSize: 11, maxLines: 3 });
-    tw(g, { o: 1, y: 0 }, tr.t, 0.5, out);
-    return [sp, tr.t];
+  AT.twoCol(p, {
+    leftMark: m('hyp'),
+    splitMark: m('essais'),
+    left: {
+      header: { icon: 'scale', title: 'H₀ vs Hₐ (Hypothèses)', cls: 'at-accent' },
+      rows: [
+        { icon: 'check', title: 'H₀ (nulle) : aucune différence', desc: 'p ≤ 0,05 → rejeter H₀ · p > 0,05 ≠ preuve d’équivalence' },
+        { icon: 'spark', title: 'Hₐ (alternative) : différence existe', desc: 'Acceptée par implication seulement si H₀ est rejetée' },
+      ],
+      footer: { text: 'Un essai mal mené biaise vers la non-infériorité', cls: 'at-warn' },
+    },
+    right: {
+      header: { icon: 'check', title: 'Trois types d’essais', cls: 'at-good' },
+      rows: [
+        { icon: 'spark', title: '1. Supériorité', desc: 'Veut REJETER H₀ (nouveau > témoin)' },
+        { icon: 'scale', title: '2. Non-infériorité', desc: 'H₀ subsiste selon marge δ ou ratio ≥ 0,9' },
+        { icon: 'shield', title: '3. Équivalence', desc: 'Ni pire ni meilleur que le standard' },
+      ],
+    },
   });
 
-  // Bottom: Live Non-Inferiority Ratio Scale (y=468..642)
-  const niG = G(p, { o: 0, y: 18 });
-  const niSpot = glassCard(niG, { x: 80, y: 468, w: 1440, h: 174, rx: 20, accent: TEAL });
-  medFitBoxText(niSpot, 'LECTURE D’UN RATIO DE NON-INFÉRIORITÉ (IC ENTIER vs MARGE 0,9 ET 1,0)', 94, 502, 1412, { size: 18, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
+  // Bespoke Non-Inferiority Ratio Scale (clean atelier surface)
+  const niG = G(p, { o: 0, y: 14 });
+  mk('rect', { x: 80, y: 500, width: 1440, height: 158, rx: 16, class: 'at-surface' }, niG);
+  T(niG, 'LECTURE D’UN RATIO DE NON-INFÉRIORITÉ (IC ENTIER vs MARGE 0,9 ET 1,0)', { x: 108, y: 534, size: 16, weight: 800, class: 'at-accent' });
 
-  // Vertical dashed reference lines: 0.9 margin at x=620, 1.0 null at x=980
-  path(niSpot, 'M220 578 H1380', { stroke: MED.dim, 'stroke-width': 3 });
-  path(niSpot, 'M620 524 V616', { stroke: GOLD, 'stroke-width': 3, 'stroke-dasharray': '6 5' });
-  path(niSpot, 'M980 524 V616', { stroke: MED.chalk, 'stroke-width': 3, 'stroke-dasharray': '6 5' });
-  T(niSpot, 'Marge 0,9', { x: 620, y: 632, size: 15, weight: 800, fill: GOLD, anchor: 'middle' });
-  T(niSpot, 'Null = 1,0', { x: 980, y: 632, size: 15, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  path(niG, 'M220 598 H1380', { stroke: MED.dim, 'stroke-width': 2.5 });
+  path(niG, 'M620 554 V626', { stroke: GOLD, 'stroke-width': 2.5, 'stroke-dasharray': '6 5' });
+  path(niG, 'M980 554 V626', { stroke: MED.chalk, 'stroke-width': 2.5, 'stroke-dasharray': '6 5' });
+  T(niG, 'Marge 0,9', { x: 620, y: 644, size: 14, weight: 800, fill: GOLD, anchor: 'middle' });
+  T(niG, 'Null = 1,0', { x: 980, y: 644, size: 14, weight: 800, fill: MED.chalk, anchor: 'middle' });
 
-  // 3 CI examples on the scale
-  // 1. Inferior (<0.9)
-  path(niSpot, 'M280 546 H540', { stroke: CRIM, 'stroke-width': 5 });
-  mk('circle', { cx: 410, cy: 546, r: 7, fill: CRIM }, niSpot);
-  medFitBoxText(niSpot, 'Inférieur (IC < 0,9)', 260, 534, 300, { size: 14, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  path(niG, 'M280 572 H540', { stroke: CRIM, 'stroke-width': 5, 'stroke-linecap': 'round' });
+  mk('circle', { cx: 410, cy: 572, r: 6.5, fill: CRIM }, niG);
+  T(niG, 'Inférieur (IC < 0,9)', { x: 410, y: 560, size: 13, weight: 800, fill: CRIM, anchor: 'middle' });
 
-  // 2. Non-inferior (>0.9, crosses 1.0)
-  path(niSpot, 'M690 578 H1080', { stroke: TEAL, 'stroke-width': 5 });
-  mk('circle', { cx: 885, cy: 578, r: 7, fill: TEAL }, niSpot);
-  medFitBoxText(niSpot, 'Non-inférieur (IC entier > 0,9)', 670, 566, 430, { size: 14, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
+  path(niG, 'M690 598 H1080', { stroke: TEAL, 'stroke-width': 5, 'stroke-linecap': 'round' });
+  mk('circle', { cx: 885, cy: 598, r: 6.5, fill: TEAL }, niG);
+  T(niG, 'Non-inférieur (IC entier > 0,9)', { x: 885, y: 586, size: 13, weight: 800, fill: TEAL, anchor: 'middle' });
 
-  // 3. Superior (>1.0)
-  path(niSpot, 'M1050 608 H1320', { stroke: GREEN, 'stroke-width': 5 });
-  mk('circle', { cx: 1185, cy: 608, r: 7, fill: GREEN }, niSpot);
-  medFitBoxText(niSpot, 'Supérieur (IC > 1,0)', 1040, 596, 290, { size: 14, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
-
-  const scanDot = glowDot(niSpot, 7, GOLD, 0.9);
-  put(scanDot, { x: 620, y: 570 });
-  runSpotlight([[hypSpot, m('hyp')], ...trSpots, [niSpot, m('marges')]], D, (t) => {
-    if (!REDUCED_MOTION) put(scanDot, { x: 620, y: 528 + ((t * 45) % 84) });
-  });
+  path(niG, 'M1050 622 H1320', { stroke: GREEN, 'stroke-width': 5, 'stroke-linecap': 'round' });
+  mk('circle', { cx: 1185, cy: 622, r: 6.5, fill: GREEN }, niG);
+  T(niG, 'Supérieur (IC > 1,0)', { x: 1185, y: 610, size: 13, weight: 800, fill: GREEN, anchor: 'middle' });
 
   tw(niG, { o: 1, y: 0 }, m('marges'), 0.55, out);
 
-  show(medLabel(p, 'Séquence non-infériorité → supériorité : si HR = 0,70 [IC 0,55–0,89] < marge 1,30 ET < 1 → non-inférieur ET supérieur ✓', {
-    x: 800, y: 702, size: 19, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('marges', 1.4));
+  const cap = AT.caption(p, 'Séquence NI → supériorité : HR = 0,70 [0,55–0,89] < marge 1,30 ET < 1 → non-inférieur ET supérieur', 'at-warn');
+  put(cap, { o: 0 });
+  show(cap, m('marges', 1.2));
 }],
 
 ['erreurs_puissance', 'Valeur p, Erreurs de Type I (α) & Type II (β) et Puissance', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 1 · Valeur p, Erreurs α / β & Puissance (1 − β)');
+  AT.header(p, 'Valeur p, erreurs α / β & puissance (1 − β)', 'Partie 1 · Risque de faux positif vs faux négatif');
   medBadge(p, 'exam', m('alpha_beta'));
 
-  // Top: p-value definition card (x=80..1520, y=126..230)
-  const pG = G(p, { o: 0, y: -12 });
-  const pSpot = glassCard(pG, { x: 80, y: 126, w: 1440, h: 104, rx: 18, accent: BLUE });
-  medFitBoxText(pSpot, 'VALEUR p : Probabilité d’observer un effet au moins aussi extrême SI H₀ EST VRAIE', 94, 162, 1412, { size: 20, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(pSpot, 'Ex. p = 0,02 → 2 % de chance sous H₀ · Influencée par N (un grand N rend significatif un effet trivial !) · Ne mesure PAS l’ampleur', 94, 202, 1412, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  tw(pG, { o: 1, y: 0 }, m('pval'), 0.5, out);
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Valeur p'],
+    [m('pval'), 'nuance', 'Probabilité sous H₀'],
+    [m('alpha_beta'), 'alert', 'Erreurs α et β'],
+    [m('puissance'), 'action', 'Puissance 1 − β'],
+  ], { lead: false });
 
-  // Middle: Type I vs Type II side-by-side (y=252..498)
-  const abG = G(p, { o: 0, y: 18 });
-  const abSpot = G(abG);
-  // Left: Type I (alpha)
-  glassCard(abSpot, { x: 80, y: 252, w: 700, h: 244, rx: 20, accent: CRIM });
-  medFitBoxText(abSpot, 'ERREUR DE TYPE I (α) = FAUX POSITIF', 94, 290, 672, { size: 21, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(abSpot, 'Rejeter H₀ alors qu’elle est VRAIE (voir un effet qui n’existe pas)', 94, 336, 672, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  mk('rect', { x: 104, y: 364, width: 652, height: 112, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: CRIM, 'stroke-width': 1.5 }, abSpot);
-  medFitBoxText(abSpot, 'Seuil usuel : α = 0,01 à 0,10 (convention 5 % = 0,05)', 118, 402, 624, { size: 16, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(abSpot, 'Réduire α : seuil plus strict · randomisation & double insu · contrôler confusion', 118, 444, 624, { size: 15, fill: MED.dim, weight: 600, minSize: 11, maxLines: 2 });
-
-  // Right: Type II (beta)
-  glassCard(abSpot, { x: 820, y: 252, w: 700, h: 244, rx: 20, accent: GOLD });
-  medFitBoxText(abSpot, 'ERREUR DE TYPE II (β) = FAUX NÉGATIF', 834, 290, 672, { size: 21, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(abSpot, 'Ne pas rejeter H₀ alors qu’elle est FAUSSE (manquer un effet réel)', 834, 336, 672, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  mk('rect', { x: 844, y: 364, width: 652, height: 112, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 1.5 }, abSpot);
-  medFitBoxText(abSpot, 'Seuil usuel : β = 0,05 à 0,20 (5 % à 20 %)', 858, 402, 624, { size: 16, fill: TEAL, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(abSpot, 'Levier #1 : AUGMENTER LA TAILLE D’ÉCHANTILLON (N) · réduit aussi α indirectement', 858, 444, 624, { size: 15, fill: MED.dim, weight: 600, minSize: 11, maxLines: 2 });
-  tw(abG, { o: 1, y: 0 }, m('alpha_beta'), 0.55, out);
-
-  // Bottom: Animated Power Bar (y=518..646)
-  const powG = G(p, { o: 0, y: 18 });
-  const powSpot = glassCard(powG, { x: 80, y: 518, w: 1440, h: 128, rx: 20, accent: TEAL });
-  medFitBoxText(powSpot, 'PUISSANCE STATISTIQUE = 1 − β (habituellement 80 % à 90 %)', 100, 552, 740, { size: 19, fill: TEAL, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(powSpot, '80 % → 90 % exige +30 % de patients !', 860, 552, 640, { size: 18, fill: GOLD, weight: 800, anchor: 'end', minSize: 11, maxLines: 1 });
-
-  mk('rect', { x: 100, y: 576, width: 1400, height: 28, rx: 14, fill: 'rgba(255,255,255,0.08)' }, powSpot);
-  const powBar = mk('rect', { x: 100, y: 576, width: 60, height: 28, rx: 14, fill: TEAL }, powSpot);
-  medFitBoxText(powSpot, 'Piège BEPC : Étude négative avec petit N (ou N < NNT) → manque de puissance (erreur de type II), pas absence d’effet !', 100, 628, 1400, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  tw(powG, { o: 1, y: 0 }, m('puissance'), 0.55, out);
-
-  runSpotlight([[pSpot, m('pval')], [abSpot, m('alpha_beta')], [powSpot, m('puissance')]], D, (t) => {
-    const q = ramp(t, m('puissance'), m('puissance', 1.4));
-    powBar.setAttribute('width', (60 + q * 1140).toFixed(1));
+  AT.twoCol(p, {
+    leftMark: m('pval'),
+    splitMark: m('alpha_beta'),
+    left: {
+      header: { icon: 'alert', title: 'Erreur Type I (α) · Faux positif', cls: 'at-bad' },
+      rows: [
+        { icon: 'ban', title: 'Rejeter H₀ alors qu’elle est VRAIE', desc: 'Seuil usuel : α = 0,01 à 0,10 (convention 5 %)' },
+        { icon: 'shield', title: 'Comment réduire α', desc: 'Seuil plus strict · randomisation & double insu' },
+      ],
+      callout: {
+        tone: 'surface',
+        icon: 'scale',
+        title: 'Valeur p (définition exacte)',
+        lines: [
+          'P(données ≥ extrêmes | H₀ vraie) · ne mesure PAS l’ampleur',
+          'Un grand N peut rendre significatif un effet cliniquement trivial',
+        ],
+        mark: m('pval'),
+      },
+    },
+    right: {
+      header: { icon: 'clock', title: 'Erreur Type II (β) · Faux négatif', cls: 'at-warn' },
+      rows: [
+        { icon: 'alert', title: 'Ne pas rejeter H₀ alors qu’elle est FAUSSE', desc: 'Seuil usuel : β = 0,05 à 0,20 (5 % à 20 %)' },
+        { icon: 'spark', title: 'Levier #1 : augmenter N', desc: 'Puissance = 1 − β (80–90 %) · 80→90 % exige +30 % de N' },
+      ],
+      callout: {
+        tone: 'good',
+        icon: 'check',
+        title: 'Piège classique BEPC',
+        lines: [
+          'Étude négative avec petit N (ou N < NNT)',
+          '→ manque de puissance (erreur β), pas absence d’effet !',
+        ],
+        mark: m('puissance'),
+      },
+    },
   });
 
-  show(medLabel(p, 'Étude 1 000 patients NS vs 20 000 patients significative → la petite taille a causé un manque de puissance ✓', {
-    x: 800, y: 704, size: 19, fill: GREEN, o: 0, stroke: GREEN,
-  }), m('puissance', 1.5));
+  // Animated Power bar below twoCol
+  const powG = G(p, { o: 0, y: 12 });
+  mk('rect', { x: 80, y: 558, width: 1440, height: 84, rx: 14, class: 'at-surface' }, powG);
+  T(powG, 'PUISSANCE STATISTIQUE = 1 − β (cible 80–90 %)', { x: 108, y: 590, size: 16, weight: 800, class: 'at-accent' });
+  mk('rect', { x: 108, y: 604, width: 1384, height: 22, rx: 11, fill: 'rgba(255,255,255,0.08)' }, powG);
+  const powBar = mk('rect', { x: 108, y: 604, width: 60, height: 22, rx: 11, fill: TEAL }, powG);
+  tw(powG, { o: 1, y: 0 }, m('puissance'), 0.5, out);
+
+  clockRun((t) => {
+    const q = ramp(t, m('puissance'), m('puissance', 1.4));
+    powBar.setAttribute('width', (60 + q * 1160).toFixed(1));
+  }, D);
 }],
 
 ['q_part1', 'Questions BEPC · Hypothèses, Non-infériorité, Valeur p & Puissance', () => { panel(0); }, {
@@ -292,71 +214,60 @@ const BEATS = [
 // ============================================================================
 ['ic_ratios', 'Intervalles de confiance (IC), RR / RC / RRI & NNT', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Intervalles de confiance, Ligne nulle (1 vs 0) & NNT');
+  AT.header(p, 'Intervalles de confiance, ligne nulle & NNT', 'Partie 2 · Ampleur, précision & counseling éthique');
   medBadge(p, 'exam', m('null_line'));
 
-  // Top-left: CI Precision Rules (x=80..775, y=128..372)
-  const icG = G(p, { o: 0, x: -20 });
-  const icSpot = glassCard(icG, { x: 80, y: 128, w: 695, h: 244, rx: 20, accent: TEAL });
-  medFitBoxText(icSpot, 'POURQUOI L’IC SURPASSE LA VALEUR p', 94, 166, 667, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(icSpot, 'Montre à la fois la SIGNIFICATION et l’AMPLEUR / PRÉCISION de l’effet', 94, 206, 667, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  mk('rect', { x: 104, y: 232, width: 647, height: 120, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: BLUE, 'stroke-width': 1.5 }, icSpot);
-  medFitBoxText(icSpot, '• N ↑ (échantillon plus grand) → IC plus ÉTROIT (plus précis)', 118, 266, 619, { size: 16, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(icSpot, '• Confiance ↑ (99 % vs 95 % vs 90 %) → IC plus LARGE (moins précis)', 118, 300, 619, { size: 16, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(icSpot, '• Variabilité / écart-type ↑ → IC plus LARGE', 118, 334, 619, { size: 16, fill: ROSE, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  tw(icG, { o: 1, x: 0 }, m('ic_rules'), 0.55, out);
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Intervalles de confiance'],
+    [m('ic_rules'), 'nuance', 'Largeur de l’IC'],
+    [m('null_line'), 'alert', 'Ligne nulle : 1 vs 0'],
+    [m('ratios_nnt'), 'action', 'RAR & NNT'],
+  ], { lead: false });
 
-  // Top-right: Null Value Rule (1 vs 0) (x=815..1520, y=128..372)
-  const nlG = G(p, { o: 0, x: 20 });
-  const nlSpot = glassCard(nlG, { x: 815, y: 128, w: 705, h: 244, rx: 20, accent: BLUE });
-  medFitBoxText(nlSpot, 'RÈGLE DE LA LIGNE NULLE (TRÈS TESTÉE !)', 829, 166, 677, { size: 20, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
-
-  mk('rect', { x: 839, y: 194, width: 657, height: 74, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: TEAL, 'stroke-width': 2 }, nlSpot);
-  medFitBoxText(nlSpot, 'RAPPORT (RR, RC, RRI) → Valeur nulle = 1', 853, 224, 629, { size: 17, fill: TEAL, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(nlSpot, 'IC traverse 1 (ex. 0,70–1,50) = NS · IC [0,45–0,78] = Significatif ✓', 853, 254, 629, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
-
-  mk('rect', { x: 839, y: 282, width: 657, height: 74, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 2 }, nlSpot);
-  medFitBoxText(nlSpot, 'DIFFÉRENCE (RAR, diff. moyennes) → Valeur nulle = 0', 853, 312, 629, { size: 17, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(nlSpot, 'IC traverse 0 (ex. −0,71 à +0,25) = NS · IC [11 à 23 mmHg] = Significatif ✓', 853, 342, 629, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
-  tw(nlG, { o: 1, x: 0 }, m('null_line'), 0.55, out);
-
-  // Bottom: RR/RC/RRI + RRR vs RAR vs NNT (y=396..636)
-  const rnG = G(p, { o: 0, y: 18 });
-  const rnSpot = G(rnG);
-  glassCard(rnSpot, { x: 80, y: 396, w: 695, h: 240, rx: 20, accent: PURP });
-  medFitBoxText(rnSpot, 'LIRE RR, RC ET RRI (SOUSTRAIRE 1 POUR %)', 94, 434, 667, { size: 19, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(rnSpot, '> 1 : plus d’issues · < 1 : moins d’issues · = 1 : aucun effet', 94, 478, 667, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  mk('rect', { x: 104, y: 506, width: 647, height: 110, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: PURP, 'stroke-width': 1.5 }, rnSpot);
-  medFitBoxText(rnSpot, 'Ex. RR = 1,56 → 1,56 − 1 = +56 % de risque relatif', 118, 546, 619, { size: 16, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(rnSpot, 'Ex. RRR = 66 % → 66 % moins susceptible que sous placebo', 118, 588, 619, { size: 16, fill: GREEN, weight: 700, minSize: 11, maxLines: 2 });
-
-  glassCard(rnSpot, { x: 815, y: 396, w: 705, h: 240, rx: 20, accent: GREEN });
-  medFitBoxText(rnSpot, 'RAR & NNT = 1 / RAR (COUNSELING ÉTHIQUE)', 829, 434, 677, { size: 19, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(rnSpot, 'NNT = 18 : traiter 18 patients pour prévenir 1 événement supplémentaire', 829, 478, 677, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  mk('rect', { x: 839, y: 506, width: 657, height: 110, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 1.5 }, rnSpot);
-  medFitBoxText(rnSpot, '⚠ Piège marketing : RRR 50 % mais maladie rare → RAR = 0,1 % (NNT = 1 000)', 853, 546, 629, { size: 16, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(rnSpot, 'Toujours expliquer RAR + NNT pour un choix éclairé du patient !', 853, 588, 629, { size: 16, fill: GREEN, weight: 700, minSize: 11, maxLines: 2 });
-  tw(rnG, { o: 1, y: 0 }, m('ratios_nnt'), 0.55, out);
-
-  const pulseDot = glowDot(p, 7, ACC, 0.9);
-  put(pulseDot, { x: 795, y: 150 });
-  runSpotlight([[icSpot, m('ic_rules')], [nlSpot, m('null_line')], [rnSpot, m('ratios_nnt')]], D, (t) => {
-    if (!REDUCED_MOTION) put(pulseDot, { x: 795, y: 150 + ((t * 60) % 460) });
+  AT.twoCol(p, {
+    leftMark: m('ic_rules'),
+    splitMark: m('null_line'),
+    left: {
+      header: { icon: 'scale', title: 'Règles de précision de l’IC', cls: 'at-accent' },
+      rows: [
+        { icon: 'check', title: 'N ↑ (grand échantillon)', desc: 'IC plus ÉTROIT (plus précis)' },
+        { icon: 'warn', title: 'Confiance ↑ (99 % vs 95 %)', desc: 'IC plus LARGE (moins précis)' },
+        { icon: 'alert', title: 'Variabilité / écart-type ↑', desc: 'IC plus LARGE' },
+      ],
+      footer: { text: 'L’IC surpasse la valeur p (signification + ampleur)', cls: 'at-good' },
+    },
+    right: {
+      header: { icon: 'ban', title: 'Ligne nulle : 1 vs 0', cls: 'at-bad' },
+      rows: [
+        { icon: 'scale', title: 'Rapport (RR, RC, RRI) → 1', desc: 'IC traverse 1 = NS · [0,45–0,78] = significatif' },
+        { icon: 'scale', title: 'Différence (RAR, moy.) → 0', desc: 'IC traverse 0 = NS · [11–23] = significatif' },
+      ],
+      callout: {
+        tone: 'warn',
+        icon: 'spark',
+        title: 'RR, RAR & NNT = 1 / RAR',
+        lines: [
+          'RR = 1,56 → +56 % risque relatif (soustraire 1 pour %)',
+          'Piège marketing : RRR 50 % mais RAR 0,1 % → NNT = 1 000',
+        ],
+        mark: m('ratios_nnt'),
+      },
+    },
   });
 
-  show(medLabel(p, 'Ex. RAR = 1,7 % − 1,2 % = 0,5 % (0,005) → NNT = 1 / 0,005 = 200 patients/an ✓', {
-    x: 800, y: 700, size: 20, fill: TEAL, o: 0, stroke: TEAL,
-  }), m('ratios_nnt', 1.4));
+  const cap = AT.caption(p, 'Ex. RAR = 1,7 % − 1,2 % = 0,5 % (0,005) → NNT = 1 / 0,005 = 200 patients/an', 'at-good');
+  put(cap, { o: 0 });
+  show(cap, m('ratios_nnt', 1.2));
 }],
 
 ['blanks_biostat', 'Rappel éclair · 4 repères biostatistiques clés', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Repères chiffrés');
-  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(129,140,248,0.08)', stroke: ACC, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'biostatistique BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: ACC, anchor: 'middle' });
-  medLabel(p, 'Seuil α · Ligne nulle d’un rapport · Ligne nulle d’une différence · Puissance', { x: 800, y: 440, size: 21, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Vérification active · Repères chiffrés',
+    subtitle: 'Seuil α · Ligne nulle d’un rapport · Ligne nulle d’une différence · Marge NI',
+    bigLabel: '4 repères',
+    subLabel: 'biostatistique BEPC',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -396,52 +307,48 @@ const BEATS = [
 // ============================================================================
 ['sim_biostat', 'Simulateur · Lecteur d’IC, Puissance & Non-Infériorité', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Forest Plot, IC & Taille d’échantillon');
+  AT.header(p, 'Simulateur · Forest Plot, IC & puissance', 'Manipulez N et le niveau de confiance (90 / 95 / 99 %)');
 
-  // Top-left: Interactive Forest Plot Canvas (x=80, y=96, w=700, h=296)
-  glassCard(p, { x: 80, y: 96, w: 700, h: 296, rx: 20, accent: ACC });
-  const scenTitle = medFitBoxText(p, 'Essai A : Rapport de risques (HR = 0,56)', 94, 130, 672, { size: 18, fill: ACC, weight: 800, minSize: 11, maxLines: 1 });
-  const scenSub   = medFitBoxText(p, 'Échelle : Ratio (Ligne nulle = 1,0) · IC à 95 % · N = 2 000', 94, 160, 672, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 1 });
+  // Top-left: Interactive Forest Plot Canvas
+  mk('rect', { x: 80, y: 120, width: 700, height: 272, rx: 16, class: 'at-surface' }, p);
+  const scenTitle = medFitBoxText(p, 'Essai A : Rapport de risques (HR = 0,56)', 96, 150, 668, { size: 17, fill: ACC, weight: 800, minSize: 11, maxLines: 1 });
+  const scenSub   = medFitBoxText(p, 'Échelle : Ratio (Ligne nulle = 1,0) · IC à 95 % · N = 2 000', 96, 176, 668, { size: 14, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 1 });
 
-  // Plot area (x=120..740, y=190..330)
-  mk('rect', { x: 114, y: 184, width: 632, height: 146, rx: 14, fill: 'rgba(18,28,24,0.90)', stroke: 'rgba(255,255,255,0.14)', 'stroke-width': 1.5 }, p);
   path(p, 'M150 264 H710', { stroke: MED.dim, 'stroke-width': 2 });
 
-  const nullLine = path(p, 'M430 198 V304', { stroke: MED.chalk, 'stroke-width': 2.5, 'stroke-dasharray': '6 5' });
+  const nullLine = path(p, 'M430 202 V304', { stroke: MED.chalk, 'stroke-width': 2.5, 'stroke-dasharray': '6 5' });
   const nullLbl  = T(p, 'Null = 1,0', { x: 430, y: 320, size: 14, weight: 800, fill: MED.chalk, anchor: 'middle' });
 
-  const niLine = path(p, 'M370 198 V304', { stroke: GOLD, 'stroke-width': 2.5, 'stroke-dasharray': '4 4', opacity: 0 });
-  const niLbl  = T(p, 'Marge 0,9', { x: 370, y: 210, size: 13, weight: 800, fill: GOLD, anchor: 'middle', opacity: 0 });
+  const niLine = path(p, 'M370 202 V304', { stroke: GOLD, 'stroke-width': 2.5, 'stroke-dasharray': '4 4', opacity: 0 });
+  const niLbl  = T(p, 'Marge 0,9', { x: 370, y: 212, size: 13, weight: 800, fill: GOLD, anchor: 'middle', opacity: 0 });
 
   const ciBar   = mk('line', { x1: 260, y1: 264, x2: 390, y2: 264, stroke: GREEN, 'stroke-width': 6, 'stroke-linecap': 'round' }, p);
   const ciCapL  = mk('line', { x1: 260, y1: 252, x2: 260, y2: 276, stroke: GREEN, 'stroke-width': 4 }, p);
   const ciCapR  = mk('line', { x1: 390, y1: 252, x2: 390, y2: 276, stroke: GREEN, 'stroke-width': 4 }, p);
   const ptEst   = mk('circle', { cx: 325, cy: 264, r: 9, fill: GREEN, stroke: '#0f1613', 'stroke-width': 2 }, p);
 
-  const ciReadout = medLabel(p, 'IC : [0,45 à 0,78] — Ne traverse pas 1,0 ✓', { x: 430, y: 362, size: 17, fill: GREEN, stroke: GREEN });
+  const ciReadout = medLabel(p, 'IC : [0,45 à 0,78] — Ne traverse pas 1,0', { x: 430, y: 362, size: 16, fill: GREEN, stroke: GREEN });
 
-  // Top-right: 4 Live Biostatistical Meters (x=810, y=96, w=710, h=296)
-  glassCard(p, { x: 810, y: 96, w: 710, h: 296, rx: 20, accent: BLUE });
-  medFitBoxText(p, 'DIAGNOSTIC BIOSTATISTIQUE EN DIRECT', 824, 128, 682, { size: 18, fill: MED.dim, weight: 800, minSize: 11, maxLines: 1 });
+  // Top-right: 4 Live Biostatistical Meters
+  mk('rect', { x: 810, y: 120, width: 710, height: 272, rx: 16, class: 'at-surface' }, p);
+  medFitBoxText(p, 'DIAGNOSTIC BIOSTATISTIQUE EN DIRECT', 830, 154, 670, { size: 16, fill: MED.dim, weight: 800, minSize: 11, maxLines: 1 });
 
   const meters = [
-    { key: 'sig',   name: 'Signification (p)',   y: 174, col: TEAL },
-    { key: 'prec',  name: 'Précision (IC)',      y: 228, col: BLUE },
-    { key: 'pow',   name: 'Puissance (1 − β)',   y: 282, col: GREEN },
-    { key: 'err2',  name: 'Risque erreur β',     y: 336, col: CRIM },
+    { key: 'sig',   name: 'Signification (p)',   y: 198, col: TEAL },
+    { key: 'prec',  name: 'Précision (IC)',      y: 248, col: BLUE },
+    { key: 'pow',   name: 'Puissance (1 − β)',   y: 298, col: GREEN },
+    { key: 'err2',  name: 'Risque erreur β',     y: 348, col: CRIM },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 846, mt.y + 6, 215, { size: 16, fill: MED.chalk, weight: 700, maxLines: 1 });
-    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
-    const st  = T(p, 'OK', { x: 1440, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    medFitBoxText(p, mt.name, 840, mt.y + 6, 225, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+    mk('rect', { x: 1090, y: mt.y - 9, width: 270, height: 18, rx: 9, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1090, y: mt.y - 9, width: 60, height: 18, rx: 9, fill: mt.col }, p);
+    const st  = T(p, 'OK', { x: 1440, y: mt.y + 6, size: 14, weight: 800, fill: MED.dim, anchor: 'middle' });
     return { ...mt, bar, st };
   });
 
-  // Alert ribbon at y=424
   const alertRibbon = medLabel(p, 'Modifiez l’essai, la taille N ou le niveau de confiance (90/95/99 %) pour observer l’IC', {
-    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
+    x: 800, y: 424, size: 18, fill: GOLD, stroke: GOLD,
   });
 
   const SCENS = {
@@ -469,8 +376,8 @@ const BEATS = [
 
   const sim = S.biostatSim = {
     scen: 'hr_sig',
-    size: 'big',   // small (N=200) | big (N=2000)
-    conf: 95,      // 90 | 95 | 99
+    size: 'big',
+    conf: 95,
     render() {
       const sc = SCENS[this.scen];
       const nFactor = this.size === 'small' ? 1.85 : 1.0;
@@ -485,13 +392,13 @@ const BEATS = [
       const xHi   = mapX(hi);
       const xPt   = mapX(sc.pt);
 
-      nullLine.setAttribute('d', `M${xNull.toFixed(1)} 198 V304`);
+      nullLine.setAttribute('d', `M${xNull.toFixed(1)} 202 V304`);
       nullLbl.setAttribute('x', xNull.toFixed(1));
       nullLbl.textContent = sc.kind === 'ratio' ? 'Null = 1,0' : 'Null = 0,0';
 
       if (sc.ni !== null) {
         const xNi = mapX(sc.ni);
-        niLine.setAttribute('d', `M${xNi.toFixed(1)} 198 V304`);
+        niLine.setAttribute('d', `M${xNi.toFixed(1)} 202 V304`);
         niLine.setAttribute('opacity', '1');
         niLbl.setAttribute('x', xNi.toFixed(1));
         niLbl.setAttribute('opacity', '1');
@@ -522,21 +429,27 @@ const BEATS = [
 
       let verdict = '';
       let ribbonMsg = '';
+      let mood = 'neutral', moodLabel = 'Analyse IC';
       if (sc.ni !== null) {
         verdict = niPass
-          ? `IC ${this.conf} % : [${fmt(lo)} ; ${fmt(hi)}] — Entièrement > 0,90 ✓`
-          : `IC ${this.conf} % : [${fmt(lo)} ; ${fmt(hi)}] — Traverse la marge 0,90 !`;
+          ? `IC ${this.conf} % : [${fmt(lo)} ; ${fmt(hi)}] — Entièrement > 0,90`
+          : `IC ${this.conf} % : [${fmt(lo)} ; ${fmt(hi)}] — Traverse la marge 0,90`;
         ribbonMsg = niPass
-          ? '✓ NON-INFÉRIORITÉ DÉMONTRÉE : l’IC entier reste au-dessus de la marge 0,90 !'
-          : '⚠ NON-INFÉRIORITÉ NON DÉMONTRÉE : l’IC traverse 0,90 (N trop petit ou IC 99 % trop large) !';
+          ? 'NON-INFÉRIORITÉ DÉMONTRÉE : l’IC entier reste au-dessus de la marge 0,90'
+          : 'NON-INFÉRIORITÉ NON DÉMONTRÉE : l’IC traverse 0,90 (N trop petit ou IC 99 % trop large)';
+        mood = niPass ? 'action' : 'alert';
+        moodLabel = niPass ? 'Non-infériorité OK' : 'Échec NI';
       } else {
         verdict = crossesNull
           ? `IC ${this.conf} % : [${fmt(lo)} ; ${fmt(hi)}] — Traverse ${sc.nullVal} (NS)`
-          : `IC ${this.conf} % : [${fmt(lo)} ; ${fmt(hi)}] — Ne traverse pas ${sc.nullVal} ✓`;
+          : `IC ${this.conf} % : [${fmt(lo)} ; ${fmt(hi)}] — Exclut ${sc.nullVal}`;
         ribbonMsg = crossesNull
-          ? `⚠ NON SIGNIFICATIF (p > 0,05) : l’IC traverse la valeur nulle (${sc.nullVal}) — aucune différence démontrée.`
-          : `✓ STATISTIQUEMENT SIGNIFICATIF (p < 0,05) : l’IC exclut ${sc.nullVal} (${sc.unit} = ${fmt(sc.pt)}) !`;
+          ? `NON SIGNIFICATIF (p > 0,05) : l’IC traverse la valeur nulle (${sc.nullVal})`
+          : `STATISTIQUEMENT SIGNIFICATIF (p < 0,05) : l’IC exclut ${sc.nullVal} (${sc.unit} = ${fmt(sc.pt)})`;
+        mood = crossesNull ? 'nuance' : 'action';
+        moodLabel = crossesNull ? 'Non significatif' : 'Significatif';
       }
+      AT.mood(mood, moodLabel);
       ciReadout.setText(verdict, col);
       alertRibbon.setText(ribbonMsg, col);
 
@@ -564,14 +477,6 @@ const BEATS = [
     setConf(cf) { this.conf = cf; this.render(); },
   };
   sim.render();
-
-  const livePulse = glowDot(p, 5, ACC, 0.75);
-  put(livePulse, { x: 132, y: 192 });
-  if (!REDUCED_MOTION) {
-    clockRun((t) => {
-      put(livePulse, { x: 132 + ((t * 50) % 590), y: 192 });
-    }, D);
-  }
 }, {
   ask: (done) => quiz({ x: 80, y: 462, w: 1440, maxH: 418, cls: 'band sim-band' }, [
     {
@@ -670,7 +575,7 @@ const BEATS = [
             'C’est l’inverse : un grand N augmente la précision (IC plus étroit), tandis qu’un niveau de confiance de 99 % élargit l’IC.',
             'La largeur de l’IC dépend directement de N (↓ largeur), de la variabilité (↑ largeur) et du niveau de confiance (↑ largeur).',
           ],
-          () => floatText('N ↑ → IC plus étroit · Confiance ↑ → IC plus large ✓', 800, 400, GREEN)
+          () => floatText('N ↑ → IC plus étroit · Confiance ↑ → IC plus large', 800, 400, GREEN)
         )(right, api);
       },
     },
@@ -682,97 +587,97 @@ const BEATS = [
 // ============================================================================
 ['criteres_itt', 'Critères d’évaluation & Analyse ITT vs Per-Protocole', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 4 · Critères (Dur / Substitution / Composite) & ITT vs PP');
+  AT.header(p, 'Critères d’évaluation & ITT vs per-protocole', 'Partie 4 · Issue dure, composite & validité');
   medBadge(p, 'exam', m('itt_pp'));
 
-  // Top-left: Clinical vs Surrogate & Process/Outcome/Balance (x=75..780, y=128..370)
-  const crG = G(p, { o: 0, y: 16 });
-  const crSpot = glassCard(crG, { x: 75, y: 128, w: 705, h: 242, rx: 20, accent: TEAL });
-  medFitBoxText(crSpot, 'CRITÈRES D’ÉVALUATION & QUALITÉ', 89, 164, 677, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(crSpot, '• Principal (doté de puissance) vs Secondaire (générateur d’hypothèses)', 95, 206, 665, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(crSpot, '• Issue clinique dure (IM, AVC, décès) > Critère de substitution (LDL, TA)', 95, 250, 665, { size: 15, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 95, y: 278, width: 665, height: 74, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: BLUE, 'stroke-width': 1.5 }, crSpot);
-  medFitBoxText(crSpot, 'Audit qualité : Résultat (ETEV) · Processus (dose/durée/délai) · Équilibre (saignement)', 109, 319, 637, { size: 15, fill: BLUE, weight: 700, minSize: 11, maxLines: 2 });
-  tw(crG, { o: 1, y: 0 }, m('criteres'), 0.55, out);
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Critères'],
+    [m('criteres'), 'nuance', 'Dur vs substitution'],
+    [m('composite'), 'warn', 'Critère composite'],
+    [m('itt_pp'), 'action', 'ITT vs Per-Protocole'],
+  ], { lead: false });
 
-  // Top-right: Composite Endpoint (x=815..1525, y=128..370)
-  const cpG = G(p, { o: 0, y: 16 });
-  const cpSpot = glassCard(cpG, { x: 815, y: 128, w: 710, h: 242, rx: 20, accent: GOLD });
-  medFitBoxText(cpSpot, 'CRITÈRE COMPOSITE (PIÈGE CLASSIQUE BEPC)', 829, 164, 682, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(cpSpot, '✓ Avantage : ↑ puissance statistique → ↓ taille N, durée et coûts', 835, 206, 670, { size: 16, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(cpSpot, '✓ Exigence : toutes les composantes doivent être d’importance égale', 835, 248, 670, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 835, y: 278, width: 670, height: 74, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: CRIM, 'stroke-width': 1.5 }, cpSpot);
-  medFitBoxText(cpSpot, '⚠ Un composite significatif NE signifie PAS que chaque composante l’est (ex. décès) !', 849, 319, 642, { size: 15, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  tw(cpG, { o: 1, y: 0 }, m('composite'), 0.55, out);
-
-  // Bottom: ITT vs Per-Protocol Comparison (y=396..644)
-  const ittG = G(p, { o: 0, y: 18 });
-  const ittSpot = G(ittG);
-  glassCard(ittSpot, { x: 75, y: 396, w: 705, h: 248, rx: 20, accent: BLUE });
-  medFitBoxText(ittSpot, 'INTENTION DE TRAITER (ITT)', 89, 434, 677, { size: 20, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(ittSpot, '• Analyse TOUS les patients randomisés dans leur groupe initial (abandons inclus)', 95, 476, 665, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(ittSpot, '• Préserve la randomisation → efficacité en CONDITIONS RÉELLES', 95, 522, 665, { size: 15, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(ittSpot, '• Conservatrice en supériorité (évite faux positif α) · MAIS favorise la non-infériorité !', 95, 576, 665, { size: 15, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-
-  glassCard(ittSpot, { x: 815, y: 396, w: 710, h: 248, rx: 20, accent: ROSE });
-  medFitBoxText(ittSpot, 'PER-PROTOCOLE (PP)', 829, 434, 682, { size: 20, fill: ROSE, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(ittSpot, '• Analyse uniquement ceux qui ont suivi le protocole parfaitement', 835, 476, 670, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(ittSpot, '• Brise la randomisation → efficacité en CONDITIONS IDÉALES', 835, 522, 670, { size: 15, fill: ROSE, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(ittSpot, '• Surestime l’effet & réduit la puissance · Indispensable en parallèle en non-infériorité !', 835, 576, 670, { size: 15, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(ittG, { o: 1, y: 0 }, m('itt_pp'), 0.55, out);
-
-  runSpotlight([[crSpot, m('criteres')], [cpSpot, m('composite')], [ittSpot, m('itt_pp')]], D);
-
-  show(medLabel(p, 'Dans un essai de non-infériorité, rapportez ITT ET Per-Protocole : leur concordance confirme la validité ✓', {
-    x: 800, y: 702, size: 19, fill: TEAL, o: 0, stroke: TEAL,
-  }), m('itt_pp', 1.4));
+  AT.twoCol(p, {
+    leftMark: m('criteres'),
+    splitMark: m('itt_pp'),
+    left: {
+      header: { icon: 'spark', title: 'Critères d’évaluation & qualité', cls: 'at-accent' },
+      rows: [
+        { icon: 'check', title: 'Principal vs secondaire', desc: 'Principal doté de puissance · secondaire générateur d’hypothèses' },
+        { icon: 'heart', title: 'Issue clinique dure > substitution', desc: 'IM, AVC, décès > LDL ou TA · Résultat / Processus / Équilibre' },
+      ],
+      callout: {
+        tone: 'warn',
+        icon: 'alert',
+        title: 'Critère composite (piège BEPC)',
+        lines: [
+          '↑ puissance statistique → ↓ taille N, durée et coûts',
+          'Composite significatif ≠ chaque composante significative (ex. décès)',
+        ],
+        mark: m('composite'),
+      },
+    },
+    right: {
+      header: { icon: 'scale', title: 'ITT vs Per-Protocole (PP)', cls: 'at-good' },
+      rows: [
+        { icon: 'check', title: 'Intention de traiter (ITT)', desc: 'Tous les randomisés (abandons inclus) · conditions réelles · conservatrice en supériorité' },
+        { icon: 'alert', title: 'Per-protocole (PP)', desc: 'Observants parfaits · brise randomisation · surestime l’effet (conditions idéales)' },
+      ],
+      footer: { text: 'En non-infériorité, rapporter ITT ET PP (concordance)', cls: 'at-accent' },
+    },
+  });
 }],
 
 ['lecture_critique', 'Données, Tableau 1, Biais de publication & Tests statistiques', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 4 · Lecture critique, Méta-analyses & Tests diagnostiques');
+  AT.header(p, 'Lecture critique, biais & tests diagnostiques', 'Partie 4 · Tableau 1, méta-analyse & normes Santé Canada');
   medBadge(p, 'exam', m('biais_meta'));
 
-  // 3 columns (x=75, 567, 1060, w=465, y=132..622)
-  // Col 1: Primary vs Secondary + Table 1
-  const c1 = G(p, { o: 0, y: 18 });
-  const c1Spot = glassCard(c1, { x: 75, y: 132, w: 465, h: 490, rx: 22, accent: TEAL });
-  medFitBoxText(c1Spot, 'DONNÉES & TABLEAU 1', 89, 174, 437, { size: 21, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medPill(c1Spot, { x: 307, y: 230, label: 'Primaires vs Secondaires', color: TEAL, size: 17 });
-  medFitBoxText(c1Spot, 'Primaires : recueillies exprès pour l’étude (haute qualité, coûteuses). Secondaires : dossiers / bases (rapides, approximatives).', 92, 304, 431, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
-  mk('rect', { x: 98, y: 392, width: 419, height: 204, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 2 }, c1Spot);
-  medFitBoxText(c1Spot, 'TABLEAU 1 (BASELINE)', 112, 430, 391, { size: 18, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c1Spot, '1) Évalue la validité externe (généralisabilité à votre patient) · 2) Confirme l’équilibre des groupes après randomisation', 112, 502, 391, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 4 });
-  tw(c1, { o: 1, y: 0 }, m('donnees'), 0.55, out);
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Lecture critique'],
+    [m('donnees'), 'nuance', 'Données & Tableau 1'],
+    [m('biais_meta'), 'alert', 'Biais de publication'],
+    [m('tests'), 'action', 'Tests & réglementation'],
+  ], { lead: false });
 
-  // Col 2: Meta-analysis & Publication Bias
-  const c2 = G(p, { o: 0, y: 18 });
-  const c2Spot = glassCard(c2, { x: 567, y: 132, w: 465, h: 490, rx: 22, accent: BLUE });
-  medFitBoxText(c2Spot, 'MÉTA-ANALYSE & BIAIS', 581, 174, 437, { size: 21, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
-  medPill(c2Spot, { x: 800, y: 230, label: 'Sommet EBM = Méta-analyse d’ECR', color: BLUE, size: 15 });
-  medFitBoxText(c2Spot, 'Force probante ↑ par : ECR de haute qualité + homogénéité des études incluses + revue par les pairs (peer-review).', 584, 304, 431, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
-  mk('rect', { x: 590, y: 392, width: 419, height: 204, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: CRIM, 'stroke-width': 2 }, c2Spot);
-  medFitBoxText(c2Spot, 'BIAIS DE PUBLICATION', 604, 430, 391, { size: 18, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c2Spot, '• Funnel plot asymétrique → biais de publication', 604, 492, 391, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(c2Spot, '• Enregistrement préalable des ECR = réduit ce biais ✓', 604, 542, 391, { size: 15, fill: GREEN, weight: 700, minSize: 11, maxLines: 2 });
-  tw(c2, { o: 1, y: 0 }, m('biais_meta'), 0.55, out);
-
-  // Col 3: Statistical & Diagnostic Tests + Law
-  const c3 = G(p, { o: 0, y: 18 });
-  const c3Spot = glassCard(c3, { x: 1060, y: 132, w: 465, h: 490, rx: 22, accent: PURP });
-  medFitBoxText(c3Spot, 'TESTS & NORMES SANTÉ CANADA', 1074, 174, 437, { size: 20, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
-  medPill(c3Spot, { x: 1292, y: 230, label: 'Test T de Student = 2 moyennes', color: PURP, size: 16 });
-  medFitBoxText(c3Spot, 'Comparer une variable continue (ex. distance de marche) entre 2 groupes indépendants → Test T de Student.', 1077, 304, 431, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
-  mk('rect', { x: 1083, y: 392, width: 419, height: 204, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: GREEN, 'stroke-width': 2 }, c3Spot);
-  medFitBoxText(c3Spot, 'DIAGNOSTIC & RÉGLEMENTATION', 1097, 430, 391, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c3Spot, '• Moins de faux positifs = Spécificité ↑ · Prévalence ↓ → VPP ↓ · Conventions p/IC = normes disciplinaires (≠ loi)', 1097, 502, 391, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 4 });
-  tw(c3, { o: 1, y: 0 }, m('tests'), 0.55, out);
-
-  runSpotlight([[c1Spot, m('donnees')], [c2Spot, m('biais_meta')], [c3Spot, m('tests')]], D);
-
-  show(medLabel(p, 'Titre 8 (RAD) : preuves substantielles d’efficacité & innocuité · Loi de Vanessa (art. 21.32) : études post-autorisation', {
-    x: 800, y: 698, size: 19, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('tests', 1.4));
+  AT.twoCol(p, {
+    leftMark: m('donnees'),
+    splitMark: m('biais_meta'),
+    left: {
+      header: { icon: 'shield', title: 'Données & Tableau 1 (baseline)', cls: 'at-accent' },
+      rows: [
+        { icon: 'check', title: 'Données primaires vs secondaires', desc: 'Primaires : recueillies exprès · Secondaires : dossiers / bases' },
+        { icon: 'scale', title: 'Tableau 1 (2 fonctions)', desc: '1) Validité externe · 2) Équilibre après randomisation' },
+      ],
+      callout: {
+        tone: 'bad',
+        icon: 'ban',
+        title: 'Méta-analyse & biais de publication',
+        lines: [
+          'Sommet EBM = méta-analyse d’ECR homogènes + revue par les pairs',
+          'Funnel plot asymétrique = biais · Enregistrement préalable réduit le biais',
+        ],
+        mark: m('biais_meta'),
+      },
+    },
+    right: {
+      header: { icon: 'spark', title: 'Tests & normes Santé Canada', cls: 'at-good' },
+      rows: [
+        { icon: 'scale', title: 'Test T de Student', desc: 'Comparer une variable continue (2 moyennes indépendantes)' },
+        { icon: 'check', title: 'Diagnostic', desc: 'Moins faux positifs = spécificité ↑ · prévalence ↓ → VPP ↓' },
+        { icon: 'shield', title: 'Réglementation', desc: 'Titre 8 (RAD) : preuves substantielles · Loi de Vanessa (art. 21.32)' },
+      ],
+      callout: {
+        tone: 'surface',
+        icon: 'clock',
+        title: 'Conventions statistiques ≠ loi',
+        lines: [
+          'Les seuils p ≤ 0,05 et IC 95 % sont des normes disciplinaires',
+        ],
+        mark: m('tests'),
+      },
+    },
+  });
 }],
 
 ['grid_biostat', 'Triage rapide · Erreurs & Analyses', () => { panel(0); }, {
@@ -822,32 +727,19 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 131 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 131 · Synthèse finale');
-
-  const pillars = [
-    ['1. Hypothèses & 3 Types d’essais', 'Un essai rejette ou ne rejette pas H₀ (jamais Hₐ prouvée) · Supériorité = rejeter H₀ · Non-infériorité & Équivalence = H₀ subsiste · Ratio NI : IC entier > 0,9 · Essai mal mené biaise vers non-infériorité', ACC],
-    ['2. Valeur p, Erreurs α/β & Puissance', 'p = P(données ≥ extrêmes | H₀ vraie) · Type I (α, 1–10 %) = faux positif · Type II (β, 5–20 %) = faux négatif · Puissance = 1 − β (80–90 % ; +30 % N pour 80→90 %) · Petit N / N < NNT = manque de puissance', BLUE],
-    ['3. Intervalles de confiance, Ratios & NNT', 'IC > valeur p (ampleur + précision) · N ↑ → IC étroit · Confiance ↑ (99 %) → IC large · Rapport (RR/RC/RRI) traverse 1 = NS ; Différence traverse 0 = NS · Soustraire 1 pour % · NNT = 1/RAR (expliquer RAR !)', GOLD],
-    ['4. Critères, ITT & Lecture critique', 'Issue clinique dure > substitution · Composite : composantes égales (vérifier chacune) · ITT = randomisés, conservatrice ; PP = observants, conditions idéales (rapporter les 2 en NI) · Funnel plot asymétrique = biais de publication', GREEN],
-  ];
-
-  const spots = [];
-  pillars.forEach(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    const sp = glassCard(g, { x: 95, y, w: 1410, h: 104, rx: 18, accent: col });
-    medFitBoxText(sp, hd, 110, y + 36, 1380, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-    medFitBoxText(sp, body, 110, y + 74, 1380, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-    const tCue = m('recap', i * 0.5);
-    tw(g, { o: 1, x: 0 }, tCue, 0.5, out);
-    spots.push([sp, tCue]);
-  });
-  runSpotlight(spots, D, null, m('end'));
-
   const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: ACC, o: 0, stroke: ACC,
-  }), m('end'));
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe · Chapitre 131 (BEPC)',
+    subtitle: `Annales BEPC complétées : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`,
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['1. Hypothèses & Essais', 'Rejeter ou ne pas rejeter H₀ · Supériorité = rejeter H₀', 'Non-infériorité & Équivalence : H₀ subsiste · Ratio NI : IC entier > 0,9'],
+      ['2. Valeur p, α / β & Puissance', 'Type I (α) = faux positif · Type II (β) = faux négatif', 'Puissance = 1 − β (80–90 %) · Petit N = manque de puissance'],
+      ['3. IC, Ratios & NNT', 'N ↑ → IC étroit · Confiance 99 % → IC large', 'Rapport traverse 1 = NS · Différence traverse 0 = NS · NNT = 1 / RAR'],
+      ['4. Critères, ITT & Biais', 'Issue dure > substitution · Composite : composantes égales', 'ITT vs PP (les 2 en NI) · Funnel plot asymétrique = biais de publication'],
+    ],
+  });
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

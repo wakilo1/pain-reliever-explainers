@@ -27,7 +27,6 @@ const ACC   = '#67e8f9';
 const CRIM  = '#f26d6d';
 const GOLD  = '#f2b84b';
 const GREEN = '#6fd38a';
-const PURP  = '#b08af5';
 const TEAL  = '#4ec9b0';
 const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -44,104 +43,57 @@ const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
-/* ---------- Reusable vector primitives for Chapter 105 ---------- */
-
-function glowDot(p, r, fill, o = 1) {
-  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
-}
-
-function glassCard(p, { x, y, w, h, rx = 20, accent = ACC }) {
-  const g = G(p);
-  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, g);
-  mk('rect', { x: x + 16, y: y + 1, width: Math.max(0, w - 32), height: 4, rx: 2, fill: accent, opacity: 0.92 }, g);
-  return g;
-}
-
-function runSpotlight(cards, D, extraTick, allOnAt) {
-  clockRun((t) => {
-    const showAll = allOnAt !== undefined && t >= allOnAt;
-    let activeT = -Infinity;
-    if (!showAll) {
-      for (const [, st] of cards) {
-        if (st <= t && st > activeT) activeT = st;
-      }
-    }
-    for (const [el, st] of cards) {
-      if (st <= t) {
-        const o = showAll || Math.abs(st - activeT) < 0.001 ? 1 : 0.36;
-        if (el._spotO !== o) {
-          el._spotO = o;
-          put(el, { o });
-        }
-      }
-    }
-    if (extraTick) extraTick(t);
-  }, D);
-}
-
-// Reusable External Auditory Canal Stage: epithelial migration vs cotton-swab impaction
+/* ---------- Bespoke anatomical SVG: External auditory canal & swab impaction ---------- */
 function cerumenCanalStage(w) {
   const g = G(w);
 
-  // Top-left: External Auditory Canal & Tympanic Membrane (x=90..870, y=150..410)
-  const cCanal = glassCard(g, { x: 90, y: 150, w: 780, h: 260, rx: 26, accent: ACC });
-  medFitBoxText(cCanal, 'CONDUIT AUDITIF EXTERNE · AUTONETTOYAGE vs IMPACTION', 105, 186, 750, { size: 18, fill: ACC, weight: 800, minSize: 11, maxLines: 2 });
+  mk('rect', { x: 80, y: 150, width: 760, height: 268, rx: 18, class: 'at-surface' }, g);
+  T(g, 'CONDUIT AUDITIF EXTERNE · AUTONETTOYAGE vs IMPACTION', { x: 108, y: 188, size: 16, weight: 800, class: 'at-accent' });
 
-  // Canal walls (outer meatus on left x=145, tympanic membrane on right x=760)
-  path(cCanal, 'M145 232 Q450 222 760 238', { stroke: '#d8a98a', 'stroke-width': 7, fill: 'none', 'stroke-linecap': 'round' });
-  path(cCanal, 'M145 342 Q450 352 760 336', { stroke: '#d8a98a', 'stroke-width': 7, fill: 'none', 'stroke-linecap': 'round' });
+  // Canal walls (outer meatus on left, tympanic membrane on right)
+  path(g, 'M140 236 Q435 226 740 242', { stroke: '#d8a98a', 'stroke-width': 6.5, fill: 'none', 'stroke-linecap': 'round' });
+  path(g, 'M140 342 Q435 352 740 336', { stroke: '#d8a98a', 'stroke-width': 6.5, fill: 'none', 'stroke-linecap': 'round' });
 
-  // Tympanic membrane (slanted oval at x=760)
-  const tymp = mk('ellipse', { cx: 760, cy: 287, rx: 14, ry: 52, fill: 'rgba(111,211,138,0.28)', stroke: GREEN, 'stroke-width': 3.5 }, cCanal);
-  T(cCanal, 'Tympan', { x: 760, y: 368, size: 15, weight: 800, fill: GREEN, anchor: 'middle' });
-  T(cCanal, 'Méat externe', { x: 185, y: 368, size: 15, weight: 700, fill: MED.dim, anchor: 'middle' });
+  // Tympanic membrane
+  const tymp = mk('ellipse', { cx: 740, cy: 289, rx: 13, ry: 49, fill: 'rgba(111,211,138,0.26)', stroke: GREEN, 'stroke-width': 3 }, g);
+  T(g, 'Tympan', { x: 740, y: 368, size: 14, weight: 800, fill: GREEN, anchor: 'middle' });
+  T(g, 'Méat externe', { x: 182, y: 368, size: 14, weight: 700, fill: MED.dim, anchor: 'middle' });
 
   // Outward migration arrows (epithelium moves right -> left)
-  path(cCanal, 'M620 250 H520 M528 242 L516 250 L528 258', { stroke: TEAL, 'stroke-width': 2.5, fill: 'none', opacity: 0.7 });
-  path(cCanal, 'M420 250 H320 M328 242 L316 250 L328 258', { stroke: TEAL, 'stroke-width': 2.5, fill: 'none', opacity: 0.7 });
+  path(g, 'M600 254 H505 M513 246 L501 254 L513 262', { stroke: TEAL, 'stroke-width': 2.5, fill: 'none', opacity: 0.72 });
+  path(g, 'M405 254 H310 M318 246 L306 254 L318 262', { stroke: TEAL, 'stroke-width': 2.5, fill: 'none', opacity: 0.72 });
 
   // Migrating cerumen flecks
   const flecks = Array.from({ length: 10 }, (_, i) => ({
-    el: glowDot(cCanal, 7 + (i % 3) * 2, GOLD, 0.9),
+    el: mk('circle', { cx: 0, cy: 0, r: 6.5 + (i % 3) * 1.6, fill: GOLD, opacity: 0.9 }, g),
     phase: i / 10,
     lane: (i % 3) - 1,
   }));
 
-  // Impacted cerumen plug (grows near tympanum when swabbed)
-  const plug = mk('ellipse', { cx: 690, cy: 287, rx: 32, ry: 42, fill: 'rgba(242,184,75,0.65)', stroke: GOLD, 'stroke-width': 3, opacity: 0 }, cCanal);
+  // Impacted cerumen plug
+  const plug = mk('ellipse', { cx: 672, cy: 289, rx: 30, ry: 40, fill: 'rgba(242,184,75,0.62)', stroke: GOLD, 'stroke-width': 2.5, opacity: 0 }, g);
 
-  // Cotton swab group (enters from left during 'swab')
-  const swabG = G(cCanal, { x: -240, y: 287, o: 0 });
-  mk('rect', { x: 0, y: -5, width: 320, height: 10, rx: 5, fill: '#e8edf2' }, swabG);
-  mk('ellipse', { cx: 325, cy: 0, rx: 24, ry: 16, fill: '#ffffff', stroke: CRIM, 'stroke-width': 2.5 }, swabG);
-  T(swabG, 'Coton-tige ✗', { x: 240, y: -18, size: 15, weight: 800, fill: CRIM, anchor: 'middle' });
+  // Cotton swab group
+  const swabG = G(g, { x: -240, y: 289, o: 0 });
+  mk('rect', { x: 0, y: -5, width: 310, height: 10, rx: 5, fill: '#e8edf2' }, swabG);
+  mk('ellipse', { cx: 315, cy: 0, rx: 22, ry: 15, fill: '#ffffff', stroke: CRIM, 'stroke-width': 2.5 }, swabG);
+  T(swabG, 'Coton-tige interdit', { x: 225, y: -18, size: 14, weight: 800, fill: CRIM, anchor: 'middle' });
 
-  // Right panel: Clinical status & 4 Goals (x=905..1510, y=150..615)
-  const cGoals = glassCard(g, { x: 905, y: 150, w: 605, h: 465, rx: 26, accent: TEAL });
-  medFitBoxText(cGoals, '4 OBJECTIFS DU TRAITEMENT', 920, 188, 575, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-
+  // Right panel: 4 Treatment Goals
+  mk('rect', { x: 872, y: 150, width: 648, height: 268, rx: 18, class: 'at-surface' }, g);
+  T(g, '4 OBJECTIFS DU TRAITEMENT', { x: 900, y: 188, size: 17, weight: 800, class: 'at-accent' });
   const goals = [
-    ['1. Soulager', 'Plénitude, inconfort ou baisse auditive', ACC],
-    ['2. Visualiser', 'Dégager le conduit et la membrane tympanique', GREEN],
-    ['3. Prévenir l’infection', 'Éviter otite externe et lésion du conduit', GOLD],
-    ['4. Éviter la récidive', 'Corriger les habitudes (prothèses, cotons-tiges)', PURP],
+    ['1. Soulager', 'Plénitude, inconfort ou baisse auditive'],
+    ['2. Visualiser', 'Dégager le conduit et le tympan'],
+    ['3. Prévenir l’infection', 'Éviter otite externe et lésion'],
+    ['4. Éviter la récidive', 'Corriger habitudes (prothèses, cotons-tiges)'],
   ];
-  goals.forEach(([t1, t2, col], i) => {
-    const y = 224 + i * 76;
-    mk('rect', { x: 930, y, width: 555, height: 62, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, cGoals);
-    medFitBoxText(cGoals, `${t1} : ${t2}`, 945, y + 36, 525, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  goals.forEach(([t1, t2], i) => {
+    const y = 230 + i * 38;
+    T(g, t1, { x: 900, y, size: 15, weight: 800, fill: MED.chalk });
+    T(g, t2, { x: 1110, y, size: 15, weight: 500, fill: MED.dim });
   });
-
-  const canalLbl = medLabel(cGoals, 'Autonettoyage physiologique actif ✓', { x: 1208, y: 568, size: 18, fill: GREEN, stroke: GREEN });
-
-  // Bottom-left: Otoscopy & Asymptomatic Rule (x=90..870, y=435..615)
-  const cAsymp = glassCard(g, { x: 90, y: 435, w: 375, h: 180, rx: 22, accent: GREEN });
-  medFitBoxText(cAsymp, 'CÉRUMEN ASYMPTOMATIQUE', 105, 474, 345, { size: 18, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(cAsymp, 'Laisser en place ! Ne jamais traiter juste pour « garder propre »', 105, 534, 345, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-
-  const cOto = glassCard(g, { x: 495, y: 435, w: 375, h: 180, rx: 22, accent: GOLD });
-  medFitBoxText(cOto, 'CONFIRMATION OTOSCOPIQUE', 510, 474, 345, { size: 18, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(cOto, 'Visualiser le tympan intact et écarter tout corps étranger', 510, 534, 345, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  const canalLbl = medLabel(g, 'Autonettoyage physiologique actif', { x: 1196, y: 382, size: 15, fill: GREEN, stroke: GREEN });
 
   let lastSt = -1;
   g.tick = (t, { swab = 0, cleared = 0 } = {}) => {
@@ -149,26 +101,25 @@ function cerumenCanalStage(w) {
     const push = swab * (1 - cleared);
     for (const f of flecks) {
       const u = (f.phase + animT * 0.14) % 1;
-      // Normally moves right -> left (outward); when swabbed, piles up near x=675
-      const normalX = 710 - u * 540;
-      const x = normalX * (1 - push) + (650 + f.lane * 18) * push;
-      const y = 287 + f.lane * 24;
+      const normalX = 695 - u * 520;
+      const x = normalX * (1 - push) + (635 + f.lane * 16) * push;
+      const y = 289 + f.lane * 22;
       put(f.el, { x, y });
     }
-    put(swabG, { x: 100 + push * 210, y: 287, o: push > 0.05 ? Math.min(1, push * 1.4) : 0 });
+    put(swabG, { x: 96 + push * 205, y: 289, o: push > 0.05 ? Math.min(1, push * 1.4) : 0 });
     plug.setAttribute('opacity', (push * 0.9).toFixed(2));
     tymp.setAttribute('stroke', push > 0.5 ? CRIM : GREEN);
 
     const st = cleared > 0.5 ? 2 : push > 0.45 ? 1 : 0;
     if (st !== lastSt) {
       lastSt = st;
-      if (st === 0) canalLbl.setText('Autonettoyage physiologique actif ✓', GREEN);
-      else if (st === 1) canalLbl.setText('⚠ Coton-tige : bouchon enfoncé contre le tympan !', CRIM);
-      else canalLbl.setText('✓ Otoscopie : tympan intact confirmé avant soins', GREEN);
+      if (st === 0) canalLbl.setText('Autonettoyage physiologique actif', GREEN);
+      else if (st === 1) canalLbl.setText('Coton-tige : bouchon enfoncé contre le tympan', CRIM);
+      else canalLbl.setText('Otoscopie : tympan intact confirmé avant soins', GREEN);
     }
   };
 
-  return { g, cCanal, cGoals, cAsymp, cOto };
+  return g;
 }
 
 /* ---------- BEATS ---------- */
@@ -179,77 +130,61 @@ const BEATS = [
 // ============================================================================
 ['intro', 'Chapitre 105 : Bouchon de cérumen', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.90 });
-  cam.to({ x: 800, y: 450, z: 0.96 }, 0.15, 2.0);
-  const w = cam.world;
-
-  // Stylized living ear canal ribbon at y=535
-  mk('rect', { x: 240, y: 485, width: 1120, height: 100, rx: 50, fill: 'rgba(103,232,249,0.08)', stroke: ACC, 'stroke-width': 3 }, w);
-  mk('ellipse', { cx: 1310, cy: 535, rx: 14, ry: 44, fill: 'rgba(111,211,138,0.32)', stroke: GREEN, 'stroke-width': 3 }, w);
-  const introDots = Array.from({ length: 12 }, (_, i) => ({
-    el: glowDot(w, 7, i % 3 === 0 ? GOLD : ACC, 0.85),
-    phase: i / 12,
-    lane: (i % 3) - 1,
-  }));
-  const tickIntro = (t) => {
-    for (const d of introDots) {
-      const u = (d.phase + t * 0.15) % 1;
-      put(d.el, { x: 1270 - u * 990, y: 535 + d.lane * 22 });
-    }
-  };
-  tickIntro(0);
-  if (!REDUCED_MOTION) clockRun(tickIntro, D);
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'OPHTALMOLOGIE & OTOLOGIE · CHAPITRE 105 · BEPC', {
-    x: 800, y: 124, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  AT.intro(p, D, {
+    tag: 'OPHTALMOLOGIE & OTOLOGIE · CHAPITRE 105 · BEPC',
+    title: 'Bouchon de cérumen',
+    subtitle: 'Triage d’orientation, céruménolytiques & irrigation sûre',
+    rule1: 'Règle d’or : la liste d’orientation tranche AVANT tout choix de produit !',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['37 °C', 'Température gouttes / eau'],
+      ['4 j', 'Huile d’olive BID max'],
+      ['5 min', 'Rester couché après dose'],
+      ['2–3×/sem', 'Prévention bicarb. / H₂O₂'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  T(titleG, 'Bouchon de cérumen', { x: 800, y: 222, size: 72, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'Triage d’orientation, céruménolytiques & irrigation sûre', { x: 800, y: 294, size: 36, weight: 800, fill: ACC, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, 'Règle d’or : la liste d’orientation tranche AVANT tout choix de produit !', {
-    x: 800, y: 405, size: 24, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Jamais de gouttes ni d’irrigation si tympan perforé · Toujours réchauffer à 37 °C', {
-    x: 800, y: 700, size: 22, fill: MED.chalk, o: 0, stroke: ACC,
-  }), m('rule2'));
 }],
 
 ['canal_mech', 'Autonettoyage du conduit, cotons-tiges & otoscopie', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const stage = cerumenCanalStage(cam.world);
-
-  medSectionTag(p, 'Partie 1 · Physiologie du conduit & confirmation otoscopique');
+  AT.header(p, 'Physiologie du conduit & confirmation otoscopique', 'Partie 1 · Autonettoyage vs impaction');
   medBadge(p, 'exam', m('otoscope'));
 
-  cam.to({ x: 480, y: 280, z: 1.18 }, m('clean', 0.2), 1.2);
-  cam.to({ x: 560, y: 285, z: 1.22 }, m('swab', 0.15), 1.2);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('otoscope', 0.1), 1.2);
+  const stage = cerumenCanalStage(p);
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Conduit auditif'],
+    [m('clean'), 'good', 'Autonettoyage'],
+    [m('swab'), 'alert', 'Impaction coton-tige'],
+    [m('otoscope'), 'action', 'Otoscopie directe'],
+  ]);
 
-  const cap1 = medLabel(p, 'Le conduit s’autonettoie vers l’extérieur : le cérumen asymptomatique se laisse en place', { x: 800, y: 740, size: 22, fill: TEAL, o: 0, stroke: TEAL });
-  const cap2 = medLabel(p, 'Cotons-tiges & objets : enfoncent le cérumen contre le tympan et blessent le conduit', { x: 800, y: 740, size: 22, fill: CRIM, o: 0, stroke: CRIM });
-  const cap3 = medLabel(p, 'Otoscopie directe : confirme le bouchon, vérifie le tympan intact et écarte un corps étranger', { x: 800, y: 740, size: 22, fill: GREEN, o: 0, stroke: GREEN });
+  const stG = G(p, { o: 0, y: 12 });
+  AT.steps(stG, {
+    y: 452,
+    title: 'Règles de base avant tout traitement',
+    items: [
+      { num: '1', title: 'Cérumen asymptomatique', desc: 'Laisser en place (ne jamais nettoyer « par hygiène »)' },
+      { num: '2', title: 'Pas de coton-tige', desc: 'Enfonce le bouchon contre le tympan et blesse le conduit' },
+      { num: '3', title: 'Confirmation otoscopique', desc: 'Vérifier le tympan intact et écarter tout corps étranger' },
+    ],
+    note: 'Le conduit s’autonettoie naturellement vers l’extérieur',
+  });
+  tw(stG, { o: 1, y: 0 }, m('clean'), 0.55, out);
 
+  const cap1 = AT.caption(p, 'Le conduit s’autonettoie vers l’extérieur : le cérumen asymptomatique se laisse en place', 'at-good');
+  const cap2 = AT.caption(p, 'Cotons-tiges & objets : enfoncent le cérumen contre le tympan et blessent le conduit', 'at-bad');
+  const cap3 = AT.caption(p, 'Otoscopie directe : confirme le bouchon, vérifie le tympan intact et écarte un corps étranger', 'at-accent');
+  put(cap1, { o: 0 }); put(cap2, { o: 0 }); put(cap3, { o: 0 });
   show(cap1, m('clean', 0.25));
   hide(cap1, m('swab', -0.1), 0.25);
   show(cap2, m('swab', 0.15));
   hide(cap2, m('otoscope', -0.1), 0.25);
   show(cap3, m('otoscope', 0.15));
 
-  const tSwab = m('swab'), tOto = m('otoscope');
   clockRun((t) => {
-    const oCanal = t >= tOto ? 0.36 : 1;
-    const oGoals = t >= tSwab ? 0.36 : 1;
-    const oOto = t >= tOto ? 1 : 0.36;
-    if (stage.cCanal._spotO !== oCanal) { stage.cCanal._spotO = oCanal; put(stage.cCanal, { o: oCanal }); }
-    if (stage.cGoals._spotO !== oGoals) { stage.cGoals._spotO = oGoals; put(stage.cGoals, { o: oGoals }); }
-    if (stage.cAsymp._spotO !== oGoals) { stage.cAsymp._spotO = oGoals; put(stage.cAsymp, { o: oGoals }); }
-    if (stage.cOto._spotO !== oOto) { stage.cOto._spotO = oOto; put(stage.cOto, { o: oOto }); }
-    stage.g.tick(t, {
-      swab: ramp(t, tSwab, m('swab', 1.3)),
+    stage.tick(t, {
+      swab: ramp(t, m('swab'), m('swab', 1.3)),
       cleared: ramp(t, m('otoscope', 0.4), m('otoscope', 1.5)),
     });
   }, D);
@@ -268,61 +203,59 @@ const BEATS = [
 // ============================================================================
 ['triage_redflags', 'Liste d’orientation, paradoxe auditif & facteurs du patient', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Algorithme de triage & contre-indications');
+  AT.header(p, 'Liste d’orientation & facteurs du patient', 'Partie 2 · Signaux d’alarme & contre-indications');
   medBadge(p, 'exam', m('hearing'));
 
-  // Left: Red Flags (x=85..775, y=135..605)
-  const leftSpot = glassCard(p, { x: 85, y: 135, w: 690, h: 470, rx: 22, accent: CRIM });
-  const alDot = mk('circle', { cx: 120, cy: 172, r: 9, fill: CRIM }, leftSpot);
-  medFitBoxText(leftSpot, 'SIGNAUX D’ALARME : ORIENTER, NE PAS TRAITER', 135, 178, 625, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
+  AT.moodTrack(D, [
+    [0, 'alert', 'Signaux d’alarme'],
+    [m('hearing'), 'warn', 'Paradoxe perte auditive'],
+    [m('factors'), 'nuance', 'Facteurs de prudence'],
+  ]);
 
-  const flags = [
-    ['Tympan non intact', 'Perforation soupçonnée/confirmée ou tubes de tympanostomie'],
-    ['Antécédents otiques', 'Chirurgie récente, otite moyenne chronique, lésion du conduit'],
-    ['Symptômes d’alarme', 'Écoulement (pus/sang), douleur, acouphènes ou étourdissements'],
-    ['Communication / Anatomie', 'Jeunes enfants, démence, non verbaux, anomalies congénitales'],
-  ];
-  flags.forEach(([k, v], i) => {
-    const y = 212 + i * 88;
-    mk('rect', { x: 112, y, width: 636, height: 72, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: CRIM, 'stroke-width': 2 }, leftSpot);
-    medFitBoxText(leftSpot, `${k} : ${v}`, 128, y + 40, 604, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  AT.twoCol(p, {
+    splitMark: m('hearing'),
+    left: {
+      header: { icon: 'alert', title: 'Orienter — ne pas traiter', cls: 'at-bad' },
+      rows: [
+        { icon: 'ban', title: 'Tympan non intact', desc: 'Perforation ou tubes de tympanostomie' },
+        { icon: 'alert', title: 'Antécédents otiques', desc: 'Chirurgie récente, otite chronique, lésion' },
+        { icon: 'alert', title: 'Symptômes d’alarme', desc: 'Pus/sang, douleur, acouphènes, vertiges' },
+        { icon: 'shield', title: 'Communication / anatomie', desc: 'Jeunes enfants, démence, anomalies congénitales' },
+      ],
+      footer: { text: 'Jamais de gouttes ni d’irrigation en otite externe active', cls: 'at-warn' },
+    },
+    right: {
+      header: { icon: 'spark', title: 'Piège BEPC : perte auditive', cls: 'at-warn' },
+      rows: [
+        { icon: 'alert', title: 'Présente sur les 2 listes', desc: 'Symptôme du bouchon ET critère d’orientation' },
+        { icon: 'ban', title: 'Nouvelle ou unilatérale', desc: 'Sans diagnostic confirmé → ORIENTER' },
+      ],
+      callout: {
+        tone: 'surface',
+        icon: 'shield',
+        title: 'Facteurs élevant le seuil d’irrigation',
+        lines: [
+          'Risque hémorragique (antithrombotique, foie, coagulopathie)',
+          'Diabète, immunosuppression, eczéma, radiothérapie, sténose',
+        ],
+        mark: m('factors'),
+      },
+    },
   });
-  medFitBoxText(leftSpot, '✗ Jamais de céruménolytique ni d’irrigation en cas d’otite externe active !', 100, 584, 660, { size: 16, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
 
-  // Right-top: Hearing Loss Paradox (x=815..1515, y=135..350)
-  const hG = G(p, { o: 0, x: 20 });
-  const hSpot = glassCard(hG, { x: 815, y: 135, w: 700, h: 215, rx: 20, accent: GOLD });
-  medFitBoxText(hSpot, '★ PIÈGE BEPC : LA PERTE AUDITIVE FIGURE SUR LES 2 LISTES', 830, 176, 670, { size: 18, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(hSpot, 'Symptôme courant du bouchon ET critère d’orientation prioritaire', 830, 232, 670, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(hSpot, 'Perte nouvelle, évolutive ou unilatérale sans diagnostic → ORIENTER !', 830, 294, 670, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  tw(hG, { o: 1, x: 0 }, m('hearing'), 0.55, out);
-
-  // Right-bottom: Patient Factors (x=815..1515, y=375..605)
-  const fG = G(p, { o: 0, x: 20 });
-  const fSpot = glassCard(fG, { x: 815, y: 375, w: 700, h: 230, rx: 20, accent: ACC });
-  medFitBoxText(fSpot, 'FACTEURS QUI ÉLÈVENT LE SEUIL D’IRRIGATION', 830, 414, 670, { size: 18, fill: ACC, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(fSpot, '• Risque hémorragique (antithrombotique, foie, coagulopathie)', 835, 462, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(fSpot, '• Diabète, immunosuppression, eczéma → risque élevé d’otite externe', 835, 508, 660, { size: 16, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(fSpot, '• Radiothérapie tête/cou, sténose du conduit, exostoses / ostéomes', 835, 556, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(fG, { o: 1, x: 0 }, m('factors'), 0.55, out);
-
-  show(medLabel(p, 'Retirer le cérumen à l’aveugle n’écarte jamais une surdité neurosensorielle ou une otite !', {
-    x: 800, y: 690, size: 21, fill: MED.chalk, o: 0, stroke: CRIM,
-  }), m('factors', 1.2));
-
-  runSpotlight([[leftSpot, 0], [hSpot, m('hearing')], [fSpot, m('factors')]], D, (t) => {
-    if (!REDUCED_MOTION) alDot.setAttribute('r', (7 + 3.5 * Math.abs(Math.sin(t * 4))).toFixed(1));
-  });
+  const cap = AT.caption(p, 'Retirer le cérumen à l’aveugle n’écarte jamais une surdité neurosensorielle ou une otite', 'at-bad');
+  put(cap, { o: 0 });
+  show(cap, m('factors', 1.1));
 }],
 
 ['blanks_reperes', 'Rappel éclair · 4 repères chiffrés du bouchon de cérumen', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Repères numériques BEPC');
-  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(103,232,249,0.09)', stroke: ACC, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: ACC, anchor: 'middle' });
-  medLabel(p, 'Posologie huile d’olive · Temps couché · Température · Prévention', { x: 800, y: 440, size: 22, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Vérification active · Repères numériques BEPC',
+    subtitle: 'Posologie huile d’olive · Temps couché · Température · Prévention',
+    bigLabel: '4 repères',
+    subLabel: 'haute rentabilité BEPC',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -351,37 +284,47 @@ const BEATS = [
 // ============================================================================
 ['cerumenolytics', 'Céruménolytiques : Base d’eau, Base d’huile & Données', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 3 · Choix pharmacologique & pièges BEPC');
+  AT.header(p, 'Céruménolytiques : eau vs huile & données', 'Partie 3 · Choix pharmacologique & Cochrane / APhC');
   medBadge(p, 'exam', m('evidence'));
 
-  // Left: Water-based & Carbamide peroxide (x=85..775, y=135..545)
-  const leftSpot = glassCard(p, { x: 85, y: 135, w: 690, h: 410, rx: 22, accent: ACC });
-  medFitBoxText(leftSpot, '1. BASE D’EAU & PEROXYDE DE CARBAMIDE', 100, 176, 660, { size: 20, fill: ACC, weight: 800, minSize: 11, maxLines: 2 });
-  medPill(leftSpot, { x: 430, y: 236, label: 'Gonflent & FRAGMENTENT le bouchon', color: ACC, size: 18 });
-  medFitBoxText(leftSpot, '• Base d’eau : Eau · Solution saline · Bicarbonate de Na · Docusate', 108, 304, 644, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(leftSpot, '• Peroxyde de carbamide (6,5 %) : libère O₂ → fragmente en vente libre', 108, 366, 644, { size: 17, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 112, y: 424, width: 636, height: 96, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: GREEN, 'stroke-width': 2 }, leftSpot);
-  medFitBoxText(leftSpot, '★ Choix à privilégier AVANT une irrigation : la fragmentation permet à la poire d’évacuer le bouchon plus vite !', 128, 466, 604, { size: 16, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  AT.moodTrack(D, [
+    [0, 'action', 'Base d’eau / carbamide'],
+    [m('oil'), 'nuance', 'Base d’huile'],
+    [m('evidence'), 'good', 'Données probantes'],
+  ]);
 
-  // Right: Oil-based (x=815..1515, y=135..545)
-  const oilG = G(p, { o: 0, x: 20 });
-  const oilSpot = glassCard(oilG, { x: 815, y: 135, w: 700, h: 410, rx: 22, accent: GOLD });
-  medFitBoxText(oilSpot, '2. AGENTS À BASE D’HUILE', 830, 176, 670, { size: 20, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medPill(oilSpot, { x: 1165, y: 236, label: 'RAMOLLISSENT & lubrifient sans fragmenter', color: GOLD, size: 18 });
-  medFitBoxText(oilSpot, '• Huile d’olive · Huile minérale légère · Huile d’amande', 838, 304, 654, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(oilSpot, '• Posologie : 4–6 gouttes BID × max 4 j (ou 3 gouttes HS × 3–4 nuits)', 838, 366, 654, { size: 17, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 842, y: 424, width: 646, height: 96, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: PURP, 'stroke-width': 2 }, oilSpot);
-  medFitBoxText(oilSpot, '★ 1re étape douce (ex. personne âgée refusant l’irrigation) · Éviter Cerumol si allergie aux arachides !', 858, 466, 614, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(oilG, { o: 1, x: 0 }, m('oil'), 0.55, out);
+  AT.twoCol(p, {
+    splitMark: m('oil'),
+    left: {
+      header: { icon: 'spark', title: '1. Base d’eau & carbamide', cls: 'at-accent' },
+      rows: [
+        { icon: 'check', title: 'Gonflent et FRAGMENTENT', desc: 'Eau · saline · bicarbonate de Na · docusate' },
+        { icon: 'pill', title: 'Peroxyde de carbamide 6,5 %', desc: 'Libère O₂ → fragmente en vente libre' },
+      ],
+      footer: { text: 'À privilégier AVANT une irrigation à la poire', cls: 'at-good' },
+    },
+    right: {
+      header: { icon: 'shield', title: '2. Agents à base d’huile', cls: 'at-warn' },
+      rows: [
+        { icon: 'check', title: 'RAMOLLISSENT sans fragmenter', desc: 'Huile d’olive · minérale légère · amande' },
+        { icon: 'clock', title: 'Posologie standard', desc: '4–6 gouttes BID max 4 j (ou 3 gtt HS × 3–4 nuits)' },
+      ],
+      callout: {
+        tone: 'good',
+        icon: 'check',
+        title: 'Données Cochrane / APhC',
+        lines: [
+          'Aucun produit ne surpasse la solution saline',
+          'La DURÉE de ramollissement compte plus que la marque',
+        ],
+        mark: m('evidence'),
+      },
+    },
+  });
 
-  // Bottom Evidence Banner (x=85..1515, y=575..695)
-  const evG = G(p, { o: 0, y: 18 });
-  const evSpot = glassCard(evG, { x: 85, y: 575, w: 1430, h: 120, rx: 20, accent: TEAL });
-  medFitBoxText(evSpot, 'CE QUE MONTRENT LES DONNÉES (COCHRANE / APhC)', 105, 614, 1390, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(evSpot, 'Aucun produit ne surpasse la solution saline ! La DURÉE de ramollissement (plusieurs jours) compte plus que la marque.', 105, 662, 1390, { size: 18, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  tw(evG, { o: 1, y: 0 }, m('evidence'), 0.55, out);
-
-  runSpotlight([[leftSpot, 0], [oilSpot, m('oil')], [evSpot, m('evidence')]], D);
+  const cap = AT.caption(p, 'Éviter Cerumol si allergie aux arachides · Huile d’olive = 1re étape douce', 'at-warn');
+  put(cap, { o: 0 });
+  show(cap, m('oil', 0.4));
 }],
 
 ['q_part3', 'Questions BEPC · Posologie huile d’olive & 1re intention', () => { panel(0); }, {
@@ -397,41 +340,45 @@ const BEATS = [
 // ============================================================================
 ['technique_prevent', 'Instillation, Auto-irrigation sûre & Prothèses auditives', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 4 · Technique officinale, Irrigation & Prévention');
+  AT.header(p, 'Instillation, auto-irrigation & prévention', 'Partie 4 · Technique officinale & prothèses auditives');
   medBadge(p, 'exam', m('irrig'));
 
-  // 3 columns (x=90, 577, 1065, width=445, y=145..615)
-  const c1 = G(p, { o: 0, y: 18 });
-  const c1Spot = glassCard(c1, { x: 90, y: 145, w: 445, h: 470, rx: 22, accent: ACC });
-  medFitBoxText(c1Spot, '1. INSTILLER LES GOUTTES', 105, 188, 415, { size: 20, fill: ACC, weight: 800, minSize: 11, maxLines: 2 });
-  medPill(c1Spot, { x: 312, y: 244, label: 'Réchauffer dans la main (37 °C)', color: GOLD, size: 17 });
-  medFitBoxText(c1Spot, '• Gouttes froides → réflexe calorique (vertiges + nystagmus !)', 110, 306, 405, { size: 16, fill: CRIM, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c1Spot, '• Adulte : tirer HAUT & ARRIÈRE · Jeune enfant : BAS & ARRIÈRE', 110, 374, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c1Spot, '• Instiller le long de la paroi (pas sur le tympan), couché 5 min', 110, 444, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c1Spot, '✗ Ne PAS boucher avec de l’ouate (elle absorbe la dose !)', 110, 524, 405, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(c1, { o: 1, y: 0 }, m('instill'), 0.55, out);
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Technique officinale'],
+    [m('instill'), 'action', 'Instiller à 37 °C'],
+    [m('irrig'), 'warn', 'Auto-irrigation sûre'],
+    [m('aids'), 'alert', 'Prothèses & interdits'],
+  ], { lead: false });
 
-  const c2 = G(p, { o: 0, y: 18 });
-  const c2Spot = glassCard(c2, { x: 577, y: 145, w: 445, h: 470, rx: 22, accent: TEAL });
-  medFitBoxText(c2Spot, '2. AUTO-IRRIGATION SÛRE', 592, 188, 415, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medPill(c2Spot, { x: 800, y: 244, label: 'Ramollir plusieurs jours D’ABORD', color: TEAL, size: 17 });
-  medFitBoxText(c2Spot, '• Poire à irrigation, eau à 37 °C le long de la paroi du conduit', 597, 306, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c2Spot, '✗ JAMAIS haute pression ni hydropulseur dentaire !', 597, 374, 405, { size: 16, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c2Spot, '• Cesser immédiatement si douleur, vertiges ou écoulement', 597, 444, 405, { size: 16, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c2Spot, '✓ Auto-irrigation à la poire = prévention efficace si bien formé', 597, 524, 405, { size: 16, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(c2, { o: 1, y: 0 }, m('irrig'), 0.55, out);
-
-  const c3 = G(p, { o: 0, y: 18 });
-  const c3Spot = glassCard(c3, { x: 1065, y: 145, w: 445, h: 470, rx: 22, accent: PURP });
-  medFitBoxText(c3Spot, '3. PROTHÈSES & PRÉVENTION', 1080, 188, 415, { size: 20, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
-  medPill(c3Spot, { x: 1287, y: 244, label: 'Prothèses auditives = Haut risque', color: PURP, size: 17 });
-  medFitBoxText(c3Spot, '• Perturbent l’autonettoyage → ↑ cérumen & dégradent la prothèse', 1085, 306, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c3Spot, '✗ Chandelles auriculaires : CI & ILLÉGALES au Canada (brûlures)', 1085, 374, 405, { size: 16, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c3Spot, '✗ Huile d’olive : INEFFICACE en prévention des récidives !', 1085, 444, 405, { size: 16, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c3Spot, '✓ Prévention : bicarbonate ou H₂O₂ 2–3×/sem + débarbouillette', 1085, 524, 405, { size: 16, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(c3, { o: 1, y: 0 }, m('aids'), 0.55, out);
-
-  runSpotlight([[c1Spot, m('instill')], [c2Spot, m('irrig')], [c3Spot, m('aids')]], D);
+  AT.twoCol(p, {
+    leftMark: m('instill'),
+    splitMark: m('irrig'),
+    left: {
+      header: { icon: 'clock', title: '1. Instiller les gouttes (37 °C)', cls: 'at-accent' },
+      rows: [
+        { icon: 'alert', title: 'Réchauffer dans la main', desc: 'Liquide froid → réflexe calorique (vertiges, nystagmus)' },
+        { icon: 'check', title: 'Traction du pavillon', desc: 'Adulte : haut & arrière · jeune enfant : bas & arrière' },
+        { icon: 'ban', title: 'Pas d’ouate après', desc: 'Couché 5 min · l’ouate absorbe la dose' },
+      ],
+    },
+    right: {
+      header: { icon: 'shield', title: '2. Auto-irrigation sûre', cls: 'at-good' },
+      rows: [
+        { icon: 'check', title: 'Ramollir plusieurs jours d’abord', desc: 'Poire douce, eau à 37 °C le long de la paroi' },
+        { icon: 'ban', title: 'JAMAIS haute pression', desc: 'Ni hydropulseur dentaire · arrêter si douleur/vertiges' },
+      ],
+      callout: {
+        tone: 'bad',
+        icon: 'ban',
+        title: 'Prothèses auditives & prévention',
+        lines: [
+          'Prothèses = haut risque · Chandelles auriculaires : illégales',
+          'Huile inefficace en prévention → bicarb. ou H₂O₂ 2–3×/sem',
+        ],
+        mark: m('aids'),
+      },
+    },
+  });
 }],
 
 ['grid_triage', 'Triage rapide · Conduite à tenir en officine', () => { panel(0); }, {
@@ -460,57 +407,52 @@ const BEATS = [
 
 ['sim_cerumen', 'Simulateur · Triage & Sécurité du Retrait de Cérumen', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Cerumen Triage & Irrigation Safety');
+  AT.header(p, 'Simulateur · Triage & sécurité otologique', 'Température 37 °C, ramollissement & contre-indications');
 
-  // Top-left: Canal & Thermal/Pressure Status (y=96..392)
-  glassCard(p, { x: 80, y: 96, w: 700, h: 296, rx: 20, accent: ACC });
-  const scenTitle = medFitBoxText(p, 'Scénario : Bouchon confirmé (78 ans · prothèse auditive)', 95, 128, 670, { size: 17, fill: ACC, weight: 800, maxLines: 1 });
+  mk('rect', { x: 80, y: 120, width: 700, height: 272, rx: 16, class: 'at-surface' }, p);
+  const scenTitle = medFitBoxText(p, 'Scénario : Bouchon confirmé (78 ans · prothèse auditive)', 98, 152, 664, { size: 17, fill: ACC, weight: 800, maxLines: 1 });
 
-  // Temp bar (15..42 C, target 37 C)
-  T(p, 'Température de la solution (°C)', { x: 112, y: 174, size: 16, weight: 800, fill: MED.chalk });
-  const tempValT = T(p, '20 °C (Froid)', { x: 745, y: 174, size: 20, weight: 800, fill: CRIM, anchor: 'end' });
-  mk('rect', { x: 112, y: 188, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const tempBar = mk('rect', { x: 112, y: 188, width: 140, height: 26, rx: 13, fill: CRIM }, p);
+  T(p, 'Température de la solution (°C)', { x: 112, y: 196, size: 15, weight: 800, fill: MED.chalk });
+  const tempValT = T(p, '20 °C (Froid)', { x: 745, y: 196, size: 18, weight: 800, fill: CRIM, anchor: 'end' });
+  mk('rect', { x: 112, y: 210, width: 633, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, p);
+  const tempBar = mk('rect', { x: 112, y: 210, width: 140, height: 24, rx: 12, fill: CRIM }, p);
   const x37 = 112 + ((37 - 15) / 27) * 633;
-  path(p, `M${x37.toFixed(1)} 182 V220`, { stroke: GREEN, 'stroke-width': 2.5, 'stroke-dasharray': '4 3' });
-  T(p, '37 °C idéal', { x: x37, y: 238, size: 14, weight: 700, fill: GREEN, anchor: 'middle' });
+  path(p, `M${x37.toFixed(1)} 204 V240`, { stroke: GREEN, 'stroke-width': 2.5, 'stroke-dasharray': '4 3' });
+  T(p, '37 °C idéal', { x: x37, y: 256, size: 13, weight: 700, fill: GREEN, anchor: 'middle' });
 
-  // Softening progress bar (0..100%)
-  T(p, 'Ramollissement / fragmentation du bouchon', { x: 112, y: 274, size: 16, weight: 800, fill: MED.chalk });
-  const softValT = T(p, '0 %', { x: 745, y: 274, size: 20, weight: 800, fill: GOLD, anchor: 'end' });
-  mk('rect', { x: 112, y: 286, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const softBar = mk('rect', { x: 112, y: 286, width: 24, height: 26, rx: 13, fill: GOLD }, p);
+  T(p, 'Ramollissement / fragmentation du bouchon', { x: 112, y: 282, size: 15, weight: 800, fill: MED.chalk });
+  const softValT = T(p, '0 %', { x: 745, y: 282, size: 18, weight: 800, fill: GOLD, anchor: 'end' });
+  mk('rect', { x: 112, y: 294, width: 633, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, p);
+  const softBar = mk('rect', { x: 112, y: 294, width: 24, height: 24, rx: 12, fill: GOLD }, p);
 
-  const statusLbl = medLabel(p, 'Choisissez la conduite sûre pour ce patient', { x: 430, y: 368, size: 17, fill: GOLD, stroke: GOLD });
+  const statusLbl = medLabel(p, 'Choisissez la conduite sûre pour ce patient', { x: 430, y: 362, size: 16, fill: GOLD, stroke: GOLD });
 
-  // Top-right: 4 Safety & Efficacy Meters (y=96..392)
-  glassCard(p, { x: 810, y: 96, w: 710, h: 296, rx: 20, accent: TEAL });
-  medFitBoxText(p, 'SÉCURITÉ TYMPANIQUE & RÉUSSITE CLINIQUE', 825, 128, 680, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
+  mk('rect', { x: 810, y: 120, width: 710, height: 272, rx: 16, class: 'at-surface' }, p);
+  medFitBoxText(p, 'SÉCURITÉ TYMPANIQUE & RÉUSSITE CLINIQUE', 830, 152, 670, { size: 16, fill: MED.dim, weight: 800, maxLines: 1 });
 
   const meters = [
-    { key: 'tymp', name: 'Sécurité tympan',   y: 175, col: GREEN },
-    { key: 'vert', name: 'Risque vertiges',   y: 230, col: CRIM },
-    { key: 'evac', name: 'Succès évacuation', y: 285, col: ACC },
-    { key: 'inf',  name: 'Risque otite/lésion', y: 340, col: GOLD },
+    { key: 'tymp', name: 'Sécurité tympan',     y: 198, col: GREEN },
+    { key: 'vert', name: 'Risque vertiges',     y: 248, col: CRIM },
+    { key: 'evac', name: 'Succès évacuation',   y: 298, col: ACC },
+    { key: 'inf',  name: 'Risque otite/lésion', y: 348, col: GOLD },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 846, mt.y + 6, 215, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
-    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
-    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    medFitBoxText(p, mt.name, 840, mt.y + 6, 220, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+    mk('rect', { x: 1090, y: mt.y - 9, width: 270, height: 18, rx: 9, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1090, y: mt.y - 9, width: 60, height: 18, rx: 9, fill: mt.col }, p);
+    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 14, weight: 800, fill: MED.dim, anchor: 'middle' });
     return { ...mt, bar, st };
   });
 
   const alertRibbon = medLabel(p, 'Testez les scénarios et les gestes cliniques ci-dessous', {
-    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
+    x: 800, y: 424, size: 18, fill: GOLD, stroke: GOLD,
   });
 
   const SCENARIOS = {
-    confirmed: { name: 'Scénario : Bouchon confirmé (78 ans · prothèse auditive)', mustRefer: false, perf: false },
-    unilat:    { name: 'Scénario : Perte auditive unilatérale nouvelle (sans otoscopie)', mustRefer: true, perf: false },
-    tubes:     { name: 'Scénario : Tubes de tympanostomie / tympan perforé', mustRefer: true, perf: true },
-    diab:      { name: 'Scénario : Patient diabétique + écoulement purulent', mustRefer: true, perf: false },
+    confirmed: { name: 'Scénario : Bouchon confirmé (78 ans · prothèse auditive)', mustRefer: false },
+    unilat:    { name: 'Scénario : Perte auditive unilatérale nouvelle (sans otoscopie)', mustRefer: true },
+    tubes:     { name: 'Scénario : Tubes de tympanostomie / tympan perforé', mustRefer: true },
+    diab:      { name: 'Scénario : Patient diabétique + écoulement purulent', mustRefer: true },
   };
 
   const sim = S.cerumenSim = {
@@ -522,7 +464,7 @@ const BEATS = [
       scenTitle.textContent = sc.name;
 
       const temp = a.warm ? 37 : (a.drops || a.bulb) ? 20 : 22;
-      tempValT.textContent = temp === 37 ? '37 °C ✓' : `${temp} °C (Froid)`;
+      tempValT.textContent = temp === 37 ? '37 °C' : `${temp} °C (Froid)`;
       const tempW = Math.min(633, Math.max(24, ((temp - 15) / 27) * 633));
       tempBar.setAttribute('width', tempW.toFixed(1));
       tempBar.setAttribute('fill', temp === 37 ? GREEN : (a.drops || a.bulb) ? CRIM : GOLD);
@@ -542,10 +484,10 @@ const BEATS = [
       const infRisk = (a.danger || ototoxic) ? 95 : (a.bulb && !a.drops ? 60 : 12);
 
       const vals = {
-        tymp: [tympSafe, tympSafe >= 80 ? 'INTACT ✓' : 'DANGER !', tympSafe >= 80 ? GREEN : CRIM],
-        vert: [vertRisk, vertRisk >= 70 ? 'CALORIQUE !' : 'FAIBLE ✓', vertRisk >= 70 ? CRIM : GREEN],
-        evac: [evacPct, evacPct >= 75 ? 'OPTIMAL ✓' : 'INSUFFISANT', evacPct >= 75 ? GREEN : GOLD],
-        inf:  [infRisk, infRisk >= 60 ? 'ÉLEVÉ !' : 'FAIBLE ✓', infRisk >= 60 ? CRIM : GREEN],
+        tymp: [tympSafe, tympSafe >= 80 ? 'INTACT' : 'DANGER', tympSafe >= 80 ? GREEN : CRIM],
+        vert: [vertRisk, vertRisk >= 70 ? 'CALORIQUE' : 'FAIBLE', vertRisk >= 70 ? CRIM : GREEN],
+        evac: [evacPct, evacPct >= 75 ? 'OPTIMAL' : 'INSUFFISANT', evacPct >= 75 ? GREEN : GOLD],
+        inf:  [infRisk, infRisk >= 60 ? 'ÉLEVÉ' : 'FAIBLE', infRisk >= 60 ? CRIM : GREEN],
       };
       mUI.forEach((mRow) => {
         const [pct, txt, col] = vals[mRow.key];
@@ -557,25 +499,33 @@ const BEATS = [
 
       let stTxt = 'Activez les interventions appropriées ci-dessous', stCol = GOLD;
       let ribTxt = 'Sélectionnez un scénario puis testez les gestes (Orientation, Gouttes, 37 °C, Poire, Danger)', ribCol = GOLD;
+      let mood = 'neutral', moodLabel = 'Triage cérumen';
       if (a.danger) {
-        stTxt = '🚨 COTON-TIGE / HAUTE PRESSION : DANGER !'; stCol = CRIM;
-        ribTxt = '🚨 JAMAIS de coton-tige, curette, chandelle ni hydropulseur : perforation & impaction !'; ribCol = CRIM;
+        stTxt = 'COTON-TIGE / HAUTE PRESSION : DANGER'; stCol = CRIM;
+        ribTxt = 'JAMAIS de coton-tige, curette, chandelle ni hydropulseur : perforation & impaction'; ribCol = CRIM;
+        mood = 'alert'; moodLabel = 'Geste dangereux';
       } else if (ototoxic) {
-        stTxt = '🚨 CONTRE-INDICATION : ORIENTER SANS GOUTTES !'; stCol = CRIM;
-        ribTxt = '🚨 Signal d’alarme présent (perforation/tubes/écoulement/surdité nouvelle) → ORIENTER, zéro OTC !'; ribCol = CRIM;
+        stTxt = 'CONTRE-INDICATION : ORIENTER SANS GOUTTES'; stCol = CRIM;
+        ribTxt = 'Signal d’alarme présent (perforation/tubes/écoulement/surdité nouvelle) → ORIENTER, zéro OTC'; ribCol = CRIM;
+        mood = 'alert'; moodLabel = 'Contre-indication';
       } else if (coldShock) {
-        stTxt = '⚠ LIQUIDE FROID : VERTIGES & NYSTAGMUS !'; stCol = CRIM;
-        ribTxt = '⚠ Réchauffez toujours gouttes et eau d’irrigation à 37 °C pour éviter le réflexe calorique !'; ribCol = CRIM;
+        stTxt = 'LIQUIDE FROID : VERTIGES & NYSTAGMUS'; stCol = CRIM;
+        ribTxt = 'Réchauffez toujours gouttes et eau d’irrigation à 37 °C pour éviter le réflexe calorique'; ribCol = CRIM;
+        mood = 'alert'; moodLabel = 'Réflexe calorique';
       } else if (sc.mustRefer && a.refer) {
-        stTxt = '✓ ORIENTATION MÉDICALE APPROPRIÉE'; stCol = GREEN;
-        ribTxt = '✓ PARFAIT : La liste d’orientation tranche — aucun traitement OTC à l’aveugle !'; ribCol = GREEN;
+        stTxt = 'ORIENTATION MÉDICALE APPROPRIÉE'; stCol = GREEN;
+        ribTxt = 'PARFAIT : La liste d’orientation tranche — aucun traitement OTC à l’aveugle'; ribCol = GREEN;
+        mood = 'action'; moodLabel = 'Orientation optimale';
       } else if (!sc.mustRefer && a.drops && a.warm && a.bulb) {
-        stTxt = '✓ PROTOCOLE COMPLET : Ramollir 3–4 j + Poire 37 °C'; stCol = GREEN;
-        ribTxt = '✓ OPTIMAL : Céruménolytique réchauffé plusieurs jours puis irrigation douce à la poire à 37 °C !'; ribCol = GREEN;
+        stTxt = 'PROTOCOLE COMPLET : Ramollir 3–4 j + Poire 37 °C'; stCol = GREEN;
+        ribTxt = 'OPTIMAL : Céruménolytique réchauffé plusieurs jours puis irrigation douce à la poire à 37 °C'; ribCol = GREEN;
+        mood = 'action'; moodLabel = 'Protocole optimal';
       } else if (!sc.mustRefer && a.drops && a.warm) {
-        stTxt = '✓ Bon début : ramollissement tiède en cours'; stCol = TEAL;
-        ribTxt = '✓ Ramollir plusieurs jours à 37 °C (puis ajouter poire douce si besoin d’évacuation rapide).'; ribCol = TEAL;
+        stTxt = 'Bon début : ramollissement tiède en cours'; stCol = TEAL;
+        ribTxt = 'Ramollir plusieurs jours à 37 °C (puis ajouter poire douce si besoin d’évacuation rapide)'; ribCol = TEAL;
+        mood = 'nuance'; moodLabel = 'En cours';
       }
+      AT.mood(mood, moodLabel);
       statusLbl.setText(stTxt, stCol);
       alertRibbon.setText(ribTxt, ribCol);
       const live = document.getElementById('simLive');
@@ -675,7 +625,7 @@ const BEATS = [
             'L’eau froide cause des vertiges/nystagmus (réflexe calorique) et la haute pression risque de perforer le tympan.',
             'Les chandelles auriculaires sont contre-indiquées et illégales au Canada, et l’ouate absorbe les gouttes.',
           ],
-          () => floatText('Ramollir 37 °C + Poire douce ✓', 800, 400, GREEN)
+          () => floatText('Ramollir 37 °C + Poire douce', 800, 400, GREEN)
         )(right, api);
       },
     },
@@ -691,32 +641,19 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 105 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 105 · Synthèse finale');
-
-  const pillars = [
-    ['1. Orientation prioritaire', 'Tympan perforé, tubes, chirurgie récente, otite, écoulement, douleur, vertiges, acouphènes, surdité nouvelle/unilatérale → ORIENTER !', CRIM],
-    ['2. Céruménolytiques', 'Base d’eau / carbamide = fragmentent (idéal avant irrigation) · Huiles = ramollissent (4–6 gtt BID max 4 j) · Aucun ne surpasse la saline', ACC],
-    ['3. Technique & Irrigation', 'Toujours réchauffer à 37 °C (sinon vertiges/nystagmus) · Adulte haut+arrière · Couché 5 min · Pas d’ouate · Poire douce sur paroi', GOLD],
-    ['4. Prothèses & Prévention', 'Prothèses auditives = haut risque · Jamais cotons-tiges / hydropulseur / chandelles (illégales) · Prévention : bicarb./H₂O₂ 2–3×/sem', GREEN],
-  ];
-
-  const spots = [];
-  pillars.forEach(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    const sp = glassCard(g, { x: 95, y, w: 1410, h: 102, rx: 18, accent: col });
-    medFitBoxText(sp, hd, 115, y + 36, 1370, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-    medFitBoxText(sp, body, 115, y + 74, 1370, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-    const tCue = m('recap', i * 0.45);
-    tw(g, { o: 1, x: 0 }, tCue, 0.5, out);
-    spots.push([sp, tCue]);
-  });
-  runSpotlight(spots, D, null, m('end'));
-
   const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: ACC, o: 0, stroke: ACC,
-  }), m('end'));
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe · Chapitre 105 (BEPC)',
+    subtitle: `Annales BEPC complétées : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`,
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['1. Orientation prioritaire', 'Tympan perforé, tubes, chirurgie récente, otite, pus', 'Douleur, vertiges, acouphènes, surdité nouvelle/unilatérale → ORIENTER'],
+      ['2. Céruménolytiques', 'Base d’eau / carbamide = fragmentent (idéal avant irrigation)', 'Huiles = ramollissent (4–6 gtt BID max 4 j) · Aucun > saline'],
+      ['3. Technique & Irrigation', 'Toujours réchauffer à 37 °C (sinon vertiges/nystagmus)', 'Adulte haut+arrière · couché 5 min · pas d’ouate · poire douce'],
+      ['4. Prothèses & Prévention', 'Prothèses auditives = haut risque · jamais cotons-tiges / chandelles', 'Prévention : bicarbonate ou H₂O₂ 2–3×/sem'],
+    ],
+  });
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

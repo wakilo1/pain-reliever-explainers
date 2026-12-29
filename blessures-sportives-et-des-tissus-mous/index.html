@@ -29,7 +29,6 @@ const ROSE  = '#e86b7a';
 const GOLD  = '#f2b84b';
 const BLUE  = '#6ec2f7';
 const GREEN = '#6fd38a';
-const PURP  = '#b08af5';
 const TEAL  = '#4ec9b0';
 const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -46,128 +45,74 @@ const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
-/* ---------- Reusable vector primitives for Chapter 92 ---------- */
-
-function glowDot(p, r, fill, o = 1) {
-  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
-}
-
-function glassCard(p, { x, y, w, h, rx = 20, accent = ACC }) {
-  const g = G(p);
-  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, g);
-  mk('rect', { x: x + 16, y: y + 1, width: Math.max(0, w - 32), height: 4, rx: 2, fill: accent, opacity: 0.92 }, g);
-  return g;
-}
-
-function runSpotlight(cards, D, extraTick, allOnAt) {
-  clockRun((t) => {
-    const showAll = allOnAt !== undefined && t >= allOnAt;
-    let activeT = -Infinity;
-    if (!showAll) {
-      for (const [, st] of cards) {
-        if (st <= t && st > activeT) activeT = st;
-      }
-    }
-    for (const [el, st] of cards) {
-      if (st <= t) {
-        const o = showAll || Math.abs(st - activeT) < 0.001 ? 1 : 0.36;
-        if (el._spotO !== o) {
-          el._spotO = o;
-          put(el, { o });
-        }
-      }
-    }
-    if (extraTick) extraTick(t);
-  }, D);
-}
-
-// Living Ligament Fiber Tear, Edema Wave & 3-Phase Rehab Stage
+/* ---------- Bespoke anatomical SVG: Ligament fibers & edema halo ---------- */
 function softTissueStage(w) {
   const g = G(w);
 
-  // Left: Ligament / Tendon Fiber Bundle with animated tear & edema pulse (x=90..850, y=150..410)
-  const cTissues = glassCard(g, { x: 90, y: 150, w: 760, h: 260, rx: 24, accent: ACC });
-  medFitBoxText(cTissues, 'FIBRES LIGAMENTAIRES · ENTORSE vs ÉLONGATION vs TENDINOPATHIE', 105, 188, 730, { size: 17, fill: ACC, weight: 800, minSize: 11, maxLines: 1 });
+  mk('rect', { x: 80, y: 150, width: 760, height: 268, rx: 18, class: 'at-surface' }, g);
+  T(g, 'FIBRES LIGAMENTAIRES · ENTORSE vs ÉLONGATION vs TENDINOPATHIE', { x: 108, y: 188, size: 15, weight: 800, class: 'at-accent' });
 
   // Bone anchors
-  mk('rect', { x: 120, y: 224, width: 84, height: 120, rx: 18, fill: 'rgba(255,255,255,0.10)', stroke: MED.chalk, 'stroke-width': 2.5 }, cTissues);
-  medFitBoxText(cTissues, 'OS', 120, 290, 84, { size: 18, fill: MED.chalk, weight: 800, minSize: 12, maxLines: 1 });
-  mk('rect', { x: 736, y: 224, width: 84, height: 120, rx: 18, fill: 'rgba(255,255,255,0.10)', stroke: MED.chalk, 'stroke-width': 2.5 }, cTissues);
-  medFitBoxText(cTissues, 'OS / M.', 736, 290, 84, { size: 16, fill: MED.chalk, weight: 800, minSize: 11, maxLines: 1 });
+  mk('rect', { x: 118, y: 226, width: 82, height: 118, rx: 16, fill: 'rgba(255,255,255,0.08)', stroke: MED.chalk, 'stroke-width': 2 }, g);
+  medFitBoxText(g, 'OS', 118, 290, 82, { size: 17, fill: MED.chalk, weight: 800, minSize: 12, maxLines: 1 });
+  mk('rect', { x: 720, y: 226, width: 82, height: 118, rx: 16, fill: 'rgba(255,255,255,0.08)', stroke: MED.chalk, 'stroke-width': 2 }, g);
+  medFitBoxText(g, 'OS / M.', 720, 290, 82, { size: 15, fill: MED.chalk, weight: 800, minSize: 11, maxLines: 1 });
 
   // Edema halo behind center
-  const edemaHalo = mk('ellipse', { cx: 470, cy: 284, rx: 95, ry: 52, fill: 'rgba(242,109,109,0.22)', stroke: ROSE, 'stroke-width': 2, 'stroke-dasharray': '6 5' }, cTissues);
+  const edemaHalo = mk('ellipse', { cx: 460, cy: 285, rx: 92, ry: 50, fill: 'rgba(242,109,109,0.20)', stroke: ROSE, 'stroke-width': 2, 'stroke-dasharray': '6 5' }, g);
 
   // Collagen strands
   const fibers = [];
   for (let i = 0; i < 5; i++) {
-    const fy = 242 + i * 21;
-    const f = path(cTissues, `M208 ${fy} Q470 ${fy} 732 ${fy}`, { stroke: i === 2 ? CRIM : GOLD, 'stroke-width': 5, fill: 'none', 'stroke-linecap': 'round' });
+    const fy = 244 + i * 20;
+    const f = path(g, `M204 ${fy} Q460 ${fy} 716 ${fy}`, { stroke: i === 2 ? CRIM : GOLD, 'stroke-width': 4.5, fill: 'none', 'stroke-linecap': 'round' });
     fibers.push({ el: f, fy, mid: i === 2 });
   }
 
-  // Inflammatory cytokines / fluid droplets drifting around tear
   const drops = Array.from({ length: 10 }, (_, i) => ({
-    el: glowDot(cTissues, 5.5, i % 2 ? CRIM : BLUE, 0.85),
+    el: mk('circle', { cx: 0, cy: 0, r: 5, fill: i % 2 ? CRIM : BLUE, opacity: 0.85 }, g),
     ang: (i / 10) * Math.PI * 2,
-    rad: 36 + (i % 3) * 18,
+    rad: 34 + (i % 3) * 18,
   }));
 
-  medFitBoxText(cTissues, 'Entorse = ligament (os–os) · Élongation = muscle/tendon · Contusion = choc', 105, 386, 730, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
+  medFitBoxText(g, 'Entorse = ligament (os–os) · Élongation = muscle/tendon · Contusion = choc', 108, 388, 704, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
 
-  // Right + Bottom-left RICE: RICE / PEACE & LOVE Live Recovery Meter
-  const cRice = G(g);
-  glassCard(cRice, { x: 890, y: 150, w: 620, h: 440, rx: 24, accent: BLUE });
-  medFitBoxText(cRice, 'RICE (48 H) → PEACE & LOVE → 3 PHASES', 905, 190, 590, { size: 18, fill: BLUE, weight: 800, minSize: 12, maxLines: 1 });
+  // Right: RICE / PEACE & LOVE Live Recovery Meter
+  mk('rect', { x: 872, y: 150, width: 648, height: 268, rx: 18, class: 'at-surface' }, g);
+  T(g, 'RICE (48 H) → PEACE & LOVE → 3 PHASES', { x: 900, y: 188, size: 16, weight: 800, class: 'at-accent' });
 
-  T(cRice, 'Œdème & douleur aiguë', { x: 925, y: 248, size: 16, weight: 800, fill: CRIM });
-  mk('rect', { x: 925, y: 262, width: 550, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, cRice);
-  const edBar = mk('rect', { x: 925, y: 262, width: 410, height: 24, rx: 12, fill: CRIM }, cRice);
+  T(g, 'Œdème & douleur aiguë', { x: 900, y: 236, size: 15, weight: 800, fill: CRIM });
+  mk('rect', { x: 900, y: 248, width: 590, height: 22, rx: 11, fill: 'rgba(255,255,255,0.08)' }, g);
+  const edBar = mk('rect', { x: 900, y: 248, width: 410, height: 22, rx: 11, fill: CRIM }, g);
 
-  T(cRice, 'Mobilité, force & proprioception', { x: 925, y: 334, size: 16, weight: 800, fill: GREEN });
-  mk('rect', { x: 925, y: 348, width: 550, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, cRice);
-  const mobBar = mk('rect', { x: 925, y: 348, width: 120, height: 24, rx: 12, fill: GREEN }, cRice);
+  T(g, 'Mobilité, force & proprioception', { x: 900, y: 310, size: 15, weight: 800, fill: GREEN });
+  mk('rect', { x: 900, y: 322, width: 590, height: 22, rx: 11, fill: 'rgba(255,255,255,0.08)' }, g);
+  const mobBar = mk('rect', { x: 900, y: 322, width: 120, height: 22, rx: 11, fill: GREEN }, g);
 
-  const phaseLbl = medLabel(cRice, 'Phase aiguë : glace 15–20 min QID × 48 h', { x: 1200, y: 432, size: 17, fill: GOLD, stroke: GOLD });
-
-  mk('rect', { x: 925, y: 478, width: 550, height: 86, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: TEAL, 'stroke-width': 2 }, cRice);
-  medFitBoxText(cRice, '1) Guérir + vélo/natation · 2) Amplitude, force, proprioception', 940, 512, 520, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-  medFitBoxText(cRice, '3) Corriger la cause (chaussures 500–800 km) avant retour !', 940, 544, 520, { size: 15, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
-
-  // Bottom-left 1: RICE card (x=90..455, y=435..590)
-  glassCard(cRice, { x: 90, y: 435, w: 365, h: 155, rx: 20, accent: GOLD });
-  medFitBoxText(cRice, 'REPOS BREF + MOBILISATION TÔT', 105, 472, 335, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(cRice, 'Glace dans un linge mince humide', 105, 514, 335, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-  medFitBoxText(cRice, 'Compression + Élévation > cœur', 105, 556, 335, { size: 16, fill: BLUE, weight: 700, minSize: 11, maxLines: 1 });
-
-  // Bottom-left 2: Wound card (x=485..850, y=435..590)
-  const cWound = glassCard(g, { x: 485, y: 435, w: 365, h: 155, rx: 20, accent: GREEN });
-  medFitBoxText(cWound, 'ÉCORCHURE PROPRE (CHUTE)', 500, 472, 335, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(cWound, 'Eau potable + pansement humide', 500, 514, 335, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-  medFitBoxText(cWound, '✗ Jamais alcool/H₂O₂ ni Polysporin', 500, 556, 335, { size: 16, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  const phaseLbl = medLabel(g, 'Phase aiguë : glace 15–20 min QID × 48 h', { x: 1195, y: 382, size: 15, fill: GOLD, stroke: GOLD });
 
   let lastSt = -1;
   g.tick = (t, { ice = 0, rehab = 0 } = {}) => {
     const animT = REDUCED_MOTION ? 0 : t;
     const pulse = 1 + 0.14 * Math.sin(animT * 4.2) * (1 - 0.65 * ice);
-    edemaHalo.setAttribute('rx', (96 * pulse * (1 - 0.48 * rehab)).toFixed(1));
-    edemaHalo.setAttribute('ry', (52 * pulse * (1 - 0.48 * rehab)).toFixed(1));
-    edemaHalo.setAttribute('fill', ice > 0.5 ? 'rgba(110,194,247,0.20)' : 'rgba(242,109,109,0.24)');
+    edemaHalo.setAttribute('rx', (92 * pulse * (1 - 0.48 * rehab)).toFixed(1));
+    edemaHalo.setAttribute('ry', (50 * pulse * (1 - 0.48 * rehab)).toFixed(1));
+    edemaHalo.setAttribute('fill', ice > 0.5 ? 'rgba(110,194,247,0.20)' : 'rgba(242,109,109,0.22)');
 
     fibers.forEach((f, idx) => {
       const bow = f.mid ? (1 - rehab) * (14 * Math.sin(animT * 5 + idx)) : (1 - rehab) * 4 * Math.sin(animT * 3 + idx);
-      f.el.setAttribute('d', `M208 ${f.fy} Q470 ${(f.fy + bow).toFixed(1)} 732 ${f.fy}`);
+      f.el.setAttribute('d', `M204 ${f.fy} Q460 ${(f.fy + bow).toFixed(1)} 716 ${f.fy}`);
       f.el.setAttribute('stroke', rehab > 0.6 ? GREEN : f.mid ? CRIM : GOLD);
     });
 
     for (const d of drops) {
       const a = d.ang + animT * (1.2 - 0.6 * ice);
       const r = d.rad * (1 - 0.45 * rehab);
-      put(d.el, { x: 470 + Math.cos(a) * r * 1.45, y: 284 + Math.sin(a) * r * 0.78 });
+      put(d.el, { x: 460 + Math.cos(a) * r * 1.45, y: 285 + Math.sin(a) * r * 0.78 });
     }
 
     const edW = Math.max(70, 440 - 190 * ice - 160 * rehab);
-    const mobW = Math.min(530, 110 + 130 * ice + 280 * rehab);
+    const mobW = Math.min(560, 110 + 140 * ice + 300 * rehab);
     edBar.setAttribute('width', edW.toFixed(1));
     edBar.setAttribute('fill', edW < 180 ? ACC : CRIM);
     mobBar.setAttribute('width', mobW.toFixed(1));
@@ -176,12 +121,12 @@ function softTissueStage(w) {
     if (st !== lastSt) {
       lastSt = st;
       if (st === 0) phaseLbl.setText('Phase aiguë : œdème maximal → RICE 48 h', CRIM);
-      else if (st === 1) phaseLbl.setText('Glace 15–20 min QID + mobilisation précoce ✓', BLUE);
-      else phaseLbl.setText('Réadaptation 3 phases + corriger la cause ✓', GREEN);
+      else if (st === 1) phaseLbl.setText('Glace 15–20 min QID + mobilisation précoce', BLUE);
+      else phaseLbl.setText('Réadaptation 3 phases + corriger la cause', GREEN);
     }
   };
 
-  return { g, cTissues, cRice, cWound };
+  return g;
 }
 
 /* ---------- BEATS ---------- */
@@ -192,85 +137,74 @@ const BEATS = [
 // ============================================================================
 ['intro', 'Chapitre 92 : Blessures sportives et des tissus mous', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.90 });
-  cam.to({ x: 800, y: 450, z: 0.96 }, 0.15, 2.0);
-  const w = cam.world;
-
-  // Living kinetic tendon wave across lower stage
-  const wavePath = path(w, 'M220 560 Q800 560 1380 560', { stroke: ACC, 'stroke-width': 6, fill: 'none', 'stroke-linecap': 'round', opacity: 0.75 });
-  const wavePath2 = path(w, 'M220 584 Q800 584 1380 584', { stroke: GOLD, 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round', opacity: 0.65 });
-  const nodes = Array.from({ length: 9 }, (_, i) => glowDot(w, 7, i % 2 ? ACC : GOLD, 0.9));
-  const tickWave = (t) => {
-    const dy = 26 * Math.sin(t * 2.6);
-    wavePath.setAttribute('d', `M220 560 Q510 ${(560 - dy).toFixed(1)} 800 560 T1380 560`);
-    wavePath2.setAttribute('d', `M220 584 Q510 ${(584 + dy * 0.8).toFixed(1)} 800 584 T1380 584`);
-    nodes.forEach((n, i) => {
-      const u = i / 8;
-      const x = 260 + u * 1080;
-      const y = 572 + Math.sin(t * 2.6 + i * 0.8) * 18;
-      put(n, { x, y });
-    });
-  };
-  tickWave(0);
-  if (!REDUCED_MOTION) clockRun(tickWave, D);
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'MUSCULOSQUELETTIQUE & RHUMATOLOGIE · CHAPITRE 92 · BEPC', {
-    x: 800, y: 122, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  AT.intro(p, D, {
+    tag: 'MUSCULOSQUELETTIQUE & RHUMATOLOGIE · CHAPITRE 92 · BEPC',
+    title: 'Blessures sportives & tissus mous',
+    subtitle: 'RICE, triage régional, règle des 6 semaines & plaies mineures',
+    rule1: 'Repos bref → Mobilisation précoce → Corriger la cause avant le retour au sport',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['48 h', 'Glace 15–20 min QID'],
+      ['6 sem', 'Frontière aigu / chronique'],
+      ['10 min', 'Pression directe plaie'],
+      ['500–800 km', 'Renouveler chaussures'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  T(titleG, 'Blessures sportives & tissus mous', { x: 800, y: 220, size: 68, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'RICE, triage régional, règle des 6 semaines & plaies mineures', { x: 800, y: 292, size: 36, weight: 800, fill: ACC, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, 'Repos bref → Mobilisation précoce → Corriger la cause avant le retour au sport', {
-    x: 800, y: 405, size: 23, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Pièges BEPC : 6 semaines · Zéro corticoïde Achille/rotule · Plaie humide · AINS grossesse ≥ 20 sem', {
-    x: 800, y: 710, size: 21, fill: MED.chalk, o: 0, stroke: ACC,
-  }), m('rule2'));
 }],
 
 ['mental_model', 'Tissus mous, RICE / PEACE & LOVE & soin des écorchures', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const stage = softTissueStage(cam.world);
-
-  medSectionTag(p, 'Partie 1 · Modèle mental : RICE, réadaptation & plaies sportives');
+  AT.header(p, 'Modèle mental : RICE, réadaptation & plaies', 'Partie 1 · Tissus mous & cicatrisation humide');
   medBadge(p, 'exam', m('wound'));
 
-  cam.to({ x: 470, y: 280, z: 1.22 }, m('tissues', 0.15), 1.2);
-  cam.to({ x: 1190, y: 360, z: 1.15 }, m('rice', 0.15), 1.2);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('wound', 0.1), 1.2);
+  const stage = softTissueStage(p);
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Tissus mous'],
+    [m('tissues'), 'nuance', 'Entorse vs élongation'],
+    [m('rice'), 'action', 'RICE & mobilisation'],
+    [m('wound'), 'good', 'Plaies humides'],
+  ]);
 
-  const cap1 = medLabel(p, 'Entorse (ligament) ≠ Élongation (muscle/tendon) · Mobiliser tôt accélère la guérison', { x: 800, y: 745, size: 22, fill: GOLD, o: 0, stroke: GOLD });
-  const cap2 = medLabel(p, 'RICE 48 h : glace 15–20 min QID (linge humide) · PEACE & LOVE : mise en charge graduelle', { x: 800, y: 745, size: 21, fill: BLUE, o: 0, stroke: BLUE });
-  const cap3 = medLabel(p, 'Écorchure propre : eau potable + pansement humide (hydrocolloïde/film) · Pas d’alcool ni Polysporin !', { x: 800, y: 745, size: 21, fill: GREEN, o: 0, stroke: GREEN });
+  const stG = G(p, { o: 0, y: 12 });
+  AT.steps(stG, {
+    y: 452,
+    title: 'Séquence de récupération & soin local',
+    items: [
+      { num: '1', title: 'Phase aiguë (RICE 48 h)', desc: 'Glace (linge humide), compression, élévation > cœur' },
+      { num: '2', title: 'PEACE & LOVE (3 phases)', desc: 'Mobilité, force, proprioception · chaussures 500–800 km' },
+      { num: '3', title: 'Écorchure propre', desc: 'Eau potable + pansement humide (pas d’alcool / Polysporin)' },
+    ],
+    note: 'Mobiliser tôt accélère la guérison et prévient la raideur',
+  });
+  tw(stG, { o: 1, y: 0 }, m('rice'), 0.55, out);
 
+  const cap1 = AT.caption(p, 'Entorse (ligament) ≠ Élongation (muscle/tendon) · Mobiliser tôt accélère la guérison', 'at-warn');
+  const cap2 = AT.caption(p, 'RICE 48 h : glace 15–20 min QID · PEACE & LOVE : mise en charge graduelle', 'at-accent');
+  const cap3 = AT.caption(p, 'Écorchure propre : eau potable + pansement humide · pas d’alcool ni Polysporin', 'at-good');
+  put(cap1, { o: 0 }); put(cap2, { o: 0 }); put(cap3, { o: 0 });
   show(cap1, m('tissues', 0.2));
   hide(cap1, m('rice', -0.1), 0.25);
   show(cap2, m('rice', 0.15));
   hide(cap2, m('wound', -0.1), 0.25);
   show(cap3, m('wound', 0.15));
 
-  runSpotlight(
-    [[stage.cTissues, 0], [stage.cRice, m('rice')], [stage.cWound, m('wound')]],
-    D,
-    (t) => stage.g.tick(t, {
+  clockRun((t) => {
+    stage.tick(t, {
       ice: ramp(t, m('rice'), m('rice', 1.4)),
       rehab: ramp(t, m('wound', 0.3), m('wound', 1.8)),
-    })
-  );
+    });
+  }, D);
 }],
 
 ['blanks_reperes', 'Rappel éclair · 4 repères chiffrés des blessures sportives', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Repères numériques BEPC');
-  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(45,212,191,0.08)', stroke: ACC, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: ACC, anchor: 'middle' });
-  medLabel(p, 'Glace · Frontière aigu/chronique · Pression plaie · Chaussures', { x: 800, y: 440, size: 22, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Vérification active · Repères numériques BEPC',
+    subtitle: 'Glace · Frontière aigu/chronique · Pression plaie · Chaussures',
+    bigLabel: '4 repères',
+    subLabel: 'haute rentabilité BEPC',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -307,51 +241,48 @@ const BEATS = [
 // ============================================================================
 ['triage_decision', 'Algorithme régional : Cheville, Achille, Tibia & Plaies', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Triage clinique & orientation orthopédique');
+  AT.header(p, 'Triage régional : cheville, Achille, tibia & plaies', 'Partie 2 · Règles d’Ottawa & orientation orthopédique');
   medBadge(p, 'exam', m('tibia'));
 
-  // Left: Ankle Grades + Ottawa + Achilles (x=85..775, y=135..595)
-  const leftSpot = glassCard(p, { x: 85, y: 135, w: 690, h: 460, rx: 22, accent: GOLD });
-  medFitBoxText(leftSpot, 'CHEVILLE, GENOU (OTTAWA) & TENDON D’ACHILLE', 100, 174, 660, { size: 19, fill: GOLD, weight: 800, minSize: 12, maxLines: 1 });
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Triage régional'],
+    [m('tibia'), 'alert', 'Tibia & fracture de stress'],
+    [m('wounds'), 'warn', 'Triage des plaies'],
+  ]);
 
-  const ankRows = [
-    ['Entorse Grade I–II', 'Grade I sans laxité · Grade II laxité légère → RICE + AINS + appui graduel', GREEN],
-    ['Entorse Grade III', 'Instable (≥ 2 ligaments) → botte plâtrée 3–6 sem · ortho si échec 8–12 sem', CRIM],
-    ['Règles d’Ottawa', 'Genou : ≥ 55 ans, rotule/tête fibula, flexion < 90°, < 4 pas → radio !', BLUE],
-    ['Test de Thompson', '« Pop » + aucune flexion plantaire au pincement mollet → rupture Achille !', CRIM],
-  ];
-  ankRows.forEach(([hd, desc, col], i) => {
-    const y = 202 + i * 92;
-    mk('rect', { x: 110, y, width: 640, height: 76, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2.2 }, leftSpot);
-    medFitBoxText(leftSpot, `${hd} : ${desc}`, 124, y + 43, 612, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  AT.twoCol(p, {
+    splitMark: m('tibia'),
+    left: {
+      header: { icon: 'bone', title: 'Cheville, genou (Ottawa) & Achille', cls: 'at-warn' },
+      rows: [
+        { icon: 'check', title: 'Entorse Grade I–II', desc: 'RICE + AINS + appui graduel' },
+        { icon: 'alert', title: 'Entorse Grade III (≥ 2 lig.)', desc: 'Botte plâtrée 3–6 sem · ortho si échec 8–12 sem' },
+        { icon: 'bone', title: 'Règles d’Ottawa (genou)', desc: '≥ 55 ans, rotule/fibula, flexion < 90°, < 4 pas → radio' },
+        { icon: 'ban', title: 'Test de Thompson', desc: '« Pop » + aucune flexion plantaire → rupture Achille' },
+      ],
+    },
+    right: {
+      header: { icon: 'alert', title: 'Jambe & triage des plaies', cls: 'at-accent' },
+      rows: [
+        { icon: 'bone', title: 'Périostite vs fracture de stress', desc: 'Diffuse = périostite · ponctuelle/nocturne = stress' },
+        { icon: 'alert', title: 'Redoutable ligne noire', desc: 'Tibia ant. moyen → ortho · douleur latérale = loges' },
+      ],
+      callout: {
+        tone: 'bad',
+        icon: 'ban',
+        title: 'Plaies : autotraitement vs orienter',
+        lines: [
+          'OK : saignement arrêté en 10 min (15 min si anticoagulant), propre',
+          'Orienter : morsure, clou profond, cellulite, diabète/pied, tétanos',
+        ],
+        mark: m('wounds'),
+      },
+    },
   });
 
-  // Right-top: Tibia Differential (x=815..1515, y=135..365)
-  const tibG = G(p, { o: 0, x: 20 });
-  const tibSpot = glassCard(tibG, { x: 815, y: 135, w: 700, h: 230, rx: 20, accent: BLUE });
-  medFitBoxText(tibSpot, 'JAMBE : PÉRIOSTITE vs FRACTURE DE STRESS vs LOGES', 830, 174, 670, { size: 18, fill: BLUE, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(tibSpot, '• Sensibilité tibiale médiale DIFFUSE = Périostite (repos relatif, natation)', 835, 222, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(tibSpot, '• Point osseux LOCALISÉ + douleur nocturne = Fracture de stress (RX nég. ≥ 2 sem)', 835, 266, 660, { size: 16, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(tibSpot, '• « Redoutable ligne noire » (tibia ant. moyen) → ortho (pseudarthrose) · Latéral = loges', 835, 312, 660, { size: 16, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(tibG, { o: 1, x: 0 }, m('tibia'), 0.55, out);
-
-  // Right-bottom: Wound Red Flags vs Self-Care (x=815..1515, y=385..595)
-  const wndG = G(p, { o: 0, x: 20 });
-  const wndSpot = glassCard(wndG, { x: 815, y: 385, w: 700, h: 210, rx: 20, accent: CRIM });
-  const wDot = mk('circle', { cx: 848, cy: 420, r: 8, fill: CRIM }, wndSpot);
-  medFitBoxText(wndSpot, 'TRIAGE DES PLAIES : AUTOTRAITEMENT vs ORIENTER', 862, 426, 635, { size: 18, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(wndSpot, '✓ Autotraitement : saignement arrêté en 10 min (15 min si anticoagulant), propre', 835, 472, 660, { size: 16, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(wndSpot, '✗ Orienter : perforation profonde, morsure animale, graisse/muscle exposé', 835, 514, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(wndSpot, '✗ Orienter : cellulite, pus, fièvre, diabète/pied ou tétanos > 5–10 ans', 835, 556, 660, { size: 16, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  tw(wndG, { o: 1, x: 0 }, m('wounds'), 0.55, out);
-
-  show(medLabel(p, 'Épaule : Hawkins–Kennedy · Coude : sang autologue > corticoïde à 1 an · Genou : VMO faible, pas d’extension ≥ 90°', {
-    x: 800, y: 690, size: 19, fill: MED.chalk, o: 0, stroke: TEAL,
-  }), m('wounds', 1.2));
-
-  runSpotlight([[leftSpot, 0], [tibSpot, m('tibia')], [wndSpot, m('wounds')]], D, (t) => {
-    if (!REDUCED_MOTION) wDot.setAttribute('r', (6.5 + 3.5 * Math.abs(Math.sin(t * 4))).toFixed(1));
-  });
+  const cap = AT.caption(p, 'Épaule : Hawkins–Kennedy · Coude : sang autologue > corticoïde à 1 an · Genou : VMO faible', 'at-accent');
+  put(cap, { o: 0 });
+  show(cap, m('wounds', 1.1));
 }],
 
 ['grid_triage', 'Triage rapide · Blessures sportives & plaies', () => { panel(0); }, {
@@ -391,47 +322,46 @@ const BEATS = [
 // ============================================================================
 ['agents_traps', 'Les agents un à un : AINS, Corticoïdes, NTG & Contre-irritants', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 3 · Pharmacologie des blessures & pièges BEPC');
+  AT.header(p, 'Pharmacologie : AINS, corticoïdes, NTG & topiques', 'Partie 3 · Règle des 6 semaines & pièges BEPC');
   medBadge(p, 'exam', m('cs'));
 
-  // 3 columns (x=90, 577, 1065, width=445, y=140..615)
-  const c1 = G(p, { o: 0, y: 18 });
-  const c1Spot = glassCard(c1, { x: 90, y: 140, w: 445, h: 475, rx: 22, accent: BLUE });
-  medFitBoxText(c1Spot, '1. AINS & ACÉTAMINOPHÈNE', 105, 184, 415, { size: 20, fill: BLUE, weight: 800, minSize: 12, maxLines: 1 });
-  medPill(c1Spot, { x: 312, y: 240, label: 'Phase aiguë (< 6 sem) seulement', color: BLUE, size: 17 });
-  medFitBoxText(c1Spot, '• Jeune sain + genou gonflé : ibuprofène PO 400–600 mg q6–8h (5–7 j)', 110, 304, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c1Spot, '• Âgé / CV / GI : AINS topique (diclofénac) ou acétaminophène', 110, 368, 405, { size: 16, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c1Spot, '• Acétaminophène = analgésique central (0 effet anti-œdème)', 110, 432, 405, { size: 16, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 112, y: 492, width: 400, height: 96, rx: 14, fill: 'rgba(242,109,109,0.14)', stroke: CRIM, 'stroke-width': 2 }, c1Spot);
-  medFitBoxText(c1Spot, '✗ Kétorolac : MAX 5 JOURS (jamais 14 j !)', 122, 530, 380, { size: 16, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c1Spot, 'Risque majeur d’hémorragie GI et d’IRA', 122, 564, 380, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 1 });
-  tw(c1, { o: 1, y: 0 }, m('nsaids'), 0.55, out);
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Pharmacologie'],
+    [m('nsaids'), 'action', 'AINS & acétaminophène'],
+    [m('cs'), 'alert', 'Corticoïdes & NTG'],
+    [m('topical'), 'nuance', 'Topiques & contre-irritants'],
+  ], { lead: false });
 
-  const c2 = G(p, { o: 0, y: 18 });
-  const c2Spot = glassCard(c2, { x: 577, y: 140, w: 445, h: 475, rx: 22, accent: GOLD });
-  medFitBoxText(c2Spot, '2. CORTICOÏDES & CHRONIQUE', 592, 184, 415, { size: 20, fill: GOLD, weight: 800, minSize: 12, maxLines: 1 });
-  medPill(c2Spot, { x: 800, y: 240, label: 'JAMAIS Achille ni Rotulien !', color: CRIM, size: 17 });
-  medFitBoxText(c2Spot, '• Infiltration CS : soulagement court terme, récidive ↑ (écho-guidée)', 597, 304, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c2Spot, '• Tendinopathie chronique (> 6 sem) : exercices excentriques + NTG', 597, 368, 405, { size: 16, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c2Spot, '• Timbre NTG : ¼–½ de 0,2 mg/h q24h (6–12 sem), céphalée #1', 597, 432, 405, { size: 16, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 599, y: 492, width: 400, height: 96, rx: 14, fill: 'rgba(242,109,109,0.14)', stroke: CRIM, 'stroke-width': 2 }, c2Spot);
-  medFitBoxText(c2Spot, '✗ NTG topique + PDE-5i = CI ABSOLUE !', 609, 530, 380, { size: 16, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c2Spot, 'Coude tennis : sang autologue > corticoïde', 609, 564, 380, { size: 15, fill: GREEN, weight: 700, minSize: 11, maxLines: 1 });
-  tw(c2, { o: 1, y: 0 }, m('cs'), 0.55, out);
-
-  const c3 = G(p, { o: 0, y: 18 });
-  const c3Spot = glassCard(c3, { x: 1065, y: 140, w: 445, h: 475, rx: 22, accent: GREEN });
-  medFitBoxText(c3Spot, '3. LIDOCAÏNE & CONTRE-IRRITANTS', 1080, 184, 415, { size: 19, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
-  medPill(c3Spot, { x: 1287, y: 240, label: 'Lidocaïne = Sûre si allergie AAS', color: GREEN, size: 16 });
-  medFitBoxText(c3Spot, '• Diclofénac / kétoprofène / salicylate de méthyle : CI si allergie AAS', 1085, 304, 405, { size: 16, fill: CRIM, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c3Spot, '• Menthol + camphre (TRPM8) : prurit (< 1 %) et douleurs musc. légères', 1085, 368, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c3Spot, '• Jamais sur impétigo, zona ouvert ni blessure structurelle profonde', 1085, 432, 405, { size: 16, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 1087, y: 492, width: 400, height: 96, rx: 14, fill: 'rgba(242,109,109,0.14)', stroke: CRIM, 'stroke-width': 2 }, c3Spot);
-  medFitBoxText(c3Spot, '✗ JAMAIS coussin chauffant dessus (brûlure)', 1097, 530, 380, { size: 16, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c3Spot, '✗ JAMAIS sous le nez des < 2 ans (spasme)', 1097, 564, 380, { size: 15, fill: GOLD, weight: 700, minSize: 11, maxLines: 1 });
-  tw(c3, { o: 1, y: 0 }, m('topical'), 0.55, out);
-
-  runSpotlight([[c1Spot, m('nsaids')], [c2Spot, m('cs')], [c3Spot, m('topical')]], D);
+  AT.twoCol(p, {
+    leftMark: m('nsaids'),
+    splitMark: m('cs'),
+    left: {
+      header: { icon: 'pill', title: '1. AINS & acétaminophène', cls: 'at-accent' },
+      rows: [
+        { icon: 'check', title: 'Jeune sain (< 6 sem)', desc: 'Ibuprofène PO 400–600 mg q6–8h × 5–7 j' },
+        { icon: 'shield', title: 'Âgé / CV / GI', desc: 'AINS topique (diclofénac) ou acétaminophène (0 anti-œdème)' },
+        { icon: 'ban', title: 'Kétorolac : MAX 5 JOURS', desc: 'Risque majeur d’hémorragie GI et d’IRA' },
+      ],
+      footer: { text: 'Lidocaïne topique = sûre si allergie AAS', cls: 'at-good' },
+    },
+    right: {
+      header: { icon: 'alert', title: '2. Corticoïdes, NTG & topiques', cls: 'at-warn' },
+      rows: [
+        { icon: 'ban', title: 'JAMAIS Achille ni rotulien', desc: 'Risque de rupture tendineuse · coude : sang autologue' },
+        { icon: 'clock', title: 'Chronique (> 6 sem)', desc: 'Excentriques + timbre NTG (¼–½ de 0,2 mg/h q24h)' },
+      ],
+      callout: {
+        tone: 'bad',
+        icon: 'ban',
+        title: 'Contre-indications topiques (BEPC)',
+        lines: [
+          'NTG topique + PDE-5i = CI absolue · Diclofénac/salicylate : CI si AAS',
+          'Menthol/camphre : jamais coussin chauffant ni < 2 ans',
+        ],
+        mark: m('topical'),
+      },
+    },
+  });
 }],
 
 ['q_part3', 'Question BEPC · Menthol / Camphre & Indications', () => { panel(0); }, {
@@ -446,45 +376,42 @@ const BEATS = [
 // ============================================================================
 ['sim_sport', 'Simulateur · Décision thérapeutique en blessure sportive', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Blessures sportives & sécurité BEPC');
+  AT.header(p, 'Simulateur · Décision en blessure sportive', 'Aigu vs chronique, allergie AAS & grossesse');
 
-  // Top-left: Clinical Profile & Pain/Edema Gauge (y=96..392)
-  glassCard(p, { x: 80, y: 96, w: 700, h: 296, rx: 20, accent: ACC });
-  const scenTitle = medFitBoxText(p, 'Scénario : Torsion genou aiguë + épanchement (26 ans sain)', 95, 128, 670, { size: 17, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
+  mk('rect', { x: 80, y: 120, width: 700, height: 272, rx: 16, class: 'at-surface' }, p);
+  const scenTitle = medFitBoxText(p, 'Scénario : Torsion genou aiguë + épanchement (26 ans sain)', 98, 152, 664, { size: 17, fill: ACC, weight: 800, minSize: 11, maxLines: 1 });
 
-  T(p, 'Douleur & œdème synovial (/10)', { x: 112, y: 174, size: 16, weight: 800, fill: MED.chalk });
-  const painValT = T(p, '6 / 10', { x: 745, y: 174, size: 20, weight: 800, fill: CRIM, anchor: 'end' });
-  mk('rect', { x: 112, y: 188, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const painBar = mk('rect', { x: 112, y: 188, width: 380, height: 26, rx: 13, fill: CRIM }, p);
+  T(p, 'Douleur & œdème synovial (/10)', { x: 112, y: 196, size: 15, weight: 800, fill: MED.chalk });
+  const painValT = T(p, '6 / 10', { x: 745, y: 196, size: 19, weight: 800, fill: CRIM, anchor: 'end' });
+  mk('rect', { x: 112, y: 210, width: 633, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, p);
+  const painBar = mk('rect', { x: 112, y: 210, width: 380, height: 24, rx: 12, fill: CRIM }, p);
 
-  T(p, 'Qualité de récupération tissulaire', { x: 112, y: 264, size: 16, weight: 800, fill: MED.chalk });
-  const healValT = T(p, '35 %', { x: 745, y: 264, size: 20, weight: 800, fill: GOLD, anchor: 'end' });
-  mk('rect', { x: 112, y: 278, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const healBar = mk('rect', { x: 112, y: 278, width: 220, height: 26, rx: 13, fill: GOLD }, p);
+  T(p, 'Qualité de récupération tissulaire', { x: 112, y: 280, size: 15, weight: 800, fill: MED.chalk });
+  const healValT = T(p, '35 %', { x: 745, y: 280, size: 19, weight: 800, fill: GOLD, anchor: 'end' });
+  mk('rect', { x: 112, y: 294, width: 633, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, p);
+  const healBar = mk('rect', { x: 112, y: 294, width: 220, height: 24, rx: 12, fill: GOLD }, p);
 
-  const statusLbl = medLabel(p, 'Sélectionnez les interventions adaptées à la phase', { x: 430, y: 356, size: 17, fill: GOLD, stroke: GOLD });
+  const statusLbl = medLabel(p, 'Sélectionnez les interventions adaptées à la phase', { x: 430, y: 362, size: 16, fill: GOLD, stroke: GOLD });
 
-  // Top-right: 4 Safety & Clinical Meters (y=96..392)
-  glassCard(p, { x: 810, y: 96, w: 710, h: 296, rx: 20, accent: BLUE });
-  medFitBoxText(p, 'INDICATEURS D’EFFICACITÉ & SÉCURITÉ', 825, 128, 680, { size: 17, fill: MED.dim, weight: 800, minSize: 12, maxLines: 1 });
+  mk('rect', { x: 810, y: 120, width: 710, height: 272, rx: 16, class: 'at-surface' }, p);
+  medFitBoxText(p, 'INDICATEURS D’EFFICACITÉ & SÉCURITÉ', 830, 152, 670, { size: 16, fill: MED.dim, weight: 800, minSize: 11, maxLines: 1 });
 
   const meters = [
-    { key: 'anti', name: 'Contrôle œdème',      y: 175, col: GREEN },
-    { key: 'rupt', name: 'Risque rupture',      y: 230, col: CRIM },
-    { key: 'sys',  name: 'Risque GI/CV/Fœtus',  y: 285, col: GOLD },
-    { key: 'guid', name: 'Conformité BEPC',     y: 340, col: BLUE },
+    { key: 'anti', name: 'Contrôle œdème',      y: 198, col: GREEN },
+    { key: 'rupt', name: 'Risque rupture',      y: 248, col: CRIM },
+    { key: 'sys',  name: 'Risque GI/CV/Fœtus',  y: 298, col: GOLD },
+    { key: 'guid', name: 'Conformité BEPC',     y: 348, col: BLUE },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 846, mt.y + 6, 215, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
-    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    medFitBoxText(p, mt.name, 840, mt.y + 6, 220, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+    mk('rect', { x: 1090, y: mt.y - 9, width: 270, height: 18, rx: 9, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1090, y: mt.y - 9, width: 60, height: 18, rx: 9, fill: mt.col }, p);
+    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 14, weight: 800, fill: MED.dim, anchor: 'middle' });
     return { ...mt, bar, st };
   });
 
   const alertRibbon = medLabel(p, 'Testez les options ci-dessous selon la phase et les comorbidités', {
-    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
+    x: 800, y: 424, size: 18, fill: GOLD, stroke: GOLD,
   });
 
   const SCENARIOS = {
@@ -502,15 +429,10 @@ const BEATS = [
       const o = this.opts;
       scenTitle.textContent = sc.name;
 
-      let pain = 6.5;
-      let heal = 35;
-      let anti = 20;
-      let rupt = 10;
-      let sys  = 12;
-      let guid = 30;
+      let pain = 6.5, heal = 35, anti = 20, rupt = 10, sys = 12, guid = 30;
       let msg = 'Choisissez le traitement optimal pour ce patient';
-      let stat = 'Ajustez les agents';
-      let statCol = GOLD;
+      let stat = 'Ajustez les agents', statCol = GOLD;
+      let mood = 'neutral', moodLabel = 'Décision sportive';
 
       if (this.scen === 'knee') {
         if (o.ibu)   { pain -= 3.8; heal += 45; anti = 92; guid = 95; }
@@ -518,26 +440,62 @@ const BEATS = [
         if (o.acet)  { pain -= 1.6; anti = Math.max(anti, 15); }
         if (o.cs)    { rupt = 55; guid = 20; }
         if (o.ibu && !o.cs) {
-          stat = '✓ Ibuprofène 400–600 mg q6–8h × 5–7 j'; statCol = GREEN;
-          msg = '✓ OPTIMAL : AINS oral réduit la douleur ET l’épanchement synovial chez le jeune sain (RICE + PEACE & LOVE) !';
+          stat = 'Ibuprofène 400–600 mg q6–8h × 5–7 j'; statCol = GREEN;
+          msg = 'OPTIMAL : AINS oral réduit la douleur ET l’épanchement synovial chez le jeune sain';
+          mood = 'action'; moodLabel = 'Traitement optimal';
         } else if (o.acet && !o.ibu) {
-          stat = 'Analgesie sans effet anti-œdème'; statCol = GOLD;
-          msg = '⚠ Acétaminophène : 0 effet anti-inflammatoire périphérique sur un genou très enflé.';
+          stat = 'Analgésie sans effet anti-œdème'; statCol = GOLD;
+          msg = 'Acétaminophène : 0 effet anti-inflammatoire périphérique sur un genou très enflé';
+          mood = 'nuance'; moodLabel = 'Effet partiel';
         } else if (o.diclo && !o.ibu) {
           stat = 'Pénétration intra-articulaire limitée'; statCol = GOLD;
-          msg = '⚠ Diclofénac gel pénètre peu dans la cavité profonde d’un genou aigu chez un jeune sportif.';
+          msg = 'Diclofénac gel pénètre peu dans la cavité profonde d’un genou aigu';
+          mood = 'nuance'; moodLabel = 'Pénétration limitée';
         }
       } else if (this.scen === 'achilles') {
-        if (o.cs)  { rupt = 98; heal = 10; guid = 5; stat = '🚨 RISQUE DE RUPTURE DU TENDON !'; statCol = CRIM; msg = '🚨 INTERDIT : Jamais d’infiltration de corticoïde dans le tendon d’Achille (ni rotulien) !'; }
-        else if (o.ntg) { pain -= 3.2; heal = 88; anti = 72; guid = 94; stat = '✓ Excentriques + timbre NTG 6–12 sem'; statCol = GREEN; msg = '✓ OPTIMAL (> 6 sem) : Protocole excentrique + ¼–½ timbre NTG 0,2 mg/h q24h (vérifier absence de PDE-5i) !'; }
-        else if (o.ibu) { pain -= 1.0; heal = 40; sys = 45; guid = 35; stat = '⚠ Règle des 6 semaines dépassée'; statCol = GOLD; msg = '⚠ Au-delà de 6 semaines, les AINS perdent leur place : passer aux exercices excentriques / NTG.'; }
+        if (o.cs) {
+          rupt = 98; heal = 10; guid = 5;
+          stat = 'RISQUE DE RUPTURE DU TENDON'; statCol = CRIM;
+          msg = 'INTERDIT : Jamais d’infiltration de corticoïde dans le tendon d’Achille ni rotulien';
+          mood = 'alert'; moodLabel = 'Danger rupture';
+        } else if (o.ntg) {
+          pain -= 3.2; heal = 88; anti = 72; guid = 94;
+          stat = 'Excentriques + timbre NTG 6–12 sem'; statCol = GREEN;
+          msg = 'OPTIMAL (> 6 sem) : Protocole excentrique + ¼–½ timbre NTG 0,2 mg/h q24h (sans PDE-5i)';
+          mood = 'action'; moodLabel = 'Protocole optimal';
+        } else if (o.ibu) {
+          pain -= 1.0; heal = 40; sys = 45; guid = 35;
+          stat = 'Règle des 6 semaines dépassée'; statCol = GOLD;
+          msg = 'Au-delà de 6 semaines, les AINS perdent leur place : passer aux exercices excentriques / NTG';
+          mood = 'nuance'; moodLabel = 'Phase chronique';
+        }
       } else if (this.scen === 'asa') {
-        if (o.ibu || o.diclo) { sys = 96; guid = 5; stat = '🚨 RÉACTION CROISÉE AAS / AINS !'; statCol = CRIM; msg = '🚨 CONTRE-INDIQUÉ : AINS oraux ET topiques (diclofénac) partagent la sensibilité croisée à l’AAS !'; }
-        else if (o.lido || o.acet) { pain -= 3.2; heal = 84; anti = 68; guid = 95; stat = '✓ Lidocaïne topique / Acétaminophène sûr'; statCol = GREEN; msg = '✓ SÉCURITAIRE : La lidocaïne topique (anesthésique) et l’acétaminophène évitent le risque AAS et GI/CV !'; }
+        if (o.ibu || o.diclo) {
+          sys = 96; guid = 5;
+          stat = 'RÉACTION CROISÉE AAS / AINS'; statCol = CRIM;
+          msg = 'CONTRE-INDIQUÉ : AINS oraux ET topiques (diclofénac) ont une sensibilité croisée à l’AAS';
+          mood = 'alert'; moodLabel = 'Allergie croisée';
+        } else if (o.lido || o.acet) {
+          pain -= 3.2; heal = 84; anti = 68; guid = 95;
+          stat = 'Lidocaïne topique / Acétaminophène sûr'; statCol = GREEN;
+          msg = 'SÉCURITAIRE : La lidocaïne topique et l’acétaminophène évitent le risque AAS et GI/CV';
+          mood = 'action'; moodLabel = 'Option sécuritaire';
+        }
       } else if (this.scen === 'preg') {
-        if (o.ibu || o.diclo) { sys = 95; guid = 5; stat = '🚨 DANGER FŒTAL ≥ 20 SEM !'; statCol = CRIM; msg = '🚨 SANTÉ CANADA : Éviter AINS ≥ 20 sem (oligoamnios/rein fœtal) · CI absolue > 28 sem (canal artériel) !'; }
-        else if (o.acet) { pain -= 3.4; heal = 86; anti = 60; guid = 96; stat = '✓ Acétaminophène = 1er choix grossesse'; statCol = GREEN; msg = '✓ SÛR EN GROSSESSE : Acétaminophène privilégié + 150 min/sem d’activité modérée sans contact ni décubitus dorsal !'; }
+        if (o.ibu || o.diclo) {
+          sys = 95; guid = 5;
+          stat = 'DANGER FŒTAL ≥ 20 SEM'; statCol = CRIM;
+          msg = 'SANTÉ CANADA : Éviter AINS ≥ 20 sem (oligoamnios) · CI absolue > 28 sem (canal artériel)';
+          mood = 'alert'; moodLabel = 'Danger grossesse';
+        } else if (o.acet) {
+          pain -= 3.4; heal = 86; anti = 60; guid = 96;
+          stat = 'Acétaminophène = 1er choix grossesse'; statCol = GREEN;
+          msg = 'SÛR EN GROSSESSE : Acétaminophène privilégié + 150 min/sem d’activité modérée sans contact';
+          mood = 'action'; moodLabel = 'Option grossesse';
+        }
       }
+
+      AT.mood(mood, moodLabel);
 
       pain = Math.max(1.2, Math.min(9.5, pain));
       heal = Math.max(10, Math.min(98, heal));
@@ -549,10 +507,10 @@ const BEATS = [
       healBar.setAttribute('fill', heal >= 75 ? GREEN : heal >= 45 ? GOLD : CRIM);
 
       const vals = {
-        anti: [anti, anti >= 70 ? 'BON ✓' : 'LIMITÉ', anti >= 70 ? GREEN : GOLD],
-        rupt: [rupt, rupt >= 70 ? 'RUPTURE !' : 'SÛR ✓', rupt >= 70 ? CRIM : GREEN],
-        sys:  [sys,  sys >= 70 ? 'DANGER !' : 'SÛR ✓', sys >= 70 ? CRIM : GREEN],
-        guid: [guid, guid >= 85 ? 'OPTIMAL ✓' : guid <= 20 ? 'ERREUR !' : 'MOYEN', guid >= 85 ? GREEN : guid <= 20 ? CRIM : GOLD],
+        anti: [anti, anti >= 70 ? 'BON' : 'LIMITÉ', anti >= 70 ? GREEN : GOLD],
+        rupt: [rupt, rupt >= 70 ? 'RUPTURE' : 'SÛR', rupt >= 70 ? CRIM : GREEN],
+        sys:  [sys,  sys >= 70 ? 'DANGER' : 'SÛR', sys >= 70 ? CRIM : GREEN],
+        guid: [guid, guid >= 85 ? 'OPTIMAL' : guid <= 20 ? 'ERREUR' : 'MOYEN', guid >= 85 ? GREEN : guid <= 20 ? CRIM : GOLD],
       };
       mUI.forEach((mRow) => {
         const [pct, txt, col] = vals[mRow.key];
@@ -662,7 +620,7 @@ const BEATS = [
             'Les exercices excentriques sont justement la pierre angulaire pour accélérer la guérison d’une tendinopathie achilléenne.',
             'La nitroglycérine topique sur 6–12 semaines est une option reconnue dans les tendinopathies chroniques (si absence de PDE-5i).',
           ],
-          () => floatText('Zéro corticoïde : Achille & Rotule ✓', 800, 400, GREEN)
+          () => floatText('Zéro corticoïde : Achille & Rotule', 800, 400, GREEN)
         )(right, api);
       },
     },
@@ -671,38 +629,45 @@ const BEATS = [
 
 ['special_redflags', 'Grossesse, allaitement (SOGC 2019 / 2025) & Signaux d’alarme', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 4 · Grossesse, allaitement & drapeaux rouges');
+  AT.header(p, 'Grossesse, allaitement & signaux d’alarme', 'Partie 4 · SOGC 2019 / 2025 & drapeaux rouges');
   medBadge(p, 'exam', m('nsaid_preg'));
 
-  // Top-left: Pregnancy & Exercise (x=90..775, y=135..445)
-  const prG = G(p, { o: 0, x: -20 });
-  const prSpot = glassCard(prG, { x: 90, y: 135, w: 685, h: 310, rx: 22, accent: GREEN });
-  medFitBoxText(prSpot, 'EXERCICE EN GROSSESSE & POST-PARTUM (SOGC)', 105, 174, 655, { size: 19, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(prSpot, '• Grossesse (sans CI) : ≥ 150 min/sem modérée sur ≥ 3 jours + plancher pelvien', 112, 224, 645, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(prSpot, '• Éviter sports de contact/chute et décubitus dorsal si étourdie (veine cave !)', 112, 282, 645, { size: 16, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(prSpot, '• Post-partum (2025) : progresser vers ≥ 120 min/sem sur ≥ 4 jours', 112, 340, 645, { size: 16, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(prSpot, '• Allaitement : l’exercice modéré ne modifie ni la quantité ni la qualité du lait', 112, 388, 645, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(prG, { o: 1, x: 0 }, m('preg_ex'), 0.55, out);
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Populations spéciales'],
+    [m('preg_ex'), 'good', 'Exercice grossesse'],
+    [m('nsaid_preg'), 'warn', 'AINS & grossesse'],
+    [m('redflags'), 'alert', 'Drapeaux rouges'],
+  ], { lead: false });
 
-  // Top-right: Analgesics in Pregnancy (x=815..1510, y=135..445)
-  const medG = G(p, { o: 0, x: 20 });
-  const medSpot = glassCard(medG, { x: 815, y: 135, w: 695, h: 310, rx: 22, accent: PURP });
-  medFitBoxText(medSpot, 'ANALGÉSIE EN GROSSESSE & ALLAITEMENT', 830, 174, 665, { size: 19, fill: PURP, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(medSpot, '✓ Acétaminophène = analgésique de choix pendant la grossesse', 835, 224, 655, { size: 17, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(medSpot, '⚠ Santé Canada : éviter AINS dès ~20 sem (oligoamnios si > 48 h)', 835, 272, 655, { size: 16, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(medSpot, '✗ AINS CI > 28 sem : fermeture prématurée canal artériel + rein fœtal', 835, 320, 655, { size: 16, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(medSpot, '✓ Allaitement : AINS sûrs · Ondes de choc CI pendant la grossesse', 835, 386, 655, { size: 16, fill: BLUE, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  tw(medG, { o: 1, x: 0 }, m('nsaid_preg'), 0.55, out);
-
-  // Bottom: Red Flags Summary Banner (x=90..1510, y=475..640)
-  const rfG = G(p, { o: 0, y: 18 });
-  const rfSpot = glassCard(rfG, { x: 90, y: 475, w: 1420, h: 165, rx: 22, accent: CRIM });
-  medFitBoxText(rfSpot, '🚨 ORIENTER IMMÉDIATEMENT (NE PAS TRAITER EN VENTE LIBRE)', 110, 514, 1380, { size: 20, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(rfSpot, 'Incapacité d’appui / laxité (Grade III) · « Pop » + Thompson négatif (Achille) · Sensibilité osseuse localisée / ligne noire', 110, 560, 1380, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-  medFitBoxText(rfSpot, 'Douleur latérale jambe (loges) · Épanchement genou / plaque de croissance · Dépister REDs (IOC REDs CAT2) si fracture de stress', 110, 604, 1380, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  tw(rfG, { o: 1, y: 0 }, m('redflags'), 0.55, out);
-
-  runSpotlight([[prSpot, m('preg_ex')], [medSpot, m('nsaid_preg')], [rfSpot, m('redflags')]], D);
+  AT.twoCol(p, {
+    leftMark: m('preg_ex'),
+    splitMark: m('nsaid_preg'),
+    left: {
+      header: { icon: 'heart', title: 'Exercice en grossesse (SOGC)', cls: 'at-good' },
+      rows: [
+        { icon: 'check', title: 'Grossesse (sans CI)', desc: '≥ 150 min/sem modérée sur ≥ 3 jours + plancher pelvien' },
+        { icon: 'warn', title: 'Précautions', desc: 'Éviter sports de contact et décubitus dorsal si étourdie' },
+        { icon: 'check', title: 'Post-partum (2025) & allaitement', desc: '≥ 120 min/sem sur ≥ 4 j · aucun impact sur le lait' },
+      ],
+    },
+    right: {
+      header: { icon: 'shield', title: 'Analgésie en grossesse', cls: 'at-accent' },
+      rows: [
+        { icon: 'check', title: 'Acétaminophène = 1er choix', desc: 'Allaitement : AINS sûrs · ondes de choc CI en grossesse' },
+        { icon: 'alert', title: 'AINS ≥ 20 sem (Santé Canada)', desc: 'Oligoamnios si > 48 h · CI absolue > 28 sem (canal artériel)' },
+      ],
+      callout: {
+        tone: 'bad',
+        icon: 'alert',
+        title: 'Orienter immédiatement (pas de vente libre)',
+        lines: [
+          'Incapacité d’appui / Grade III · « Pop » + Thompson négatif',
+          'Point osseux / ligne noire · loges · épanchement · REDs (IOC CAT2)',
+        ],
+        mark: m('redflags'),
+      },
+    },
+  });
 }],
 
 ['q_part4', 'Question BEPC · Entorse aiguë du genou & Choix AINS', () => { panel(0); }, {
@@ -714,32 +679,19 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 92 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 92 · Synthèse finale');
-
-  const pillars = [
-    ['1. RICE, PEACE & LOVE & Plaies', 'Repos bref + mobilisation précoce · Glace 15–20 min QID × 48 h · Chaussures aux 500–800 km · Écorchure = eau potable + pansement humide (pas d’alcool/Polysporin)', ACC],
-    ['2. Triage régional & Alarmes', 'Ottawa genou/cheville · Grade III = botte 3–6 sem · Thompson sans flexion = rupture Achille · Tibia ponctuel/ligne noire = fracture stress · Morsure/clou = médecin', BLUE],
-    ['3. Agents & Règle des 6 semaines', 'Aigu : ibuprofène PO (jeune sain) ou AINS topique (âgé/CV/GI) ; kétorolac max 5 j · Chronique : excentriques + NTG (CI PDE-5i) · JAMAIS CS Achille/rotule · Lidocaïne sûre si AAS', GOLD],
-    ['4. Contre-irritants & Grossesse', 'Menthol/camphre (TRPM8) : prurit/courbatures, jamais chaleur ni < 2 ans · Grossesse : ≥ 150 min/sem, acétaminophène 1er choix, éviter AINS ≥ 20 sem (CI > 28 sem)', GREEN],
-  ];
-
-  const spots = [];
-  pillars.forEach(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    const sp = glassCard(g, { x: 95, y, w: 1410, h: 102, rx: 18, accent: col });
-    medFitBoxText(sp, hd, 110, y + 36, 1380, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
-    medFitBoxText(sp, body, 110, y + 74, 1380, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-    const tCue = m('recap', i * 0.5);
-    tw(g, { o: 1, x: 0 }, tCue, 0.5, out);
-    spots.push([sp, tCue]);
-  });
-  runSpotlight(spots, D, null, m('end'));
-
   const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: ACC, o: 0, stroke: ACC,
-  }), m('end'));
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe · Chapitre 92 (BEPC)',
+    subtitle: `Annales BEPC complétées : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`,
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['1. RICE, PEACE & Plaies', 'Repos bref + mobilisation précoce · Glace 15–20 min QID × 48 h', 'Écorchure = eau potable + pansement humide (pas d’alcool/Polysporin)'],
+      ['2. Triage régional', 'Ottawa genou/cheville · Grade III = botte 3–6 sem · Thompson = Achille', 'Tibia ponctuel / ligne noire = fracture stress · Morsure/clou = médecin'],
+      ['3. Agents & 6 semaines', 'Aigu : ibuprofène PO ou diclofénac top. ; kétorolac max 5 j', 'Chronique : excentriques + NTG (CI PDE-5i) · JAMAIS CS Achille/rotule'],
+      ['4. Topiques & Grossesse', 'Lidocaïne sûre si AAS · Menthol/camphre : jamais chaleur ni < 2 ans', 'Grossesse : acétaminophène 1er choix · éviter AINS ≥ 20 sem (CI > 28 sem)'],
+    ],
+  });
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

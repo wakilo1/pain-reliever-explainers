@@ -27,7 +27,6 @@ const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-
 const ACC   = '#818cf8';
 const CRIM  = '#f26d6d';
 const GOLD  = '#f2b84b';
-const BLUE  = '#6ec2f7';
 const GREEN = '#6fd38a';
 const PURP  = '#b08af5';
 const TEAL  = '#4ec9b0';
@@ -43,30 +42,19 @@ const CHAPTER = {
 
 const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
 
-/* ---------- Reusable vector primitives for Chapter 141 ---------- */
-
-function glowDot(p, r, fill, o = 1) {
-  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
-}
-
-function glassCard(parent, { x, y, w, h, col, rx = 22, barH = 5 }) {
-  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 2 }, parent);
-  mk('rect', { x: x + 18, y: y + 2, width: w - 36, height: barH, rx: barH / 2, fill: col }, parent);
-}
-
-// Animated clinical glomerular filtration / CrCl gauge dial
-function renalGauge(parent, { x = 0, y = 0, r = 92, val = 48, col = ACC, label = 'ClCr (mL/min)' }) {
+// Bespoke animated glomerular filtration / CrCl gauge dial
+function renalGauge(parent, { x = 0, y = 0, r = 84, val = 48, col = ACC, label = 'ClCr (mL/min)' }) {
   const g = G(parent, { x, y });
-  const bgArc = mk('circle', { cx: 0, cy: 0, r, fill: 'rgba(18,28,24,0.88)', stroke: 'rgba(255,255,255,0.12)', 'stroke-width': 12 }, g);
+  mk('circle', { cx: 0, cy: 0, r, fill: 'rgba(255,255,255,0.03)', stroke: 'rgba(255,255,255,0.12)', 'stroke-width': 11 }, g);
   const circ = 2 * Math.PI * r;
   const fgArc = mk('circle', {
-    cx: 0, cy: 0, r, fill: 'none', stroke: col, 'stroke-width': 12,
+    cx: 0, cy: 0, r, fill: 'none', stroke: col, 'stroke-width': 11,
     'stroke-linecap': 'round', 'stroke-dasharray': `${(circ * 0.48).toFixed(1)} ${circ.toFixed(1)}`,
     transform: 'rotate(-90)',
   }, g);
-  const outer = mk('circle', { cx: 0, cy: 0, r: r + 14, fill: 'none', stroke: col, 'stroke-width': 2, 'stroke-dasharray': '10 12', opacity: 0.45 }, g);
-  const valT = T(g, `${val}`, { x: 0, y: 6, size: 38, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  const unitT = T(g, label, { x: 0, y: 34, size: 15, weight: 700, fill: col, anchor: 'middle' });
+  const outer = mk('circle', { cx: 0, cy: 0, r: r + 12, fill: 'none', stroke: col, 'stroke-width': 1.5, 'stroke-dasharray': '10 12', opacity: 0.45 }, g);
+  const valT = T(g, `${val}`, { x: 0, y: 6, size: 36, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  const unitT = T(g, label, { x: 0, y: 32, size: 14, weight: 700, fill: col, anchor: 'middle' });
 
   g.setValue = (v, c, sub) => {
     const frac = Math.max(0.06, Math.min(1, v / 100));
@@ -79,30 +67,8 @@ function renalGauge(parent, { x = 0, y = 0, r = 92, val = 48, col = ACC, label =
     valT.textContent = typeof v === 'number' ? String(v).replace('.', ',') : v;
     if (sub) unitT.textContent = sub;
   };
-  g.tick = (t) => {
-    put(outer, { r: t * 10 });
-  };
+  g.tick = (t) => put(outer, { r: t * 10 });
   g.setValue(val, col, label);
-  return g;
-}
-
-// Animated patient anthropometry / clinical vital card
-function vitalMonitor(parent, { x = 0, y = 0, w = 220, h = 140, col = TEAL, title = 'IMC · SC', val = '1,73 m²' }) {
-  const g = G(parent, { x, y });
-  mk('rect', { x: 0, y: 0, width: w, height: h, rx: 18, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2.5 }, g);
-  medFitBoxText(g, title, 12, 34, w - 24, { size: 16, fill: col, weight: 800, minSize: 11, maxLines: 1 });
-  const wave = path(g, `M18 ${h - 42} Q${w * 0.35} ${h - 62} ${w * 0.5} ${h - 42} T${w - 18} ${h - 42}`, {
-    fill: 'none', stroke: col, 'stroke-width': 3, opacity: 0.75,
-  });
-  const vt = medFitBoxText(g, val, 12, h - 14, w - 24, { size: 22, fill: MED.chalk, weight: 800, minSize: 13, maxLines: 1 });
-  const dot = glowDot(g, 5.5, GOLD, 0.95);
-  g.tick = (t) => {
-    const dy = Math.sin(t * 3.0) * 10;
-    wave.setAttribute('d', `M18 ${h - 42} Q${w * 0.35} ${(h - 42 - dy).toFixed(1)} ${w * 0.5} ${h - 42} T${w - 18} ${h - 42}`);
-    const u = (t * 0.45) % 1;
-    put(dot, { x: 18 + u * (w - 36), y: h - 42 - Math.sin(u * Math.PI * 2) * dy * 0.6 });
-  };
-  g.setVal = (s) => { vt.textContent = s; };
   return g;
 }
 
@@ -114,157 +80,99 @@ const BEATS = [
 // ============================================================================
 ['intro', 'Chapitre 141 : Calculs cliniques propres au patient', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.90 });
-  cam.to({ x: 800, y: 450, z: 0.96 }, 0.15, 2.0);
-  const w = cam.world;
-
-  // Living clinical dashboard: anthropometry monitor (left) + renal gauge (right)
-  const monL = vitalMonitor(w, { x: 165, y: 480, w: 230, h: 145, col: TEAL, title: 'IMC · SC · IBW', val: 'Mosteller & Devine' });
-  const gR   = renalGauge(w, { x: 1320, y: 550, r: 84, val: 48, col: ACC, label: 'ClCr mL/min' });
-
-  path(w, 'M420 550 H1190', { stroke: ACC, 'stroke-width': 3.5, 'stroke-dasharray': '10 10', opacity: 0.45 });
-  const dots = Array.from({ length: 7 }, (_, i) => ({
-    el: glowDot(w, 6.5, i % 2 === 0 ? ACC : GREEN, 0.92),
-    phase: i / 7,
-  }));
-
-  if (!REDUCED_MOTION) clockRun((t) => {
-    monL.tick(t);
-    gR.tick(t);
-    dots.forEach((d) => {
-      const u = (d.phase + t * 0.22) % 1;
-      put(d.el, { x: 430 + u * 750, y: 550 + Math.sin(u * Math.PI * 4) * 14 });
-    });
-  }, D);
-
-  const titleG = G(p, { o: 0, y: 18 });
-  T(titleG, 'CALCULS CLINIQUES · CHAPITRE 141 · INDIVIDU & REIN (BEPC)', {
-    x: 800, y: 118, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  AT.intro(p, D, {
+    tag: 'CALCULS CLINIQUES · CHAPITRE 141 · INDIVIDU & REIN',
+    title: 'Calculs propres au patient',
+    subtitle: 'IMC · SC Mosteller · IBW/AdjBW · Cockcroft-Gault · Rein',
+    rule1: 'Savoir QUELLE formule choisir (et QUEL poids utiliser) compte autant que le calcul',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['÷ 2,2', 'lb en kg'],
+      ['× 2,54', 'po en cm'],
+      ['÷ 88,4', 'SCr µmol/L'],
+      ['× 0,85', 'CG Femme'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  T(titleG, 'Calculs propres au patient', { x: 800, y: 210, size: 66, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'IMC · SC · IBW/AdjBW · Cockcroft-Gault · Ajustements rénaux', { x: 800, y: 282, size: 33, weight: 800, fill: ACC, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, 'Au BEPC, savoir QUELLE formule choisir (et QUEL poids utiliser) compte autant que le calcul !', {
-    x: 800, y: 392, size: 22, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Conversions clés : 1 kg = 2,2 lb · 1 pouce = 2,54 cm · 1 pied = 12 pouces · SCr µmol/L ÷ 88,4 = mg/dL', {
-    x: 800, y: 710, size: 21, fill: MED.chalk, o: 0, stroke: ACC,
-  }), m('rule2'));
 }],
 
 ['bmi_bsa', 'IMC (OMS), Conversions impériales & Surface corporelle (Mosteller)', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const w = cam.world;
-
-  medSectionTag(p, 'Partie 1 · IMC (kg/m²) & Surface corporelle (Mosteller)');
+  AT.header(p, 'IMC (OMS) & Surface corporelle (Mosteller)', 'Partie 1 · Conversions impériales et formules clés');
   medBadge(p, 'exam', m('bsa'));
+  AT.moodTrack(D, [
+    [0, 'neutral', 'IMC'],
+    [m('bsa'), 'action', 'Mosteller (SC)'],
+    [m('check'), 'nuance', 'Vérification'],
+  ]);
 
-  // Left: BMI card + WHO scale (x=95..775, y=145..585)
-  const leftCard = G(w);
-  glassCard(leftCard, { x: 95, y: 145, w: 680, h: 440, col: ACC });
-  medFitBoxText(leftCard, 'INDICE DE MASSE CORPORELLE (IMC)', 109, 186, 652, { size: 20, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
-  medPill(leftCard, { x: 435, y: 242, label: 'IMC = Poids (kg) ÷ [Taille (m)]²', color: ACC, size: 18 });
-
-  // WHO color bar
-  const zones = [
-    ['<18,5', 110, ACC], ['18,5–24,9', 150, GREEN], ['25–29,9', 140, GOLD], ['30–39,9', 120, CRIM], ['≥40', 100, PURP],
-  ];
-  let zx = 125;
-  zones.forEach(([lbl, zw, col]) => {
-    mk('rect', { x: zx, y: 286, width: zw - 6, height: 44, rx: 8, fill: 'rgba(20,30,27,0.9)', stroke: col, 'stroke-width': 2 }, leftCard);
-    medFitBoxText(leftCard, lbl, zx + 4, 314, zw - 14, { size: 14, fill: col, weight: 800, minSize: 11, maxLines: 1 });
-    zx += zw;
+  AT.twoCol(p, {
+    leftMark: m('bmi'),
+    splitMark: m('bsa'),
+    left: {
+      header: { icon: 'scale', title: 'Indice de masse corporelle (IMC)', cls: 'at-accent' },
+      rows: [
+        { title: 'IMC = Poids (kg) ÷ [Taille (m)]²', desc: 'Taille en MÈTRES au carré · OMS : normal 18,5–24,9' },
+        { title: 'Surpoids 25–29,9 · Obésité ≥ 30', desc: 'Cl. I (30–34,9) · Cl. II (35–39,9) · Cl. III (≥ 40)' },
+        { title: 'Ex. 1 : 85 kg / (1,75)² = 27,8 kg/m²', desc: 'Surpoids (embonpoint)' },
+        { title: 'Ex. 2 : 217 lb (98,6 kg), 5 pi 2 po', desc: '62 po = 1,575 m → IMC 39,7 kg/m²' },
+      ],
+      footer: { text: 'Tour de taille à risque : ≥ 102 cm (H) / 88 cm (F)', cls: 'at-warn' },
+    },
+    right: {
+      header: { icon: 'spark', title: 'Surface corporelle (Mosteller)', cls: 'at-good' },
+      rows: [
+        { title: 'SC = √[ Taille (cm) × Poids (kg) ÷ 3600 ]', desc: 'Adulte moyen ≈ 1,73 m² · Taille en CENTIMÈTRES' },
+        { title: 'Pédiatrie (MTX) : 20 kg, 128 cm', desc: '√(2560 / 3600) = 0,84 m² → 15 mg/m² = 12,6 mg / sem.' },
+        { title: 'Oncologie : Doxorubicine 400 mg/m²', desc: '× 1,2 m² = 480 mg (limite à vie : 450–550 mg/m²)' },
+      ],
+      callout: {
+        tone: 'bad',
+        icon: 'alert',
+        title: 'Piège MTX pédiatrique',
+        lines: ['Méthotrexate = UNE FOIS PAR SEMAINE, jamais DIE.'],
+      },
+    },
   });
-  const bmiDot = glowDot(leftCard, 7, GOLD, 1);
-
-  medFitBoxText(leftCard, 'Ex. 1 : 85 kg / (1,75)² = 27,8 kg/m² → Surpoids (embonpoint)', 109, 376, 652, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
-  medFitBoxText(leftCard, 'Ex. 2 : 217 lb (98,6 kg), 5 pi 2 po (62 po = 1,575 m) → 39,7', 109, 430, 652, { size: 17, fill: GOLD, weight: 800, minSize: 12, maxLines: 2 });
-  medFitBoxText(leftCard, '⚠ Pièges : taille en MÈTRES au carré ! Tour de taille ≥ 102 H / 88 F', 109, 492, 652, { size: 16, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(leftCard, 'Obésité : Cl. I (30–34,9) · Cl. II (35–39,9) · Cl. III (≥ 40)', 109, 546, 652, { size: 16, fill: MED.dim, weight: 700, minSize: 11, maxLines: 1 });
-
-  // Right: BSA Mosteller (x=825..1505, y=145..585)
-  const rightSpot = G(w);
-  const bsaG = G(rightSpot, { o: 0, x: 20 });
-  glassCard(bsaG, { x: 825, y: 145, w: 680, h: 440, col: TEAL });
-  medFitBoxText(bsaG, 'SURFACE CORPORELLE (SC — MOSTELLER)', 839, 186, 652, { size: 20, fill: TEAL, weight: 800, minSize: 12, maxLines: 1 });
-  medPill(bsaG, { x: 1165, y: 242, label: 'SC (m²) = √ [ Taille (cm) × Poids (kg) ÷ 3600 ]', color: TEAL, size: 17 });
-
-  medFitBoxText(bsaG, 'Adulte moyen ≈ 1,73 m² (taille en CENTIMÈTRES ici !)', 839, 308, 652, { size: 17, fill: GOLD, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(bsaG, 'Pédiatrie (MTX) : 44 lb (20 kg), 128 cm → √(2560/3600) = 0,84 m²', 839, 362, 652, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
-  medFitBoxText(bsaG, '15 mg/m² × 0,84 = 12,6 mg UNE FOIS PAR SEMAINE (jamais DIE !)', 839, 418, 652, { size: 17, fill: CRIM, weight: 800, minSize: 12, maxLines: 2 });
-  medFitBoxText(bsaG, 'Oncologie : Doxorubicine max 400 mg/m² × 1,2 m² = 480 mg', 839, 480, 652, { size: 17, fill: GREEN, weight: 800, minSize: 12, maxLines: 2 });
-  medFitBoxText(bsaG, '★ Doxorubicine : limite cumulative à vie 450–550 mg/m² (cœur)', 839, 538, 652, { size: 16, fill: MED.dim, weight: 700, minSize: 11, maxLines: 1 });
-  tw(bsaG, { o: 1, x: 0 }, m('bsa'), 0.55, out);
-
-  cam.to({ x: 435, y: 365, z: 1.12 }, m('bmi', 0.1), 1.0);
-  cam.to({ x: 1165, y: 365, z: 1.12 }, m('bsa', 0.1), 1.0);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('check', 0.1), 1.1);
-
-  if (!REDUCED_MOTION) clockRun((t) => {
-    const u = (Math.sin(t * 2.1) + 1) * 0.5;
-    put(bmiDot, { x: 135 + u * 590, y: 286 });
-  }, D);
-  clockRun((t) => {
-    const both = t >= m('check');
-    const onBsa = t >= m('bsa');
-    leftCard.setAttribute('opacity', (both || !onBsa) ? '1' : '0.36');
-    rightSpot.setAttribute('opacity', (both || onBsa) ? '1' : '0.36');
-  }, D);
 }],
 
 ['ibw_adjbw', 'Poids idéal (IBW), Poids ajusté (AdjBW), Pédiatrie & Règle 4-2-1', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const w = cam.world;
-
-  medSectionTag(p, 'Partie 1 · Quel poids utiliser ? (IBW, AdjBW, Réel) & Pédiatrie');
+  AT.header(p, 'Poids de dosage (IBW / AdjBW) & pédiatrie', 'Partie 1 · Quel poids choisir et règle 4-2-1');
   medBadge(p, 'exam', m('ped'));
+  AT.moodTrack(D, [
+    [0, 'nuance', 'IBW & AdjBW'],
+    [m('ped'), 'action', 'Pédiatrie 4-2-1'],
+    [m('wrap'), 'neutral', 'Synthèse poids'],
+  ]);
 
-  // Left: IBW & AdjBW (x=95..775, y=145..585)
-  const leftCard = G(w);
-  glassCard(leftCard, { x: 95, y: 145, w: 680, h: 440, col: GOLD });
-  medFitBoxText(leftCard, 'POIDS IDÉAL (IBW) & POIDS AJUSTÉ (AdjBW)', 109, 186, 652, { size: 20, fill: GOLD, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(leftCard, 'Homme : 50 + 2,3 × (pouces > 60)  |  Femme : 45,5 + 2,3 × (po > 60)', 109, 238, 652, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medPill(leftCard, { x: 435, y: 298, label: 'AdjBW = IBW + 0,4 × (Poids réel − IBW)', color: GOLD, size: 18 });
-
-  medFitBoxText(leftCard, '• Hydrophiles (aminosides) chez obèse (> 120–130 % IBW) → AdjBW', 109, 366, 652, { size: 16, fill: ACC, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(leftCard, '• HBPM thérapeutique (énoxaparine) & lipophiles → POIDS RÉEL !', 109, 424, 652, { size: 17, fill: GREEN, weight: 800, minSize: 12, maxLines: 2 });
-  medFitBoxText(leftCard, '• Si poids réel < IBW (maigre) → toujours utiliser le poids réel', 109, 482, 652, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(leftCard, '• Si taille < 5 pieds (60 po) → garder 45,5 kg (F) ou 50 kg (H)', 109, 536, 652, { size: 16, fill: MED.dim, weight: 700, minSize: 11, maxLines: 1 });
-
-  // Right: Pediatric rules & 4-2-1 fluids (x=825..1505, y=145..585)
-  const rightSpot = G(w);
-  const pdG = G(rightSpot, { o: 0, x: 20 });
-  glassCard(pdG, { x: 825, y: 145, w: 680, h: 440, col: PURP });
-  medFitBoxText(pdG, 'RÈGLES PÉDIATRIQUES & LIQUIDES 4-2-1', 839, 186, 652, { size: 20, fill: PURP, weight: 800, minSize: 12, maxLines: 1 });
-
-  medFitBoxText(pdG, '1) Priorité absolue : dose pédiatrique validée (mg/kg ou mg/m²)', 839, 238, 652, { size: 17, fill: GREEN, weight: 800, minSize: 12, maxLines: 2 });
-  medFitBoxText(pdG, '2) Dernier recours : SC/1,73 × Adulte  |  Clark = (lb ÷ 150) × Adulte', 839, 294, 652, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
-
-  mk('rect', { x: 855, y: 342, width: 620, height: 214, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: TEAL, 'stroke-width': 2.5 }, pdG);
-  medFitBoxText(pdG, 'LIQUIDES D’ENTRETIEN : RÈGLE 4 – 2 – 1 (PAR TRANCHES)', 869, 378, 592, { size: 18, fill: TEAL, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(pdG, '0–10 kg : 4 mL/kg/h  ·  10–20 kg : 2 mL/kg/h  ·  >20 kg : 1 mL/kg/h', 869, 428, 592, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(pdG, 'Ex. 26 kg → (10×4) + (10×2) + (6×1) = 66 mL/h = 1584 mL/j ✓', 869, 482, 592, { size: 17, fill: GOLD, weight: 800, minSize: 12, maxLines: 2 });
-  medFitBoxText(pdG, '⚠ Piège : ne jamais faire 26 × 4 = 104 mL/h !', 869, 530, 592, { size: 16, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  tw(pdG, { o: 1, x: 0 }, m('ped'), 0.55, out);
-
-  const pulse = glowDot(leftCard, 7, GOLD, 1);
-  cam.to({ x: 435, y: 365, z: 1.12 }, m('ibw', 0.1), 1.0);
-  cam.to({ x: 1165, y: 365, z: 1.12 }, m('ped', 0.1), 1.0);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('wrap', 0.1), 1.1);
-
-  if (!REDUCED_MOTION) clockRun((t) => {
-    put(pulse, { x: 130 + ((t * 170) % 600), y: 145 });
-  }, D);
-  clockRun((t) => {
-    const wrap = t >= m('wrap');
-    const onPed = t >= m('ped');
-    leftCard.setAttribute('opacity', (wrap || !onPed) ? '1' : '0.36');
-    rightSpot.setAttribute('opacity', (wrap || onPed) ? '1' : '0.36');
-  }, D);
+  AT.twoCol(p, {
+    leftMark: m('ibw'),
+    splitMark: m('ped'),
+    left: {
+      header: { icon: 'scale', title: 'Poids idéal (IBW) & ajusté (AdjBW)', cls: 'at-warn' },
+      rows: [
+        { title: 'Homme : 50 + 2,3 × (pouces > 60)', desc: 'Femme : 45,5 + 2,3 × (po > 60) · Si < 60 po : 50 / 45,5 kg' },
+        { title: 'AdjBW = IBW + 0,4 × (Réel − IBW)', desc: 'Hydrophiles (aminosides) si obèse > 120–130 % IBW' },
+        { title: 'HBPM (énoxaparine) & lipophiles', desc: 'Toujours utiliser le POIDS RÉEL' },
+        { title: 'Si poids réel < IBW (maigre)', desc: 'Toujours utiliser le POIDS RÉEL' },
+      ],
+    },
+    right: {
+      header: { icon: 'pill', title: 'Pédiatrie & liquides 4-2-1', cls: 'at-accent' },
+      rows: [
+        { title: '1) Dose pédiatrique validée', desc: 'Priorité absolue (mg/kg ou mg/m²)' },
+        { title: '2) Dernier recours', desc: 'SC/1,73 × Adulte · Clark = (lb ÷ 150) × Adulte' },
+        { title: 'Entretien 4–2–1 par tranches', desc: '0–10 kg : 4 · 10–20 kg : 2 · > 20 kg : 1 mL/kg/h' },
+      ],
+      callout: {
+        tone: 'warn',
+        icon: 'alert',
+        title: 'Exemple 26 kg (par tranches)',
+        lines: ['(10×4) + (10×2) + (6×1) = 66 mL/h = 1584 mL/j.', 'Piège : ne jamais faire 26 × 4 = 104 mL/h.'],
+      },
+    },
+  });
 }],
 
 ['q_part1', 'Questions BEPC · IMC & Surface corporelle (SC)', () => { panel(0); }, {
@@ -279,12 +187,12 @@ const BEATS = [
 
 ['blanks_clinique', 'Rappel éclair · 4 constantes cliniques incontournables', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Constantes réflexes du chapitre 141');
-  const ring = mk('circle', { cx: 800, cy: 280, r: 94, fill: 'rgba(95,180,245,0.08)', stroke: ACC, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 constantes', { x: 800, y: 274, size: 30, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'calculs cliniques', { x: 800, y: 308, size: 19, weight: 700, fill: ACC, anchor: 'middle' });
-  medLabel(p, 'lb→kg · Mosteller · Facteur féminin Cockcroft-Gault · Seuil metformine', { x: 800, y: 435, size: 22, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Vérification active · Constantes réflexes du chapitre 141',
+    subtitle: 'lb→kg · Mosteller · Facteur féminin Cockcroft-Gault · Seuil metformine',
+    bigLabel: '4 constantes',
+    subLabel: 'calculs cliniques',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -313,62 +221,48 @@ const BEATS = [
 // ============================================================================
 ['cockcroft_gault', 'Cockcroft-Gault (Unités SI & Conv.), mL/s & Stades KDIGO', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const w = cam.world;
-
-  medSectionTag(p, 'Partie 2 · Clairance de la créatinine (Cockcroft-Gault) & KDIGO');
+  AT.header(p, 'Cockcroft-Gault (SI) & stades KDIGO', 'Partie 2 · Clairance de la créatinine et pièges BEPC');
   medBadge(p, 'exam', m('kdigo'));
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Formule SI'],
+    [m('formula'), 'action', 'Cockcroft-Gault'],
+    [m('kdigo'), 'nuance', 'Stades KDIGO'],
+    [m('trap'), 'alert', '3 pièges BEPC'],
+  ]);
 
-  // Left: Living Cockcroft-Gault SI + Conv formula & gauge (x=95..775, y=145..585)
-  const leftCard = G(w);
-  glassCard(leftCard, { x: 95, y: 145, w: 680, h: 440, col: ACC });
-  medFitBoxText(leftCard, 'COCKCROFT-GAULT (UNITÉS SI CANADIENNES)', 109, 186, 652, { size: 20, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
-
-  const cgGauge = renalGauge(leftCard, { x: 225, y: 318, r: 74, val: 48, col: GOLD, label: 'Stade 3a' });
-
-  medFitBoxText(leftCard, 'Homme : [1,23 × (140 − âge) × kg] ÷ SCr (µmol/L)', 325, 250, 430, { size: 17, fill: MED.chalk, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(leftCard, 'Femme : × 0,85  (ou constante 1,04 directement !)', 325, 310, 430, { size: 17, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(leftCard, 'Équivalent : ÷ (SCr × 0,814) · Conv. : ÷ (72 × mg/dL)', 325, 366, 430, { size: 16, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-
-  mk('rect', { x: 125, y: 422, width: 620, height: 138, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: CRIM, 'stroke-width': 2.5 }, leftCard);
-  medFitBoxText(leftCard, '⚠ 3 PIÈGES CLASSIQUES AU BEPC', 139, 456, 592, { size: 18, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(leftCard, '1) Oublier × 0,85 chez la femme · 2) Oublier lb ÷ 2,2 = kg', 139, 496, 592, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-  medFitBoxText(leftCard, '3) Convertir mL/min → mL/s : diviser par 60 (ex. 36,1 ÷ 60 = 0,60 mL/s)', 139, 534, 592, { size: 16, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
-
-  // Right: KDIGO stages & Dosing vs Diagnosis (x=825..1505, y=145..585)
-  const rightSpot = G(w);
-  const kdG = G(rightSpot, { o: 0, x: 20 });
-  glassCard(kdG, { x: 825, y: 145, w: 680, h: 440, col: GREEN });
-  medFitBoxText(kdG, 'STADES KDIGO & COCKCROFT-GAULT VS CKD-EPI', 839, 186, 652, { size: 20, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
-
-  const stages = [
-    ['G1 (≥ 90) / G2 (60–89)', 'Normal à diminution légère', GREEN],
-    ['G3a (45–59) · Ex. 48 mL/min', 'Diminution légère à modérée', GOLD],
-    ['G3b (30–44) · Ex. 34,5 mL/min', 'Modérée à sévère — ajuster AOD / ABx', GOLD],
-    ['G4 (15–29) / G5 (< 15)', 'Sévère / Terminale — CI metformine !', CRIM],
-  ];
-  stages.forEach(([st, desc, col], i) => {
-    const y = 218 + i * 68;
-    mk('rect', { x: 855, y, width: 620, height: 56, rx: 12, fill: 'rgba(20,30,27,0.88)', stroke: col, 'stroke-width': 2 }, kdG);
-    medFitBoxText(kdG, `${st}  —  ${desc}`, 870, y + 34, 590, { size: 16, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  AT.twoCol(p, {
+    leftMark: m('formula'),
+    splitMark: m('kdigo'),
+    left: {
+      header: { icon: 'kidney', title: 'Cockcroft-Gault (unités SI canadiennes)', cls: 'at-accent' },
+      rows: [
+        { title: 'Homme : [1,23 × (140 − âge) × kg] ÷ SCr', desc: 'SCr en µmol/L · Équiv. : ÷ (SCr × 0,814)' },
+        { title: 'Femme : × 0,85 (ou constante 1,04)', desc: 'Conventionnel : ÷ (72 × SCr en mg/dL)' },
+        { title: 'Conversion mL/min → mL/s : ÷ 60', desc: 'Ex. 36,1 mL/min ÷ 60 = 0,60 mL/s' },
+      ],
+      callout: {
+        tone: 'bad',
+        icon: 'alert',
+        title: '3 pièges classiques BEPC',
+        lines: ['1) Oublier × 0,85 chez la femme', '2) Oublier lb ÷ 2,2 = kg · 3) Oublier ÷ 60 pour mL/s'],
+        mark: m('trap'),
+      },
+    },
+    right: {
+      header: { icon: 'shield', title: 'Stades KDIGO & choix de formule', cls: 'at-good' },
+      rows: [
+        { title: 'G1 (≥ 90) / G2 (60–89 mL/min)', desc: 'Normal à diminution légère' },
+        { title: 'G3a (45–59) · G3b (30–44)', desc: 'Modérée à sévère — ajuster AOD, ABx, metformine' },
+        { title: 'G4 (15–29) · G5 (< 15)', desc: 'Sévère / terminale — metformine contre-indiquée' },
+      ],
+      callout: {
+        tone: 'surface',
+        icon: 'spark',
+        title: 'Cockcroft-Gault vs CKD-EPI',
+        lines: ['Cockcroft-Gault = ajustement posologique (monographies).', 'CKD-EPI (DFGe) = diagnostic & stadification de l’IRC.'],
+      },
+    },
   });
-
-  medFitBoxText(kdG, '★ Cockcroft-Gault = AJUSTEMENT POSOLOGIQUE (monographies)', 839, 514, 652, { size: 17, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(kdG, '★ CKD-EPI (DFGe) = diagnostic & stadification de l’IRC', 839, 552, 652, { size: 16, fill: MED.dim, weight: 700, minSize: 11, maxLines: 1 });
-  tw(kdG, { o: 1, x: 0 }, m('kdigo'), 0.55, out);
-
-  cam.to({ x: 435, y: 365, z: 1.12 }, m('formula', 0.1), 1.0);
-  cam.to({ x: 1165, y: 365, z: 1.12 }, m('kdigo', 0.1), 1.0);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('trap', 0.1), 1.1);
-
-  if (!REDUCED_MOTION) clockRun((t) => {
-    cgGauge.tick(t);
-  }, D);
-  clockRun((t) => {
-    const onKdigo = t >= m('kdigo') && t < m('trap');
-    leftCard.setAttribute('opacity', onKdigo ? '0.36' : '1');
-    rightSpot.setAttribute('opacity', onKdigo ? '1' : '0.36');
-  }, D);
 }],
 
 ['q_part2', 'Questions BEPC · Calculs de Cockcroft-Gault & KDIGO', () => { panel(0); }, {
@@ -410,61 +304,44 @@ const BEATS = [
 // ============================================================================
 ['renal_dosing_rules', 'Ajustement rénal : Exceptions hépatiques, CI & Stratégies PK', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const w = cam.world;
-
-  medSectionTag(p, 'Partie 3 · Exceptions hépatiques, Ajustements clés & Stratégies PK');
+  AT.header(p, 'Exceptions hépatiques, CI & stratégies PK', 'Partie 3 · Quels médicaments ajuster en IRC ?');
   medBadge(p, 'exam', m('must'));
+  AT.moodTrack(D, [
+    [0, 'action', 'Voie hépatique'],
+    [m('safe'), 'action', 'Sans ajustement'],
+    [m('must'), 'alert', 'Ajustements clés'],
+    [m('pk'), 'nuance', 'Stratégies PK'],
+  ]);
 
-  // Left: No renal adjustment (Green safe list) + PK strategies (x=95..775, y=145..585)
-  const safeCard = G(w);
-  glassCard(safeCard, { x: 95, y: 145, w: 680, h: 220, col: GREEN, rx: 20 });
-  medFitBoxText(safeCard, 'AUCUN AJUSTEMENT RÉNAL (ÉLIMINATION HÉPATIQUE)', 109, 184, 652, { size: 19, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(safeCard, '• Linézolide · Azithromycine (vs clarithromycine <30) · Clindamycine', 109, 232, 652, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(safeCard, '• Moxifloxacine (JAMAIS pour ITU !) · Doxycycline (vs tétracycline)', 109, 282, 652, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(safeCard, '• Ceftriaxone (double voie) · Pioglitazone · Insuline (précaution hypo)', 109, 332, 652, { size: 16, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-
-  const pkCard = G(w);
-  glassCard(pkCard, { x: 95, y: 388, w: 680, h: 196, col: ACC, rx: 20 });
-  medFitBoxText(pkCard, 'LES 2 STRATÉGIES PK D’AJUSTEMENT RÉNAL', 109, 424, 652, { size: 19, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(pkCard, '1) Espacer l’intervalle : concentration-dépendants (aminosides, FQ)', 109, 472, 652, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(pkCard, '2) Réduire la dose : temps-dépendants (bêta-lactamines)', 109, 514, 652, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-  medFitBoxText(pkCard, '★ Lévofloxacine <50 : dose de charge normale, puis ↓ dose & ↑ intervalle', 109, 554, 652, { size: 16, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
-
-  // Right: High-yield drugs requiring adjustment or CI (x=825..1505, y=145..585)
-  const rightSpot = G(w);
-  const mG = G(rightSpot, { o: 0, x: 20 });
-  glassCard(mG, { x: 825, y: 145, w: 680, h: 440, col: CRIM });
-  medFitBoxText(mG, 'AJUSTEMENTS & CONTRE-INDICATIONS BEPC', 839, 186, 652, { size: 20, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
-
-  const drugs = [
-    ['Prégabaline & Gabapentine', '>90 % rénal → vérifier ClCr obligatoire (pas hépatique !)', ACC],
-    ['Metformine (ClCr < 30)', 'CI absolue (acidose lactique) · 30–45 : max 1000 mg/j', CRIM],
-    ['Allopurinol (ClCr 10–20)', '100 mg/j (risque AHS par oxypurinol) · Probénécide inefficace', GOLD],
-    ['Valacyclovir zona', '>50 : 1g TID · 30–49 : 1g BID · 10–29 : 1g DIE · <10 : 500mg DIE', PURP],
-    ['Cotrimoxazole & Céfixime', 'Tous deux éliminés par le rein → ajustement requis !', TEAL],
-  ];
-  drugs.forEach(([nm, rule, col], i) => {
-    const y = 214 + i * 71;
-    mk('rect', { x: 850, y, width: 630, height: 60, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, mG);
-    medFitBoxText(mG, `${nm} : ${rule}`, 864, y + 36, 602, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  AT.twoCol(p, {
+    leftMark: m('safe'),
+    splitMark: m('must'),
+    left: {
+      header: { icon: 'check', title: 'Aucun ajustement rénal (hépatique)', cls: 'at-good' },
+      rows: [
+        { title: 'Linézolide · Azithromycine · Clindamycine', desc: 'VS clarithromycine qui s’ajuste si ClCr < 30 mL/min' },
+        { title: 'Moxifloxacine · Doxycycline', desc: 'Moxifloxacine jamais pour ITU · vs tétracycline' },
+        { title: 'Ceftriaxone · Pioglitazone · Insuline', desc: 'Double voie biliaire/rénale (surveiller hypo insuline)' },
+      ],
+      callout: {
+        tone: 'surface',
+        icon: 'spark',
+        title: 'Les 2 stratégies PK',
+        lines: ['1) Espacer intervalle : concentration-dépendants (aminosides, FQ)', '2) Réduire dose : temps-dépendants (bêta-lactamines)'],
+        mark: m('pk'),
+      },
+    },
+    right: {
+      header: { icon: 'alert', title: 'Ajustements & CI BEPC', cls: 'at-bad' },
+      rows: [
+        { title: 'Prégabaline & gabapentine', desc: '> 90 % rénal → vérifier ClCr obligatoire' },
+        { title: 'Metformine (ClCr < 30)', desc: 'CI absolue (acidose lactique) · 30–45 : max 1000 mg/j' },
+        { title: 'Allopurinol (ClCr 10–20)', desc: '100 mg/j (oxypurinol → AHS) · probénécide inefficace' },
+        { title: 'Valacyclovir zona', desc: '>50 : 1g TID · 30–49 : 1g BID · 10–29 : 1g DIE · <10 : 500mg DIE' },
+        { title: 'Cotrimoxazole & céfixime', desc: 'Élimination rénale → ajustement requis' },
+      ],
+    },
   });
-  tw(mG, { o: 1, x: 0 }, m('must'), 0.55, out);
-
-  const scanDot = glowDot(safeCard, 7, GREEN, 1);
-  cam.to({ x: 435, y: 365, z: 1.12 }, m('safe', 0.1), 1.0);
-  cam.to({ x: 1165, y: 365, z: 1.12 }, m('must', 0.1), 1.0);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('pk', 0.1), 1.1);
-
-  if (!REDUCED_MOTION) clockRun((t) => {
-    put(scanDot, { x: 130 + ((t * 180) % 600), y: 145 });
-  }, D);
-  clockRun((t) => {
-    const active = t >= m('pk') ? 2 : t >= m('must') ? 1 : 0;
-    safeCard.setAttribute('opacity', active === 0 ? '1' : '0.36');
-    rightSpot.setAttribute('opacity', active === 1 ? '1' : '0.36');
-    pkCard.setAttribute('opacity', active === 2 ? '1' : '0.36');
-  }, D);
 }],
 
 ['q_part3', 'Questions BEPC · Gabapentinoïdes, Exceptions & Metformine', () => { panel(0); }, {
@@ -481,78 +358,50 @@ const BEATS = [
 
 ['equivalences_cliniques', 'Tables d’équivalence : Corticoïdes, Opioïdes & Fer élémentaire', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const w = cam.world;
-
-  medSectionTag(p, 'Partie 3 · Corticostéroïdes, Rotation d’opioïdes & Fer élémentaire');
+  AT.header(p, 'Équivalences cliniques incontournables', 'Partie 3 · Corticostéroïdes, opioïdes & fer élémentaire');
   medBadge(p, 'exam', m('opioid'));
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Corticoïdes'],
+    [m('steroid'), 'neutral', 'Corticoïdes'],
+    [m('opioid'), 'alert', 'Rotation opioïdes'],
+    [m('iron'), 'nuance', 'Fer élémentaire'],
+  ]);
 
-  // 3 vertical cards across stage (w=430 each, x=95, 585, 1075, y=150..595)
-  const cols = [
-    {
-      x: 95, col: ACC, title: '1. CORTICOSTÉROÏDES', tag: 'Équivalence anti-inflammatoire',
-      lines: [
-        'Hydrocortisone : 20 mg (minéralo +++ )',
-        'Prednisone / -olone : 5 mg (faible)',
-        'Méthylprednisolone : 4 mg (minime)',
-        'Dexaméthasone : 0,75 mg (nul)',
-        '★ Insuff. surrénale → ajouter fludrocortisone !',
-      ],
-    },
-    {
-      x: 585, col: CRIM, title: '2. ROTATION D’OPIOÏDES', tag: 'Tolérance croisée incomplète',
-      lines: [
-        'Oxycodone PO ≈ 1,5 × Morphine PO',
-        'Hydromorphone PO ≈ 5 × Morphine PO',
-        'Ex. Oxycodone 80 mg/j → 120 mg morph.',
-        '⚠ RÉDUCTION OBLIGATOIRE : −25 à −50 %',
-        '→ 60–90 mg/j (30–45 mg LP q12h + entredose)',
-      ],
-    },
-    {
-      x: 1075, col: GOLD, title: '3. FER ÉLÉMENTAIRE', tag: 'Sel étiqueté ≠ Fer élémentaire',
-      lines: [
-        'Fumarate ferreux 33 % : 300 mg = 100 mg',
-        'Sulfate desséché 30 % : 200 mg = 60 mg',
-        'Sulfate hydraté 20 % : 325 mg = 65 mg',
-        'Gluconate 11,6 % : 300 mg = 35 mg',
-        '★ Besoin 120 mg/j → 2 co sulfate 325 (130 mg)',
-      ],
-    },
-  ];
-
-  const spotCards = cols.map((c, ci) => {
-    const spot = G(w);
-    const cg = G(spot, { o: 0, y: 18 });
-    glassCard(cg, { x: c.x, y: 150, w: 430, h: 445, col: c.col });
-    medFitBoxText(cg, c.title, c.x + 12, 192, 406, { size: 20, fill: c.col, weight: 800, minSize: 12, maxLines: 1 });
-    medPill(cg, { x: c.x + 215, y: 240, label: c.tag, color: c.col, size: 15 });
-    c.lines.forEach((ln, li) => {
-      const ly = 304 + li * 62;
-      const isHighlight = li >= 3;
-      medFitBoxText(cg, ln, c.x + 14, ly, 402, {
-        size: 16, fill: isHighlight ? (ci === 1 && li === 3 ? CRIM : GREEN) : MED.chalk,
-        weight: isHighlight ? 800 : 700, minSize: 11, maxLines: 2,
-      });
-    });
-    tw(cg, { o: 1, y: 0 }, m(ci === 0 ? 'steroid' : ci === 1 ? 'opioid' : 'iron', 0.1), 0.55, out);
-    return spot;
+  AT.table(p, {
+    y: 170,
+    headers: ['Classe clinique', 'Équivalences à mémoriser', 'Piège / Règle', 'Tag'],
+    rows: [
+      {
+        name: '1. Corticostéroïdes',
+        desc: 'Hydrocortisone 20 mg = Prednisone 5 mg = Méthylprednisolone 4 mg = Dexaméthasone 0,75 mg (minéralo nul).',
+        pct: 'Anti-infl.',
+        tag: 'Cortico',
+        highlight: true,
+      },
+      {
+        name: '2. Rotation d’opioïdes',
+        desc: 'Oxycodone PO ≈ 1,5 × Morphine · Hydromorphone PO ≈ 5 × Morphine · Ex. Oxy 80 → 120 mg morph. → réduire à 60–90 mg.',
+        pct: '−25 à −50 %',
+        tag: 'Sécurité',
+      },
+      {
+        name: '3. Fer élémentaire',
+        desc: 'Fumarate 33 % (300 = 100 mg) · Sulfate desséché 30 % (200 = 60 mg) · Sulfate hydraté 20 % (325 = 65 mg) · Gluconate 11,6 % (300 = 35 mg).',
+        pct: 'Sel ≠ Fe',
+        tag: 'Teneur',
+      },
+    ],
   });
 
-  const pulse = glowDot(w, 7, CRIM, 1);
-  cam.to({ x: 310, y: 370, z: 1.15 }, m('steroid', 0.1), 1.0);
-  cam.to({ x: 800, y: 370, z: 1.15 }, m('opioid', 0.1), 1.0);
-  cam.to({ x: 1290, y: 370, z: 1.15 }, m('iron', 0.1), 1.0);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('iron', 6.0), 1.1);
-
-  if (!REDUCED_MOTION) clockRun((t) => {
-    const u = (Math.sin(t * 2.2) + 1) * 0.5;
-    put(pulse, { x: 600 + u * 400, y: 150 });
-  }, D);
-  clockRun((t) => {
-    const active = t >= m('iron') ? 2 : t >= m('opioid') ? 1 : 0;
-    spotCards.forEach((sc, idx) => sc.setAttribute('opacity', idx === active ? '1' : '0.36'));
-  }, D);
+  AT.steps(p, {
+    y: 515,
+    title: 'Vérifications réflexes avant validation',
+    items: [
+      { num: '1', title: 'Insuffisance surrénalienne', desc: 'Sous dexaméthasone, ajouter fludrocortisone (effet minéralo nul)' },
+      { num: '2', title: 'Tolérance croisée incomplète', desc: 'Toujours réduire de 25–50 % la dose équianalgésique calculée' },
+      { num: '3', title: 'Besoin 120 mg/j de fer', desc: '2 co sulfate hydraté 325 mg = 130 mg de fer élémentaire' },
+    ],
+  });
 }],
 
 ['q_part4', 'Questions BEPC · Allopurinol, Valacyclovir & Stratégies PK', () => { panel(0); }, {
@@ -571,58 +420,58 @@ const BEATS = [
 // ============================================================================
 ['sim_renal', 'Simulateur · Tableau de bord Cockcroft-Gault & Ajustement rénal', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Calculateur Cockcroft-Gault (SI) & Conduite clinique');
+  AT.header(p, 'Simulateur · Cockcroft-Gault (SI) & décision rénale', 'Partie 4 · Tableau de bord interactif');
 
-  // Top-left panel (x=80..780, y=96..392)
-  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  const patTitle = medFitBoxText(p, 'Patiente : Femme · 65 ans · 60 kg · SCr 136 µmol/L', 94, 128, 672, { size: 17, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
+  // Top-left panel
+  mk('rect', { x: 80, y: 120, width: 700, height: 274, rx: 14, class: 'at-panel' }, p);
+  const patTitle = medFitBoxText(p, 'Patiente : Femme · 65 ans · 60 kg · SCr 136 µmol/L', 94, 152, 672, { size: 16, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
 
-  const simGauge = renalGauge(p, { x: 205, y: 246, r: 72, val: 34.5, col: GOLD, label: 'mL/min' });
+  const simGauge = renalGauge(p, { x: 205, y: 260, r: 68, val: 34.5, col: GOLD, label: 'mL/min' });
   if (!REDUCED_MOTION) clockRun((t) => simGauge.tick(t), D);
 
-  T(p, 'Clairance (mL/min)', { x: 325, y: 182, size: 16, weight: 700, fill: MED.dim });
-  const mlMinT = T(p, '34,5 mL/min', { x: 752, y: 182, size: 22, weight: 800, fill: GOLD, anchor: 'end' });
+  T(p, 'Clairance (mL/min)', { x: 325, y: 202, size: 15, weight: 700, fill: MED.dim });
+  const mlMinT = T(p, '34,5 mL/min', { x: 752, y: 202, size: 21, weight: 800, fill: GOLD, anchor: 'end' });
 
-  T(p, 'Clairance (mL/s)', { x: 325, y: 232, size: 16, weight: 700, fill: MED.dim });
-  const mlSecT = T(p, '0,58 mL/s', { x: 752, y: 232, size: 22, weight: 800, fill: ACC, anchor: 'end' });
+  T(p, 'Clairance (mL/s)', { x: 325, y: 250, size: 15, weight: 700, fill: MED.dim });
+  const mlSecT = T(p, '0,58 mL/s', { x: 752, y: 250, size: 21, weight: 800, fill: ACC, anchor: 'end' });
 
-  T(p, 'Stade KDIGO', { x: 325, y: 282, size: 16, weight: 700, fill: MED.dim });
-  const stageT = T(p, 'Stade G3b (30–44)', { x: 752, y: 282, size: 20, weight: 800, fill: GOLD, anchor: 'end' });
+  T(p, 'Stade KDIGO', { x: 325, y: 298, size: 15, weight: 700, fill: MED.dim });
+  const stageT = T(p, 'Stade G3b (30–44)', { x: 752, y: 298, size: 19, weight: 800, fill: GOLD, anchor: 'end' });
 
-  const statusLbl = medLabel(p, 'Femme : [(140 − 65) × 60 × 1,04] ÷ 136 = 34,5 mL/min', { x: 430, y: 364, size: 16, fill: GOLD, stroke: GOLD });
+  const statusLbl = T(p, 'Femme : [(140 − 65) × 60 × 1,04] ÷ 136 = 34,5 mL/min', {
+    x: 430, y: 372, size: 15, weight: 800, anchor: 'middle', fill: GOLD,
+  });
 
-  // Top-right panel: 4 Live Drug Decision Meters (x=810..1520, y=96..392)
-  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'DÉCISIONS POSOLOGIQUES EN TEMPS RÉEL', 824, 128, 682, { size: 18, fill: MED.dim, weight: 800, minSize: 12, maxLines: 1 });
+  // Top-right panel: 4 Live Drug Decision Meters
+  mk('rect', { x: 810, y: 120, width: 710, height: 274, rx: 14, class: 'at-panel' }, p);
+  T(p, 'DÉCISIONS POSOLOGIQUES EN TEMPS RÉEL', { x: 1165, y: 152, size: 16, weight: 800, anchor: 'middle', fill: MED.dim });
 
   const meters = [
-    { key: 'met',  name: 'Metformine',       y: 175, col: CRIM },
-    { key: 'val',  name: 'Valacyclovir zona', y: 230, col: PURP },
-    { key: 'allo', name: 'Allopurinol',      y: 285, col: GOLD },
-    { key: 'moxi', name: 'Moxifloxacine',    y: 340, col: GREEN },
+    { key: 'met',  name: 'Metformine',        y: 192, col: CRIM },
+    { key: 'val',  name: 'Valacyclovir zona', y: 244, col: PURP },
+    { key: 'allo', name: 'Allopurinol',       y: 296, col: GOLD },
+    { key: 'moxi', name: 'Moxifloxacine',     y: 348, col: GREEN },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 225, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 848, mt.y + 6, 201, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-    mk('rect', { x: 1080, y: mt.y - 10, width: 225, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1080, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
-    const st  = T(p, '—', { x: 1418, y: mt.y + 6, size: 15, weight: 800, fill: mt.col, anchor: 'middle' });
+    T(p, mt.name, { x: 842, y: mt.y + 6, size: 15, weight: 700, fill: MED.chalk });
+    mk('rect', { x: 1080, y: mt.y - 10, width: 225, height: 18, rx: 9, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1080, y: mt.y - 10, width: 60, height: 18, rx: 9, fill: mt.col }, p);
+    const st  = T(p, '—', { x: 1418, y: mt.y + 6, size: 14, weight: 800, fill: mt.col, anchor: 'middle' });
     return { ...mt, bar, st };
   });
 
-  const alertRibbon = medLabel(p, 'Explorez les 4 profils patients ci-dessous et vérifiez la ClCr de la patiente de 65 ans', {
-    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
-  });
+  const alertRibbon = AT.caption(p, 'Explorez les 4 profils patients ci-dessous et vérifiez la ClCr de la patiente de 65 ans', 'at-warn');
+  show(alertRibbon, 0);
 
   const PATIENTS = {
     f65: { title: 'Patiente : Femme · 65 ans · 60 kg · SCr 136 µmol/L', age: 65, kg: 60, scr: 136, fem: true,
-           note: 'N’oubliez jamais le facteur 0,85 (constante 1,04 en SI) chez la femme !' },
+           note: 'N’oubliez jamais le facteur 0,85 (constante 1,04 en SI) chez la femme !', mood: 'nuance', label: 'Stade G3b · ×1,04' },
     h65: { title: 'Patient : Homme · 65 ans · 80 kg · SCr 150 µmol/L',  age: 65, kg: 80, scr: 150, fem: false,
-           note: 'Stade G3a (45–59 mL/min) : surveiller la fonction rénale et ajuster selon la monographie.' },
+           note: 'Stade G3a (45–59 mL/min) : surveiller la fonction rénale et ajuster selon la monographie.', mood: 'neutral', label: 'Stade G3a · ×1,23' },
     z68: { title: 'Patient : Homme · 68 ans · 72 kg · SCr 260 µmol/L',  age: 68, kg: 72, scr: 260, fem: false,
-           note: 'ClCr ≈ 24,5 mL/min (G4) : Metformine CI ! Valacyclovir zona → 1000 mg DIE !' },
+           note: 'ClCr ≈ 24,5 mL/min (G4) : Metformine CI ! Valacyclovir zona → 1000 mg DIE !', mood: 'alert', label: 'Stade G4 · CI metformine' },
     t15: { title: 'Patient : Homme · 74 ans · 65 kg · SCr 350 µmol/L',  age: 74, kg: 65, scr: 350, fem: false,
-           note: 'ClCr ≈ 15 mL/min (G4/G5) : Metformine CI, Allopurinol 100 mg/j, Moxifloxacine OK ✓' },
+           note: 'ClCr ≈ 15 mL/min (G4/G5) : Metformine CI, Allopurinol 100 mg/j, Moxifloxacine OK.', mood: 'alert', label: 'IRC avancée · G4/G5' },
   };
 
   const sim = S.renalSim = {
@@ -645,16 +494,18 @@ const BEATS = [
       stageT.textContent = stg[0];
       stageT.setAttribute('fill', stg[1]);
 
-      statusLbl.setText(`${pt.fem ? 'Femme (×1,04)' : 'Homme (×1,23)'} : [(140−${pt.age})×${pt.kg}×${String(k).replace('.', ',')}] ÷ ${pt.scr} = ${cl.toFixed(1).replace('.', ',')} mL/min`, stg[1]);
+      statusLbl.textContent = `${pt.fem ? 'Femme (×1,04)' : 'Homme (×1,23)'} : [(140−${pt.age})×${pt.kg}×${String(k).replace('.', ',')}] ÷ ${pt.scr} = ${cl.toFixed(1).replace('.', ',')} mL/min`;
+      statusLbl.setAttribute('fill', stg[1]);
       alertRibbon.setText(pt.note, stg[1]);
+      AT.mood(pt.mood, pt.label);
       const liveEl = document.getElementById('simLive');
       if (liveEl) liveEl.textContent = `${pt.title} — ClCr ${cl.toFixed(1).replace('.', ',')} mL/min (${stg[0]}) — ${pt.note}`;
 
       const vals = {
-        met:  cl < 30 ? [100, 'CI absolue !', CRIM] : cl < 45 ? [65, 'Max 1000 mg/j', GOLD] : [30, 'Dose normale', GREEN],
+        met:  cl < 30 ? [100, 'CI absolue', CRIM] : cl < 45 ? [65, 'Max 1000 mg/j', GOLD] : [30, 'Dose normale', GREEN],
         val:  cl < 30 ? [85, '1000 mg DIE', CRIM] : cl < 50 ? [55, '1000 mg BID', GOLD] : [25, '1000 mg TID', GREEN],
         allo: cl <= 20 ? [85, '100 mg / j', CRIM] : cl < 40 ? [55, 'Réduire dose', GOLD] : [25, 'Standard', GREEN],
-        moxi: [20, 'Aucun ajust. ✓', GREEN],
+        moxi: [20, 'Aucun ajust.', GREEN],
       };
       mUI.forEach((mRow) => {
         const [bp, txt, col] = vals[mRow.key];
@@ -719,7 +570,7 @@ const BEATS = [
             '40,6 mL/min oublie le facteur féminin de 0,85 — et même entre 30 et 45 mL/min, la dose est limitée à 1000 mg/j.',
             '24,5 mL/min correspond au profil SCr 260 µmol/L, pas à 136 µmol/L.',
           ],
-          () => floatText('ClCr = 34,5 mL/min · Max 1000 mg/j ✓', 800, 400, GREEN)
+          () => floatText('ClCr = 34,5 mL/min · Max 1000 mg/j', 800, 400, GREEN)
         )(qBox, api);
       },
     },
@@ -728,28 +579,18 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 141 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 141 · Synthèse finale');
-
-  const pillars = [
-    ['1. Anthropométrie & Poids de dosage', 'IMC = kg ÷ m² (convertir lb÷2,2 et po×2,54) · Mosteller = √(cm×kg÷3600) · IBW (50/45,5 + 2,3/po>60) · AdjBW = IBW + 0,4(Réel−IBW) · HBPM = poids réel', ACC],
-    ['2. Cockcroft-Gault & KDIGO', 'SI : [1,23 (H) ou 1,04 (F) × (140−âge) × kg] ÷ SCr µmol/L · mL/s = mL/min ÷ 60 · G3a (45–59), G3b (30–44), G4 (15–29) · Utiliser CG pour les doses', GOLD],
-    ['3. Ajustements rénaux & Exceptions', 'Sans ajustement : Linézolide, Azithromycine, Moxifloxacine (pas ITU!), Doxycycline, Ceftriaxone · Ajuster : Prégabaline/Gabapentine, Valacyclovir, Allopurinol (100mg), Cotrimoxazole, Céfixime · Metformine CI <30', GREEN],
-    ['4. Équivalences cliniques', 'Corticoïdes : Hydro 20 = Pred 5 = Méthylpred 4 = Dex 0,75 · Opioïdes : réduire de 25–50 % (tolérance croisée incomplète) · Fer : Fumarate 33 %, Sulfate 20 %, Gluconate 11,6 % · Liquides 4-2-1 par tranches', PURP],
-  ];
-
-  pillars.forEach(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    glassCard(g, { x: 95, y, w: 1410, h: 102, col, rx: 18, barH: 4 });
-    medFitBoxText(g, hd, 112, y + 36, 1376, { size: 22, fill: col, weight: 800, anchor: 'start', minSize: 13, maxLines: 1 });
-    medFitBoxText(g, body, 112, y + 74, 1376, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe · Calculs propres au patient',
+    subtitle: 'Chapitre 141 · Repères essentiels BEPC',
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['1. Anthropométrie & poids', 'IMC = kg ÷ m² (lb ÷ 2,2 · po × 2,54) · Mosteller = √(cm × kg ÷ 3600).', 'IBW (50 / 45,5 + 2,3/po>60) · AdjBW = IBW + 0,4(Réel−IBW) · HBPM = poids réel.'],
+      ['2. Cockcroft-Gault & KDIGO', 'SI : [1,23 (H) / 1,04 (F) × (140−âge) × kg] ÷ SCr µmol/L · mL/s = ÷ 60.', 'G3a (45–59), G3b (30–44), G4 (15–29) · CG = ajustement posologique.'],
+      ['3. Ajustements & exceptions', 'Sans ajust. : Linézolide, Azithro, Moxi (pas ITU), Doxy, Ceftriaxone.', 'Ajuster : Prégabaline, Valacyclovir, Allopurinol (100 mg) · Metformine CI < 30.'],
+      ['4. Équivalences cliniques', 'Corticoïdes : Hydro 20 = Pred 5 = Méthylpred 4 = Dex 0,75.', 'Opioïdes : réduire 25–50 % · Fer : Fum. 33 %, Sulf. 20 %, Gluco. 11,6 %.'],
+    ],
   });
-
-  const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: ACC, o: 0, stroke: ACC,
-  }), m('end'));
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

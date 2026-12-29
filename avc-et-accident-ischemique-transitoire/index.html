@@ -45,124 +45,51 @@ const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
-/* ---------- Reusable vector primitives for Chapter 67 ---------- */
-
-function glowDot(p, r, fill, o = 1) {
-  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
-}
-
-function glassCard(p, { x, y, w, h, rx = 20, accent = PURP }) {
-  const g = G(p);
-  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, g);
-  mk('rect', { x: x + 16, y: y + 1, width: Math.max(0, w - 32), height: 4, rx: 2, fill: accent, opacity: 0.92 }, g);
-  return g;
-}
-
-function runSpotlight(cards, D, extraTick, allOnAt) {
-  clockRun((t) => {
-    const showAll = allOnAt !== undefined && t >= allOnAt;
-    let activeT = -Infinity;
-    if (!showAll) {
-      for (const [, st] of cards) {
-        if (st <= t && st > activeT) activeT = st;
-      }
-    }
-    for (const [el, st] of cards) {
-      if (st <= t) {
-        const o = showAll || Math.abs(st - activeT) < 0.001 ? 1 : 0.36;
-        if (el._spotO !== o) {
-          el._spotO = o;
-          put(el, { o });
-        }
-      }
-    }
-    if (extraTick) extraTick(t);
-  }, D);
-}
-
-// Living Cerebral Vessel + Penumbra Clock Stage
+/* ---------- Bespoke anatomical SVG: Cerebral artery + clot + penumbra ---------- */
 function strokePenumbraStage(w) {
   const g = G(w);
 
-  // 1. Top-left: Cerebral Artery Occlusion & Penumbra (x=80..850, y=140..420)
-  const cClock = glassCard(g, { x: 80, y: 140, w: 770, h: 280, rx: 24, accent: PURP });
-  medFitBoxText(cClock, 'ARTÈRE CÉRÉBRALE · CAILLOT & PÉNOMBRE SAUVABLE', 80, 178, 770, { size: 19, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
+  // Subtle atelier panel backing (no neon borders)
+  mk('rect', { x: 80, y: 150, width: 760, height: 270, rx: 18, class: 'at-surface' }, g);
+  T(g, 'ARTÈRE CÉRÉBRALE · CAILLOT & PÉNOMBRE SAUVABLE', { x: 108, y: 190, size: 17, weight: 800, class: 'at-accent' });
 
   // Vessel walls
-  path(cClock, 'M120 226 H810', { stroke: ROSE, 'stroke-width': 8, fill: 'none', 'stroke-linecap': 'round' });
-  path(cClock, 'M120 326 H810', { stroke: ROSE, 'stroke-width': 8, fill: 'none', 'stroke-linecap': 'round' });
+  path(g, 'M118 242 H802', { stroke: ROSE, 'stroke-width': 7, fill: 'none', 'stroke-linecap': 'round' });
+  path(g, 'M118 336 H802', { stroke: ROSE, 'stroke-width': 7, fill: 'none', 'stroke-linecap': 'round' });
 
   // Thrombus clot obstructing flow
-  const clot = mk('ellipse', { cx: 455, cy: 276, rx: 52, ry: 38, fill: 'rgba(242,109,109,0.55)', stroke: CRIM, 'stroke-width': 3.5 }, cClock);
-  medFitBoxText(cClock, 'Caillot aigu', 385, 282, 140, { size: 15, fill: '#fff', weight: 800, minSize: 11, maxLines: 1 });
+  const clot = mk('ellipse', { cx: 448, cy: 289, rx: 50, ry: 36, fill: 'rgba(242,109,109,0.52)', stroke: CRIM, 'stroke-width': 2.5 }, g);
+  T(g, 'Caillot aigu', { x: 448, y: 294, size: 15, weight: 800, fill: '#fff', anchor: 'middle' });
 
   // Downstream penumbra zone
-  const penumbra = mk('rect', { x: 540, y: 236, width: 250, height: 80, rx: 14, fill: 'rgba(242,184,75,0.22)', stroke: GOLD, 'stroke-width': 2.5, 'stroke-dasharray': '8 6' }, cClock);
-  medFitBoxText(cClock, 'Zone de pénombre (temps = neurones)', 540, 282, 250, { size: 14, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
+  const penumbra = mk('rect', { x: 528, y: 252, width: 252, height: 74, rx: 12, fill: 'rgba(242,184,75,0.20)', stroke: GOLD, 'stroke-width': 2, 'stroke-dasharray': '8 6' }, g);
+  medFitBoxText(g, 'Zone de pénombre (temps = neurones)', 536, 294, 236, { size: 14, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
 
   const rbcs = Array.from({ length: 10 }, (_, i) => ({
-    el: glowDot(cClock, 7.5, CRIM, 0.92),
+    el: mk('circle', { cx: 0, cy: 0, r: 7, fill: CRIM, opacity: 0.9 }, g),
     phase: i / 10,
     lane: (i % 3) - 1,
   }));
 
-  medFitBoxText(cClock, '★ Horloge = DERNIER MOMENT VU NORMAL (et non constatation !)', 80, 386, 770, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
-
-  // 2. Top-right: VITE + TDM & Glycémie (x=890..1520, y=140..420)
-  const cCt = glassCard(g, { x: 890, y: 140, w: 630, h: 280, rx: 24, accent: BLUE });
-  medFitBoxText(cCt, 'RÉFLEXES IMMÉDIATS : VITE → TDM D’ABORD', 890, 178, 630, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
-
-  const vite = [
-    ['V', 'Visage affaissé', CRIM],
-    ['I', 'Incapacité (bras)', GOLD],
-    ['T', 'Trouble parole', PURP],
-    ['E', 'Extrême urgence 911', GREEN],
-  ];
-  vite.forEach(([lt, tx, col], i) => {
-    const x = 916 + i * 148;
-    mk('rect', { x, y: 204, width: 136, height: 84, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2.5 }, cCt);
-    T(cCt, lt, { x: x + 68, y: 238, size: 28, weight: 800, fill: col, anchor: 'middle' });
-    medFitBoxText(cCt, tx, x + 6, 268, 124, { size: 12, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  });
-
-  mk('rect', { x: 916, y: 310, width: 578, height: 88, rx: 14, fill: 'rgba(242,109,109,0.12)', stroke: CRIM, 'stroke-width': 2 }, cCt);
-  medFitBoxText(cCt, '1) TDM sans contraste AVANT tout antithrombotique (exclure hémorragie)', 928, 344, 554, { size: 15, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(cCt, '2) Glycémie capillaire immédiate : l’hypoglycémie imite l’AVC !', 928, 378, 554, { size: 15, fill: GOLD, weight: 700, minSize: 11, maxLines: 1 });
-
-  // 3. Bottom: Scales, Risk Factors & Dysphagia (x=80..1520, y=450..635)
-  const cScales = G(g);
-  glassCard(cScales, { x: 80, y: 450, w: 455, h: 185, rx: 20, accent: TEAL });
-  medFitBoxText(cScales, 'ÉCHELLES CLINIQUES BEPC', 80, 488, 455, { size: 18, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(cScales, '• NIHSS : gravité neurologique à l’arrivée', 96, 534, 423, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(cScales, '• Rankin modifié (mRS) : handicap & autonomie', 96, 586, 423, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-
-  glassCard(cScales, { x: 565, y: 450, w: 470, h: 185, rx: 20, accent: GOLD });
-  medFitBoxText(cScales, 'FACTEURS DE RISQUE MAJEURS', 565, 488, 470, { size: 18, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(cScales, '✓ HTA (#1 modifiable) · FA · Diabète · Tabac · AIT', 581, 534, 438, { size: 16, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(cScales, '✗ Piège BEPC : l’hypothyroïdie n’en fait PAS partie', 581, 586, 438, { size: 16, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-
-  glassCard(cScales, { x: 1065, y: 450, w: 455, h: 185, rx: 20, accent: PURP });
-  medFitBoxText(cScales, 'DYSPHAGIE & SOINS AIGUS', 1065, 488, 455, { size: 18, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(cScales, '• À jeun (NPO) jusqu’au dépistage orthophonie', 1081, 534, 423, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(cScales, '• T° > 37,5 °C → acétaminophène · SpO₂ < 90 % → O₂', 1081, 586, 423, { size: 15, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(g, 'Horloge = DERNIER MOMENT VU NORMAL (et non constatation)', 108, 392, 704, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
 
   g.tick = (t, { lysed = 0 } = {}) => {
     const animT = REDUCED_MOTION ? 0 : t;
     const speed = 0.20 + 0.16 * lysed;
     for (const r of rbcs) {
       const u = (r.phase + animT * speed) % 1;
-      const maxX = lysed > 0.5 ? 795 : 395;
-      const x = 135 + u * (maxX - 135);
-      const y = 276 + r.lane * 22;
+      const maxX = lysed > 0.5 ? 786 : 388;
+      const x = 132 + u * (maxX - 132);
+      const y = 289 + r.lane * 20;
       put(r.el, { x, y });
     }
-    const clotOp = Math.max(0.12, 0.65 * (1 - lysed));
+    const clotOp = Math.max(0.14, 0.68 * (1 - lysed));
     clot.setAttribute('opacity', clotOp.toFixed(2));
-    penumbra.setAttribute('fill', lysed > 0.5 ? 'rgba(111,211,138,0.20)' : `rgba(242,184,75,${(0.16 + 0.12 * Math.abs(Math.sin(animT * 3))).toFixed(2)})`);
+    penumbra.setAttribute('fill', lysed > 0.5 ? 'rgba(111,211,138,0.20)' : `rgba(242,184,75,${(0.14 + 0.12 * Math.abs(Math.sin(animT * 3))).toFixed(2)})`);
     penumbra.setAttribute('stroke', lysed > 0.5 ? GREEN : GOLD);
   };
 
-  return { g, cClock, cCt, cScales };
+  return g;
 }
 
 /* ---------- BEATS ---------- */
@@ -173,59 +100,80 @@ const BEATS = [
 // ============================================================================
 ['intro', 'Chapitre 67 : AVC et accident ischémique transitoire (AIT)', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.88 });
-  cam.to({ x: 800, y: 450, z: 0.96 }, 0.15, 2.2);
-  const w = cam.world;
-
-  const vessel = medVessel(w, { x: 240, y: 555, w: 1120, h: 108, rbcCount: 14, o: 0.85 });
-  mk('ellipse', { cx: 800, cy: 555, rx: 58, ry: 40, fill: 'rgba(176,138,245,0.45)', stroke: PURP, 'stroke-width': 3 }, w);
-  vessel.tick(0, 0.24);
-  if (!REDUCED_MOTION) clockRun((t) => vessel.tick(t, 0.24), D);
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'NEUROLOGIE · CHAPITRE 67 · RECOMMANDATIONS AVC 2025', {
-    x: 800, y: 122, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  AT.intro(p, D, {
+    tag: 'NEUROLOGIE · CHAPITRE 67 · RECOMMANDATIONS AVC 2025',
+    title: 'AVC et AIT',
+    subtitle: 'VITE, reperfusion aiguë, bithérapie 21 j & prévention secondaire',
+    rule1: 'Règle absolue : TDM sans contraste AVANT tout antithrombotique !',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['≤ 4,5 h', 'Thrombolyse IV'],
+      ['24 h', 'Zéro antithrombotique post-tPA'],
+      ['21 j', 'Bithérapie AAS + clopidogrel'],
+      ['≤ 325 mg', 'Plafond quotidien AAS'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  T(titleG, 'AVC et AIT', { x: 800, y: 220, size: 72, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'VITE, reperfusion aiguë, bithérapie 21 j & prévention secondaire', { x: 800, y: 292, size: 36, weight: 800, fill: PURP, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, 'Règle absolue : TDM sans contraste AVANT tout antithrombotique !', {
-    x: 800, y: 405, size: 25, fill: CRIM, o: 0, stroke: CRIM,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Repères BEPC : Thrombolyse ≤ 4,5 h · 24 h sans antithrombotique · Bithérapie 21 j · AAS ≤ 325 mg/j', {
-    x: 800, y: 710, size: 21, fill: MED.chalk, o: 0, stroke: PURP,
-  }), m('rule2'));
 }],
 
 ['vite_horloge', 'VITE, horloge du dernier moment vu normal, TDM & bilan initial', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const stage = strokePenumbraStage(cam.world);
-
-  medSectionTag(p, 'Partie 1 · Reconnaissance VITE, TDM d’abord & Bilan initial');
+  AT.header(p, 'Reconnaissance VITE, horloge & TDM d’abord', 'Partie 1 · Neurologie · BEPC');
   medBadge(p, 'exam', m('ct'));
 
-  cam.to({ x: 465, y: 280, z: 1.20 }, m('clock', 0.2), 1.2);
-  cam.to({ x: 1205, y: 280, z: 1.18 }, m('ct', 0.2), 1.2);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('scales', 0.1), 1.2);
+  const vessel = strokePenumbraStage(p);
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Horloge cérébrale'],
+    [m('ct'), 'alert', 'TDM sans contraste'],
+    [m('scales'), 'action', 'Bilan & dysphagie'],
+  ]);
 
-  const cap1 = medLabel(p, 'AVC au réveil = chronométré à l’heure du coucher · Un AIT résolu reste une urgence !', { x: 800, y: 740, size: 22, fill: GOLD, o: 0, stroke: GOLD });
-  const cap2 = medLabel(p, 'Ischémie et hémorragie sont cliniquement indiscernables → TDM d’abord + glycémie', { x: 800, y: 740, size: 22, fill: CRIM, o: 0, stroke: CRIM });
-  const cap3 = medLabel(p, 'NIHSS (gravité aiguë) · Rankin modifié (handicap) · Orthophoniste avant toute prise orale', { x: 800, y: 740, size: 22, fill: TEAL, o: 0, stroke: TEAL });
+  // Right column: VITE steps cleanly laid out
+  const viteG = G(p, { o: 0, y: 12 });
+  mk('rect', { x: 872, y: 150, width: 648, height: 270, rx: 18, class: 'at-surface' }, viteG);
+  T(viteG, 'RÉFLEXES IMMÉDIATS : VITE → TDM D’ABORD', { x: 900, y: 190, size: 17, weight: 800, class: 'at-accent' });
+  const viteItems = [
+    ['V', 'Visage affaissé'],
+    ['I', 'Incapacité (bras)'],
+    ['T', 'Trouble parole'],
+    ['E', 'Extrême urgence 911'],
+  ];
+  viteItems.forEach(([lt, tx], i) => {
+    const x = 900 + i * 150;
+    T(viteG, lt, { x: x + 64, y: 244, size: 34, weight: 800, fill: i === 3 ? GREEN : i === 0 ? CRIM : i === 1 ? GOLD : PURP, anchor: 'middle' });
+    medFitBoxText(viteG, tx, x, 276, 128, { size: 13, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  });
+  medFitBoxText(viteG, '1) TDM sans contraste AVANT tout antithrombotique (exclure hémorragie)', 900, 344, 596, { size: 15, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(viteG, '2) Glycémie capillaire immédiate : l’hypoglycémie imite l’AVC', 900, 390, 596, { size: 15, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  tw(viteG, { o: 1, y: 0 }, m('ct'), 0.5, out);
 
-  show(cap1, m('clock', 0.3));
+  // Bottom structured strip using AT.steps
+  const scG = G(p, { o: 0, y: 14 });
+  AT.steps(scG, {
+    y: 452,
+    title: 'Échelles BEPC, facteurs de risque & dysphagie',
+    items: [
+      { num: '1', title: 'NIHSS vs Rankin modifié', desc: 'NIHSS = gravité aiguë · mRS = handicap & autonomie' },
+      { num: '2', title: 'Facteurs de risque (#1 HTA)', desc: 'FA, diabète, tabac, AIT · Hypothyroïdie = piège' },
+      { num: '3', title: 'Dysphagie & soins aigus', desc: 'NPO jusqu’à orthophonie · T° > 37,5 °C → acétaminophène' },
+    ],
+    note: 'SpO₂ < 90 % → O₂ · Un AIT résolu reste une urgence immédiate !',
+  });
+  tw(scG, { o: 1, y: 0 }, m('scales'), 0.55, out);
+
+  const cap1 = AT.caption(p, 'AVC au réveil = chronométré à l’heure du coucher · Un AIT résolu reste une urgence', 'at-warn');
+  const cap2 = AT.caption(p, 'Ischémie et hémorragie sont indiscernables cliniquement → TDM d’abord + glycémie', 'at-bad');
+  const cap3 = AT.caption(p, 'NIHSS (gravité aiguë) · Rankin modifié (handicap) · Orthophoniste avant toute prise orale', 'at-good');
+  put(cap1, { o: 0 }); put(cap2, { o: 0 }); put(cap3, { o: 0 });
+  show(cap1, m('clock', 0.25));
   hide(cap1, m('ct', -0.1), 0.25);
   show(cap2, m('ct', 0.15));
   hide(cap2, m('scales', -0.1), 0.25);
   show(cap3, m('scales', 0.15));
 
-  runSpotlight(
-    [[stage.cClock, 0], [stage.cCt, m('ct')], [stage.cScales, m('scales')]],
-    D,
-    (t) => stage.g.tick(t, { lysed: ramp(t, m('scales', 0.4), m('scales', 1.8)) })
-  );
+  clockRun((t) => {
+    vessel.tick(t, { lysed: ramp(t, m('scales', 0.4), m('scales', 1.8)) });
+  }, D);
 }],
 
 ['q_part1', 'Questions BEPC · Facteurs de risque, Rankin & Dysphagie', () => { panel(0); }, {
@@ -240,12 +188,12 @@ const BEATS = [
 
 ['blanks_reperes', 'Rappel éclair · 4 repères chiffrés de l’AVC aigu', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Repères numériques BEPC');
-  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: PURP, anchor: 'middle' });
-  medLabel(p, 'Thrombolyse · Délai post-tPA · Bithérapie courte · Plafond AAS', { x: 800, y: 440, size: 22, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Vérification active · Repères numériques BEPC',
+    subtitle: 'Thrombolyse · Délai post-tPA · Bithérapie courte · Plafond AAS',
+    bigLabel: '4 repères',
+    subLabel: 'haute rentabilité BEPC',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -274,89 +222,98 @@ const BEATS = [
 // ============================================================================
 ['reperfusion_aigue', 'Thrombolyse (4,5 h), Thrombectomie (6–24 h) & Règle des 24 h', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Reperfusion aiguë, Exclusions & Surveillance');
+  AT.header(p, 'Reperfusion aiguë, exclusions & règle des 24 h', 'Partie 2 · Altéplase, Ténectéplase & Thrombectomie');
   medBadge(p, 'exam', m('exclu'));
 
-  // Top-left: Thrombolyse IV (x=80..775, y=135..430)
-  const tpaG = G(p, { o: 0, x: -20 });
-  const tpaSpot = glassCard(tpaG, { x: 80, y: 135, w: 695, h: 295, rx: 22, accent: PURP });
-  medFitBoxText(tpaSpot, '1. THROMBOLYSE INTRAVEINEUSE (≤ 4,5 H)', 80, 174, 695, { size: 20, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
-  medPill(tpaSpot, { x: 427, y: 226, label: 'Altéplase (tPA)  =  Ténectéplase (bolus 0,25 mg/kg, max 25 mg)', color: PURP, size: 15 });
-  medFitBoxText(tpaSpot, '• Mécanisme : convertit le plasminogène en plasmine → lyse la fibrine', 100, 286, 655, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(tpaSpot, '• Patients sélectionnés par imagerie avancée : jusqu’à 9 h (ou AVC au réveil)', 100, 336, 655, { size: 16, fill: BLUE, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(tpaSpot, '• Risque majeur : hémorragie intracérébrale (↑ > 80 ans) & angio-œdème', 100, 386, 655, { size: 16, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(tpaG, { o: 1, x: 0 }, m('tpa'), 0.55, out);
+  AT.moodTrack(D, [
+    [0, 'action', 'Thrombolyse IV'],
+    [m('evt'), 'nuance', 'Thrombectomie'],
+    [m('exclu'), 'alert', 'Exclusions critiques'],
+    [m('post24'), 'warn', '24 h post-tPA'],
+  ], { lead: false });
 
-  // Top-right: Thrombectomie endovasculaire (x=815..1520, y=135..430)
-  const evtG = G(p, { o: 0, x: 20 });
-  const evtSpot = glassCard(evtG, { x: 815, y: 135, w: 705, h: 295, rx: 22, accent: TEAL });
-  medFitBoxText(evtSpot, '2. THROMBECTOMIE ENDOVASCULAIRE (6–24 H)', 815, 174, 705, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
-  medPill(evtSpot, { x: 1167, y: 226, label: 'Occlusion gros vaisseau : Carotide · M1 · Tronc basilaire', color: TEAL, size: 16 });
-  medFitBoxText(evtSpot, '• Complémentaire à la thrombolyse OU alternative si thrombolyse CI', 835, 286, 665, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(evtSpot, '• Fenêtre standard 6 h ; jusqu’à 24 h si tissu récupérable à l’imagerie', 835, 336, 665, { size: 16, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(evtSpot, '• Sans thrombolyse : amorcer l’AAS 160 mg dès la TDM (sans attendre 24 h)', 835, 386, 665, { size: 16, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(evtG, { o: 1, x: 0 }, m('evt'), 0.55, out);
-
-  // Bottom-left: Exclusions critiques (x=80..775, y=458..648)
-  const exG = G(p, { o: 0, y: 16 });
-  const exSpot = glassCard(exG, { x: 80, y: 458, w: 695, h: 190, rx: 20, accent: CRIM });
-  medFitBoxText(exSpot, '⚠ EXCLUSIONS CLÉS À LA THROMBOLYSE (BEPC)', 80, 496, 695, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(exSpot, '• Absolues : Hémorragie aiguë à la TDM · Saignement actif majeur', 100, 544, 655, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(exSpot, '• Piège BEPC : AVC ischémique dans les 3 DERNIERS MOIS (tissu fragile !)', 100, 594, 655, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(exG, { o: 1, y: 0 }, m('exclu'), 0.55, out);
-
-  // Bottom-right: Post-tPA 24h & BP Surveillance (x=815..1520, y=458..648)
-  const p24G = G(p, { o: 0, y: 16 });
-  const p24Spot = glassCard(p24G, { x: 815, y: 458, w: 705, h: 190, rx: 20, accent: GOLD });
-  medFitBoxText(p24Spot, 'LES 24 HEURES POST-THROMBOLYSE', 815, 496, 705, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(p24Spot, '• ZÉRO antiplaquettaire / anticoagulant × 24 h → TDM contrôle → AAS 160 mg', 835, 544, 665, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(p24Spot, '• Surveiller étroitement l’HYPERTENSION pendant transport & retarder sondes', 835, 594, 665, { size: 16, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(p24G, { o: 1, y: 0 }, m('post24'), 0.55, out);
-
-  runSpotlight([[tpaSpot, m('tpa')], [evtSpot, m('evt')], [exSpot, m('exclu')], [p24Spot, m('post24')]], D);
+  AT.twoCol(p, {
+    leftMark: m('tpa'),
+    splitMark: m('evt'),
+    left: {
+      header: { icon: 'clock', title: '1. Thrombolyse IV (≤ 4,5 h)', cls: 'at-accent' },
+      rows: [
+        { icon: 'pill', title: 'Altéplase (tPA) = Ténectéplase', desc: 'Bolus TNK 0,25 mg/kg (max 25 mg) · Lyse la fibrine' },
+        { icon: 'brain', title: 'Imagerie avancée / réveil', desc: 'Patients sélectionnés jusqu’à 9 h' },
+        { icon: 'alert', title: 'Risque majeur', desc: 'Hémorragie intracérébrale (> 80 ans) & angio-œdème' },
+      ],
+      callout: {
+        tone: 'bad',
+        icon: 'ban',
+        title: 'Exclusions clés à la thrombolyse (BEPC)',
+        lines: [
+          'Absolues : hémorragie aiguë à la TDM · saignement actif majeur',
+          'Piège BEPC : AVC ischémique dans les 3 DERNIERS MOIS',
+        ],
+        mark: m('exclu'),
+      },
+    },
+    right: {
+      header: { icon: 'spark', title: '2. Thrombectomie (6–24 h)', cls: 'at-good' },
+      rows: [
+        { icon: 'brain', title: 'Occlusion gros vaisseau', desc: 'Carotide interne · M1 · Tronc basilaire' },
+        { icon: 'clock', title: 'Fenêtre 6–24 h', desc: 'Complément au tPA ou alternative si tPA CI' },
+        { icon: 'check', title: 'Sans thrombolyse', desc: 'Amorcer AAS 160 mg dès la TDM (sans attendre 24 h)' },
+      ],
+      callout: {
+        tone: 'warn',
+        icon: 'shield',
+        title: 'Les 24 heures post-thrombolyse',
+        lines: [
+          'ZÉRO antiplaquettaire / anticoagulant × 24 h → TDM contrôle → AAS 160 mg',
+          'Surveiller étroitement l’HYPERTENSION · retarder les sondes',
+        ],
+        mark: m('post24'),
+      },
+    },
+  });
 }],
 
 ['sim_avc', 'Simulateur · Décision Aiguë & Antithrombotique post-AVC', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Acute Stroke & Antithrombotic Decision Builder');
+  AT.header(p, 'Simulateur · Décision aiguë & antithrombotique', 'Reperfusion, règle des 24 h, AIT mineur & FA');
 
-  // Top-left: Perfusion & Bleeding Gauges (compact y=96..392)
-  glassCard(p, { x: 80, y: 96, w: 700, h: 296, rx: 20, accent: PURP });
-  const scenTitle = medFitBoxText(p, 'Scénario : AVC ischémique 2 h · TDM sans hémorragie', 80, 128, 700, { size: 18, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
+  // Top-left: Perfusion & Bleeding Gauges
+  mk('rect', { x: 80, y: 120, width: 700, height: 272, rx: 16, class: 'at-surface' }, p);
+  const scenTitle = medFitBoxText(p, 'Scénario : AVC ischémique 2 h · TDM sans hémorragie', 100, 154, 660, { size: 17, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
 
-  T(p, 'Perfusion / Protection vasculaire cérébrale', { x: 112, y: 174, size: 17, weight: 800, fill: MED.chalk });
-  const perfValT = T(p, '30 %', { x: 745, y: 174, size: 22, weight: 800, fill: GOLD, anchor: 'end' });
-  mk('rect', { x: 112, y: 188, width: 633, height: 28, rx: 14, fill: 'rgba(255,255,255,0.08)' }, p);
-  const perfBar = mk('rect', { x: 112, y: 188, width: 190, height: 28, rx: 14, fill: GOLD }, p);
+  T(p, 'Perfusion / Protection vasculaire cérébrale', { x: 112, y: 196, size: 16, weight: 800, fill: MED.chalk });
+  const perfValT = T(p, '30 %', { x: 745, y: 196, size: 20, weight: 800, fill: GOLD, anchor: 'end' });
+  mk('rect', { x: 112, y: 210, width: 633, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, p);
+  const perfBar = mk('rect', { x: 112, y: 210, width: 190, height: 24, rx: 12, fill: GOLD }, p);
 
-  T(p, 'Risque d’hémorragie intracérébrale', { x: 112, y: 274, size: 17, weight: 800, fill: MED.chalk });
-  const bleedValT = T(p, '15 %', { x: 745, y: 274, size: 22, weight: 800, fill: GREEN, anchor: 'end' });
-  mk('rect', { x: 112, y: 286, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const bleedBar = mk('rect', { x: 112, y: 286, width: 95, height: 26, rx: 13, fill: GREEN }, p);
+  T(p, 'Risque d’hémorragie intracérébrale', { x: 112, y: 282, size: 16, weight: 800, fill: MED.chalk });
+  const bleedValT = T(p, '15 %', { x: 745, y: 282, size: 20, weight: 800, fill: GREEN, anchor: 'end' });
+  mk('rect', { x: 112, y: 296, width: 633, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, p);
+  const bleedBar = mk('rect', { x: 112, y: 296, width: 95, height: 24, rx: 12, fill: GREEN }, p);
 
-  const statusLbl = medLabel(p, 'Choisissez le traitement adapté au scénario clinique', { x: 430, y: 368, size: 17, fill: GOLD, stroke: GOLD });
+  const statusLbl = medLabel(p, 'Choisissez le traitement adapté au scénario clinique', { x: 430, y: 362, size: 16, fill: GOLD, stroke: GOLD });
 
-  // Top-right: 4 Clinical Status Meters (compact y=96..392)
-  glassCard(p, { x: 810, y: 96, w: 710, h: 296, rx: 20, accent: BLUE });
-  medFitBoxText(p, 'CONFORMITÉ AUX LIGNES DIRECTRICES AVC 2025', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, minSize: 11, maxLines: 1 });
+  // Top-right: 4 Clinical Status Meters
+  mk('rect', { x: 810, y: 120, width: 710, height: 272, rx: 16, class: 'at-surface' }, p);
+  medFitBoxText(p, 'CONFORMITÉ AUX LIGNES DIRECTRICES AVC 2025', 830, 154, 670, { size: 16, fill: MED.dim, weight: 800, minSize: 11, maxLines: 1 });
 
   const meters = [
-    { key: 'reperf', name: 'Reperfusion / Urgence', y: 175, col: PURP },
-    { key: 'ct',     name: 'Sécurité TDM / 24 h',   y: 230, col: CRIM },
-    { key: 'prev',   name: 'Prévention récidive',   y: 285, col: GREEN },
-    { key: 'alert',  name: 'Alerte protocole',      y: 340, col: GOLD },
+    { key: 'reperf', name: 'Reperfusion / Urgence', y: 198, col: PURP },
+    { key: 'ct',     name: 'Sécurité TDM / 24 h',   y: 248, col: CRIM },
+    { key: 'prev',   name: 'Prévention récidive',   y: 298, col: GREEN },
+    { key: 'alert',  name: 'Alerte protocole',      y: 348, col: GOLD },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 836, mt.y + 6, 235, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
-    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    medFitBoxText(p, mt.name, 840, mt.y + 6, 230, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+    mk('rect', { x: 1090, y: mt.y - 9, width: 270, height: 18, rx: 9, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1090, y: mt.y - 9, width: 60, height: 18, rx: 9, fill: mt.col }, p);
+    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 14, weight: 800, fill: MED.dim, anchor: 'middle' });
     return { ...mt, bar, st };
   });
 
   const alertRibbon = medLabel(p, 'Sélectionnez un scénario puis activez la prise en charge optimale', {
-    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
+    x: 800, y: 424, size: 18, fill: GOLD, stroke: GOLD,
   });
 
   const SCENARIOS = {
@@ -377,52 +334,64 @@ const BEATS = [
       let perf = 25, bleed = 15, ctRisk = 10, prev = 20, alert = 10;
       let stTxt = 'Ajustez la prise en charge ci-dessous', stCol = GOLD;
       let ribTxt = 'Testez les options (Altéplase, AAS, DAPT 21 j, AOD, CCP-4F + Vit K)', ribCol = GOLD;
+      let mood = 'neutral', moodLabel = 'Décision AVC';
 
       if (this.scen === 'isch2h') {
         if (d.tpa && (d.aas || d.dapt21 || d.oac)) {
           perf = 50; bleed = 95; ctRisk = 98; alert = 100;
-          stTxt = '🚨 VIOLATION RÈGLE DES 24 H POST-tPA !'; stCol = CRIM;
-          ribTxt = '🚨 AUCUN antithrombotique pendant 24 h après altéplase (attente TDM contrôle) !'; ribCol = CRIM;
+          stTxt = 'VIOLATION RÈGLE DES 24 H POST-tPA'; stCol = CRIM;
+          ribTxt = 'AUCUN antithrombotique pendant 24 h après altéplase (attente TDM contrôle)'; ribCol = CRIM;
+          mood = 'alert'; moodLabel = 'Danger hémorragique';
         } else if (d.tpa && !d.pcc) {
           perf = 92; bleed = 28; ctRisk = 12; prev = 75; alert = 10;
-          stTxt = '✓ Altéplase ≤ 4,5 h · Surveillance PA · 0 antithrombotique × 24 h'; stCol = GREEN;
-          ribTxt = '✓ OPTIMAL : Altéplase dans la fenêtre 4,5 h, puis TDM à 24 h avant AAS 160 mg !'; ribCol = GREEN;
+          stTxt = 'Altéplase ≤ 4,5 h · PA · 0 antithrombotique × 24 h'; stCol = GREEN;
+          ribTxt = 'OPTIMAL : Altéplase dans la fenêtre 4,5 h, puis TDM à 24 h avant AAS 160 mg'; ribCol = GREEN;
+          mood = 'action'; moodLabel = 'Reperfusion optimale';
         } else if (d.pcc) {
           perf = 15; bleed = 10; alert = 90;
-          stTxt = '⚠ CCP inutile sans hémorragie sous warfarine'; stCol = CRIM;
-          ribTxt = '⚠ Le patient a un AVC ischémique (caillot) : indiquer l’altéplase IV !'; ribCol = CRIM;
+          stTxt = 'CCP inutile sans hémorragie sous warfarine'; stCol = CRIM;
+          ribTxt = 'AVC ischémique (caillot) : indiquer l’altéplase IV si éligible'; ribCol = CRIM;
+          mood = 'nuance'; moodLabel = 'Hors indication';
         }
       } else if (this.scen === 'hemorr') {
         if (d.tpa || d.aas || d.dapt21 || d.oac) {
           perf = 10; bleed = 100; ctRisk = 100; alert = 100;
-          stTxt = '🚨 CATASTROPHE : ANTITHROMBOTIQUE EN HÉMORRAGIE !'; stCol = CRIM;
-          ribTxt = '🚨 CONTRE-INDICATION ABSOLUE : Hémorragie à la TDM → JAMAIS de tPA ni antiplaquettaire !'; ribCol = CRIM;
+          stTxt = 'DANGER : ANTITHROMBOTIQUE EN HÉMORRAGIE'; stCol = CRIM;
+          ribTxt = 'CONTRE-INDICATION ABSOLUE : Hémorragie à la TDM → jamais de tPA ni antiplaquettaire'; ribCol = CRIM;
+          mood = 'alert'; moodLabel = 'Contre-indication absolue';
         } else if (d.pcc) {
           perf = 85; bleed = 22; ctRisk = 10; prev = 80; alert = 10;
-          stTxt = '✓ Réversion immédiate Warfarine : CCP 4-facteurs + Vit K 10 mg IV'; stCol = GREEN;
-          ribTxt = '✓ VITAL : CCP 4-facteurs + Vitamine K IV 10 mg renverse la warfarine immédiatement !'; ribCol = GREEN;
+          stTxt = 'Réversion Warfarine : CCP 4-facteurs + Vit K 10 mg IV'; stCol = GREEN;
+          ribTxt = 'VITAL : CCP 4-facteurs + Vitamine K IV 10 mg renverse la warfarine immédiatement'; ribCol = GREEN;
+          mood = 'action'; moodLabel = 'Réversion optimale';
         }
       } else if (this.scen === 'minor') {
         if (d.dapt21 && !d.tpa && !d.oac) {
           perf = 88; bleed = 20; ctRisk = 10; prev = 92; alert = 10;
-          stTxt = '✓ Bithérapie courte : AAS + Clopidogrel × 21 jours puis monothérapie'; stCol = GREEN;
-          ribTxt = '✓ OPTIMAL : 21 j d’AAS + clopidogrel réduit les récidives à 3 mois sans excès hémorragique !'; ribCol = GREEN;
+          stTxt = 'Bithérapie courte : AAS + Clopidogrel × 21 jours'; stCol = GREEN;
+          ribTxt = 'OPTIMAL : 21 j d’AAS + clopidogrel réduit les récidives puis monothérapie'; ribCol = GREEN;
+          mood = 'action'; moodLabel = 'DAPT 21 j optimale';
         } else if (d.aas && !d.dapt21) {
           perf = 65; bleed = 15; prev = 60;
-          stTxt = 'AAS seul : acceptable, mais bithérapie 21 j supérieure ici'; stCol = GOLD;
-          ribTxt = '★ Après AIT haut risque / AVC mineur : privilégier AAS + Clopidogrel × 21 jours !'; ribCol = GOLD;
+          stTxt = 'AAS seul : bithérapie 21 j supérieure ici'; stCol = GOLD;
+          ribTxt = 'Après AIT haut risque / AVC mineur : privilégier AAS + Clopidogrel × 21 jours'; ribCol = GOLD;
+          mood = 'nuance'; moodLabel = 'Suboptimal';
         }
       } else if (this.scen === 'afib') {
         if (d.oac && !d.tpa && !d.dapt21) {
           perf = 88; bleed = 22; ctRisk = 12; prev = 95; alert = 10;
-          stTxt = '✓ Anticoagulation (AOD / Warfarine) : prévient l’AVC cardioembolique'; stCol = GREEN;
-          ribTxt = '✓ EXACT : La FA commande une anticoagulation (amorcée selon taille infarctus), PAS l’AAS seul !'; ribCol = GREEN;
+          stTxt = 'Anticoagulation (AOD / Warfarine) indiquée en FA'; stCol = GREEN;
+          ribTxt = 'EXACT : La FA commande une anticoagulation (délai selon taille infarctus), pas AAS seul'; ribCol = GREEN;
+          mood = 'action'; moodLabel = 'Prévention FA optimale';
         } else if (d.aas || d.dapt21) {
           perf = 40; bleed = 25; prev = 30; alert = 85;
-          stTxt = '⚠ Antiplaquettaire insuffisant en Fibrillation Auriculaire !'; stCol = CRIM;
-          ribTxt = '⚠ En FA, l’anticoagulation (AOD ou warfarine) est indispensable contre les caillots cardiaques !'; ribCol = CRIM;
+          stTxt = 'Antiplaquettaire insuffisant en Fibrillation Auriculaire'; stCol = CRIM;
+          ribTxt = 'En FA, l’anticoagulation (AOD ou warfarine) est indispensable contre les caillots cardiaques'; ribCol = CRIM;
+          mood = 'alert'; moodLabel = 'Protection insuffisante';
         }
       }
+
+      AT.mood(mood, moodLabel);
 
       perfValT.textContent = `${perf} %`;
       bleedValT.textContent = `${bleed} %`;
@@ -435,10 +404,10 @@ const BEATS = [
       bleedValT.setAttribute('fill', bleed >= 70 ? CRIM : bleed >= 35 ? GOLD : GREEN);
 
       const vals = {
-        reperf: [perf, perf >= 80 ? 'OPTIMAL ✓' : 'INCOMPLET', perf >= 80 ? GREEN : GOLD],
-        ct:     [ctRisk, ctRisk >= 70 ? 'DANGER !' : 'SÛR ✓', ctRisk >= 70 ? CRIM : GREEN],
-        prev:   [prev, prev >= 75 ? 'PROTÉGÉ ✓' : 'FAIBLE', prev >= 75 ? GREEN : GOLD],
-        alert:  [alert, alert >= 70 ? 'ALERTE !' : 'CONFORME', alert >= 70 ? CRIM : GREEN],
+        reperf: [perf, perf >= 80 ? 'OPTIMAL' : 'INCOMPLET', perf >= 80 ? GREEN : GOLD],
+        ct:     [ctRisk, ctRisk >= 70 ? 'DANGER' : 'SÛR', ctRisk >= 70 ? CRIM : GREEN],
+        prev:   [prev, prev >= 75 ? 'PROTÉGÉ' : 'FAIBLE', prev >= 75 ? GREEN : GOLD],
+        alert:  [alert, alert >= 70 ? 'ALERTE' : 'CONFORME', alert >= 70 ? CRIM : GREEN],
       };
       mUI.forEach((mRow) => {
         const [pct, txt, col] = vals[mRow.key];
@@ -547,7 +516,7 @@ const BEATS = [
             'Administrer l’AAS dans les 24 heures suivant l’altéplase augmente dangereusement le risque d’hémorragie intracérébrale.',
             'Double erreur : aucun antithrombotique pendant 24 h post-tPA, et la bithérapie n’est jamais poursuivie au long cours.',
           ],
-          () => floatText('Règle des 24 h + TDM contrôle ✓', 800, 400, GREEN)
+          () => floatText('Règle des 24 h + TDM contrôle', 800, 400, GREEN)
         )(right, api);
       },
     },
@@ -571,43 +540,46 @@ const BEATS = [
 // ============================================================================
 ['antiplaquettaires_dapt', 'Antiplaquettaires, Bithérapie courte (21 j) & Voies d’administration', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 3 · Choix antiplaquettaire, Bithérapie courte & Sonde');
+  AT.header(p, 'Antiplaquettaires, bithérapie courte & dysphagie', 'Partie 3 · Choix à long terme, durée & sonde nasogastrique');
   medBadge(p, 'exam', m('dapt'));
 
-  // 3 columns (x=90, 577, 1065, width=445, y=145..615)
-  const c1 = G(p, { o: 0, y: 18 });
-  const c1Spot = glassCard(c1, { x: 90, y: 145, w: 445, h: 470, rx: 22, accent: BLUE });
-  medFitBoxText(c1Spot, '1. MONOTHÉRAPIE LONG TERME', 90, 190, 445, { size: 21, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
-  medPill(c1Spot, { x: 312, y: 248, label: 'Défaut : AAS 81 mg/j (80–325 mg)', color: BLUE, size: 17 });
-  medFitBoxText(c1Spot, '• Si allergie AAS / asthme (Samter) / ulcère → Clopidogrel 75 mg/j', 110, 316, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c1Spot, '• Récidive sous AAS : CHANGER pour clopidogrel (ne pas cumuler au long cours)', 110, 392, 405, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c1Spot, '• Avantage clopidogrel vs ticagrélor : indiqué en prévention 2aire long terme AVC', 110, 474, 405, { size: 15, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c1Spot, '• Chute mécanique ≠ raison d’arrêter l’AAS !', 110, 552, 405, { size: 16, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(c1, { o: 1, y: 0 }, m('mono'), 0.55, out);
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Monothérapie'],
+    [m('mono'), 'action', 'Choix long terme'],
+    [m('dapt'), 'warn', 'Bithérapie 21 j'],
+    [m('dysphagie'), 'alert', 'Dysphagie & SNG'],
+  ], { lead: false });
 
-  const c2 = G(p, { o: 0, y: 18 });
-  const c2Spot = glassCard(c2, { x: 577, y: 145, w: 445, h: 470, rx: 22, accent: GOLD });
-  medFitBoxText(c2Spot, '2. BITHÉRAPIE COURTE SEULEMENT', 577, 190, 445, { size: 21, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
-  medPill(c2Spot, { x: 800, y: 248, label: 'AIT haut risque / AVC mineur', color: GOLD, size: 17 });
-  medFitBoxText(c2Spot, '✓ AAS + Clopidogrel : 21 JOURS puis monothérapie', 597, 322, 405, { size: 17, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c2Spot, '✓ Alternative : AAS + Ticagrélor : 30 JOURS', 597, 386, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 602, y: 442, width: 395, height: 142, rx: 16, fill: 'rgba(242,109,109,0.12)', stroke: CRIM, 'stroke-width': 2 }, c2Spot);
-  medFitBoxText(c2Spot, '✗ JAMAIS AU LONG COURS !', 602, 480, 395, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c2Spot, 'Le risque hémorragique s’accumule sans bénéfice · Vérifier la date de fin !', 614, 534, 371, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  tw(c2, { o: 1, y: 0 }, m('dapt'), 0.55, out);
-
-  const c3 = G(p, { o: 0, y: 18 });
-  const c3Spot = glassCard(c3, { x: 1065, y: 145, w: 445, h: 470, rx: 22, accent: PURP });
-  medFitBoxText(c3Spot, '3. DYSPHAGIE & VOIE SNG', 1065, 190, 445, { size: 21, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
-  medPill(c3Spot, { x: 1287, y: 248, label: 'Évaluation orthophoniste d’abord', color: PURP, size: 16 });
-  medFitBoxText(c3Spot, '✓ Si déglutition non sûre : AAS en suppositoire ou AAS ordinaire par SNG', 1085, 322, 405, { size: 16, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c3Spot, '✗ Ne PAS écraser un comprimé d’AAS entérosoluble (détruit l’enrobage)', 1085, 400, 405, { size: 16, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 1090, y: 468, width: 395, height: 116, rx: 16, fill: 'rgba(242,109,109,0.12)', stroke: CRIM, 'stroke-width': 2 }, c3Spot);
-  medFitBoxText(c3Spot, '✗ CAPSULES DIPYRIDAMOLE / AAS', 1090, 506, 395, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c3Spot, 'JAMAIS par sonde nasogastrique !', 1090, 548, 395, { size: 17, fill: MED.chalk, weight: 800, minSize: 11, maxLines: 1 });
-  tw(c3, { o: 1, y: 0 }, m('dysphagie'), 0.55, out);
-
-  runSpotlight([[c1Spot, m('mono')], [c2Spot, m('dapt')], [c3Spot, m('dysphagie')]], D);
+  AT.twoCol(p, {
+    leftMark: m('mono'),
+    splitMark: m('dapt'),
+    left: {
+      header: { icon: 'pill', title: '1. Monothérapie long terme', cls: 'at-accent' },
+      rows: [
+        { icon: 'check', title: 'Défaut : AAS 81 mg/j', desc: 'Plage 80–325 mg/j · Chute mécanique ≠ arrêt AAS' },
+        { icon: 'shield', title: 'Allergie AAS / Samter / ulcère', desc: 'Clopidogrel 75 mg/j en monothérapie' },
+        { icon: 'spark', title: 'Récidive sous AAS', desc: 'Changer pour clopidogrel (ne pas cumuler long terme)' },
+      ],
+      footer: { text: 'Clopidogrel > ticagrélor en prévention 2aire long terme', cls: 'at-good' },
+    },
+    right: {
+      header: { icon: 'clock', title: '2. Bithérapie courte seulement', cls: 'at-warn' },
+      rows: [
+        { icon: 'check', title: 'AAS + Clopidogrel : 21 jours', desc: 'AIT haut risque / AVC mineur, puis monothérapie' },
+        { icon: 'check', title: 'Alternative : AAS + Ticagrélor', desc: '30 jours maximum · vérifier la date de fin' },
+      ],
+      callout: {
+        tone: 'bad',
+        icon: 'ban',
+        title: 'Dysphagie & voie SNG',
+        lines: [
+          'Déglutition non sûre : AAS suppositoire ou AAS ordinaire par SNG',
+          'Ne pas écraser AAS entérosoluble · Dipyridamole/AAS : JAMAIS par SNG',
+        ],
+        mark: m('dysphagie'),
+      },
+    },
+  });
 }],
 
 ['grid_triage', 'Triage rapide · Stratégie antithrombotique AVC/AIT', () => { panel(0); }, {
@@ -649,37 +621,46 @@ const BEATS = [
 // ============================================================================
 ['prevention_fa_hta', 'Fibrillation auriculaire, Réversion hémorragique & Prévention 2aire', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 4 · FA, Antidotes hémorragiques & Piliers post-AVC');
+  AT.header(p, 'FA, antidotes hémorragiques & prévention secondaire', 'Partie 4 · Anticoagulation, réversion & piliers officinaux');
   medBadge(p, 'exam', m('rev'));
 
-  // Top-left: Fibrillation auriculaire (x=80..775, y=135..430)
-  const faG = G(p, { o: 0, x: -20 });
-  const faSpot = glassCard(faG, { x: 80, y: 135, w: 695, h: 295, rx: 22, accent: PURP });
-  medFitBoxText(faSpot, '1. FIBRILLATION AURICULAIRE (CARDIOEMBOLIQUE)', 80, 174, 695, { size: 19, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(faSpot, '• Anticoagulation (AOD ou warfarine) obligatoire — PAS d’antiplaquettaire seul', 100, 228, 655, { size: 16, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(faSpot, '• Jamais amorcée immédiatement en phase hyperaiguë', 100, 286, 655, { size: 16, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(faSpot, '• Délai d’amorce guidé par le risque de transformation hémorragique (plus tardif si infarctus étendu)', 100, 344, 655, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(faG, { o: 1, x: 0 }, m('fa'), 0.55, out);
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Prévention secondaire'],
+    [m('fa'), 'nuance', 'Fibrillation auriculaire'],
+    [m('rev'), 'alert', 'Réversion hémorragique'],
+    [m('sec'), 'action', 'Piliers post-AVC'],
+  ], { lead: false });
 
-  // Top-right: Réversion hémorragie intracérébrale (x=815..1520, y=135..430)
-  const revG = G(p, { o: 0, x: 20 });
-  const revSpot = glassCard(revG, { x: 815, y: 135, w: 705, h: 295, rx: 22, accent: CRIM });
-  medFitBoxText(revSpot, '2. HÉMORRAGIE INTRACÉRÉBRALE : RÉVERSION', 815, 174, 705, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(revSpot, '• Warfarine → CCP à 4 facteurs + Vitamine K 10 mg IV (plasma en dernier recours)', 835, 228, 665, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(revSpot, '• Dabigatran → Idarucizumab (antidote spécifique)', 835, 294, 665, { size: 16, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(revSpot, '• Apixaban / Rivaroxaban → Andexanet alfa si disponible (sinon CCP non spécifique)', 835, 352, 665, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(revG, { o: 1, x: 0 }, m('rev'), 0.55, out);
-
-  // Bottom: Secondary Prevention Pillars (x=80..1520, y=460..650)
-  const secG = G(p, { o: 0, y: 18 });
-  const secSpot = glassCard(secG, { x: 80, y: 460, w: 1440, h: 190, rx: 22, accent: GREEN });
-  medFitBoxText(secSpot, '3. PILIERS DE LA PRÉVENTION SECONDAIRE & SUIVI OFFICINAL', 80, 500, 1440, { size: 20, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(secSpot, '• HTA (#1 modifiable) : IECA + diurétique apparenté thiazidique — essai PROGRESS : Périndopril + Indapamide', 108, 548, 1384, { size: 17, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(secSpot, '• Statine haute intensité : indiquée quel que soit le bilan lipidique de départ · Abandon du tabac à chaque visite', 108, 588, 1384, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(secSpot, '• Équipe interprofessionnelle : Diététiste (nutrition post-AVC) · Orthophoniste (déglutition) · Dépister dépression post-AVC', 108, 626, 1384, { size: 16, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  tw(secG, { o: 1, y: 0 }, m('sec'), 0.55, out);
-
-  runSpotlight([[faSpot, m('fa')], [revSpot, m('rev')], [secSpot, m('sec')]], D);
+  AT.twoCol(p, {
+    leftMark: m('fa'),
+    splitMark: m('rev'),
+    left: {
+      header: { icon: 'heart', title: '1. Fibrillation auriculaire', cls: 'at-accent' },
+      rows: [
+        { icon: 'check', title: 'AOD ou warfarine obligatoire', desc: 'Pas d’antiplaquettaire seul en FA cardioembolique' },
+        { icon: 'clock', title: 'Jamais en phase hyperaiguë', desc: 'Délai d’amorce selon risque de transformation hémorragique' },
+      ],
+      callout: {
+        tone: 'good',
+        icon: 'shield',
+        title: 'Piliers prévention secondaire',
+        lines: [
+          'HTA (#1) : IECA + thiazidique — PROGRESS (périndopril + indapamide)',
+          'Statine haute intensité · Tabac · Orthophoniste & diététiste',
+        ],
+        mark: m('sec'),
+      },
+    },
+    right: {
+      header: { icon: 'alert', title: '2. Réversion hémorragique', cls: 'at-bad' },
+      rows: [
+        { icon: 'shield', title: 'Warfarine', desc: 'CCP 4 facteurs + vitamine K 10 mg IV (plasma dernier recours)' },
+        { icon: 'pill', title: 'Dabigatran', desc: 'Idarucizumab (antidote spécifique)' },
+        { icon: 'pill', title: 'Apixaban / Rivaroxaban', desc: 'Andexanet alfa si disponible (sinon CCP non spécifique)' },
+      ],
+      footer: { text: 'Dépister aussi la dépression post-AVC à chaque suivi', cls: 'at-dim' },
+    },
+  });
 }],
 
 ['q_part4', 'Questions BEPC · Fibrillation auriculaire, HTA (PROGRESS) & Nutrition', () => { panel(0); }, {
@@ -694,32 +675,19 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 67 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 67 · Synthèse finale');
-
-  const pillars = [
-    ['1. VITE, Horloge & TDM d’abord', 'Dernier moment vu normal · Glycémie immédiate · TDM sans contraste AVANT tout antithrombotique · NIHSS (gravité) vs Rankin modifié (handicap)', PURP],
-    ['2. Reperfusion & Règle des 24 h', 'Altéplase / Ténectéplase ≤ 4,5 h · Thrombectomie gros vaisseau 6–24 h · Exclusion AVC < 3 mois · 0 antithrombotique × 24 h post-tPA · Surveiller PA', BLUE],
-    ['3. Antiplaquettaires & Voies', 'AAS 81 mg défaut (max 325) · Clopidogrel si allergie/récidive · Bithérapie courte 21 j (clopi) / 30 j (ticagrélor), JAMAIS long terme · Pas de dipyridamole/AAS par SNG', GOLD],
-    ['4. FA, Antidotes & Prévention 2aire', 'FA = anticoagulation (AOD/warfarine) · Hémorragie warfarine = CCP-4F + Vit K IV · HTA (#1) : Périndopril + Indapamide · Statine haute intensité · Orthophoniste & Diététiste', GREEN],
-  ];
-
-  const spots = [];
-  pillars.forEach(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    const sp = glassCard(g, { x: 95, y, w: 1410, h: 102, rx: 18, accent: col });
-    medFitBoxText(sp, hd, 110, y + 36, 1380, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(sp, body, 110, y + 74, 1380, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-    const tCue = m('recap', i * 0.5);
-    tw(g, { o: 1, x: 0 }, tCue, 0.5, out);
-    spots.push([sp, tCue]);
-  });
-  runSpotlight(spots, D, null, m('end'));
-
   const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: PURP, o: 0, stroke: PURP,
-  }), m('end'));
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe · Chapitre 67 (BEPC)',
+    subtitle: `Annales BEPC complétées : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`,
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['1. VITE, Horloge & TDM', 'Dernier moment vu normal · Glycémie immédiate · TDM sans contraste AVANT tout antithrombotique', 'NIHSS (gravité) vs Rankin modifié (handicap)'],
+      ['2. Reperfusion & 24 h', 'Altéplase / Ténectéplase ≤ 4,5 h · Thrombectomie gros vaisseau 6–24 h', 'Exclusion AVC < 3 mois · 0 antithrombotique × 24 h post-tPA · Surveiller PA'],
+      ['3. Antiplaquettaires & SNG', 'AAS 81 mg défaut (max 325) · Clopidogrel si allergie/récidive', 'Bithérapie courte 21 j (clopi) / 30 j (ticagrélor) · Pas de dipyridamole/AAS par SNG'],
+      ['4. FA, Antidotes & 2aire', 'FA = anticoagulation · Warfarine = CCP-4F + Vit K IV', 'HTA (#1) : Périndopril + Indapamide · Statine haute intensité · Orthophoniste & diététiste'],
+    ],
+  });
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

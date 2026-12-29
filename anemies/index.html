@@ -26,35 +26,6 @@ MED.accent = '#e87992';
 const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const RED = '#f26d6d';
 
-function glassCard(p, x, y, width, height, col, rx = 20) {
-  mk('rect', { x, y, width, height, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, p);
-  mk('rect', { x: x + 18, y: y + 1, width: width - 36, height: 4, rx: 2, fill: col }, p);
-}
-
-function spotCards(D, items, allAt = Infinity) {
-  items.forEach(({ el }) => { if (!REDUCED_MOTION) el.style.transition = 'opacity 0.35s ease'; });
-  let lastIdx = -99;
-  clockRun((t) => {
-    if (t >= allAt) {
-      if (lastIdx !== -2) {
-        lastIdx = -2;
-        items.forEach(({ el }) => { el.style.opacity = '1'; });
-      }
-      return;
-    }
-    let active = -1;
-    for (let i = 0; i < items.length; i++) {
-      if (t >= items[i].t && (active === -1 || items[i].t >= items[active].t)) active = i;
-    }
-    if (active !== lastIdx) {
-      lastIdx = active;
-      items.forEach(({ el }, i) => {
-        el.style.opacity = (active === -1 || i === active) ? '1' : '0.36';
-      });
-    }
-  }, D);
-}
-
 const CHAPTER = {
   number: 110,
   label: 110,
@@ -71,70 +42,53 @@ const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 const BEATS = [
 ['intro', 'Anémies : fer, B12 et folate', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.9 });
-  cam.to({ x: 800, y: 450, z: 1.0 }, 0.2, 2.0);
-  const w = cam.world;
-
-  const vessel = medVessel(w, { x: 240, y: 500, w: 1120, h: 92, rbcCount: 14 });
-  vessel.tick(0, 0.24);
-  if (!REDUCED_MOTION) clockRun((t) => vessel.tick(t, 0.24), D);
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'HÉMATOLOGIE · CHAPITRE 110 · OMS 2024 · SOGC 2026 · KDIGO 2026', {
-    x: 800, y: 112, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  AT.intro(p, D, {
+    tag: 'HÉMATOLOGIE · CHAPITRE 110 · OMS 2024 · SOGC 2026 · KDIGO 2026',
+    title: 'Anémies : fer, B12 et folate',
+    subtitle: 'Seuils Hb : < 130 g/L (homme) · < 120 g/L (femme non enceinte)',
+    rule1: 'Ajuster l’Hb pour l’altitude et le tabagisme · Toujours débuter par FSC + VGM + frottis',
+    rule1Mark: m('def'),
+    anchors: [
+      ['< 30 / 50 / 100', 'Seuils ferritine (mcg/L)'],
+      ['1 j / 2', 'Fer oral'],
+      ['< 115 g/L', 'Cible Hb ASE (IRC)'],
+    ],
+    rule2Mark: m('vgm'),
   });
-  T(titleG, 'Anémies : fer, B12 et folate', { x: 800, y: 196, size: 72, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medRuns(p, [
-    ['Seuils Hb : ', MED.dim], ['< 130 g/L (homme)', MED.blue],
-    ['  ·  ', MED.dim], ['< 120 g/L (femme non enceinte)', MED.accent],
-  ], { x: 800, y: 295, size: 34 }), m('def'));
-
-  show(medLabel(p, 'Ajuster l’Hb pour l’altitude et le tabagisme · Toujours débuter par FSC + VGM + frottis', {
-    x: 800, y: 665, size: 24, fill: MED.gold, o: 0, stroke: MED.gold,
-  }), m('vgm'));
 }],
 
 ['vgm', 'Trier par le VGM et l’hémolyse', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 1 · Classification par VGM');
+  AT.header(p, 'Classification par VGM & hémolyse', 'Partie 1 · Microcytaire, normocytaire et macrocytaire');
   medBadge(p, 'exam', m('macro'));
 
-  // 3 animated RBC size bands
-  const bands = [
-    { x: 280, r: 28, title: 'MICROCYTAIRE', sub: 'VGM < 80 fL', body: 'Fer (#1) · Inflamm. · Thalassémie', note: 'Homme / ménopausée → cancer GI !', col: MED.accent, t: m('micro') },
-    { x: 800, r: 42, title: 'NORMOCYTAIRE', sub: 'VGM 80 – 100 fL', body: 'Réticulocytes ↑ : hémolyse / saignement', note: 'Réticulocytes ↓ : inflamm. / IRC (EPO)', col: MED.blue, t: m('normo') },
-    { x: 1320, r: 58, title: 'MACROCYTAIRE', sub: 'VGM > 100 fL', body: 'B12 · Folate (neutro. hypersegmentés)', note: 'Alcool · Foie · Myélodysplasie', col: MED.gold, t: m('macro') },
-  ];
-
-  const vgmSpots = [];
-  bands.forEach((b) => {
-    const g = G(p, { o: 0, y: 18 });
-    const spotG = G(g);
-    glassCard(spotG, b.x - 225, 145, 450, 440, b.col, 22);
-    mk('circle', { cx: b.x, cy: 235, r: b.r, fill: 'rgba(232,121,146,0.28)', stroke: b.col, 'stroke-width': 4 }, spotG);
-    mk('circle', { cx: b.x, cy: 235, r: b.r * 0.42, fill: MED.board }, spotG);
-    T(spotG, b.title, { x: b.x, y: 345, size: 26, weight: 800, fill: b.col, anchor: 'middle' });
-    T(spotG, b.sub, { x: b.x, y: 382, size: 22, weight: 700, fill: MED.chalk, anchor: 'middle' });
-    medLabel(spotG, b.body, { x: b.x, y: 455, size: 19, fill: MED.chalk });
-    medLabel(spotG, b.note, { x: b.x, y: 525, size: 19, fill: b.col, stroke: b.col });
-    tw(g, { o: 1, y: 0 }, b.t, 0.55, out);
-    vgmSpots.push({ el: spotG, t: b.t });
+  AT.table(p, {
+    y: 165,
+    headers: ['Type (VGM)', 'Étiologies principales', 'Repère'],
+    rows: [
+      { name: 'Microcytaire (< 80 fL)', desc: 'Carence en fer (#1) · Inflammation · Thalassémie', tag: 'Homme / ménopausée → cancer GI', highlight: true },
+      { name: 'Normocytaire (80–100 fL)', desc: 'Rétic. ↑ : hémolyse / saignement · Rétic. ↓ : inflamm. / IRC', tag: 'Évaluer réticulocytes' },
+      { name: 'Macrocytaire (> 100 fL)', desc: 'B12 · Folate (neutro. hypersegmentés) · Alcool · Foie', tag: 'Vérifier B12 avant folate' },
+    ],
   });
-  spotCards(D, vgmSpots);
 
-  show(medLabel(p, '⚠ Hémolyse aiguë sous sulfamide (TMP-SMX, dapsone, primaquine) → Déficit en G6PD (corps de Heinz)', {
-    x: 800, y: 665, size: 22, fill: RED, o: 0, stroke: RED,
-  }), m('macro', 2.4));
+  const cap = AT.caption(p, 'Hémolyse aiguë sous sulfamide (TMP-SMX, dapsone, primaquine) → Déficit en G6PD (corps de Heinz)', 'at-bad');
+  cap.setAttribute('opacity', '0');
+  show(cap, m('macro', 2.4));
+
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Triage VGM'],
+    [m('micro'), 'action', 'Microcytaire (< 80 fL)'],
+    [m('normo'), 'nuance', 'Normocytaire (80–100 fL)'],
+    [m('macro'), 'alert', 'Macrocytaire & G6PD'],
+  ], { lead: false });
 }],
 
 ['sim_fer', 'Simulateur · Bilan martial et hepcidine', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Hepcidine & Bilan martial');
+  AT.header(p, 'Simulateur · Hepcidine & Bilan martial', 'Comparez carence pure, inflammation chronique et état mixte');
   medBadge(p, 'exam', m('inf'));
 
-  // 5 live lab tiles
   const tiles = [
     { x: 250, name: 'Hepcidine' },
     { x: 525, name: 'Ferritine' },
@@ -143,23 +97,23 @@ const BEATS = [
     { x: 1350, name: 'CRP' },
   ];
   const tileEls = tiles.map((t) => {
-    const g = G(p, { x: t.x, y: 295 });
-    const box = mk('rect', { x: -115, y: -95, width: 230, height: 190, rx: 16, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 2.5 }, g);
-    const topBar = mk('rect', { x: -97, y: -94, width: 194, height: 4, rx: 2, fill: MED.dim }, g);
-    T(g, t.name, { x: 0, y: -48, size: 22, weight: 700, fill: MED.dim, anchor: 'middle' });
-    const val = T(g, 'Normale', { x: 0, y: 20, size: 28, weight: 800, fill: MED.chalk, anchor: 'middle' });
-    const sub = T(g, '', { x: 0, y: 66, size: 17, weight: 600, fill: MED.dim, anchor: 'middle' });
+    const g = G(p, { x: t.x, y: 298 });
+    const box = mk('rect', { x: -115, y: -92, width: 230, height: 184, rx: 14, class: 'at-surface' }, g);
+    const topBar = mk('rect', { x: -97, y: -91, width: 194, height: 3, rx: 1.5, fill: MED.dim }, g);
+    T(g, t.name, { x: 0, y: -46, size: 20, weight: 700, anchor: 'middle', class: 'at-muted' });
+    const val = T(g, 'Normale', { x: 0, y: 18, size: 26, weight: 800, fill: MED.chalk, anchor: 'middle' });
+    const sub = T(g, '', { x: 0, y: 62, size: 16, weight: 600, fill: MED.dim, anchor: 'middle' });
     return { box, topBar, val, sub };
   });
-  const banner = medLabel(p, 'Carence en fer pure', { x: 800, y: 135, size: 28, fill: MED.accent, stroke: MED.accent });
+  const banner = AT.caption(p, 'Carence en fer pure', 'at-accent');
 
   const sim = S.ferSim = {
     v: { def: 1, inf: 0 },
     render() {
       const { def, inf } = this.v;
-      let data, title, col;
+      let data, title, cls, mood, moodLbl;
       if (def && !inf) {
-        title = 'Carence en fer pure (hepcidine basse → fer libéré)'; col = MED.accent;
+        title = 'Carence en fer pure (hepcidine basse → fer libéré)'; cls = 'at-accent'; mood = 'action'; moodLbl = 'Carence en fer pure';
         data = [
           ['↓ Basse', '', MED.blue],
           ['↓ < 30', 'mcg/L', RED],
@@ -168,7 +122,7 @@ const BEATS = [
           ['Normale', '', MED.green],
         ];
       } else if (!def && inf) {
-        title = 'Anémie inflammatoire (IL-6 → hepcidine bloque le fer)'; col = MED.gold;
+        title = 'Anémie inflammatoire (IL-6 → hepcidine bloque le fer)'; cls = 'at-warn'; mood = 'nuance'; moodLbl = 'Inflammation (IL-6)';
         data = [
           ['↑ Élevée', 'IL-6', RED],
           ['N / ↑', '≥ 100', MED.gold],
@@ -177,7 +131,7 @@ const BEATS = [
           ['↑ Élevée', '', RED],
         ];
       } else if (def && inf) {
-        title = 'Carence + Inflammation (ferritine < 100 = carence !)'; col = RED;
+        title = 'Carence + Inflammation (ferritine < 100 = carence !)'; cls = 'at-bad'; mood = 'alert'; moodLbl = 'Carence + Inflammation';
         data = [
           ['↑ Élevée', '', RED],
           ['N / < 100', 'Seuil 100', RED],
@@ -186,7 +140,7 @@ const BEATS = [
           ['↑ Élevée', '', RED],
         ];
       } else {
-        title = 'Bilan martial normal'; col = MED.green;
+        title = 'Bilan martial normal'; cls = 'at-good'; mood = 'neutral'; moodLbl = 'Bilan normal';
         data = [
           ['Normale', '', MED.green],
           ['Normale', '≥ 30', MED.green],
@@ -195,12 +149,13 @@ const BEATS = [
           ['Normale', '', MED.green],
         ];
       }
-      banner.setText(title, col);
+      banner.textContent = title;
+      banner.setAttribute('class', cls);
+      AT.mood(mood, moodLbl);
       data.forEach(([v, s, c], i) => {
         tileEls[i].val.textContent = v;
         tileEls[i].val.setAttribute('fill', c);
         tileEls[i].sub.textContent = s;
-        tileEls[i].box.setAttribute('stroke', c);
         tileEls[i].topBar.setAttribute('fill', c);
       });
       const simLive = document.getElementById('simLive');
@@ -280,23 +235,24 @@ const BEATS = [
 
 ['fer_oral', 'Le fer oral et ses pièges', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Fer oral (1er choix)');
+  AT.header(p, 'Le fer oral et ses pièges', 'Partie 2 · Fer élémentaire, prise alternée et interactions');
   medBadge(p, 'exam', m('inter'));
 
-  // Animated elemental iron bars per 300 mg tablet
+  // Bespoke animated elemental iron bars inside clean AT surface
+  mk('rect', { x: 110, y: 142, width: 1380, height: 290, rx: 14, class: 'at-surface' }, p);
   const X0 = 430, MAXW = 720;
-  T(p, 'FER ÉLÉMENTAIRE PAR COMPRIMÉ DE 300 MG', { x: X0, y: 150, size: 22, weight: 700, fill: MED.dim, anchor: 'start' });
+  T(p, 'FER ÉLÉMENTAIRE PAR COMPRIMÉ DE 300 MG', { x: X0, y: 184, size: 17, weight: 800, anchor: 'start', class: 'at-muted' });
   const salts = [
     { name: 'Fumarate ferreux', mg: 100, col: MED.accent, t: m('salts') },
     { name: 'Sulfate ferreux', mg: 60, col: MED.gold, t: m('salts', 0.9) },
     { name: 'Gluconate ferreux', mg: 35, col: MED.blue, t: m('salts', 1.8) },
   ];
   const barEls = salts.map((s, i) => {
-    const y = 185 + i * 74;
+    const y = 212 + i * 68;
     const tw0 = MAXW * (s.mg / 100);
-    T(p, s.name, { x: X0 - 20, y: y + 30, size: 24, weight: 800, fill: MED.chalk, anchor: 'end' });
-    const rect = mk('rect', { x: X0, y, width: 4, height: 42, rx: 10, fill: s.col }, p);
-    const val = T(p, `${s.mg} mg élémentaire`, { x: X0 + tw0 + 18, y: y + 30, size: 23, weight: 800, fill: s.col, anchor: 'start', o: 0 });
+    T(p, s.name, { x: X0 - 20, y: y + 28, size: 21, weight: 700, fill: MED.chalk, anchor: 'end' });
+    const rect = mk('rect', { x: X0, y, width: 4, height: 38, rx: 8, fill: s.col }, p);
+    const val = T(p, `${s.mg} mg élémentaire`, { x: X0 + tw0 + 18, y: y + 28, size: 21, weight: 800, fill: s.col, anchor: 'start', o: 0 });
     show(val, s.t + 0.45, 0.3);
     return { rect, tw0, t: s.t };
   });
@@ -308,34 +264,44 @@ const BEATS = [
     }
   }, D);
 
-  show(medLabel(p, '✓ Prise UN JOUR SUR DEUX (↓ hepcidine, ↓ effets GI) · ✗ Pas d’enrobage entérosoluble · ✗ Vitamine C inutile', {
-    x: 800, y: 475, size: 22, fill: MED.green, o: 0, stroke: MED.green,
-  }), m('alt'));
+  AT.steps(p, {
+    y: 472,
+    title: 'POSOLOGIE & ESPACEMENTS CLÉS',
+    items: [
+      { num: '1', title: '1 jour sur 2', desc: '↓ hepcidine, ↓ effets GI · Pas d’entérosoluble · Vit. C inutile' },
+      { num: '2', title: 'Espacer 2 h', desc: 'Ca, antiacides, quinolones, tétracyclines, lévodopa' },
+      { num: '3', title: 'Espacer 4 h', desc: 'Lévothyroxine' },
+      { num: '4', title: 'Coloscopie', desc: 'Arrêter le fer oral ~1 semaine avant' },
+    ],
+  });
 
-  show(medRuns(p, [
-    ['Espacer ', MED.dim], ['2 h', MED.gold], [' (Ca, antiacides, quinolones, tétracyclines, lévodopa)  ·  ', MED.dim],
-    ['4 h', RED], [' (lévothyroxine)', MED.chalk],
-  ], { x: 800, y: 585, size: 26 }), m('inter'));
+  const cap = AT.caption(p, 'Arrêter le fer oral ~1 semaine avant une COLOSCOPIE', 'at-bad');
+  cap.setAttribute('opacity', '0');
+  show(cap, m('inter', 2.2));
 
-  show(medLabel(p, '⚠ Arrêter le fer oral ~1 semaine avant une COLOSCOPIE', {
-    x: 800, y: 675, size: 24, fill: RED, o: 0, stroke: RED,
-  }), m('inter', 2.2));
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Fer oral'],
+    [m('salts'), 'action', 'Teneur élémentaire'],
+    [m('alt'), 'nuance', 'Prise 1 jour sur 2'],
+    [m('inter'), 'alert', 'Interactions 2 h / 4 h'],
+  ]);
 }],
 
 ['fer_suivi', 'Fer parentéral, grossesse et calendrier', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Fer IV, grossesse (SOGC 2026) & suivi');
+  AT.header(p, 'Fer parentéral, grossesse & calendrier', 'Partie 2 · Fer IV, SOGC 2026 et délais de réponse');
   medBadge(p, '2025', m('iv'));
 
-  show(medLabel(p, 'Fer IV : malabsorption, intolérance, pertes excessives · Grossesse (SOGC 2026) : traiter si ferritine < 50 mcg/L', {
-    x: 800, y: 165, size: 23, fill: MED.accent, o: 0, stroke: MED.accent,
-  }), m('iv'));
+  const ivCap = AT.caption(p, 'Fer IV : malabsorption, intolérance, pertes excessives · Grossesse (SOGC 2026) : traiter si ferritine < 50 mcg/L', 'at-accent');
+  ivCap.setAttribute('opacity', '0');
+  show(ivCap, m('iv'));
 
-  // Animated response timeline
-  const Y = 415;
-  path(p, `M190 ${Y} H1410`, { stroke: 'rgba(255,255,255,0.2)', 'stroke-width': 6, 'stroke-linecap': 'round' });
+  // Animated response timeline inside clean AT surface
+  mk('rect', { x: 110, y: 205, width: 1380, height: 320, rx: 14, class: 'at-surface' }, p);
+  const Y = 365;
+  path(p, `M190 ${Y} H1410`, { stroke: 'rgba(255,255,255,0.18)', 'stroke-width': 6, 'stroke-linecap': 'round' });
   const line = path(p, `M190 ${Y} H190`, { stroke: MED.accent, 'stroke-width': 6, 'stroke-linecap': 'round' });
-  const dot = mk('circle', { cx: 190, cy: Y, r: 15, fill: MED.chalk, stroke: MED.accent, 'stroke-width': 5 }, p);
+  const dot = mk('circle', { cx: 190, cy: Y, r: 14, fill: MED.chalk, stroke: MED.accent, 'stroke-width': 5 }, p);
 
   const stops = [
     { x: 300, top: '3 – 4 jours', bot: 'B12 / Folate : réticulocytes', col: MED.gold, t: m('cal') },
@@ -345,9 +311,9 @@ const BEATS = [
   ];
   stops.forEach((s) => {
     const g = G(p, { o: 0 });
-    mk('circle', { cx: s.x, cy: Y, r: 11, fill: s.col }, g);
-    T(g, s.top, { x: s.x, y: Y - 60, size: 28, weight: 800, fill: s.col, anchor: 'middle' });
-    medLabel(g, s.bot, { x: s.x, y: Y + 66, size: 20, fill: MED.chalk, stroke: s.col });
+    mk('circle', { cx: s.x, cy: Y, r: 10, fill: s.col }, g);
+    T(g, s.top, { x: s.x, y: Y - 56, size: 25, weight: 800, fill: s.col, anchor: 'middle' });
+    T(g, s.bot, { x: s.x, y: Y + 64, size: 19, weight: 600, fill: MED.chalk, anchor: 'middle' });
     show(g, s.t, 0.45);
   });
 
@@ -356,6 +322,12 @@ const BEATS = [
     line.setAttribute('d', `M190 ${Y} H${x}`);
     dot.setAttribute('cx', String(x));
   }, D);
+
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Fer IV & suivi'],
+    [m('iv'), 'nuance', 'SOGC 2026 : < 50 mcg/L'],
+    [m('cal'), 'action', 'Calendrier de réponse'],
+  ], { lead: false });
 }],
 
 ['q_fer', 'Questions BEPC · Fer oral et suivi', () => { panel(0); }, {
@@ -370,9 +342,12 @@ const BEATS = [
 
 ['q_seuils_anem', 'Vérification active · Seuils de ferritine', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Seuils de ferritine');
-  medLabel(p, 'Ferritine sérique (mcg/L) — 3 seuils clés à l’examen', { x: 800, y: 295, size: 30, fill: MED.accent, stroke: MED.accent });
-  medLabel(p, 'Adulte · Grossesse (SOGC 2026) · Inflammation chronique', { x: 800, y: 375, size: 24, fill: MED.dim });
+  AT.blanksStage(p, D, {
+    title: 'Vérification active · Seuils de ferritine',
+    subtitle: 'Adulte · Grossesse (SOGC 2026) · Inflammation chronique',
+    bigLabel: '3 seuils',
+    subLabel: 'ferritine sérique (mcg/L)',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -395,46 +370,48 @@ const BEATS = [
 
 ['b12_folate', 'Vitamine B12 et folate', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 3 · Anémies mégaloblastiques (B12 & Folate)');
+  AT.header(p, 'Vitamine B12 et folate', 'Partie 3 · Anémies mégaloblastiques et piège neurologique');
   medBadge(p, 'exam', m('trap'));
 
-  // Left: B12
-  const gL = G(p, { o: 0, x: -20 });
-  const lSpot = G(gL);
-  glassCard(lSpot, 90, 150, 675, 365, MED.blue, 18);
-  T(lSpot, 'VITAMINE B12 (COBALAMINE)', { x: 427, y: 205, size: 26, weight: 800, fill: MED.blue, anchor: 'middle' });
-  medLabel(lSpot, 'Facteur intrinsèque + absorption iléon terminal', { x: 427, y: 278, size: 21, fill: MED.chalk });
-  medLabel(lSpot, 'Causes : Biermer · Gastrectomie · Végétalien strict', { x: 427, y: 348, size: 21, fill: MED.dim });
-  medLabel(lSpot, '✓ 1000 mcg PO efficace (même en pénurie IM !)', { x: 427, y: 428, size: 22, fill: MED.green, stroke: MED.green });
-  tw(gL, { o: 1, x: 0 }, m('b12'), 0.55, out);
-
-  // Right: Folate
-  const gR = G(p, { o: 0, x: 20 });
-  const rSpot = G(gR);
-  glassCard(rSpot, 835, 150, 675, 365, MED.gold, 18);
-  T(rSpot, 'ACIDE FOLIQUE (FOLATE)', { x: 1172, y: 205, size: 26, weight: 800, fill: MED.gold, anchor: 'middle' });
-  medLabel(rSpot, 'Folate érythrocytaire > folate sérique', { x: 1172, y: 278, size: 22, fill: MED.chalk });
-  medLabel(rSpot, 'Grossesse : débuter 2 – 3 mois AVANT conception', { x: 1172, y: 348, size: 21, fill: MED.green, stroke: MED.green });
-  medLabel(rSpot, 'Méthotrexate : ≥ 5 mg / semaine', { x: 1172, y: 428, size: 22, fill: MED.gold });
-  tw(gR, { o: 1, x: 0 }, m('fol'), 0.55, out);
-
-  // Giant red warning banner
-  const warnG = G(p, { o: 0 });
-  const warnSpot = G(warnG);
-  mk('rect', { x: 90, y: 555, width: 1420, height: 145, rx: 18, fill: 'rgba(242,109,109,0.16)', stroke: RED, 'stroke-width': 4 }, warnSpot);
-  T(warnSpot, '⚠ JAMAIS D’ACIDE FOLIQUE SEUL EN CARENCE B12 : masque l’anémie, séquelles neurologiques permanentes !', {
-    x: 800, y: 612, size: 23, weight: 800, fill: RED, anchor: 'middle',
+  AT.twoCol(p, {
+    y: 136,
+    leftMark: m('b12'),
+    splitMark: m('fol'),
+    left: {
+      header: { icon: 'pill', title: 'Vitamine B12 (Cobalamine)', cls: 'at-accent' },
+      rows: [
+        { title: 'Absorption', desc: 'Facteur intrinsèque + iléon terminal' },
+        { title: 'Causes fréquentes', desc: 'Biermer · Gastrectomie · Végétalien strict' },
+        { icon: 'check', title: 'Traitement oral', desc: '1000 mcg PO efficace (même en pénurie IM)' },
+      ],
+    },
+    right: {
+      header: { icon: 'pill', title: 'Acide folique (Folate)', cls: 'at-warn' },
+      rows: [
+        { title: 'Dosage', desc: 'Folate érythrocytaire > folate sérique' },
+        { icon: 'check', title: 'Grossesse', desc: 'Débuter 2–3 mois AVANT conception' },
+        { title: 'Méthotrexate', desc: 'Supplémentation ≥ 5 mg / semaine' },
+      ],
+      callout: {
+        tone: 'bad',
+        icon: 'alert',
+        title: 'PIÈGE MAJEUR B12 / FOLATE',
+        lines: [
+          'JAMAIS d’acide folique seul en carence B12 :',
+          'masque l’anémie → séquelles neurologiques !',
+          'Surveiller hypokaliémie (↓ K+) au début.',
+        ],
+        mark: m('trap'),
+      },
+    },
   });
-  T(warnSpot, 'Surveiller une HYPOKALIÉMIE profonde (↓ K+) dans les premiers jours de substitution B12 / folate', {
-    x: 800, y: 668, size: 22, weight: 700, fill: MED.gold, anchor: 'middle',
-  });
-  show(warnG, m('trap'));
 
-  spotCards(D, [
-    { el: lSpot, t: m('b12') },
-    { el: rSpot, t: m('fol') },
-    { el: warnSpot, t: m('trap') },
-  ]);
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Anémies mégaloblastiques'],
+    [m('b12'), 'action', 'Vitamine B12 (PO OK)'],
+    [m('fol'), 'nuance', 'Folate & grossesse'],
+    [m('trap'), 'alert', 'Danger folate seul / K+'],
+  ], { lead: false });
 }],
 
 ['q_b12_folate', 'Questions BEPC · B12 et folate', () => { panel(0); }, {
@@ -449,35 +426,40 @@ const BEATS = [
 
 ['ase', 'Agents stimulant l’érythropoïèse (ASE)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 4 · ASE (KDIGO 2026)');
+  AT.header(p, 'Agents stimulant l’érythropoïèse (ASE)', 'Partie 4 · KDIGO 2026 : administration, cibles et sécurité');
   medBadge(p, '2025', m('safe'));
 
-  const g1 = G(p, { o: 0, y: 18 });
-  const s1 = G(g1);
-  glassCard(s1, 110, 165, 650, 330, MED.blue, 18);
-  T(s1, 'ADMINISTRATION', { x: 435, y: 222, size: 26, weight: 800, fill: MED.blue, anchor: 'middle' });
-  medLabel(s1, 'Époétine alfa (3×/sem) · Darbépoétine (espacée)', { x: 435, y: 300, size: 21, fill: MED.chalk });
-  medLabel(s1, 'IRC : amorcer si Hb 90 – 100 g/L (dialyse)', { x: 435, y: 370, size: 22, fill: MED.gold });
-  medLabel(s1, '⚠ NE PAS AGITER la seringue (dénature la protéine)', { x: 435, y: 440, size: 20, fill: RED, stroke: RED });
-  tw(g1, { o: 1, y: 0 }, m('use'), 0.55, out);
+  AT.twoCol(p, {
+    y: 156,
+    leftMark: m('use'),
+    splitMark: m('safe'),
+    left: {
+      header: { icon: 'pill', title: 'Administration', cls: 'at-accent' },
+      rows: [
+        { title: 'Époétine alfa / Darbépoétine', desc: 'Époétine 3×/sem. · Darbépoétine espacée' },
+        { title: 'Seuil d’initiation (IRC)', desc: 'Amorcer si Hb 90–100 g/L (dialyse)' },
+        { icon: 'ban', title: 'Ne pas agiter la seringue', desc: 'Agitation = dénature la protéine' },
+      ],
+    },
+    right: {
+      header: { icon: 'shield', title: 'Cibles & sécurité (KDIGO 2026)', cls: 'at-bad' },
+      rows: [
+        { icon: 'alert', title: 'Cible Hb < 115 g/L en IRC', desc: 'Éviter thrombose et événements CV' },
+        { icon: 'check', title: 'Réserves de fer', desc: 'Assurer des réserves de fer adéquates en parallèle' },
+        { icon: 'heart', title: 'Tension artérielle', desc: 'Surveiller la TA 3×/semaine au départ' },
+      ],
+    },
+  });
 
-  const g2 = G(p, { o: 0, y: 18 });
-  const s2 = G(g2);
-  glassCard(s2, 840, 165, 650, 330, MED.accent, 18);
-  T(s2, 'CIBLES & SÉCURITÉ (KDIGO 2026)', { x: 1165, y: 222, size: 26, weight: 800, fill: MED.accent, anchor: 'middle' });
-  medLabel(s2, 'Maintenir Hb < 115 g/L en IRC (éviter thrombose / CV)', { x: 1165, y: 300, size: 21, fill: RED, stroke: RED });
-  medLabel(s2, 'Assurer des réserves de FER adéquates en parallèle', { x: 1165, y: 370, size: 21, fill: MED.green });
-  medLabel(s2, 'Surveiller la TA 3×/semaine au départ', { x: 1165, y: 440, size: 22, fill: MED.gold });
-  tw(g2, { o: 1, y: 0 }, m('safe'), 0.55, out);
+  const cap = AT.caption(p, 'Anémie réfractaire sous ASE → penser à une ÉRYTHROBLASTOPÉNIE (anticorps anti-EPO)', 'at-warn');
+  cap.setAttribute('opacity', '0');
+  show(cap, m('safe', 2.0));
 
-  spotCards(D, [
-    { el: s1, t: m('use') },
-    { el: s2, t: m('safe') },
-  ]);
-
-  show(medLabel(p, 'Anémie réfractaire sous ASE → penser à une ÉRYTHROBLASTOPÉNIE (anticorps anti-EPO)', {
-    x: 800, y: 610, size: 24, fill: MED.gold, o: 0, stroke: MED.gold,
-  }), m('safe', 2.0));
+  AT.moodTrack(D, [
+    [0, 'neutral', 'ASE (KDIGO 2026)'],
+    [m('use'), 'action', 'Administration ASE'],
+    [m('safe'), 'alert', 'Cible Hb < 115 g/L'],
+  ], { lead: false });
 }],
 
 ['q_ase', 'Question BEPC · Érythropoïétine', () => { panel(0); }, {
@@ -488,32 +470,24 @@ const BEATS = [
 
 ['wrap', 'Récapitulatif · Chapitre 110', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 110 · Récapitulatif');
-
-  const points = [
-    ['Ferritine < 30 (adulte), < 50 (grossesse), < 100 (inflammation) · Hb < 130 / 120 g/L.', 'w1', MED.accent],
-    ['Fer 1 jour/2, pas de vit. C, espacer 2 h (Ca) et 4 h (lévothyroxine), arrêt avant coloscopie.', 'w2', MED.gold],
-    ['Jamais folate seul en carence B12, surveiller K+ au début, ASE en IRC → Hb < 115 g/L.', 'w3', RED],
-  ];
-
-  const wSpots = [];
-  points.forEach(([txt, mark, col], i) => {
-    const y = 175 + i * 130;
-    const g = G(p, { x: -20, y: 0, o: 0 });
-    const spotG = G(g);
-    glassCard(spotG, 95, y, 1410, 102, col, 18);
-    mk('rect', { x: 118, y: y + 27, width: 48, height: 48, rx: 10, fill: col }, spotG);
-    T(spotG, String(i + 1), { x: 142, y: y + 61, size: 28, weight: 800, fill: MED.board, anchor: 'middle' });
-    T(spotG, txt, { x: 188, y: y + 60, size: 24, weight: 700, fill: MED.chalk, anchor: 'start' });
-    tw(g, { o: 1, x: 0 }, m(mark), 0.6, out);
-    wSpots.push({ el: spotG, t: m(mark) });
-  });
-  spotCards(D, wSpots, m('end'));
-
   const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 675, size: 26, fill: MED.accent, o: 0, stroke: MED.accent,
-  }), m('end'));
+  AT.summary2x2(p, {
+    title: 'Récapitulatif · Chapitre 110',
+    subtitle: `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`,
+    recapMark: (off) => m('w1', off),
+    endMark: m('end'),
+    cards: [
+      ['1. Diagnostic & Ferritine', 'Hb < 130 (H) / < 120 g/L (F) · Débuter par FSC + VGM + frottis', 'Ferritine < 30 (adulte), < 50 (grossesse), < 100 (inflammation)'],
+      ['2. Fer oral & Interactions', '1 jour sur 2 · Pas de vit. C · Pas d’entérosoluble', 'Espacer 2 h (Ca) et 4 h (lévothyroxine) · Arrêt avant coloscopie'],
+      ['3. Vitamine B12 & Folate', 'B12 1000 mcg PO efficace · Folate 2–3 mois préconception', 'JAMAIS folate seul en carence B12 · Surveiller ↓ K+ au début'],
+      ['4. ASE (KDIGO 2026)', 'Ne pas agiter la seringue · Fer adéquat · TA 3×/sem.', 'Maintenir Hb < 115 g/L en IRC (éviter thrombose / CV)'],
+    ],
+  });
+  AT.moodTrack(D, [
+    [m('w1'), 'neutral', 'Ferritine & VGM'],
+    [m('w2'), 'action', 'Fer oral'],
+    [m('w3'), 'alert', 'B12, folate & ASE'],
+  ]);
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

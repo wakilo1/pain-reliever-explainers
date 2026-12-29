@@ -25,35 +25,11 @@
 const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 MED.accent = '#f07167';
-const CRIM  = '#f26d6d';
-const ROSE  = '#e86b7a';
-const GOLD  = '#f2b84b';
-const BLUE  = '#6ec2f7';
-const GREEN = '#6fd38a';
-const PURP  = '#b08af5';
+const BAD   = '#f26d6d';
+const WARN  = '#f2b84b';
+const GOOD  = '#6fd38a';
+const INFO  = '#6ec2f7';
 const TEAL  = '#4ec9b0';
-
-function glassCard(p, x, y, w, h, col, rx = 22) {
-  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 2 }, p);
-  const inset = Math.max(18, rx);
-  mk('rect', { x: x + inset, y, width: w - inset * 2, height: 5, rx: 2.5, fill: col }, p);
-}
-
-function spotByMarks(items, D, extraTick) {
-  clockRun((t) => {
-    let bestT = -1;
-    for (const it of items) {
-      for (const mt of it.at) {
-        if (mt <= t && mt >= bestT) bestT = mt;
-      }
-    }
-    for (const it of items) {
-      const on = it.at.some((mt) => mt === bestT) || (it.keepFrom != null && t >= it.keepFrom);
-      it.el.setAttribute('opacity', on ? '1' : '0.36');
-    }
-    if (extraTick) extraTick(t);
-  }, D);
-}
 
 const CHAPTER = {
   number: 7,
@@ -81,18 +57,14 @@ function buildVentEcg(t, x0, y0, width, amp, mode) {
     const x = x0 + u * width;
     let dy = 0;
     if (mode === 'vf') {
-      // Chaotic ventricular fibrillation
       dy = (Math.sin(u * 68 + t * 13) * 0.45 + Math.cos(u * 105 - t * 17) * 0.35 + Math.sin(u * 41 + t * 9) * 0.25) * amp;
     } else if (mode === 'tdp') {
-      // Twisting spindle envelope of Torsades de pointes
       const env = 0.28 + 0.72 * Math.abs(Math.sin(u * Math.PI * 2.4 + t * 1.4));
       dy = Math.sin(u * 78 + t * 11) * amp * env;
     } else if (mode === 'mono') {
-      // Regular wide monomorphic VT
       const ph = (u * 7.5 + t * 1.8) % 1;
       dy = Math.sin(ph * Math.PI * 2) * amp * 0.85 + Math.sin(ph * Math.PI * 4) * amp * 0.18;
     } else {
-      // Restored regular sinus rhythm
       const ph = (u * 4.5 + t * 0.85) % 1;
       if (ph > 0.18 && ph < 0.27) dy = -amp * 0.16 * Math.sin(((ph - 0.18) / 0.09) * Math.PI);
       else if (ph > 0.36 && ph < 0.39) dy = 7;
@@ -112,100 +84,79 @@ const BEATS = [
 // ============================================================================
 ['intro', 'Chapitre 7 : Arythmies ventriculaires et QT long', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.9 });
-  cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.0);
-  const w = cam.world;
-
-  // Living Torsades de pointes ribbon in background
-  mk('rect', { x: 180, y: 485, width: 1240, height: 145, rx: 22, fill: 'rgba(242,109,109,0.06)', stroke: 'rgba(242,109,109,0.35)', 'stroke-width': 2 }, w);
-  const ecgLine = path(w, buildVentEcg(0, 200, 578, 1200, 40, 'tdp'), { stroke: CRIM, 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round' });
-  medFitBoxText(w, 'TORSADES DE POINTES (TV POLYMORPHE SUR QT LONG) · TORSION AUTOUR DE LA LIGNE ISOÉLECTRIQUE', 180, 514, 1240, { size: 16, fill: GOLD, weight: 800 });
-
-  if (!REDUCED_MOTION) {
-    clockRun((t) => {
-      ecgLine.setAttribute('d', buildVentEcg(t, 200, 578, 1200, 40, 'tdp'));
-    }, D);
-  }
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'CARDIOVASCULAIRE · CHAPITRE 7 · LIGNES DIRECTRICES SCC/CHRS 2020', {
-    x: 800, y: 118, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  AT.intro(p, D, {
+    tag: 'CARDIOVASCULAIRE · CHAPITRE 7 · LIGNES DIRECTRICES SCC/CHRS 2020',
+    title: 'Arythmies ventriculaires',
+    subtitle: 'TV/FV, Torsades de pointes, QTc & Amiodarone',
+    rule1: 'Défibriller la TV polymorphe / FV · Magnésium IV pour les torsades · QTc > 500 ms = limite d’action',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['> 500 ms', 'Seuil d’intervention QTc'],
+      ['2–5 g IV', 'MgSO4 pour torsades'],
+      ['300 mg', 'Amiodarone ACLS (1er bolus)'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  T(titleG, 'Arythmies ventriculaires', { x: 800, y: 214, size: 72, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'TV/FV, Torsades de pointes, QTc & Amiodarone', { x: 800, y: 282, size: 38, weight: 800, fill: MED.accent, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, 'Défibriller la TV polymorphe / FV · Magnésium IV pour les torsades · QTc > 500 ms = limite d’action', {
-    x: 800, y: 392, size: 22, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Au comptoir : la majorité des torsades médicamenteuses sont évitables à l’analyse du profil !', {
-    x: 800, y: 715, size: 22, fill: MED.chalk, o: 0, stroke: MED.accent,
-  }), m('rule2'));
 }],
 
 ['vt_vf_acute', 'TV monomorphe vs polymorphe & Traitement aigu ACLS', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 1 · Morphologie ECG & Pharmacologie d’urgence');
+  AT.moodTrack(D, [
+    [0, 'alert', 'Urgence TV / FV'],
+    [m('def'), 'alert', 'Définition TV / FV'],
+    [m('mono_poly'), 'alert', 'Torsades de pointes'],
+    [m('drugs'), 'action', 'TV monomorphe & ACLS'],
+  ], { lead: false });
+  AT.header(p, 'TV monomorphe vs polymorphe (ACLS)', 'Partie 1 · Morphologie ECG & pharmacologie d’urgence');
   medBadge(p, 'exam', m('mono_poly'));
 
-  // Top definition banner (y=120..200)
-  const defSpot = G(p);
-  const defG = G(defSpot, { o: 0, y: 12 });
-  glassCard(defG, 85, 122, 1430, 84, GOLD, 16);
-  medFitBoxText(defG, 'TV = ≥ 3 complexes larges consécutifs à > 100 bpm · FV = chaos sans QRS (fatale sans choc !)', 85, 154, 1430, { size: 18, fill: MED.chalk, weight: 800 });
-  medFitBoxText(defG, '⚠ PIÈGE : Une syncope avec cardiopathie structurale (IM/IC) n’est JAMAIS vasovagale jusqu’à preuve du contraire !', 85, 188, 1430, { size: 17, fill: CRIM, weight: 800 });
+  // Top definition banner
+  const defG = G(p, { o: 0, y: 12 });
+  mk('rect', { x: 85, y: 112, width: 1430, height: 78, rx: 14, class: 'at-surface' }, defG);
+  medFitBoxText(defG, 'TV = ≥ 3 complexes larges consécutifs à > 100 bpm · FV = chaos sans QRS (fatale sans choc !)', 85, 142, 1430, { size: 18, fill: MED.chalk, weight: 800 });
+  medFitBoxText(defG, 'PIÈGE : Une syncope avec cardiopathie structurale (IM/IC) n’est JAMAIS vasovagale jusqu’à preuve du contraire !', 85, 174, 1430, { size: 16, fill: BAD, weight: 800 });
   tw(defG, { o: 1, y: 0 }, m('def'), 0.45, out);
 
-  // Left: Polymorphic VT & Torsades (x=85..775, y=228..690)
-  const polySpot = G(p);
-  const polyG = G(polySpot, { o: 0, x: -18 });
-  glassCard(polyG, 85, 228, 690, 462, CRIM);
-  medFitBoxText(polyG, 'TV POLYMORPHE / TORSADES DE POINTES', 85, 268, 690, { size: 20, fill: CRIM, weight: 800 });
-  const polyEcg = path(polyG, buildVentEcg(0, 115, 326, 630, 26, 'tdp'), { stroke: CRIM, 'stroke-width': 3, fill: 'none' });
-
-  medPill(polyG, { x: 430, y: 392, label: '1. DÉFIBRILLATION NON SYNCHRONISÉE IMMÉDIATE !', color: CRIM, size: 18 });
-  medFitBoxText(polyG, 'Aucun médicament ne doit retarder le choc électrique !', 85, 444, 690, { size: 17, fill: GOLD, weight: 800 });
-
-  mk('rect', { x: 112, y: 472, width: 636, height: 96, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GREEN, 'stroke-width': 2 }, polyG);
-  medFitBoxText(polyG, '✓ QT long (Torsades) : MgSO4 2–5 g IV sur 3–5 min (même si Mg2+ normal !)', 112, 508, 636, { size: 16, fill: GREEN, weight: 800, maxLines: 1 });
-  medFitBoxText(polyG, '+ Cesser Rx QTc · Corriger K+ & Mg2+ · Surstimulation si pause/bradycardie', 112, 546, 636, { size: 15, fill: MED.chalk, weight: 600, maxLines: 1 });
-
-  mk('rect', { x: 112, y: 584, width: 636, height: 84, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: BLUE, 'stroke-width': 2 }, polyG);
-  medFitBoxText(polyG, 'QT normal : traiter l’ischémie myocardique + Lidocaïne ou Amiodarone IV', 112, 620, 636, { size: 16, fill: BLUE, weight: 700, maxLines: 1 });
-  medFitBoxText(polyG, '✗ JAMAIS de Procaïnamide en TV polymorphe (allonge davantage le QT !)', 112, 652, 636, { size: 15, fill: CRIM, weight: 800, maxLines: 1 });
+  // Left: Polymorphic VT & Torsades (animated ECG)
+  const polyG = G(p, { o: 0, x: -16 });
+  mk('rect', { x: 85, y: 210, width: 695, height: 470, rx: 20, class: 'at-surface' }, polyG);
+  medFitBoxText(polyG, 'TV POLYMORPHE / TORSADES DE POINTES', 85, 248, 695, { size: 19, fill: BAD, weight: 800 });
+  const polyEcg = path(polyG, buildVentEcg(0, 115, 308, 635, 26, 'tdp'), { stroke: BAD, 'stroke-width': 3, fill: 'none' });
+  medPill(polyG, { x: 432, y: 376, label: '1. DÉFIBRILLATION NON SYNCHRONISÉE IMMÉDIATE', color: BAD, size: 17 });
+  medFitBoxText(polyG, 'Aucun médicament ne doit retarder le choc électrique !', 85, 424, 695, { size: 16, fill: WARN, weight: 800 });
+  mk('line', { x1: 115, y1: 452, x2: 750, y2: 452, class: 'at-rule' }, polyG);
+  medFitBoxText(polyG, 'QT long (Torsades) : MgSO4 2–5 g IV sur 3–5 min (même si Mg2+ normal !)', 115, 492, 635, { size: 16, fill: GOOD, weight: 800, anchor: 'start', maxLines: 2 });
+  medFitBoxText(polyG, '+ Cesser Rx QTc · Corriger K+ & Mg2+ · Surstimulation si bradycardie', 115, 536, 635, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+  mk('line', { x1: 115, y1: 568, x2: 750, y2: 568, class: 'at-rule' }, polyG);
+  medFitBoxText(polyG, 'QT normal : traiter l’ischémie + Lidocaïne ou Amiodarone IV', 115, 606, 635, { size: 16, fill: INFO, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(polyG, 'JAMAIS de Procaïnamide en TV polymorphe (allonge le QT !)', 115, 646, 635, { size: 15, fill: BAD, weight: 800, anchor: 'start', maxLines: 1 });
   tw(polyG, { o: 1, x: 0 }, m('mono_poly'), 0.5, out);
 
-  // Right: Monomorphic VT & ACLS Drugs (x=815..1515, y=228..690)
-  const monoSpot = G(p);
-  const monoG = G(monoSpot, { o: 0, x: 18 });
-  glassCard(monoG, 815, 228, 700, 462, BLUE);
-  medFitBoxText(monoG, 'TV MONOMORPHE & AGENTS ACLS', 815, 268, 700, { size: 20, fill: BLUE, weight: 800 });
-  const monoEcg = path(monoG, buildVentEcg(0, 845, 326, 640, 24, 'mono'), { stroke: BLUE, 'stroke-width': 3, fill: 'none' });
+  // Right: Monomorphic VT & ACLS Drugs (animated ECG)
+  const monoG = G(p, { o: 0, x: 16 });
+  mk('rect', { x: 815, y: 210, width: 700, height: 470, rx: 20, class: 'at-surface' }, monoG);
+  medFitBoxText(monoG, 'TV MONOMORPHE & AGENTS ACLS', 815, 248, 700, { size: 19, fill: INFO, weight: 800 });
+  const monoEcg = path(monoG, buildVentEcg(0, 845, 308, 640, 24, 'mono'), { stroke: INFO, 'stroke-width': 3, fill: 'none' });
 
   const agentRows = [
-    ['Procaïnamide IV', '10–15 mg/kg (30–45 min) · TV monomorphe SEULEMENT · Suivre TA', BLUE],
-    ['Amiodarone IV', 'ACLS 300 mg puis 150 mg · Meilleur en orage rythmique & FV réfractaire', GOLD],
-    ['Bêtabloquants IV', 'Ischémie aiguë / orage rythmique (Propranolol > Métoprolol)', GREEN],
-    ['Lidocaïne IV', 'Efficace < 20 % en TV monomorphe (si 0 effet en 10–15 min → échec)', PURP],
+    ['Procaïnamide IV', '10–15 mg/kg (30–45 min) · TV monomorphe SEULEMENT · Suivre TA', INFO],
+    ['Amiodarone IV', 'ACLS 300 mg puis 150 mg · Orage rythmique & FV réfractaire', WARN],
+    ['Bêtabloquants IV', 'Ischémie aiguë / orage rythmique (Propranolol > Métoprolol)', GOOD],
+    ['Lidocaïne IV', 'Efficace < 20 % en TV monomorphe (si 0 effet 10–15 min → échec)', TEAL],
   ];
   agentRows.forEach(([hd, sub, col], i) => {
-    const y = 376 + i * 74;
-    mk('rect', { x: 842, y, width: 646, height: 62, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2 }, monoG);
-    medFitBoxText(monoG, `${hd} : ${sub}`, 854, y + 34, 622, { size: 15, minSize: 11, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+    const y = 374 + i * 74;
+    if (i > 0) mk('line', { x1: 845, y1: y - 10, x2: 1485, y2: y - 10, class: 'at-rule' }, monoG);
+    medFitBoxText(monoG, `${hd} : ${sub}`, 845, y + 32, 640, { size: 15, minSize: 12, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
   });
   tw(monoG, { o: 1, x: 0 }, m('drugs'), 0.5, out);
 
-  spotByMarks([
-    { el: defSpot,  at: [0, m('def')] },
-    { el: polySpot, at: [m('mono_poly')] },
-    { el: monoSpot, at: [m('drugs')] },
-  ], D, (t) => {
-    if (!REDUCED_MOTION) {
-      polyEcg.setAttribute('d', buildVentEcg(t, 115, 326, 630, 26, 'tdp'));
-      monoEcg.setAttribute('d', buildVentEcg(t, 845, 326, 640, 24, 'mono'));
-    }
-  });
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      polyEcg.setAttribute('d', buildVentEcg(t, 115, 308, 635, 26, 'tdp'));
+      monoEcg.setAttribute('d', buildVentEcg(t, 845, 308, 640, 24, 'mono'));
+    }, D);
+  }
 }],
 
 ['q_vt_sotalol', 'Questions BEPC · TV soutenue, Sotalol, hERG & Électrolytes', () => { panel(0); }, {
@@ -220,12 +171,12 @@ const BEATS = [
 
 ['blanks_av', 'Rappel éclair · 4 repères vitaux TV & QTc', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Seuils critiques');
-  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(240,113,103,0.08)', stroke: MED.accent, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: MED.accent, anchor: 'middle' });
-  medLabel(p, 'Seuil QTc · Hausse ΔQTc · Dose MgSO4 IV · Bolus Amiodarone ACLS', { x: 800, y: 440, size: 22, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Rappel éclair · 4 repères vitaux',
+    subtitle: 'Seuil QTc · Hausse ΔQTc · Dose MgSO4 IV · Bolus Amiodarone ACLS',
+    bigLabel: '4 repères',
+    subLabel: 'haute rentabilité BEPC',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -254,70 +205,70 @@ const BEATS = [
 // ============================================================================
 ['qtc_drugs', 'Allongement du QTc : Seuils, Médicaments & Multiplicateurs', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Prévention des Torsades au comptoir');
+  AT.moodTrack(D, [
+    [0, 'nuance', 'Seuils QTc'],
+    [m('thresholds'), 'alert', 'QTc > 500 ms'],
+    [m('list'), 'alert', 'Médicaments à risque'],
+    [m('multipliers'), 'action', 'Multiplicateurs & prévention'],
+  ]);
+  AT.header(p, 'Allongement du QTc & Médicaments', 'Partie 2 · Prévention des torsades au comptoir');
   medBadge(p, 'exam', m('list'));
 
-  // Top: Animated QTc Threshold Track (x=90..1510, y=130..285)
-  const trackSpot = G(p);
-  glassCard(trackSpot, 90, 130, 1420, 155, GOLD, 20);
-  medFitBoxText(trackSpot, 'INTERPRÉTER LE QTc (BLOCAGE DES CANAUX POTASSIQUES IKr / hERG)', 90, 166, 1420, { size: 19, fill: GOLD, weight: 800 });
+  // Top: Animated QTc Threshold Track
+  mk('rect', { x: 90, y: 116, width: 1420, height: 136, rx: 18, class: 'at-surface' }, p);
+  medFitBoxText(p, 'INTERPRÉTER LE QTc (BLOCAGE DES CANAUX POTASSIQUES IKr / hERG)', 90, 148, 1420, { size: 18, fill: WARN, weight: 800 });
 
-  mk('rect', { x: 130, y: 194, width: 390, height: 32, rx: 8, fill: 'rgba(111,211,138,0.28)', stroke: GREEN, 'stroke-width': 2 }, trackSpot);
-  mk('rect', { x: 528, y: 194, width: 340, height: 32, rx: 8, fill: 'rgba(242,184,75,0.28)', stroke: GOLD, 'stroke-width': 2 }, trackSpot);
-  const dangerZone = mk('rect', { x: 876, y: 194, width: 594, height: 32, rx: 8, fill: 'rgba(242,109,109,0.34)', stroke: CRIM, 'stroke-width': 2.5 }, trackSpot);
+  mk('rect', { x: 130, y: 170, width: 390, height: 28, rx: 7, fill: 'rgba(111,211,138,0.26)', stroke: GOOD, 'stroke-width': 2 }, p);
+  mk('rect', { x: 528, y: 170, width: 340, height: 28, rx: 7, fill: 'rgba(242,184,75,0.26)', stroke: WARN, 'stroke-width': 2 }, p);
+  const dangerZone = mk('rect', { x: 876, y: 170, width: 594, height: 28, rx: 7, fill: 'rgba(242,109,109,0.30)', stroke: BAD, 'stroke-width': 2.5 }, p);
 
-  medFitBoxText(trackSpot, 'Normal : < 450 ms (♂) · < 460 ms (♀)', 130, 256, 390, { size: 16, fill: GREEN, weight: 700 });
-  medFitBoxText(trackSpot, '450–500 ms : Limite / Réviser', 528, 256, 340, { size: 16, fill: GOLD, weight: 700 });
-  medFitBoxText(trackSpot, '> 500 ms ou Δ > 60 ms : CESSER / SUBSTITUER !', 876, 256, 594, { size: 17, fill: CRIM, weight: 800 });
+  medFitBoxText(p, 'Normal : < 450 ms (♂) · < 460 ms (♀)', 130, 228, 390, { size: 15, fill: GOOD, weight: 700 });
+  medFitBoxText(p, '450–500 ms : Limite / Réviser', 528, 228, 340, { size: 15, fill: WARN, weight: 700 });
+  medFitBoxText(p, '> 500 ms ou Δ > 60 ms : CESSER / SUBSTITUER !', 876, 228, 594, { size: 16, fill: BAD, weight: 800 });
+  const qtcDot = glowDot(p, 10, '#fff', 1);
 
-  const qtcDot = glowDot(trackSpot, 11, '#fff', 1);
-
-  // Bottom-left: High-yield QTc drug table (x=90..855, y=310..695)
-  const listSpot = G(p);
-  const listG = G(listSpot, { o: 0, x: -16 });
-  glassCard(listG, 90, 310, 765, 385, CRIM);
-  medFitBoxText(listG, 'MÉDICAMENTS ALLONGEANT LE QTc (HAUTE RENTABILITÉ)', 90, 348, 765, { size: 19, fill: CRIM, weight: 800 });
-
-  const drugRows = [
-    ['Antiarythmiques', 'Sotalol · Quinidine (risque max) · Amiodarone · Procaïnamide', CRIM],
-    ['Macrolides & FQ', 'Clarithromycine (CYP3A4!) · Érythro · Azithro · Moxifloxacine · Lévofloxacine', GOLD],
-    ['Antifongiques azolés', 'Kétoconazole · Itraconazole (inhibent CYP → ↑↑ autres Rx QTc !)', PURP],
-    ['Psychotropes', 'Halopéridol · Ziprasidone · Quétiapine · Citalopram / Escitalopram (dose-dép.)', BLUE],
-    ['Autres classiques', 'Ondansétron · Dompéridone · Méthadone · Hydroxychloroquine', TEAL],
-  ];
-  drugRows.forEach(([cls, ex, col], i) => {
-    const y = 374 + i * 60;
-    mk('rect', { x: 114, y, width: 717, height: 50, rx: 10, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, listG);
-    medFitBoxText(listG, `${cls} : ${ex}`, 126, y + 29, 693, { size: 14, minSize: 11, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  // Two-column details below track
+  AT.twoCol(p, {
+    y: 274,
+    h: 410,
+    leftMark: m('list'),
+    splitMark: m('multipliers'),
+    left: {
+      header: { icon: 'pill', title: 'MÉDICAMENTS ALLONGEANT LE QTc', cls: 'at-t-bad' },
+      rows: [
+        { icon: 'heart', title: 'Antiarythmiques', desc: 'Sotalol · Quinidine (risque max) · Amiodarone · Procaïnamide' },
+        { icon: 'alert', title: 'Macrolides & FQ', desc: 'Clarithromycine (CYP3A4!) · Érythro · Azithro · Moxifloxacine · Lévo' },
+        { icon: 'ban', title: 'Antifongiques azolés', desc: 'Kétoconazole · Itraconazole (inhibent CYP → ↑↑ autres Rx QTc)' },
+        { icon: 'brain', title: 'Psychotropes & autres', desc: 'Halopéridol · Quétiapine · Citalopram · Ondansétron · Dompéridone · Méthadone' },
+      ],
+    },
+    right: {
+      header: { icon: 'shield', title: 'MULTIPLICATEURS & RÉFLEXE', cls: 'at-t-accent' },
+      rows: [
+        { icon: 'alert', title: 'Électrolytes & rythme', desc: '↓ K+ · ↓ Mg2+ · ↓ Ca2+ · Bradycardie', mark: m('multipliers') },
+        { icon: 'clock', title: 'Terrain patient', desc: '♀ · Âge · IC / IR / IH · Perfusion IV rapide · QT long congénital', mark: m('multipliers') },
+        { icon: 'spark', title: 'Association cumulative', desc: 'Inhibiteur CYP3A4 + agent QTc + diurétique (↓ K+)', mark: m('multipliers') },
+      ],
+      callout: {
+        tone: 'good',
+        icon: 'check',
+        title: 'CredibleMeds.org',
+        lines: [
+          'Proposer une alternative sûre au prescripteur.',
+          'Paradoxe amiodarone : QTc long mais torsades rares seule (≠ sotalol).',
+        ],
+        mark: m('multipliers'),
+      },
+    },
   });
-  tw(listG, { o: 1, x: 0 }, m('list'), 0.5, out);
 
-  // Bottom-right: Risk Multipliers & CredibleMeds (x=885..1510, y=310..695)
-  const multSpot = G(p);
-  const multG = G(multSpot, { o: 0, x: 16 });
-  glassCard(multG, 885, 310, 625, 385, TEAL);
-  medFitBoxText(multG, 'MULTIPLICATEURS DE RISQUE & RÉFLEXE', 885, 348, 625, { size: 19, fill: TEAL, weight: 800 });
-
-  medPill(multG, { x: 1197, y: 404, label: '↓ K+ · ↓ Mg2+ · ↓ Ca2+ · Bradycardie', color: CRIM, size: 18 });
-  medFitBoxText(multG, 'Autres : ♀ · Âge · IC / IR / IH · Perfusion IV rapide · QT long congénital', 885, 462, 625, { size: 16, fill: MED.chalk, weight: 600 });
-  medFitBoxText(multG, '★ Association cumulative : inhibiteur CYP3A4 + agent QTc + diurétique (↓ K+)', 885, 514, 625, { size: 16, fill: GOLD, weight: 800 });
-
-  mk('rect', { x: 912, y: 550, width: 571, height: 122, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GREEN, 'stroke-width': 2 }, multG);
-  medFitBoxText(multG, '✓ CredibleMeds.org : proposer une alternative sûre au prescripteur !', 912, 588, 571, { size: 16, fill: GREEN, weight: 800, maxLines: 1 });
-  medFitBoxText(multG, 'Paradoxe Amiodarone : QTc long mais torsades rares seule (≠ sotalol)', 912, 636, 571, { size: 15, fill: MED.chalk, weight: 600, maxLines: 1 });
-  tw(multG, { o: 1, x: 0 }, m('multipliers'), 0.5, out);
-
-  spotByMarks([
-    { el: trackSpot, at: [0, m('thresholds')] },
-    { el: listSpot,  at: [m('list')] },
-    { el: multSpot,  at: [m('multipliers')] },
-  ], D, (t) => {
+  clockRun((t) => {
     const q = ramp(t, m('thresholds'), m('thresholds', 2.4));
-    put(qtcDot, { x: 260 + q * 920, y: 210 });
+    put(qtcDot, { x: 260 + q * 920, y: 184 });
     if (!REDUCED_MOTION) {
-      dangerZone.setAttribute('stroke-width', (2.5 + 2.5 * Math.abs(Math.sin(t * 3.5))).toFixed(1));
+      dangerZone.setAttribute('stroke-width', (2.5 + 2 * Math.abs(Math.sin(t * 3.5))).toFixed(1));
     }
-  });
+  }, D);
 }],
 
 ['q_qtc_list', 'Questions BEPC · QTc, Macrolides, Fluoroquinolones & Psychotropes', () => { panel(0); }, {
@@ -337,92 +288,78 @@ const BEATS = [
 // ============================================================================
 ['amio_tox', 'Amiodarone : Toxicités, Protocole de suivi & Interactions', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 3 · Maîtrise complète de l’amiodarone');
+  AT.moodTrack(D, [
+    [0, 'alert', 'Toxicités amiodarone'],
+    [m('organs'), 'alert', 'Toxicités d’organes'],
+    [m('monitor'), 'action', 'Protocole de suivi'],
+    [m('interact'), 'nuance', 'Interactions CYP / P-gp'],
+  ], { lead: false });
+  AT.header(p, 'Amiodarone : Toxicités & Suivi', 'Partie 3 · Maîtrise complète des organes et interactions');
   medBadge(p, 'exam', m('monitor'));
 
-  // Left: Organ Toxicities Map (x=85..695, y=135..665)
-  const orgSpot = G(p);
-  const orgG = G(orgSpot, { o: 0, x: -16 });
-  glassCard(orgG, 85, 135, 610, 530, CRIM);
-  medFitBoxText(orgG, 'TOXICITÉS SYSTÉMIQUES DE L’AMIODARONE', 85, 174, 610, { size: 19, fill: CRIM, weight: 800 });
-
-  const toxRows = [
-    ['Poumons (MORTELLE !)', 'Pneumonite & fibrose pulmonaire (toux sèche, dyspnée)', CRIM],
-    ['Thyroïde', 'Hypothyroïdie (5–20 %) ou Hyperthyroïdie (2–3 %)', GOLD],
-    ['Foie', '↑ ALT (~25 %) · Cesser si > 2× LSN · Hépatite (< 3 %)', ROSE],
-    ['Peau', 'Photosensibilité + coloration GRIS-BLEUTÉE → écran solaire strict !', BLUE],
-    ['Yeux & Nerfs', 'Microdépôts cornéens · Neuropathie (gants/chaussettes) · Tremblements', PURP],
-    ['Administration PO', 'Cohérente par rapport aux repas (biodisponibilité variable)', TEAL],
-  ];
-  toxRows.forEach(([hd, sub, col], i) => {
-    const y = 200 + i * 74;
-    mk('rect', { x: 110, y, width: 560, height: 62, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2 }, orgG);
-    medFitBoxText(orgG, `${hd} : ${sub}`, 122, y + 34, 536, { size: 14, minSize: 11, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  AT.twoCol(p, {
+    leftMark: m('organs'),
+    splitMark: m('monitor'),
+    left: {
+      header: { icon: 'alert', title: 'TOXICITÉS SYSTÉMIQUES', cls: 'at-t-bad' },
+      rows: [
+        { icon: 'lung', title: 'Poumons (MORTELLE)', desc: 'Pneumonite & fibrose pulmonaire (toux sèche, dyspnée)' },
+        { icon: 'scale', title: 'Thyroïde & Foie', desc: 'Hypo (5–20 %) / Hyper (2–3 %) · ↑ ALT (cesser si > 2× LSN)' },
+        { icon: 'shield', title: 'Peau', desc: 'Photosensibilité + teinte GRIS-BLEUTÉE → écran solaire strict' },
+        { icon: 'brain', title: 'Yeux, Nerfs & PO', desc: 'Dépôts cornéens · Neuropathie · Prise cohérente aux repas' },
+      ],
+    },
+    right: {
+      header: { icon: 'check', title: 'SURVEILLANCE & INTERACTIONS', cls: 'at-t-good' },
+      rows: [
+        { icon: 'clock', title: 'Suivi requis (départ + périodique)', desc: 'TSH (q6 mois) · ALT/AST (q6 mois) · Poumons (RX/EFR) · ECG', mark: m('monitor') },
+        { icon: 'pill', title: 'Interactions majeures (CYP/P-gp)', desc: 'Digoxine (−50 % !) · Warfarine (−30–50 %) · Cyclosporine · Statines SAL', mark: m('interact') },
+        { icon: 'heart', title: 'Freinateurs & DAI', desc: '+ Métoprolol / Diltiazem / Vérapamil → bradycardie / bloc AV · DAI = mort subite', mark: m('interact') },
+      ],
+      callout: {
+        tone: 'bad',
+        icon: 'ban',
+        title: 'NON REQUIS : FONCTION RÉNALE (ClCr)',
+        lines: ['L’amiodarone n’est PAS néphrotoxique (ni écho thyroïde, ni acide urique).'],
+        mark: m('monitor'),
+      },
+    },
   });
-  tw(orgG, { o: 1, x: 0 }, m('organs'), 0.5, out);
-
-  // Right-top: Monitoring Protocol (x=725..1515, y=135..385)
-  const monSpot = G(p);
-  const monG = G(monSpot, { o: 0, x: 16 });
-  glassCard(monG, 725, 135, 790, 250, GREEN);
-  medFitBoxText(monG, 'PROTOCOLE DE SURVEILLANCE (DÉPART + PÉRIODIQUE)', 725, 174, 790, { size: 19, fill: GREEN, weight: 800 });
-  medFitBoxText(monG, '✓ REQUIS : TSH (q6 mois) · ALT/AST (q6 mois) · Poumons (RX/EFR) · ECG', 725, 228, 790, { size: 18, fill: MED.chalk, weight: 700 });
-  mk('rect', { x: 755, y: 266, width: 730, height: 94, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2.5 }, monG);
-  medFitBoxText(monG, '✗ NON REQUIS EN ROUTINE : FONCTION RÉNALE (ClCr) !', 755, 304, 730, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(monG, 'L’amiodarone n’est PAS néphrotoxique (ni échographie thyroïdienne, ni acide urique)', 755, 342, 730, { size: 15, fill: GOLD, weight: 700, maxLines: 1 });
-  tw(monG, { o: 1, x: 0 }, m('monitor'), 0.5, out);
-
-  // Right-bottom: Interactions & ICD (x=725..1515, y=410..665)
-  const intSpot = G(p);
-  const intG = G(intSpot, { o: 0, x: 16 });
-  glassCard(intG, 725, 410, 790, 255, GOLD);
-  medFitBoxText(intG, 'INTERACTIONS MAJEURES (CYP & P-gp) & DAI', 725, 448, 790, { size: 19, fill: GOLD, weight: 800 });
-  medFitBoxText(intG, '↑↑ Digoxine (réduire 50 % → sinon toxicité digitalique / TV !)', 725, 496, 790, { size: 17, fill: CRIM, weight: 800 });
-  medFitBoxText(intG, '↑↑ Warfarine (réduire 30–50 %) · ↑↑ Cyclosporine · ↑ Statines SAL (préférer Rosuva)', 725, 546, 790, { size: 17, fill: MED.chalk, weight: 700 });
-  medFitBoxText(intG, '⚡ + Métoprolol / Diltiazem / Vérapamil → bradycardie sévère / bloc AV · DAI = prév. mort subite', 725, 608, 790, { size: 16, fill: TEAL, weight: 700 });
-  tw(intG, { o: 1, x: 0 }, m('interact'), 0.5, out);
-
-  spotByMarks([
-    { el: orgSpot, at: [0, m('organs')] },
-    { el: monSpot, at: [m('monitor')] },
-    { el: intSpot, at: [m('interact')] },
-  ], D);
 }],
 
 ['sim_av', 'Simulateur · Arythmies ventriculaires, Torsades & Amiodarone', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Ventricular Arrhythmia & Torsades');
+  AT.header(p, 'Simulateur · TV, Torsades & Amiodarone', 'Morphologie ECG, QTc & interventions ACLS');
 
-  // Top-left: Live Ventricular ECG & QTc readout (compact y=96..392)
-  glassCard(p, 80, 96, 700, 296, MED.accent, 20);
-  const scenTitle = medFitBoxText(p, 'Scénario : FV / TV sans pouls (effondrement, 0 QRS)', 80, 128, 700, { size: 18, fill: MED.accent, weight: 800, maxLines: 1 });
+  // Top-left: Live Ventricular ECG & QTc readout
+  mk('rect', { x: 80, y: 110, width: 700, height: 282, rx: 18, class: 'at-surface' }, p);
+  const scenTitle = medFitBoxText(p, 'Scénario : FV / TV sans pouls (effondrement, 0 QRS)', 80, 140, 700, { size: 17, fill: MED.accent, weight: 800, maxLines: 1 });
 
-  mk('rect', { x: 108, y: 152, width: 644, height: 120, rx: 14, fill: 'rgba(14,22,20,0.9)', stroke: 'rgba(242,109,109,0.45)', 'stroke-width': 2 }, p);
-  const simEcg = path(p, buildVentEcg(0, 124, 218, 612, 34, 'vf'), { stroke: CRIM, 'stroke-width': 3.5, fill: 'none' });
-  const qtcBadge = medFitBoxText(p, 'Rythme : FV chaotique · Urgence absolue', 108, 298, 644, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
-  const statusLbl = medLabel(p, 'Activez les interventions prioritaires ci-dessous', { x: 430, y: 364, size: 17, fill: GOLD, stroke: GOLD });
+  mk('rect', { x: 108, y: 162, width: 644, height: 114, rx: 12, fill: 'rgba(14,22,20,0.88)', stroke: 'rgba(242,109,109,0.4)', 'stroke-width': 2 }, p);
+  const simEcg = path(p, buildVentEcg(0, 124, 219, 612, 32, 'vf'), { stroke: BAD, 'stroke-width': 3.5, fill: 'none' });
+  const qtcBadge = medFitBoxText(p, 'Rythme : FV chaotique · Urgence absolue', 108, 304, 644, { size: 17, fill: BAD, weight: 800, maxLines: 1 });
+  const statusLbl = medLabel(p, 'Activez les interventions prioritaires ci-dessous', { x: 430, y: 362, size: 17, fill: WARN, stroke: WARN });
 
-  // Top-right: 4 Live Meters (compact y=96..392, 36px pills with maxLines: 1)
-  glassCard(p, 810, 96, 710, 296, BLUE, 20);
-  medFitBoxText(p, 'PERFUSION, STABILITÉ ÉLECTRIQUE & SÉCURITÉ', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
+  // Top-right: 4 Live Meters
+  mk('rect', { x: 810, y: 110, width: 710, height: 282, rx: 18, class: 'at-surface' }, p);
+  medFitBoxText(p, 'PERFUSION, STABILITÉ ÉLECTRIQUE & SÉCURITÉ', 810, 142, 710, { size: 17, fill: MED.dim, weight: 800, maxLines: 1 });
 
   const meters = [
-    { key: 'perf', name: 'Perfusion / Survie', y: 175, col: GREEN },
-    { key: 'qtc',  name: 'Sécurité QTc',       y: 230, col: BLUE },
-    { key: 'elec', name: 'Stabilité / Suivi',  y: 285, col: TEAL },
-    { key: 'haz',  name: 'Risque pro-aryth.',  y: 340, col: CRIM },
+    { key: 'perf', name: 'Perfusion / Survie', y: 184, col: GOOD },
+    { key: 'qtc',  name: 'Sécurité QTc',       y: 236, col: INFO },
+    { key: 'elec', name: 'Stabilité / Suivi',  y: 288, col: TEAL },
+    { key: 'haz',  name: 'Risque pro-aryth.',  y: 340, col: BAD },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 836, mt.y + 6, 235, { size: 16, fill: MED.chalk, weight: 700, maxLines: 1 });
-    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
+    medFitBoxText(p, mt.name, 836, mt.y + 6, 235, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+    mk('rect', { x: 1090, y: mt.y - 9, width: 265, height: 18, rx: 9, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1090, y: mt.y - 9, width: 60, height: 18, rx: 9, fill: mt.col }, p);
     const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
     return { ...mt, bar, st };
   });
 
   const alertRibbon = medLabel(p, 'Sélectionnez les interventions adaptées à la morphologie et au QTc', {
-    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
+    x: 800, y: 424, size: 19, fill: WARN, stroke: WARN,
   });
 
   const SCENARIOS = {
@@ -443,82 +380,93 @@ const BEATS = [
 
       let perf = 15, qtc = 70, elec = 20, haz = 85;
       let msg = 'Activez les interventions prioritaires ci-dessous.';
-      let msgCol = GOLD;
+      let msgCol = WARN;
       let ok = false;
 
       if (this.scen === 'vf') {
         if (!a.defib) {
           perf = 8; haz = 98;
-          msg = '🚨 FV / TV SANS POULS : DÉFIBRILLATION IMMÉDIATE ! Aucun médicament ne doit retarder le choc !';
-          msgCol = CRIM;
+          msg = 'FV / TV SANS POULS : DÉFIBRILLATION IMMÉDIATE ! Aucun médicament ne doit retarder le choc !';
+          msgCol = BAD;
+          AT.mood('alert', 'Défibrillation immédiate');
         } else if (a.defib && a.amio) {
           perf = 96; qtc = 85; elec = 92; haz = 15; ok = true;
-          msg = '✓ OPTIMAL ACLS : Défibrillation immédiate + Amiodarone IV (300 mg puis 150 mg si réfractaire) !';
-          msgCol = GREEN;
+          msg = 'OPTIMAL ACLS : Défibrillation immédiate + Amiodarone IV (300 mg puis 150 mg si réfractaire) !';
+          msgCol = GOOD;
+          AT.mood('action', 'ACLS optimal');
         } else if (a.defib) {
           perf = 78; elec = 65; haz = 35;
-          msg = '✓ Choc délivré ! Ajoutez Amiodarone IV (300 mg ACLS) si la FV résiste aux chocs.';
-          msgCol = GOLD;
+          msg = 'Choc délivré ! Ajoutez Amiodarone IV (300 mg ACLS) si la FV résiste aux chocs.';
+          msgCol = WARN;
+          AT.mood('nuance', 'Choc délivré');
         }
       } else if (this.scen === 'tdp') {
         qtc = a.stopqt ? 86 : 18;
         if (a.proc) {
           qtc = 5; haz = 99; perf = 15;
-          msg = '🚨 PIÈGE FATAL : Procaïnamide allonge davantage le QTc → CONTRE-INDIQUÉ dans les Torsades !';
-          msgCol = CRIM;
+          msg = 'PIÈGE FATAL : Procaïnamide allonge davantage le QTc → CONTRE-INDIQUÉ dans les Torsades !';
+          msgCol = BAD;
+          AT.mood('alert', 'CI Torsades');
         } else if (a.mg && a.stopqt) {
           perf = 95; qtc = 92; elec = 94; haz = 12; ok = true;
-          msg = '✓ OPTIMAL TORSADES : MgSO4 2–5 g IV (même si Mg normal) + Arrêt Rx QTc + Correction K+/Mg2+ !';
-          msgCol = GREEN;
+          msg = 'OPTIMAL TORSADES : MgSO4 2–5 g IV (même si Mg normal) + Arrêt Rx QTc + Correction K+/Mg2+ !';
+          msgCol = GOOD;
+          AT.mood('action', 'Torsades traitées');
         } else {
           msg = 'Torsades (QTc 545 ms) : donnez MgSO4 IV + arrêtez Clarithro/Sotalol + corrigez K+/Mg2+ !';
-          msgCol = GOLD;
+          msgCol = WARN;
+          AT.mood('alert', 'Torsades actives');
         }
       } else if (this.scen === 'mono') {
         qtc = 88;
         if (a.mg && !a.proc && !a.amio) {
           elec = 25; haz = 65;
-          msg = '⚠ MgSO4 est peu efficace en TV monomorphe ! Utilisez Procaïnamide IV ou Amiodarone IV.';
-          msgCol = GOLD;
+          msg = 'MgSO4 est peu efficace en TV monomorphe ! Utilisez Procaïnamide IV ou Amiodarone IV.';
+          msgCol = WARN;
+          AT.mood('nuance', 'Agent sous-optimal');
         } else if (a.proc || a.amio) {
           perf = 94; elec = 92; haz = 18; ok = true;
-          msg = '✓ OPTIMAL TV MONOMORPHE : Procaïnamide IV (10–15 mg/kg) ou Amiodarone IV (suivre TA) !';
-          msgCol = GREEN;
+          msg = 'OPTIMAL TV MONOMORPHE : Procaïnamide IV (10–15 mg/kg) ou Amiodarone IV (suivre TA) !';
+          msgCol = GOOD;
+          AT.mood('action', 'TV monomorphe traitée');
         } else {
           msg = 'TV monomorphe stable : choisissez Procaïnamide IV (1re int. monomorphe) ou Amiodarone IV.';
-          msgCol = GOLD;
+          msgCol = WARN;
+          AT.mood('neutral', 'TV monomorphe');
         }
       } else if (this.scen === 'amio_mon') {
         perf = 82; qtc = 78;
         if (a.icd && a.stopqt) {
           perf = 96; qtc = 92; elec = 96; haz = 12; ok = true;
-          msg = '✓ OPTIMAL LONG TERME : DAI + Suivi TSH/ALT/Poumons/ECG (pas rein) + Réduire Warfarine & Digoxine !';
-          msgCol = GREEN;
+          msg = 'OPTIMAL LONG TERME : DAI + Suivi TSH/ALT/Poumons/ECG (pas rein) + Réduire Warfarine & Digoxine !';
+          msgCol = GOOD;
+          AT.mood('action', 'Suivi optimal');
         } else {
           msg = 'Post-TV sous Amiodarone : activez Suivi/DAI + Gestion interactions (Warfarine/Digoxine/QTc) !';
-          msgCol = GOLD;
+          msgCol = WARN;
+          AT.mood('nuance', 'Suivi Amiodarone');
         }
       }
 
       curMode = ok ? 'sinus' : sc.ecg;
-      if (REDUCED_MOTION) simEcg.setAttribute('d', buildVentEcg(0, 124, 218, 612, 34, curMode));
-      qtcBadge.textContent = ok ? 'Rythme sinusal stable rétabli ✓' : sc.qtcTxt;
-      qtcBadge.setAttribute('fill', ok ? GREEN : CRIM);
-      simEcg.setAttribute('stroke', ok ? GREEN : CRIM);
-      statusLbl.setText(ok ? 'Prise en charge conforme SCC/ACLS ✓' : 'Ajustez les interventions ci-dessous', ok ? GREEN : GOLD);
+      if (REDUCED_MOTION) simEcg.setAttribute('d', buildVentEcg(0, 124, 219, 612, 32, curMode));
+      qtcBadge.textContent = ok ? 'Rythme sinusal stable rétabli' : sc.qtcTxt;
+      qtcBadge.setAttribute('fill', ok ? GOOD : BAD);
+      simEcg.setAttribute('stroke', ok ? GOOD : BAD);
+      statusLbl.setText(ok ? 'Prise en charge conforme SCC/ACLS' : 'Ajustez les interventions ci-dessous', ok ? GOOD : WARN);
       alertRibbon.setText(msg, msgCol);
       const simLive = document.getElementById('simLive');
       if (simLive) simLive.textContent = `${sc.name} — ${msg}`;
 
       const vals = {
-        perf: [perf, perf >= 80 ? 'STABLE ✓' : 'CRITIQUE', perf >= 80 ? GREEN : CRIM],
-        qtc:  [qtc,  qtc >= 80 ? 'SÛR ✓' : 'ALLONGÉ !',    qtc >= 80 ? BLUE : CRIM],
-        elec: [elec, elec >= 80 ? 'MAÎTRISÉ ✓' : 'INSTABLE', elec >= 80 ? TEAL : GOLD],
-        haz:  [haz,  haz >= 60 ? 'ÉLEVÉ !' : 'FAIBLE',     haz >= 60 ? CRIM : GREEN],
+        perf: [perf, perf >= 80 ? 'STABLE' : 'CRITIQUE', perf >= 80 ? GOOD : BAD],
+        qtc:  [qtc,  qtc >= 80 ? 'SÛR' : 'ALLONGÉ !',    qtc >= 80 ? INFO : BAD],
+        elec: [elec, elec >= 80 ? 'MAÎTRISÉ' : 'INSTABLE', elec >= 80 ? TEAL : WARN],
+        haz:  [haz,  haz >= 60 ? 'ÉLEVÉ !' : 'FAIBLE',     haz >= 60 ? BAD : GOOD],
       };
       mUI.forEach((mRow) => {
         const [pct, txt, col] = vals[mRow.key];
-        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
+        mRow.bar.setAttribute('width', (2.65 * pct).toFixed(1));
         mRow.bar.setAttribute('fill', col);
         mRow.st.textContent = txt;
         mRow.st.setAttribute('fill', col);
@@ -535,7 +483,7 @@ const BEATS = [
 
   if (!REDUCED_MOTION) {
     clockRun((t) => {
-      simEcg.setAttribute('d', buildVentEcg(t, 124, 218, 612, 34, curMode));
+      simEcg.setAttribute('d', buildVentEcg(t, 124, 219, 612, 32, curMode));
     }, D);
   }
 }, {
@@ -614,7 +562,7 @@ const BEATS = [
             'Le procaïnamide est réservé à la TV monomorphe ; dans les torsades, il allonge davantage l’intervalle QT.',
             'Le sotalol est l’un des antiarythmiques qui causent le plus souvent des torsades en allongeant fortement le QT !',
           ],
-          () => floatText('Torsades : MgSO4 2–5 g IV + Stop Rx QTc ✓', 800, 400, GREEN)
+          () => floatText('Torsades : MgSO4 2–5 g IV + Stop Rx QTc', 800, 400, GOOD)
         )(qBox, api);
       },
     },
@@ -670,32 +618,18 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 7 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 7 · Synthèse finale');
-
-  const pillars = [
-    ['1. Urgence TV / FV & Morphologie', 'TV ≥ 3 complexes larges > 100 bpm · FV & TV polymorphe soutenue = DÉFIBRILLATION immédiate · Syncope + cardiopathie structurale ≠ vasovagale', CRIM],
-    ['2. Pharmacologie aiguë ACLS', 'Torsades : MgSO4 2–5 g IV (même Mg normal) · TV monomorphe : Procaïnamide IV (jamais polymorphe !) · Orage : Amiodarone (300/150) + Propranolol', BLUE],
-    ['3. Prévention du QT long', 'QTc > 500 ms ou Δ > 60 ms = agir · Canaux IKr/hERG · Sotalol, clarithro, moxi, azolés, citalopram, quétiapine · Corriger ↓K+ / ↓Mg2+ · CredibleMeds', GOLD],
-    ['4. Amiodarone & DAI', 'Suivi TSH, ALT (arrêt > 2×), poumons, ECG (JAMAIS rein !) · Écran solaire (gris-bleuté) · Cohérent aux repas · ↑ Warfarine, Digoxine (TV), Cyclosporine · DAI', GREEN],
-  ];
-
-  const spotItems = [];
-  pillars.forEach(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const spot = G(p);
-    const g = G(spot, { o: 0, x: -20 });
-    glassCard(g, 95, y, 1410, 102, col, 18);
-    medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start' });
-    medFitBoxText(g, body, 110, y + 76, 1380, { size: 19, fill: MED.chalk, weight: 600, anchor: 'start' });
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
-    spotItems.push({ el: spot, at: [i === 0 ? 0 : m('recap', i * 0.5)], keepFrom: m('end') });
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe · Chapitre 7',
+    subtitle: 'Arythmies ventriculaires & QT long (SCC 2020)',
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['1. Urgence TV / FV & Morphologie', 'TV ≥ 3 complexes larges > 100 bpm · FV/TV polymorphe = DÉFIBRILLATION', 'Syncope + cardiopathie structurale ≠ vasovagale'],
+      ['2. Pharmacologie aiguë ACLS', 'Torsades : MgSO4 2–5 g IV (même Mg normal) · Procaïnamide = monomorphe', 'Orage rythmique : Amiodarone (300/150) + Propranolol'],
+      ['3. Prévention du QT long', 'QTc > 500 ms ou Δ > 60 ms = agir · Canaux IKr/hERG · CredibleMeds', 'Sotalol, clarithro, moxi, azolés, citalopram, quétiapine · Corriger K+/Mg2+'],
+      ['4. Amiodarone & DAI', 'Suivi TSH, ALT (arrêt > 2×), poumons, ECG (JAMAIS rein !)', 'Écran solaire · Cohérent repas · ↑ Warfarine, Digoxine, Cyclosporine · DAI'],
+    ],
   });
-  spotByMarks(spotItems, D);
-
-  const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: MED.accent, o: 0, stroke: MED.accent,
-  }), m('end'));
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
