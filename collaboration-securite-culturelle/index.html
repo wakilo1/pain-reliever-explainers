@@ -32,6 +32,8 @@ const GOLD  = '#f2b84b';
 const CRIM  = '#f26d6d';
 const ROSE  = '#e86b7a';
 const PURP  = '#b08af5';
+const HAIR  = 'rgba(255,255,255,0.12)';
+const WASH  = 'rgba(255,255,255,0.035)';
 
 const CHAPTER = {
   number: 125,
@@ -43,16 +45,20 @@ const CHAPTER = {
 };
 
 const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
-const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
-function glowDot(p, r, fill, o = 1) {
-  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+function atRule(parent, x, y, w, stroke = HAIR) {
+  return path(parent, `M${x} ${y} H${x + w}`, { stroke, 'stroke-width': 1.5, fill: 'none' });
 }
 
-function glassCard(parent, { x, y, w, h, col, rx = 22, barH = 5 }) {
-  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 2 }, parent);
-  mk('rect', { x: x + 18, y: y + 2, width: w - 36, height: barH, rx: barH / 2, fill: col }, parent);
+function atColLabel(parent, txt, x, y, col = ACC, iconName = null, size = 18) {
+  const g = G(parent);
+  let tx = x;
+  if (iconName) {
+    AT.icon(g, iconName, x + 11, y - 6, 18, col);
+    tx = x + 32;
+  }
+  T(g, txt, { x: tx, y, size, weight: 800, fill: col, 'letter-spacing': '0.03em' });
+  return g;
 }
 
 /* ---------- BEATS ---------- */
@@ -63,87 +69,64 @@ const BEATS = [
 // ============================================================================
 ['intro', 'Chapitre 125 : Collaboration, sécurité culturelle et transitions de soins', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.90 });
-  cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.0);
-  const w = cam.world;
-
-  // Living 3-pillar care-continuity bridge (y=470..605)
-  glassCard(w, { x: 110, y: 470, w: 350, h: 135, col: TEAL, rx: 22 });
-  medFitBoxText(w, 'ÉCOUTE & CULTURE', 124, 514, 322, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(w, 'Empathie · Sécurité culturelle · Véracité', 124, 560, 322, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-
-  glassCard(w, { x: 625, y: 470, w: 350, h: 135, col: BLUE, rx: 22 });
-  medFitBoxText(w, 'ÉQUIPE DE SOINS', 639, 514, 322, { size: 20, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(w, 'Responsabilité · Télécopie · Qui fait quoi', 639, 560, 322, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-
-  glassCard(w, { x: 1140, y: 470, w: 350, h: 135, col: GOLD, rx: 22 });
-  medFitBoxText(w, 'TRANSITIONS (BCM)', 1154, 514, 322, { size: 20, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(w, 'MSTP · 4 erreurs prévenues · Note SOAP', 1154, 560, 322, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-
-  path(w, 'M462 537 H622 M977 537 H1137', { stroke: ACC, 'stroke-width': 4, 'stroke-dasharray': '10 8' });
-
-  const flowDots = Array.from({ length: 10 }, (_, i) => ({
-    el: glowDot(w, 6, i % 2 ? ACC : GOLD, 0.9),
-    phase: i / 10,
-    lane: i < 5 ? 0 : 1,
-  }));
-
-  if (!REDUCED_MOTION) clockRun((t) => {
-    for (const d of flowDots) {
-      const u = (d.phase + t * 0.35) % 1;
-      const x = d.lane === 0 ? 468 + u * 150 : 983 + u * 150;
-      put(d.el, { x, y: 537 + Math.sin(u * 12) * 5 });
-    }
-  }, D);
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'PRATIQUE PROFESSIONNELLE · CHAPITRE 125 · ANORP 2022 · BEPC', {
-    x: 800, y: 112, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  AT.moodTrack(D, [[0, 'neutral', 'Gestion · Chapitre 125']]);
+  AT.intro(p, D, {
+    tag: 'PRATIQUE PROFESSIONNELLE · CHAPITRE 125 · ANORP 2022 · BEPC',
+    title: 'Collaboration & transitions de soins',
+    subtitle: 'Empathie, sécurité culturelle, équipe interprofessionnelle & bilan comparatif',
+    rule1: 'Empathie : « Je ne peux qu’imaginer » · Patient = source 1re du MSTP · Bilan rétroactif : 24 h',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['24 h', 'Délai du bilan comparatif rétroactif'],
+      ['4 erreurs', 'Prévenues par le bilan comparatif'],
+      ['3 types', 'Divergences (1 seule sûre)'],
+      ['6 sem.', 'Suivi sage-femme post-partum'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  T(titleG, 'Collaboration & transitions de soins', { x: 800, y: 204, size: 64, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'Empathie, sécurité culturelle, équipe interprofessionnelle & bilan comparatif', { x: 800, y: 272, size: 30, weight: 800, fill: ACC, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, 'Empathie : « Je ne peux qu’imaginer » · Patient = source 1re du MSTP · Bilan rétroactif : 24 h', {
-    x: 800, y: 382, size: 22, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Règle d’or BEPC : classez l’équipe selon ce que le patient N’ARRIVE PAS à faire, jamais selon la maladie !', {
-    x: 800, y: 695, size: 21, fill: MED.chalk, o: 0, stroke: ACC,
-  }), m('rule2'));
 }],
 
 ['empathie_ecoute', 'Empathie vs Sympathie, Écoute active & Désescalade', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 1 · Empathie, écoute active & patient en colère');
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Communication thérapeutique'],
+    [m('empathie'), 'action', 'Empathie (imagination)'],
+    [m('ecoute'), 'nuance', '5 stratégies d’écoute active'],
+    [m('colere'), 'alert', 'Désescalade du patient en colère'],
+  ]);
+  AT.header(p, 'Empathie vs Sympathie, Écoute & Désescalade', 'Valider le vécu sans pitié, clarifier les objectifs, désescalader en privé');
   medBadge(p, 'exam', m('empathie'));
 
-  // Left: Empathy vs Sympathy card (x=75..765, y=130..615)
+  // Left column: Empathy vs Sympathy
   const empSpot = G(p);
-  const empG = G(empSpot, { o: 0, x: -20 });
-  glassCard(empG, { x: 75, y: 130, w: 690, h: 485, col: TEAL, rx: 22 });
-  medFitBoxText(empG, 'EMPATHIE vs SYMPATHIE (CONTRAIRES AU BEPC)', 89, 170, 662, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
+  const empG = G(empSpot, { o: 0, x: -16 });
+  atColLabel(empG, 'EMPATHIE vs SYMPATHIE (BEPC)', 86, 224, TEAL, 'heart', 18);
+  atRule(empG, 86, 246, 660, HAIR);
 
-  mk('rect', { x: 100, y: 200, width: 640, height: 116, rx: 14, fill: 'rgba(78,201,176,0.12)', stroke: GREEN, 'stroke-width': 2.5 }, empG);
-  medFitBoxText(empG, '✓ EMPATHIE — Registre de l’imagination (LA MEILLEURE)', 114, 232, 612, { size: 18, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(empG, '« Je ne peux qu’imaginer à quel point c’est difficile pour vous. »', 114, 272, 612, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(empG, 'Valide SES sentiments sans prétendre s’approprier son vécu', 114, 302, 612, { size: 14, fill: MED.dim, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
+  const empRows = [
+    ['EMPATHIE — Imagination (LA MEILLEURE)', '« Je ne peux qu’imaginer à quel point c’est difficile pour vous. »', 'Valide SES sentiments sans s’approprier son vécu', GREEN, 'check'],
+    ['EMPATHIE — Compréhension : « Je comprends… »', 'À réserver seulement si le clinicien a vécu la même épreuve', 'Nuance attendue à l’examen', BLUE, 'scale'],
+    ['SYMPATHIE — Pitié / distance émotionnelle', '« Je suis désolé que vous viviez cela » · « Je me sens mal »', 'Met l’accent sur VOS sentiments — rarement privilégiée', CRIM, 'ban'],
+  ];
+  empRows.forEach(([hd, q, sub, col, ic], i) => {
+    const y = 276 + i * 116;
+    path(empG, `M86 ${y} V${y + 78}`, { stroke: col, 'stroke-width': 4, 'stroke-linecap': 'round' });
+    AT.icon(empG, ic, 118, y + 18, 19, col);
+    T(empG, hd, { x: 146, y: y + 24, size: 17, weight: 800, fill: col });
+    medFitBoxText(empG, q, 146, y + 52, 595, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+    medFitBoxText(empG, sub, 146, y + 76, 595, { size: 14, fill: MED.dim, weight: 600, anchor: 'start', maxLines: 1 });
+    if (i < 2) atRule(empG, 86, y + 98, 660, HAIR);
+  });
+  tw(empG, { o: 1, x: 0 }, m('empathie'), 0.5, out);
 
-  mk('rect', { x: 100, y: 332, width: 640, height: 96, rx: 14, fill: 'rgba(110,194,247,0.09)', stroke: BLUE, 'stroke-width': 2 }, empG);
-  medFitBoxText(empG, '• EMPATHIE — Compréhension : « Je comprends... »', 114, 364, 612, { size: 17, fill: BLUE, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(empG, 'À réserver seulement si le clinicien a vécu une expérience semblable', 114, 404, 612, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+  path(p, 'M780 205 V620', { stroke: HAIR, 'stroke-width': 1.5 });
 
-  mk('rect', { x: 100, y: 444, width: 640, height: 148, rx: 14, fill: 'rgba(242,109,109,0.09)', stroke: CRIM, 'stroke-width': 2 }, empG);
-  medFitBoxText(empG, '✗ SYMPATHIE — Pitié / distance émotionnelle', 114, 476, 612, { size: 18, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(empG, '« Je suis désolé que vous viviez cela » · « Je me sens mal pour vous »', 114, 514, 612, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(empG, 'Met l’accent sur VOS sentiments à distance — rarement privilégiée', 114, 558, 612, { size: 15, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(empG, { o: 1, x: 0 }, m('empathie'), 0.55, out);
-
-  // Right-top: Active Listening 5 verbal strategies (x=800..1525, y=130..365)
+  // Right-top: 5 Active Listening Strategies
   const ecSpot = G(p);
-  const ecG = G(ecSpot, { o: 0, x: 20 });
-  glassCard(ecG, { x: 800, y: 130, w: 725, h: 235, col: BLUE, rx: 22 });
-  medFitBoxText(ecG, 'ÉCOUTE ACTIVE : NON-VERBAL PUIS 5 STRATÉGIES', 814, 168, 697, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
+  const ecG = G(ecSpot, { o: 0, x: 16 });
+  atColLabel(ecG, 'ÉCOUTE ACTIVE : 5 STRATÉGIES VERBALES', 816, 224, BLUE, 'spark', 18);
+  atRule(ecG, 816, 246, 695, HAIR);
+
   const strats = [
     ['1. Affirmer', '« Je vois, continuez »', TEAL],
     ['2. Clarifier', '« Voulez-vous dire… »', BLUE],
@@ -152,98 +135,108 @@ const BEATS = [
     ['5. Résumer', 'Le patient corrige', PURP],
   ];
   strats.forEach(([hd, sub, col], i) => {
-    const sx = 818 + i * 139;
-    mk('rect', { x: sx, y: 196, width: 131, height: 96, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2 }, ecG);
-    medFitBoxText(ecG, hd, sx + 8, 228, 115, { size: 14, fill: col, weight: 800, minSize: 11, maxLines: 2 });
-    medFitBoxText(ecG, sub, sx + 8, 266, 115, { size: 12, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+    const sx = 816 + i * 141;
+    path(ecG, `M${sx} 272 H${sx + 126}`, { stroke: col, 'stroke-width': 3.5 });
+    T(ecG, hd, { x: sx, y: 300, size: 15, weight: 800, fill: col });
+    medFitBoxText(ecG, sub, sx, 332, 126, { size: 13, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
   });
-  medFitBoxText(ecG, 'Objectifs du patient AVANT les produits · Une notice ≠ counseling !', 814, 332, 697, { size: 16, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
-  tw(ecG, { o: 1, x: 0 }, m('ecoute'), 0.55, out);
+  T(ecG, 'Objectifs du patient AVANT les produits · Une notice ≠ counseling', { x: 816, y: 382, size: 15, weight: 700, fill: GOLD });
+  tw(ecG, { o: 1, x: 0 }, m('ecoute'), 0.5, out);
 
-  // Right-bottom: Angry patient de-escalation (x=800..1525, y=385..615)
+  // Right-bottom: De-escalation steps
   const colSpot = G(p);
-  const colG = G(colSpot, { o: 0, y: 18 });
-  glassCard(colG, { x: 800, y: 385, w: 725, h: 230, col: GOLD, rx: 22 });
-  medFitBoxText(colG, 'DÉSESCALADE DU PATIENT EN COLÈRE (DANS L’ORDRE)', 814, 422, 697, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(colG, '1. Repérer tôt (poings, posture) → déplacer en ESPACE PRIVÉ (sans auditoire)', 814, 462, 697, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(colG, '2. Voix calme, poser des limites respectueuses, écouter + empathie', 814, 502, 697, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(colG, '3. Excuses SEULEMENT si erreur réelle · Faire intervenir un tiers si escalade', 814, 542, 697, { size: 15, fill: CRIM, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(colG, '4. Résoudre le problème ensemble + DOCUMENTER l’interaction', 814, 582, 697, { size: 15, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(colG, { o: 1, y: 0 }, m('colere'), 0.55, out);
+  const colG = G(colSpot, { o: 0, y: 14 });
+  atRule(colG, 816, 408, 695, HAIR);
+  atColLabel(colG, 'DÉSESCALADE DU PATIENT EN COLÈRE (ORDRE)', 816, 444, GOLD, 'alert', 18);
+  const steps = [
+    ['1. Repérer tôt (poings, posture) → déplacer en ESPACE PRIVÉ (sans auditoire)', MED.chalk],
+    ['2. Voix calme, limites respectueuses, écouter + empathie', MED.chalk],
+    ['3. Excuses SEULEMENT si erreur réelle · Faire intervenir un tiers si escalade', CRIM],
+    ['4. Résoudre le problème ensemble + DOCUMENTER l’interaction', GREEN],
+  ];
+  steps.forEach(([txt, col], i) => {
+    medFitBoxText(colG, txt, 816, 484 + i * 36, 695, { size: 15, fill: col, weight: 700, anchor: 'start', maxLines: 1 });
+  });
+  tw(colG, { o: 1, y: 0 }, m('colere'), 0.5, out);
 
-  const pulseDot = glowDot(ecSpot, 7, TEAL, 0.9);
-  if (!REDUCED_MOTION) clockRun((t) => {
-    put(pulseDot, { x: 880 + ((t * 140) % 560), y: 186 });
-  }, D);
+  const cap = AT.caption(p, 'Patient effrayé (injection / diagnostic) : invitez d’abord ses questions avant de donner de l’information', 'nuance');
+  put(cap, { o: 0 });
+  show(cap, m('ecoute', 1.5));
+
   clockRun((t) => {
     const onCol = t >= m('colere');
     const onEc  = t >= m('ecoute') && !onCol;
     const onEmp = !onEc && !onCol;
-    empSpot.setAttribute('opacity', onEmp ? '1' : '0.36');
-    ecSpot.setAttribute('opacity', onEc ? '1' : '0.36');
-    colSpot.setAttribute('opacity', onCol ? '1' : '0.36');
+    empSpot.setAttribute('opacity', onEmp ? '1' : '0.38');
+    ecSpot.setAttribute('opacity', onEc ? '1' : '0.38');
+    colSpot.setAttribute('opacity', onCol ? '1' : '0.38');
   }, D);
-
-  show(medLabel(p, 'Patient effrayé (injection / diagnostic) : invitez d’abord ses questions avant de donner de l’information', {
-    x: 800, y: 695, size: 20, fill: TEAL, o: 0, stroke: TEAL,
-  }), m('ecoute', 1.5));
 }],
 
 ['adaptations_culture', 'Adapter la communication & Sécurité culturelle', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 1 · Populations particulières & Sécurité culturelle');
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Populations particulières'],
+    [m('adapt'), 'action', 'Adaptations de communication'],
+    [m('culture'), 'nuance', 'Sécurité culturelle & véracité'],
+  ]);
+  AT.header(p, 'Adaptations & Sécurité culturelle', 'Adapter la forme au patient et respecter ses valeurs sans compromettre la véracité');
   medBadge(p, 'exam', m('culture'));
 
-  // Left: 5 Patient Adaptations (x=70..785, y=130..625)
+  // Left: 5 Patient Adaptations
   const adSpot = G(p);
-  const adG = G(adSpot, { o: 0, x: -20 });
-  glassCard(adG, { x: 70, y: 130, w: 715, h: 495, col: BLUE, rx: 22 });
-  medFitBoxText(adG, 'ADAPTER LA COMMUNICATION SELON LE PATIENT', 84, 168, 687, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
+  const adG = G(adSpot, { o: 0, x: -16 });
+  atColLabel(adG, 'ADAPTER SELON LE PATIENT', 86, 224, BLUE, 'shield', 18);
+  atRule(adG, 86, 246, 670, HAIR);
 
   const pops = [
     ['Perte auditive / Aphasie (AVC)', 'Parler lentement SANS CRIER · Conseiller le PATIENT, pas l’interprète', TEAL],
     ['Barrière linguistique', 'Mots simples, phrases courtes, PICTOGRAMMES, démonstrations, étiquettes traduites', GOLD],
-    ['Personnes âgées', 'Multi-modal (oral + gros caractères + atelier interactif) · JAMAIS 100 % en ligne !', GREEN],
+    ['Personnes âgées', 'Multi-modal (oral + gros caractères + atelier interactif) · JAMAIS 100 % en ligne', GREEN],
     ['Perte de mémoire / Démence', 'UNE rencontre plus longue (≠ plusieurs courtes) + proche aidant + pilulier/blister', PURP],
-    ['Enfants & Demandes délicates', 'Enfant : à hauteur des yeux, manipuler flacon · Délicat (COU, ITS) : espace privé d’emblée', ROSE],
+    ['Enfants & Demandes délicates', 'Enfant : à hauteur des yeux · Délicat (COU, ITS) : espace privé d’emblée', ROSE],
   ];
   pops.forEach(([hd, txt, col], i) => {
-    const py = 196 + i * 82;
-    mk('rect', { x: 92, y: py, width: 671, height: 72, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 1.8 }, adG);
-    medFitBoxText(adG, hd, 106, py + 25, 643, { size: 16, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(adG, txt, 106, py + 53, 643, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    const py = 272 + i * 72;
+    path(adG, `M86 ${py} V${py + 48}`, { stroke: col, 'stroke-width': 3.5, 'stroke-linecap': 'round' });
+    medFitBoxText(adG, hd, 108, py + 18, 645, { size: 16, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(adG, txt, 108, py + 44, 645, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+    if (i < 4) atRule(adG, 86, py + 60, 670, HAIR);
   });
-  tw(adG, { o: 1, x: 0 }, m('adapt'), 0.55, out);
+  tw(adG, { o: 1, x: 0 }, m('adapt'), 0.5, out);
 
-  // Right: Cultural Safety & Exam Traps (x=815..1530, y=130..625)
+  path(p, 'M790 205 V628', { stroke: HAIR, 'stroke-width': 1.5 });
+
+  // Right: Cultural Safety 4 Traps
   const cuSpot = G(p);
-  const cuG = G(cuSpot, { o: 0, x: 20 });
-  glassCard(cuG, { x: 815, y: 130, w: 715, h: 495, col: TEAL, rx: 22 });
-  medFitBoxText(cuG, 'SÉCURITÉ CULTURELLE : 4 PIÈGES BEPC', 829, 168, 687, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
+  const cuG = G(cuSpot, { o: 0, x: 16 });
+  atColLabel(cuG, 'SÉCURITÉ CULTURELLE : 4 PIÈGES BEPC', 824, 224, TEAL, 'scale', 18);
+  atRule(cuG, 824, 246, 685, HAIR);
 
   const traps = [
-    ['1. L’individu, jamais une catégorie', 'Oubliez les stéréotypes · Gérant : analyser la démographie socio-économique du quartier pour adapter personnel et ressources', TEAL],
-    ['2. Jamais rejeter brusquement une croyance', 'Placer le récit médical à côté du récit spirituel · Expliquer le bénéfice sans insister ni confronter', GREEN],
-    ['3. Collision avec la VÉRACITÉ', 'Si un patient croit qu’entendre parler d’un effet indésirable le fait advenir → conflit éthique avec le devoir de véracité', CRIM],
-    ['4. Refus du pharmacien pour motif culturel', 'Proposer un collègue accepté ou un proche · Le patient NE repart JAMAIS sans counseling !', GOLD],
+    ['1. L’individu, jamais une catégorie', 'Oubliez les stéréotypes · Gérant : analyser la démographie du quartier pour adapter personnel et ressources', TEAL],
+    ['2. Jamais rejeter brusquement une croyance', 'Placer le récit médical à côté du récit spirituel · Expliquer le bénéfice sans confronter', GREEN],
+    ['3. Collision avec la VÉRACITÉ', 'Croire qu’entendre un effet indésirable le provoque → conflit éthique avec le devoir de véracité', CRIM],
+    ['4. Refus du pharmacien pour motif culturel', 'Proposer un collègue accepté ou un proche · Le patient NE repart JAMAIS sans counseling', GOLD],
   ];
   traps.forEach(([hd, txt, col], i) => {
-    const ty = 196 + i * 104;
-    mk('rect', { x: 837, y: ty, width: 671, height: 92, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2 }, cuG);
-    medFitBoxText(cuG, hd, 851, ty + 28, 643, { size: 17, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(cuG, txt, 851, ty + 62, 643, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    const ty = 276 + i * 90;
+    path(cuG, `M824 ${ty} V${ty + 58}`, { stroke: col, 'stroke-width': 3.5, 'stroke-linecap': 'round' });
+    medFitBoxText(cuG, hd, 846, ty + 20, 660, { size: 17, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(cuG, txt, 846, ty + 50, 660, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
+    if (i < 3) atRule(cuG, 824, ty + 74, 685, HAIR);
   });
-  tw(cuG, { o: 1, x: 0 }, m('culture'), 0.55, out);
+  tw(cuG, { o: 1, x: 0 }, m('culture'), 0.5, out);
+
+  const cap = AT.caption(p, 'Maladie grave / terminale : déni, colère, marchandage, dépression, acceptation = réactions courantes, PAS des étapes fixes', 'nuance');
+  put(cap, { o: 0 });
+  show(cap, m('culture', 1.4));
 
   clockRun((t) => {
     const onCu = t >= m('culture');
-    adSpot.setAttribute('opacity', onCu ? '0.36' : '1');
-    cuSpot.setAttribute('opacity', onCu ? '1' : '0.36');
+    adSpot.setAttribute('opacity', onCu ? '0.38' : '1');
+    cuSpot.setAttribute('opacity', onCu ? '1' : '0.38');
   }, D);
-
-  show(medLabel(p, 'Maladie grave / terminale : déni, colère, marchandage, dépression, acceptation = réactions courantes, PAS des étapes fixes !', {
-    x: 800, y: 695, size: 19, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('culture', 1.4));
 }],
 
 ['q_part1', 'Questions BEPC · Communication, Interprète & Sécurité culturelle', () => { panel(0); }, {
@@ -262,74 +255,81 @@ const BEATS = [
 // ============================================================================
 ['collaboration_equipe', 'Collaboration interprofessionnelle & L’équipe de soins', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Collaboration, prescripteur & Qui fait quoi');
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Collaboration interprofessionnelle'],
+    [m('collab'), 'alert', 'Obstacle #1 & trace écrite'],
+    [m('equipe'), 'action', 'Qui fait quoi dans l’équipe'],
+  ]);
+  AT.header(p, 'Collaboration & Équipe interprofessionnelle', 'Orienter selon l’obstacle fonctionnel précis, jamais selon le seul diagnostic');
   medBadge(p, 'exam', m('collab'));
 
-  // Top strip: Collaboration barriers & prescriber communication (x=70..1530, y=125..315)
+  // Top strip: two clean hairline columns
   const collabSpot = G(p);
-  const colG = G(collabSpot, { o: 0, y: -14 });
-  glassCard(colG, { x: 70, y: 125, w: 715, h: 190, col: CRIM, rx: 20 });
-  medFitBoxText(colG, 'COLLABORATION : OBSTACLE #1 & LEVIERS', 84, 160, 687, { size: 18, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(colG, 'Obstacle #1 nommé par les médecins : pharmaciens ne répondant pas des résultats (accountability)', 84, 204, 687, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(colG, 'Leviers : réunions locales avec médecins · tournées cliniques actives · mentorat avant la rencontre', 84, 264, 687, { size: 15, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  const colG = G(collabSpot, { o: 0, y: -12 });
+  atColLabel(colG, 'OBSTACLE #1 & LEVIERS', 86, 224, CRIM, 'alert', 17);
+  atRule(colG, 86, 242, 680, CRIM);
+  medFitBoxText(colG, 'Obstacle #1 (médecins) : pharmaciens ne répondant pas des résultats (accountability)', 86, 278, 680, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(colG, 'Leviers : réunions locales · tournées cliniques actives · mentorat avant la rencontre', 86, 326, 680, { size: 14, fill: GREEN, weight: 700, anchor: 'start', maxLines: 1 });
 
-  glassCard(colG, { x: 815, y: 125, w: 715, h: 190, col: TEAL, rx: 20 });
-  medFitBoxText(colG, 'INFORMER LE PRESCRIPTEUR (TRACE ÉCRITE)', 829, 160, 687, { size: 18, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(colG, 'Arrêt d’apixaban / adaptation / recommandation → TÉLÉCOPIE ou message sécurisé daté', 829, 204, 687, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(colG, 'Médecin injoignable → rencontrer en personne · Modif. traitement chronique = médecin de famille', 829, 264, 687, { size: 15, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(colG, { o: 1, y: 0 }, m('collab'), 0.55, out);
+  atColLabel(colG, 'INFORMER LE PRESCRIPTEUR (TRACE ÉCRITE)', 824, 224, TEAL, 'check', 17);
+  atRule(colG, 824, 242, 685, TEAL);
+  medFitBoxText(colG, 'Arrêt d’apixaban / adaptation / reco → TÉLÉCOPIE ou message sécurisé daté', 824, 278, 685, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(colG, 'Médecin injoignable → rencontrer en personne · Chronique = médecin de famille', 824, 326, 685, { size: 14, fill: GOLD, weight: 700, anchor: 'start', maxLines: 1 });
+  tw(colG, { o: 1, y: 0 }, m('collab'), 0.5, out);
 
-  // Bottom: 6-card Interprofessional Team Matrix (x=70..1530, y=335..635)
+  atRule(p, 86, 358, 1425, HAIR);
+
+  // Bottom: Clean 3x2 open typographic grid (zero boxes)
   const team = [
-    ['Travailleur social', 'Argent, logement, emploi, sevrage alcool, ressources communautaires (≠ médical)', GOLD],
+    ['Travailleur social', 'Argent, logement, emploi, sevrage alcool, ressources (≠ médical)', GOLD],
     ['Infirmière à domicile', 'Pansements, injections, drains au domicile (patient seul post-congé)', TEAL],
-    ['Ergothérapeute', 'AVQ (habillage, cuisine, ménage), aménagement domicile, prévention chutes', BLUE],
+    ['Ergothérapeute', 'AVQ (habillage, cuisine, ménage), aménagement domicile, chutes', BLUE],
     ['Physiothérapeute', 'Mouvement, force, amplitude articulaire, réadaptation post-AVC / IM', GREEN],
-    ['Orthophoniste / Diététiste', 'Ortho : parole, aphasie, DYSPHAGIE · Diététiste : plan alimentaire & nutrition', PURP],
-    ['Sage-femme vs Doula', 'Sage-femme : réglementée, prescrit (LRCDAS), 6 sem. post-partum · Doula : NON assurée', ROSE],
+    ['Orthophoniste / Diététiste', 'Ortho : parole, aphasie, DYSPHAGIE · Diététiste : plan alimentaire', PURP],
+    ['Sage-femme vs Doula', 'Sage-femme : réglementée, prescrit (LRCDAS), 6 sem. · Doula : NON assurée', ROSE],
   ];
 
   const teamSpots = team.map(([hd, txt, col], i) => {
     const colIdx = i % 3;
     const rowIdx = Math.floor(i / 3);
-    const tx = 70 + colIdx * 493;
-    const ty = 340 + rowIdx * 150;
+    const tx = 86 + colIdx * 485;
+    const ty = 388 + rowIdx * 116;
     const spot = G(p);
-    const g = G(spot, { o: 0, y: 18 });
-    glassCard(g, { x: tx, y: ty, w: 473, h: 134, col, rx: 16 });
-    medFitBoxText(g, hd, tx + 18, ty + 36, 437, { size: 18, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(g, txt, tx + 18, ty + 84, 437, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 3 });
+    const g = G(spot, { o: 0, y: 12 });
+    path(g, `M${tx} ${ty} V${ty + 78}`, { stroke: col, 'stroke-width': 3.5, 'stroke-linecap': 'round' });
+    T(g, hd, { x: tx + 18, y: ty + 24, size: 18, weight: 800, fill: col });
+    medFitBoxText(g, txt, tx + 18, ty + 58, 435, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
     tw(g, { o: 1, y: 0 }, m('equipe', i * 0.2), 0.45, out);
     return spot;
   });
 
+  const cap = AT.caption(p, 'Oeil : Optométriste (OD, ≠ MD, soins mineurs) · Ophtalmologiste (MD, chirurgie) · Opticien (lunettes, aucun examen)', 'nuance');
+  put(cap, { o: 0 });
+  show(cap, m('equipe', 1.4));
+
   clockRun((t) => {
     const tEq = m('equipe');
     const onEq = t >= tEq;
-    collabSpot.setAttribute('opacity', onEq ? '0.36' : '1');
+    collabSpot.setAttribute('opacity', onEq ? '0.38' : '1');
     if (!onEq) {
-      teamSpots.forEach((sp) => sp.setAttribute('opacity', '0.36'));
+      teamSpots.forEach((sp) => sp.setAttribute('opacity', '0.38'));
     } else if (t >= m('equipe', 1.2)) {
       teamSpots.forEach((sp) => sp.setAttribute('opacity', '1'));
     } else {
       const idx = Math.min(team.length - 1, Math.floor((t - tEq) / 0.2));
-      teamSpots.forEach((sp, i) => sp.setAttribute('opacity', i === idx ? '1' : '0.36'));
+      teamSpots.forEach((sp, i) => sp.setAttribute('opacity', i === idx ? '1' : '0.38'));
     }
   }, D);
-
-  show(medLabel(p, 'Oeil : Optométriste (OD, ≠ MD, soins mineurs) · Ophtalmologiste (MD, chirurgie) · Opticien (lunettes, aucun examen)', {
-    x: 800, y: 700, size: 19, fill: BLUE, o: 0, stroke: BLUE,
-  }), m('equipe', 1.4));
 }],
 
 ['blanks_125', 'Rappel éclair · 4 repères chiffrés du chapitre 125', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Repères chiffrés');
-  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: TEAL, anchor: 'middle' });
-  medLabel(p, 'Bilan rétroactif · Erreurs prévenues · Divergences · Suivi sage-femme', { x: 800, y: 440, size: 22, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Rappel éclair · 4 repères chiffrés',
+    subtitle: 'Bilan rétroactif · Erreurs prévenues · Divergences · Suivi sage-femme',
+    bigLabel: '4 repères',
+    subLabel: 'haute rentabilité BEPC',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -378,113 +378,118 @@ const BEATS = [
 // ============================================================================
 ['bilan_comparatif', 'Bilan comparatif des médicaments (MSTP) & Note SOAP', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 3 · Bilan comparatif (BCM), MSTP & Note SOAP');
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Bilan comparatif (BCM)'],
+    [m('mstp'), 'action', '5 étapes du MSTP'],
+    [m('pi_bcm'), 'alert', 'Pièges BEPC du BCM'],
+    [m('soap'), 'nuance', 'Structure de la note SOAP'],
+  ]);
+  AT.header(p, 'Bilan comparatif (MSTP) & Note SOAP', 'Exactitude à la transition (BCM ≠ revue de la médication) et classement SOAP');
   medBadge(p, 'exam', m('mstp'));
 
-  // Top flow: 5 steps of MedRec (x=70..1530, y=125..245)
+  // Top flow: 5 open numbered steps
   const steps = [
-    ['1. Multi-sources', 'Patient #1 + profil officine + DSE', TEAL],
-    ['2. Dresser MSTP', 'Nom, dose, voie, fréq., indication', BLUE],
-    ['3. Prise réelle', 'Comparer au prescrit avec patient', GREEN],
-    ['4. Transmettre', 'Au prescripteur → nouvelle Rx', GOLD],
-    ['5. Vérifier Rx', 'Pharmacien résout divergences', PURP],
+    ['1. Multi-sources', 'Patient #1 + profil + DSE', TEAL],
+    ['2. Dresser MSTP', 'Nom, dose, voie, fréq.', BLUE],
+    ['3. Prise réelle', 'Comparer au prescrit', GREEN],
+    ['4. Transmettre', 'Au prescripteur → Rx', GOLD],
+    ['5. Vérifier Rx', 'Résoudre divergences', PURP],
   ];
   const mstpSpot = G(p);
   steps.forEach(([hd, sub, col], i) => {
-    const sx = 70 + i * 296;
-    const g = G(mstpSpot, { o: 0, y: -14 });
-    glassCard(g, { x: sx, y: 125, w: 276, h: 112, col, rx: 16 });
-    medFitBoxText(g, hd, sx + 14, 158, 248, { size: 17, fill: col, weight: 800, minSize: 11, maxLines: 1 });
-    medFitBoxText(g, sub, sx + 14, 198, 248, { size: 14, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+    const sx = 86 + i * 290;
+    const g = G(mstpSpot, { o: 0, y: -10 });
+    path(g, `M${sx} 214 H${sx + 266}`, { stroke: col, 'stroke-width': 3.5 });
+    T(g, hd, { x: sx, y: 242, size: 17, weight: 800, fill: col });
+    T(g, sub, { x: sx, y: 268, size: 14, weight: 600, fill: MED.chalk });
     tw(g, { o: 1, y: 0 }, m('mstp', i * 0.2), 0.45, out);
   });
 
-  // Bottom-left: MedRec Rules & Traps (x=70..785, y=262..625)
+  atRule(p, 86, 296, 1425, HAIR);
+
+  // Bottom-left: MedRec Rules & Traps
   const bcmSpot = G(p);
-  const bcmG = G(bcmSpot, { o: 0, x: -20 });
-  glassCard(bcmG, { x: 70, y: 262, w: 715, h: 363, col: TEAL, rx: 20 });
-  medFitBoxText(bcmG, 'PIÈGES BEPC DU BILAN COMPARATIF (BCM)', 84, 298, 687, { size: 18, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(bcmG, '• Sécurité ≠ Coût : minimiser le coût financier N’EST PAS un objectif du BCM !', 84, 342, 687, { size: 15, fill: CRIM, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(bcmG, '• Source 1re = patient (+ profil officine). Exception SLD : feuille d’administration (MAR)', 84, 392, 687, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(bcmG, '• Congé (MSTPC) : Rx arrêtés à domicile → statut « CESSÉ / INTERROMPU » (≠ suspendu)', 84, 444, 687, { size: 15, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(bcmG, '• DSE partagé : enrichi en continu → prévient polypharmacie, allergies & duplications', 84, 496, 687, { size: 15, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(bcmG, '• BCM (transition → exactitude) ≠ Revue de la médication (périodique → optimisation)', 84, 548, 687, { size: 15, fill: BLUE, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(bcmG, { o: 1, x: 0 }, m('pi_bcm'), 0.55, out);
+  const bcmG = G(bcmSpot, { o: 0, x: -16 });
+  atColLabel(bcmG, 'PIÈGES BEPC DU BILAN COMPARATIF (BCM)', 86, 332, TEAL, 'alert', 17);
+  const bcmLines = [
+    ['Sécurité ≠ Coût : minimiser le coût financier N’EST PAS un objectif du BCM', CRIM],
+    ['Source 1re = patient (+ profil officine). Exception SLD : feuille d’administration (MAR)', MED.chalk],
+    ['Congé (MSTPC) : Rx arrêtés à domicile → statut « CESSÉ / INTERROMPU » (≠ suspendu)', GOLD],
+    ['DSE partagé : enrichi en continu → prévient polypharmacie, allergies & duplications', GREEN],
+    ['BCM (transition → exactitude) ≠ Revue de la médication (périodique → optimisation)', BLUE],
+  ];
+  bcmLines.forEach(([txt, col], i) => {
+    medFitBoxText(bcmG, txt, 86, 376 + i * 48, 675, { size: 15, fill: col, weight: 700, anchor: 'start', maxLines: 2 });
+  });
+  tw(bcmG, { o: 1, x: 0 }, m('pi_bcm'), 0.5, out);
 
-  // Bottom-right: SOAP Note Matrix (x=815..1530, y=262..625)
+  path(p, 'M790 314 V616', { stroke: HAIR, 'stroke-width': 1.5 });
+
+  // Bottom-right: SOAP Note Table
   const soapSpot = G(p);
-  const soapG = G(soapSpot, { o: 0, x: 20 });
-  glassCard(soapG, { x: 815, y: 262, w: 715, h: 363, col: PURP, rx: 20 });
-  medFitBoxText(soapG, 'NOTE SOAP : QUI A PERÇU OU INTERPRÉTÉ ?', 829, 298, 687, { size: 18, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
-
+  const soapG = G(soapSpot, { o: 0, x: 16 });
+  atColLabel(soapG, 'NOTE SOAP : QUI A PERÇU OU INTERPRÉTÉ ?', 824, 332, PURP, 'scale', 17);
   const soapRows = [
-    ['S · Subjectif', 'Rapporté par patient/famille : symptômes, tabagisme, liste Rx rapportée', TEAL],
-    ['O · Objectif', 'Mesuré/observé : labos, signes vitaux, éruption vue (sans étiquette « drogué » !)', BLUE],
-    ['A · Analyse', 'Interprétation : diagnostic (« angine »), score Framingham, interaction Rx', GOLD],
-    ['P · Plan', 'Traitement amorcé/modifié/cessé, surveillance, conseils, refus documenté', GREEN],
+    ['S · Subjectif', 'Rapporté par patient/famille : symptômes, tabagisme, liste Rx', TEAL],
+    ['O · Objectif', 'Mesuré/observé : labos, signes vitaux, éruption vue (sans jugement)', BLUE],
+    ['A · Analyse', 'Interprétation : diagnostic (« angine »), Framingham, interaction', GOLD],
+    ['P · Plan', 'Traitement amorcé/modifié/cessé, suivi, conseils, refus documenté', GREEN],
   ];
   soapRows.forEach(([hd, txt, col], i) => {
-    const ry = 324 + i * 72;
-    mk('rect', { x: 837, y: ry, width: 671, height: 62, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 1.8 }, soapG);
-    medFitBoxText(soapG, hd, 851, ry + 23, 170, { size: 15, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(soapG, txt, 1020, ry + 34, 474, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    const ry = 368 + i * 62;
+    path(soapG, `M824 ${ry - 14} V${ry + 28}`, { stroke: col, 'stroke-width': 3.5, 'stroke-linecap': 'round' });
+    T(soapG, hd, { x: 842, y: ry + 12, size: 16, weight: 800, fill: col });
+    medFitBoxText(soapG, txt, 995, ry + 12, 515, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
+    if (i < 3) atRule(soapG, 824, ry + 40, 685, HAIR);
   });
-  tw(soapG, { o: 1, x: 0 }, m('soap'), 0.55, out);
+  tw(soapG, { o: 1, x: 0 }, m('soap'), 0.5, out);
 
-  const flowDot = glowDot(mstpSpot, 7, GOLD, 0.9);
-  if (!REDUCED_MOTION) clockRun((t) => {
-    put(flowDot, { x: 100 + ((t * 220) % 1400), y: 248 });
-  }, D);
+  const cap = AT.caption(p, 'Piège SOAP : un score numérique calculé (Framingham) = ANALYSE (A), jamais Objectif (O)', 'alert');
+  put(cap, { o: 0 });
+  show(cap, m('soap', 1.3));
+
   clockRun((t) => {
     const onSoap = t >= m('soap');
     const onBcm  = t >= m('pi_bcm') && !onSoap;
     const onMstp = !onBcm && !onSoap;
-    mstpSpot.setAttribute('opacity', onMstp ? '1' : '0.36');
-    bcmSpot.setAttribute('opacity', onBcm ? '1' : '0.36');
-    soapSpot.setAttribute('opacity', onSoap ? '1' : '0.36');
+    mstpSpot.setAttribute('opacity', onMstp ? '1' : '0.38');
+    bcmSpot.setAttribute('opacity', onBcm ? '1' : '0.38');
+    soapSpot.setAttribute('opacity', onSoap ? '1' : '0.38');
   }, D);
-
-  show(medLabel(p, 'Piège SOAP : un score numérique calculé (Framingham) = ANALYSE (A), jamais Objectif (O) !', {
-    x: 800, y: 695, size: 20, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('soap', 1.3));
 }],
 
 ['sim_transitions', 'Simulateur · Triage Interprofessionnel & Transitions', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Orientation dans l’équipe de soins');
+  AT.header(p, 'Simulateur · Orientation dans l’équipe de soins', 'Identifiez l’obstacle fonctionnel prioritaire et choisissez le bon professionnel');
 
-  // Top-left: Patient Case Card (y=96..392)
-  glassCard(p, { x: 80, y: 96, w: 700, h: 296, col: TEAL, rx: 20 });
-  const scenTitle = medFitBoxText(p, 'Cas : Homme 65 ans seul · Pansement quotidien à la jambe', 94, 134, 672, { size: 18, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  const scenDesc  = medFitBoxText(p, 'Congé hospitalier après blessure sévère · Besoin de soins de plaie à domicile', 94, 182, 672, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  // Top-left: Patient Case panel (flat Atelier wash)
+  mk('rect', { x: 80, y: 120, width: 700, height: 274, rx: 14, fill: WASH, stroke: HAIR, 'stroke-width': 1.5 }, p);
+  const scenTitle = medFitBoxText(p, 'Cas : Homme 65 ans seul · Pansement quotidien à la jambe', 100, 160, 660, { size: 18, fill: TEAL, weight: 800, maxLines: 2 });
+  const scenDesc  = medFitBoxText(p, 'Congé hospitalier après blessure sévère · Besoin de soins de plaie à domicile', 100, 206, 660, { size: 15, fill: MED.chalk, weight: 600, maxLines: 2 });
+  atRule(p, 100, 236, 660, HAIR);
+  const necT = medFitBoxText(p, 'Obstacle fonctionnel : Soin infirmier quotidien au domicile (plaie)', 100, 282, 660, { size: 16, fill: BLUE, weight: 700, maxLines: 2 });
+  const statusLbl = medLabel(p, 'Sélectionnez le professionnel prioritaire ci-dessous', { x: 430, y: 356, size: 17, fill: GOLD });
 
-  mk('rect', { x: 106, y: 222, width: 648, height: 74, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: BLUE, 'stroke-width': 2 }, p);
-  const necT = medFitBoxText(p, 'Obstacle fonctionnel : Soin infirmier quotidien au domicile (plaie)', 120, 264, 620, { size: 15, fill: BLUE, weight: 700, minSize: 11, maxLines: 2 });
-
-  const statusLbl = medLabel(p, 'Sélectionnez le professionnel prioritaire ci-dessous', { x: 430, y: 350, size: 17, fill: GOLD, stroke: GOLD });
-
-  // Top-right: 4 Live Transition Quality Meters (y=96..392)
-  glassCard(p, { x: 810, y: 96, w: 710, h: 296, col: ACC, rx: 20 });
-  medFitBoxText(p, 'QUALITÉ DE LA TRANSITION DE SOINS', 824, 130, 682, { size: 18, fill: MED.dim, weight: 800, minSize: 11, maxLines: 1 });
+  // Top-right: 4 Live Transition Quality Meters
+  mk('rect', { x: 810, y: 120, width: 710, height: 274, rx: 14, fill: WASH, stroke: HAIR, 'stroke-width': 1.5 }, p);
+  atColLabel(p, 'QUALITÉ DE LA TRANSITION DE SOINS', 836, 154, MED.dim, 'scale', 16);
 
   const meters = [
-    { key: 'cont', name: 'Continuité clinique',  y: 174, col: TEAL },
-    { key: 'auto', name: 'Autonomie domicile',   y: 228, col: BLUE },
-    { key: 'secu', name: 'Sécurité transition',  y: 282, col: GREEN },
-    { key: 'read', name: 'Risque réadmission',   y: 336, col: CRIM },
+    { key: 'cont', name: 'Continuité clinique',  y: 196, col: TEAL },
+    { key: 'auto', name: 'Autonomie domicile',   y: 248, col: BLUE },
+    { key: 'secu', name: 'Sécurité transition',  y: 300, col: GREEN },
+    { key: 'read', name: 'Risque réadmission',   y: 352, col: CRIM },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 850, mt.y + 6, 207, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
+    T(p, mt.name, { x: 840, y: mt.y + 6, size: 16, weight: 700, fill: MED.chalk });
+    mk('rect', { x: 1080, y: mt.y - 9, width: 275, height: 18, rx: 9, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1080, y: mt.y - 9, width: 60, height: 18, rx: 9, fill: mt.col }, p);
     const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
     return { ...mt, bar, st };
   });
 
-  // Alert ribbon at y=424
   const alertRibbon = medLabel(p, 'Choisissez un cas de congé et orientez vers le bon professionnel de l’équipe', {
-    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
+    x: 800, y: 428, size: 18, fill: GOLD,
   });
 
   const SCENARIOS = {
@@ -493,32 +498,32 @@ const BEATS = [
       desc: 'Congé hospitalier après blessure sévère · Besoin de soins de plaie à domicile',
       nec: 'Obstacle fonctionnel : Soin infirmier quotidien au domicile (plaie)',
       right: 'inf',
-      okMsg: '✓ INFIRMIÈRE EN SOINS À DOMICILE : Priorité #1 pour les pansements/injections à domicile chez un patient seul !',
-      badMsg: '⚠ ERREUR : Avant tout autre soutien, la plaie quotidienne à domicile exige une infirmière en soins à domicile !',
+      okMsg: 'INFIRMIÈRE À DOMICILE : Priorité #1 pour les pansements/injections à domicile chez un patient seul !',
+      badMsg: 'ERREUR : Avant tout autre soutien, la plaie quotidienne à domicile exige une infirmière à domicile !',
     },
     chutes: {
       title: 'Cas : Patiente âgée ostéoporotique · Chutes & AVQ difficiles',
       desc: 'Difficulté à s’habiller, cuisiner et circuler en sécurité dans son logement',
       nec: 'Obstacle fonctionnel : Activités de la vie quotidienne (AVQ) & aménagement domicile',
       right: 'ergo',
-      okMsg: '✓ ERGOTHÉRAPEUTE : Évalue les AVQ, aménage le domicile et fournit les équipements de prévention des chutes !',
-      badMsg: '⚠ ERREUR : Les activités quotidiennes (habillage, cuisine, sécurité du domicile) relèvent de l’ergothérapeute !',
+      okMsg: 'ERGOTHÉRAPEUTE : Évalue les AVQ, aménage le domicile et prévient les chutes !',
+      badMsg: 'ERREUR : Les activités quotidiennes (habillage, cuisine, domicile) relèvent de l’ergothérapeute !',
     },
     alcool: {
       title: 'Cas : Sevrage alcoolique · Perte d’emploi & insécurité financière',
       desc: 'Patient stabilisé médicalement au congé mais sans revenu ni soutien communautaire',
       nec: 'Obstacle fonctionnel : Non médical (finances, logement, ressources communautaires)',
       right: 'ts',
-      okMsg: '✓ TRAVAILLEUR SOCIAL : Gestionnaire de cas pour l’aide financière, le logement et les ressources communautaires !',
-      badMsg: '⚠ ERREUR : Quand l’obstacle est financier, social ou lié au logement, orientez vers le travailleur social !',
+      okMsg: 'TRAVAILLEUR SOCIAL : Aide financière, logement et ressources communautaires !',
+      badMsg: 'ERREUR : Quand l’obstacle est financier, social ou lié au logement → travailleur social !',
     },
     avc: {
       title: 'Cas : Post-AVC · Difficulté à avaler (dysphagie) et aphasie',
       desc: 'Fausse route aux liquides et difficulté à exprimer ses besoins après un AVC',
       nec: 'Obstacle fonctionnel : Déglutition et communication (parole / compréhension)',
       right: 'ortho',
-      okMsg: '✓ ORTHOPHONISTE : Spécialiste de référence pour la dysphagie (déglutition) et l’aphasie post-AVC !',
-      badMsg: '⚠ ERREUR : La déglutition (dysphagie) et la parole (aphasie) appartiennent à l’orthophoniste !',
+      okMsg: 'ORTHOPHONISTE : Référence pour la dysphagie (déglutition) et l’aphasie post-AVC !',
+      badMsg: 'ERREUR : La déglutition (dysphagie) et la parole (aphasie) appartiennent à l’orthophoniste !',
     },
   };
 
@@ -532,17 +537,18 @@ const BEATS = [
       scenDesc.textContent  = sc.desc;
       necT.textContent      = sc.nec;
 
-      statusLbl.setText(match ? '✓ Orientation optimale — fonction ciblée' : '✗ Mauvais professionnel pour cet obstacle fonctionnel', match ? GREEN : CRIM);
+      statusLbl.setText(match ? 'Orientation optimale — fonction ciblée' : 'Mauvais professionnel pour cet obstacle fonctionnel', match ? GREEN : CRIM);
+      AT.mood(match ? 'action' : 'alert', match ? 'Orientation optimale' : 'Mauvaise orientation');
 
       const vals = {
         cont: [match ? 96 : 32, match ? 'OPTIMALE' : 'RUPTURE', match ? TEAL : CRIM],
         auto: [match ? 90 : 35, match ? 'SOUTENUE' : 'LIMITÉE', match ? BLUE : GOLD],
         secu: [match ? 95 : 28, match ? 'ÉLEVÉE' : 'INSUFF.', match ? GREEN : CRIM],
-        read: [match ? 12 : 86, match ? 'FAIBLE' : 'ÉLEVÉ !', match ? GREEN : CRIM],
+        read: [match ? 12 : 86, match ? 'FAIBLE' : 'ÉLEVÉ', match ? GREEN : CRIM],
       };
       mUI.forEach((mRow) => {
         const [pct, txt, col] = vals[mRow.key];
-        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
+        mRow.bar.setAttribute('width', (2.75 * pct).toFixed(1));
         mRow.bar.setAttribute('fill', col);
         mRow.st.textContent = txt;
         mRow.st.setAttribute('fill', col);
@@ -680,28 +686,20 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 125 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 125 · Synthèse finale');
-
-  const pillars = [
-    ['1. Empathie, Écoute & Désescalade', '« Je ne peux qu’imaginer » (empathie) ≠ « Je suis désolé » (sympathie) · Objectifs avant produits · Colère : espace privé, calme, excuses SEULEMENT si erreur, tiers, documenter', TEAL],
-    ['2. Adaptations & Sécurité culturelle', 'Malentendant/interprète : parler au PATIENT sans crier · Aînés : atelier interactif (≠ 100 % en ligne) · Démographie du quartier · Peur des effets = véracité · Refus culturel = collègue', BLUE],
-    ['3. Collaboration & Qui fait quoi', 'Obstacle #1 = responsabilité clinique · Trace écrite datée (télécopie) au prescripteur · TS (finances/logement), Inf. domicile (plaie), Ergo (AVQ/chutes), Ortho (dysphagie), Diététiste (nutrition)', GOLD],
-    ['4. Bilan comparatif (BCM) & SOAP', 'Patient = source 1re (+ profil officine/DSE) · Rétroactif ≤ 24 h · Sécurité ≠ coût · Congé = statut « Cessé » · SOAP : score Framingham & diagnostic = Analyse (A)', GREEN],
-  ];
-
-  pillars.forEach(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    glassCard(g, { x: 95, y, w: 1410, h: 104, col, rx: 18 });
-    medFitBoxText(g, hd, 114, y + 36, 1372, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(g, body, 114, y + 74, 1372, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
-  });
-
   const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: ACC, o: 0, stroke: ACC,
-  }), m('end'));
+  AT.moodTrack(D, [[0, 'neutral', 'Synthèse · Chapitre 125']]);
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe · Chapitre 125 (BEPC)',
+    subtitle: `Annales BEPC complétées : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`,
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['1. Empathie, Écoute & Désescalade', '« Je ne peux qu’imaginer » (empathie) ≠ « Je suis désolé » (sympathie)', 'Colère : espace privé, calme, excuses SEULEMENT si erreur, tiers, documenter'],
+      ['2. Adaptations & Sécurité culturelle', 'Malentendant/interprète : parler au PATIENT sans crier · Aînés : atelier', 'Démographie du quartier · Peur des effets = véracité · Refus = collègue'],
+      ['3. Collaboration & Qui fait quoi', 'Obstacle #1 = responsabilité clinique · Trace écrite datée (télécopie)', 'TS (finances), Inf. domicile (plaie), Ergo (AVQ/chutes), Ortho (dysphagie)'],
+      ['4. Bilan comparatif (BCM) & SOAP', 'Patient = source 1re (+ profil/DSE) · Rétroactif ≤ 24 h · Sécurité ≠ coût', 'Congé = statut « Cessé » · SOAP : Framingham & diagnostic = Analyse (A)'],
+    ],
+  });
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

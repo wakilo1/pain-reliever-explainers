@@ -27,7 +27,6 @@ const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-
 const ACC   = '#818cf8';
 const CRIM  = '#f06565';
 const GOLD  = '#f2b84b';
-const BLUE  = '#6ec2f7';
 const GREEN = '#6fd38a';
 const PURP  = '#b08af5';
 const TEAL  = '#4ec9b0';
@@ -42,21 +41,25 @@ const CHAPTER = {
 };
 
 const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
-
-/* ---------- Reusable vector primitives for Chapter 133 ---------- */
+const RULE = 'rgba(232,226,214,0.14)';
+const SURFACE = 'rgba(232,226,214,0.035)';
 
 function glowDot(p, r, fill, o = 1) {
   return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
 }
 
-function glassCard(p, x, y, w, h, col, rx = 22, accentSide = 'top') {
-  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 2 }, p);
-  const inset = Math.max(18, rx);
-  if (accentSide === 'left') {
-    mk('rect', { x, y: y + inset, width: 5, height: h - inset * 2, rx: 2.5, fill: col }, p);
-  } else {
-    mk('rect', { x: x + inset, y, width: w - inset * 2, height: 5, rx: 2.5, fill: col }, p);
-  }
+function hairline(p, x1, y1, x2, y2, stroke = RULE, sw = 1.5) {
+  return mk('line', { x1, y1, x2, y2, stroke, 'stroke-width': sw }, p);
+}
+
+function accentRule(p, x, y, w, col = ACC) {
+  return mk('rect', { x, y, width: w, height: 3, rx: 1.5, fill: col }, p);
+}
+
+function colHeader(p, text, x, y, w, col = ACC, size = 19) {
+  medFitBoxText(p, text, x, y, w, { size, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+  accentRule(p, x, y + 12, Math.min(84, w), col);
+  hairline(p, x, y + 13.5, x + w, y + 13.5, RULE, 1);
 }
 
 function spotByMarks(D, items, allAt = Infinity) {
@@ -81,13 +84,13 @@ function spotByMarks(D, items, allAt = Infinity) {
       lastKey = key;
       items.forEach((it) => {
         const on = bestT < 0 || it.at.some((mt) => mt === bestT);
-        it.el.style.opacity = on ? '1' : '0.36';
+        it.el.style.opacity = on ? '1' : '0.32';
       });
     }
   }, D);
 }
 
-// Animated laboratory beaker with dynamic liquid level & solute particles
+// Bespoke animated laboratory beaker with dynamic liquid level & solute particles
 function dilutionBeaker(parent, { x = 0, y = 0, w = 150, h = 180, fillFrac = 0.65, fillCol = ACC, dotCol = GOLD, dotCount = 8, label = '', sub = '' }) {
   const g = G(parent, { x, y });
   let curFrac = fillFrac;
@@ -150,106 +153,86 @@ const BEATS = [
 // ============================================================================
 ['intro', 'Chapitre 133 : Dilution, concentration et alligation', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.90 });
-  cam.to({ x: 800, y: 450, z: 0.96 }, 0.15, 2.0);
-  const w = cam.world;
-
-  // Living twin beakers: concentrated stock (small vol, dense solute) -> diluted final (large vol, same solute)
-  const bStock = dilutionBeaker(w, { x: 185, y: 465, w: 145, h: 170, fillFrac: 0.34, fillCol: GOLD, dotCol: CRIM, dotCount: 9, label: 'Stock C₁ · V₁' });
-  const bFinal = dilutionBeaker(w, { x: 1270, y: 465, w: 145, h: 170, fillFrac: 0.82, fillCol: ACC, dotCol: CRIM, dotCount: 9, label: 'Final C₂ · V₂' });
-
-  // Flowing transfer bridge
-  const bridgePath = path(w, 'M365 555 Q582 532 800 555 T1235 555', { stroke: ACC, 'stroke-width': 4, 'stroke-dasharray': '10 10', fill: 'none', opacity: 0.45 });
-  const flowDots = Array.from({ length: 7 }, (_, i) => ({
-    el: glowDot(w, 6.5, i % 2 === 0 ? GOLD : ACC, 0.92),
-    phase: i / 7,
-  }));
-
-  const tickIntro = (t) => {
-    bStock.tick(t, 0.9);
-    bFinal.tick(t + 1.1, 1.0);
-    const len = bridgePath.getTotalLength();
-    for (const d of flowDots) {
-      const u = (d.phase + t * 0.24) % 1;
-      const pt = bridgePath.getPointAtLength(u * len);
-      put(d.el, { x: pt.x, y: pt.y });
-    }
-  };
-  tickIntro(0);
-  if (!REDUCED_MOTION) clockRun(tickIntro, D);
-
-  const titleG = G(p, { o: 0, y: 18 });
-  T(titleG, 'CALCULS PHARMACEUTIQUES · CHAPITRE 133 · HAUT RENDEMENT BEPC', {
-    x: 800, y: 120, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  AT.intro(p, D, {
+    tag: 'CALCULS PHARMACEUTIQUES · CHAPITRE 133 · HAUT RENDEMENT BEPC',
+    title: 'Dilution, concentration & alligation',
+    subtitle: 'C₁V₁ = C₂V₂ · Croix d’alligation · Déplacement & Overfill',
+    rule1: 'Deux outils maîtres : C₁V₁ = C₂V₂ (1 source active) · Alligation alternée (2 concentrations mélangées)',
+    rule1Mark: m('two_tools'),
+    anchors: [
+      ['100 %', 'Poudre pure'],
+      ['0 %', 'Base inerte / eau'],
+      ['1:X', 'Rapports & mL'],
+    ],
+    rule2Mark: m('conservation'),
   });
-  T(titleG, 'Dilution, concentration & alligation', { x: 800, y: 215, size: 62, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'C₁V₁ = C₂V₂ · Croix d’alligation · Déplacement & Overfill', { x: 800, y: 288, size: 34, weight: 800, fill: ACC, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, 'Deux outils maîtres : C₁V₁ = C₂V₂ (1 source active) · Alligation alternée (2 concentrations mélangées)', {
-    x: 800, y: 398, size: 22, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('two_tools'));
-
-  show(medLabel(p, 'Principe physique : la masse de médicament ne change JAMAIS à la dilution — seul le volume change', {
-    x: 800, y: 710, size: 22, fill: MED.chalk, o: 0, stroke: ACC,
-  }), m('conservation'));
 }],
 
 ['c1v1_diluent', 'C₁V₁ = C₂V₂, volume de diluant & dilution d’un tube', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const w = cam.world;
-
-  medSectionTag(p, 'Partie 1 · Équation C₁V₁ = C₂V₂ & piège du diluant');
+  AT.header(p, 'Équation C₁V₁ = C₂V₂ & diluant', 'Partie 1 · Conservation de la masse, piège de l’ampoule & dilution d’un tube');
   medBadge(p, 'exam', m('diluent_trap'));
 
-  // Top visual: Animated mass-conservation balance (y=150..340)
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Masse constante'],
+    [m('eq'), 'action', 'C₁V₁ = C₂V₂'],
+    [m('diluent_trap'), 'alert', 'Piège diluant'],
+    [m('tube_trap'), 'alert', 'Dilution de tube'],
+  ]);
+
+  const cam = camera(p, D, { x: 800, y: 420, z: 0.96 });
+  const w = cam.world;
+
+  // Top visual: Animated mass-conservation flow (open surfaces, hairlines)
   const topSpot = G(w);
-  glassCard(topSpot, 110, 158, 340, 154, GOLD, 20);
-  medFitBoxText(topSpot, 'Solution mère (C₁ × V₁)', 122, 198, 316, { size: 21, fill: GOLD, weight: 800, minSize: 13, maxLines: 1 });
-  medFitBoxText(topSpot, 'Ex. 25 % × V₁ = 10 % × 250 mL', 122, 244, 316, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
-  medFitBoxText(topSpot, '→ V₁ = 100 mL de concentré', 122, 286, 316, { size: 18, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
+  mk('rect', { x: 95, y: 182, width: 350, height: 146, rx: 12, fill: SURFACE }, topSpot);
+  accentRule(topSpot, 95, 182, 350, GOLD);
+  medFitBoxText(topSpot, 'Solution mère (C₁ × V₁)', 115, 222, 310, { size: 20, fill: GOLD, weight: 800, anchor: 'start', minSize: 13, maxLines: 1 });
+  medFitBoxText(topSpot, 'Ex. 25 % × V₁ = 10 % × 250 mL', 115, 264, 310, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 12, maxLines: 1 });
+  medFitBoxText(topSpot, '→ V₁ = 100 mL de concentré', 115, 304, 310, { size: 18, fill: GREEN, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
 
-  const p1 = path(topSpot, 'M468 235 H628', { stroke: ACC, 'stroke-width': 5, 'stroke-linecap': 'round' });
-  path(topSpot, 'M614 221 L632 235 L614 249', { fill: 'none', stroke: ACC, 'stroke-width': 4.5, 'stroke-linecap': 'round' });
-  medPill(topSpot, { x: 548, y: 196, label: '+ Diluant (0 %)', color: ACC, size: 17 });
-  const dot1 = glowDot(topSpot, 7.5, ACC, 1);
+  const p1 = path(topSpot, 'M460 255 H615', { stroke: ACC, 'stroke-width': 4, 'stroke-linecap': 'round' });
+  path(topSpot, 'M602 242 L619 255 L602 268', { fill: 'none', stroke: ACC, 'stroke-width': 4, 'stroke-linecap': 'round' });
+  medPill(topSpot, { x: 538, y: 218, label: '+ Diluant (0 %)', color: ACC, size: 15 });
+  const dot1 = glowDot(topSpot, 7, ACC, 1);
 
-  glassCard(topSpot, 645, 158, 310, 154, ACC, 20);
-  medFitBoxText(topSpot, 'Volume de DILUANT', 657, 198, 286, { size: 21, fill: ACC, weight: 800, minSize: 13, maxLines: 1 });
-  medFitBoxText(topSpot, 'V_diluant = V_final − V_mère', 657, 244, 286, { size: 18, fill: GOLD, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(topSpot, '250 mL − 100 mL = 150 mL', 657, 286, 286, { size: 18, fill: MED.chalk, weight: 800, minSize: 12, maxLines: 1 });
+  mk('rect', { x: 635, y: 182, width: 330, height: 146, rx: 12, fill: SURFACE }, topSpot);
+  accentRule(topSpot, 635, 182, 330, ACC);
+  medFitBoxText(topSpot, 'Volume de DILUANT', 655, 222, 290, { size: 20, fill: ACC, weight: 800, anchor: 'start', minSize: 13, maxLines: 1 });
+  medFitBoxText(topSpot, 'V_diluant = V_final − V_mère', 655, 264, 290, { size: 17, fill: GOLD, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
+  medFitBoxText(topSpot, '250 mL − 100 mL = 150 mL', 655, 304, 290, { size: 18, fill: MED.chalk, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
 
-  const p2 = path(topSpot, 'M972 235 H1132', { stroke: TEAL, 'stroke-width': 5, 'stroke-linecap': 'round' });
-  path(topSpot, 'M1118 221 L1136 235 L1118 249', { fill: 'none', stroke: TEAL, 'stroke-width': 4.5, 'stroke-linecap': 'round' });
-  medPill(topSpot, { x: 1052, y: 196, label: 'Même masse !', color: TEAL, size: 17 });
-  const dot2 = glowDot(topSpot, 7.5, TEAL, 1);
+  const p2 = path(topSpot, 'M980 255 H1135', { stroke: TEAL, 'stroke-width': 4, 'stroke-linecap': 'round' });
+  path(topSpot, 'M1122 242 L1139 255 L1122 268', { fill: 'none', stroke: TEAL, 'stroke-width': 4, 'stroke-linecap': 'round' });
+  medPill(topSpot, { x: 1058, y: 218, label: 'Même masse !', color: TEAL, size: 15 });
+  const dot2 = glowDot(topSpot, 7, TEAL, 1);
 
-  glassCard(topSpot, 1150, 158, 340, 154, TEAL, 20);
-  medFitBoxText(topSpot, 'Préparation finie (C₂ × V₂)', 1162, 198, 316, { size: 21, fill: TEAL, weight: 800, minSize: 13, maxLines: 1 });
-  medFitBoxText(topSpot, 'Crèmes : C₁P₁ = C₂P₂ (en g)', 1162, 244, 316, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 1 });
-  medFitBoxText(topSpot, 'Base inerte = 0 % · q.s. V_final', 1162, 286, 316, { size: 17, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
+  mk('rect', { x: 1155, y: 182, width: 350, height: 146, rx: 12, fill: SURFACE }, topSpot);
+  accentRule(topSpot, 1155, 182, 350, TEAL);
+  medFitBoxText(topSpot, 'Préparation finie (C₂ × V₂)', 1175, 222, 310, { size: 20, fill: TEAL, weight: 800, anchor: 'start', minSize: 13, maxLines: 1 });
+  medFitBoxText(topSpot, 'Crèmes : C₁P₁ = C₂P₂ (en g)', 1175, 264, 310, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 12, maxLines: 1 });
+  medFitBoxText(topSpot, 'Base inerte = 0 % · q.s. V_final', 1175, 304, 310, { size: 17, fill: GREEN, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
 
-  // Bottom two exam-trap cards (y=370..600)
+  // Bottom two exam-trap zones separated by hairline
   const trapsG = G(w, { o: 0, y: 16 });
   const trap1Spot = G(trapsG);
-  glassCard(trap1Spot, 110, 375, 660, 225, CRIM, 20);
-  medFitBoxText(trap1Spot, '⚠ PIÈGE #1 : CONCENTRÉ vs DILUANT & AMPOULES', 124, 415, 632, { size: 19, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(trap1Spot, 'C₁V₁ = C₂V₂ donne V₁ (concentré), PAS l’eau à ajouter !', 124, 462, 632, { size: 18, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
-  medFitBoxText(trap1Spot, 'Ex. 0,75 % (ampoules 20 mL) → 250 mL à 0,125 % :', 124, 512, 632, { size: 17, fill: GOLD, weight: 700, minSize: 12, maxLines: 2 });
-  medFitBoxText(trap1Spot, 'Ignorez « 20 mL » ! V₁ = 41,7 mL → Diluant = 208,3 mL', 124, 562, 632, { size: 18, fill: GREEN, weight: 800, minSize: 12, maxLines: 2 });
+  colHeader(trap1Spot, 'PIÈGE #1 : CONCENTRÉ vs DILUANT & AMPOULES', 95, 398, 670, CRIM, 18);
+  medFitBoxText(trap1Spot, 'C₁V₁ = C₂V₂ donne V₁ (concentré), PAS l’eau à ajouter !', 95, 448, 670, { size: 18, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 12, maxLines: 2 });
+  medFitBoxText(trap1Spot, 'Ex. 0,75 % (ampoules 20 mL) → 250 mL à 0,125 % :', 95, 496, 670, { size: 17, fill: GOLD, weight: 700, anchor: 'start', minSize: 12, maxLines: 1 });
+  medFitBoxText(trap1Spot, 'Ignorez « 20 mL » ! V₁ = 41,7 mL → Diluant = 208,3 mL', 95, 544, 670, { size: 18, fill: GREEN, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
+
+  hairline(trapsG, 800, 382, 800, 586, RULE, 1.5);
 
   const trap2Spot = G(trapsG);
-  glassCard(trap2Spot, 830, 375, 660, 225, GOLD, 20);
-  medFitBoxText(trap2Spot, '⚠ PIÈGE #2 : DILUER UN TUBE ENTIER EN MAIN', 844, 415, 632, { size: 19, fill: GOLD, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(trap2Spot, 'Tube de 45 g de crème à 30 % → diluer à 7 % :', 844, 462, 632, { size: 18, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
-  medFitBoxText(trap2Spot, '30 % × 45 g = 7 % × P_final → P_final = 192,8 g', 844, 512, 632, { size: 18, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(trap2Spot, 'Diluant à ajouter = 192,8 − 45 = 147,8 g (pas 192,8 g !)', 844, 562, 632, { size: 18, fill: CRIM, weight: 800, minSize: 12, maxLines: 2 });
+  colHeader(trap2Spot, 'PIÈGE #2 : DILUER UN TUBE ENTIER EN MAIN', 835, 398, 670, GOLD, 18);
+  medFitBoxText(trap2Spot, 'Tube de 45 g de crème à 30 % → diluer à 7 % :', 835, 448, 670, { size: 18, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 12, maxLines: 1 });
+  medFitBoxText(trap2Spot, '30 % × 45 g = 7 % × P_final → P_final = 192,8 g', 835, 496, 670, { size: 18, fill: ACC, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
+  medFitBoxText(trap2Spot, 'Diluant à ajouter = 192,8 − 45 = 147,8 g (pas 192,8 g !)', 835, 544, 670, { size: 18, fill: CRIM, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
   tw(trapsG, { o: 1, y: 0 }, m('diluent_trap'), 0.55, out);
 
-  cam.to({ x: 800, y: 245, z: 1.10 }, m('eq', 0.1), 1.0);
-  cam.to({ x: 440, y: 485, z: 1.10 }, m('diluent_trap', 0.1), 1.0);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('tube_trap', 0.1), 1.1);
+  cam.to({ x: 800, y: 265, z: 1.08 }, m('eq', 0.1), 1.0);
+  cam.to({ x: 430, y: 475, z: 1.08 }, m('diluent_trap', 0.1), 1.0);
+  cam.to({ x: 800, y: 420, z: 0.96 }, m('tube_trap', 0.1), 1.1);
 
   spotByMarks(D, [
     { el: topSpot,   at: [0, m('eq')] },
@@ -257,9 +240,7 @@ const BEATS = [
     { el: trap2Spot, at: [m('tube_trap')] },
   ], m('tube_trap', 1.8));
 
-  show(medLabel(p, 'Mêmes unités des deux côtés : % avec %, mL avec mL, g avec g · Vérifiez toujours ce que demande la dernière phrase !', {
-    x: 800, y: 710, size: 20, fill: MED.chalk, o: 0, stroke: ACC,
-  }), m('tube_trap', 0.5));
+  show(AT.caption(p, 'Mêmes unités des deux côtés : % avec %, mL avec mL, g avec g · Vérifiez la dernière phrase !', 'info'), m('tube_trap', 0.5));
 
   const tickC1 = (t) => {
     const u = (t * 0.55) % 1;
@@ -285,12 +266,12 @@ const BEATS = [
 
 ['blanks_dilution', 'Rappel éclair · 4 réflexes de dilution & alligation', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Réflexes du chapitre 133');
-  const ring = mk('circle', { cx: 800, cy: 280, r: 94, fill: 'rgba(95,180,245,0.08)', stroke: ACC, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 réflexes', { x: 800, y: 274, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'dilution · alligation', { x: 800, y: 308, size: 19, weight: 700, fill: ACC, anchor: 'middle' });
-  medLabel(p, 'Diluant · Poudre pure · Base inerte · Dilution 1 dans 5', { x: 800, y: 435, size: 22, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Vérification active · Réflexes du chapitre 133',
+    subtitle: 'Diluant · Poudre pure · Base inerte · Dilution 1 dans 5',
+    bigLabel: '4 réflexes',
+    subLabel: 'dilution · alligation',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -319,51 +300,62 @@ const BEATS = [
 // ============================================================================
 ['ratio_patient', 'Dilutions 1 dans X, rapports 1:X & dilution par le patient', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const w = cam.world;
-
-  medSectionTag(p, 'Partie 2 · Rapports 1:X, mL vs L & dilution par le patient');
+  AT.header(p, 'Rapports 1:X & dilution patient', 'Partie 2 · Conversion mL/L, dilutions « 1 dans X » & sens inverse à domicile');
   medBadge(p, 'exam', m('patient'));
 
-  // Left card: "1 dans 5" visual segmented bar (x=95..775, y=145..585)
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Rapports 1:X'],
+    [m('one_in'), 'action', '1 dans 5'],
+    [m('patient'), 'alert', 'Dilution patient'],
+    [m('check_u'), 'nuance', 'Vérifier unités'],
+  ]);
+
+  const cam = camera(p, D, { x: 800, y: 420, z: 0.96 });
+  const w = cam.world;
+
+  // Left zone: "1 dans 5" visual segmented bar
   const leftSpot = G(w);
-  glassCard(leftSpot, 95, 145, 680, 440, ACC, 22);
-  medFitBoxText(leftSpot, 'DILUTION « 1 DANS 5 » (1:5) vs RAPPORT 1:200', 111, 186, 648, { size: 20, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
+  colHeader(leftSpot, 'DILUTION « 1 DANS 5 » (1:5) vs RAPPORT 1:200', 95, 198, 670, ACC, 18);
 
   // 5-part bar: 1 part stock + 4 parts diluent
-  mk('rect', { x: 130, y: 222, width: 118, height: 64, rx: 10, fill: 'rgba(242,184,75,0.35)', stroke: GOLD, 'stroke-width': 2.5 }, leftSpot);
-  mk('rect', { x: 258, y: 222, width: 482, height: 64, rx: 10, fill: 'rgba(129,140,248,0.22)', stroke: ACC, 'stroke-width': 2.5 }, leftSpot);
-  medFitBoxText(leftSpot, '1 part mère', 138, 260, 102, { size: 15, fill: GOLD, weight: 800, anchor: 'middle', minSize: 11, maxLines: 1 });
-  medFitBoxText(leftSpot, '4 parts diluant  (Total = 5 parts)', 270, 260, 458, { size: 17, fill: ACC, weight: 800, anchor: 'middle', minSize: 12, maxLines: 1 });
+  mk('rect', { x: 95, y: 238, width: 132, height: 60, rx: 8, fill: 'rgba(242,184,75,0.28)' }, leftSpot);
+  mk('rect', { x: 235, y: 238, width: 530, height: 60, rx: 8, fill: 'rgba(129,140,248,0.18)' }, leftSpot);
+  medFitBoxText(leftSpot, '1 part mère', 99, 274, 124, { size: 15, fill: GOLD, weight: 800, anchor: 'middle', minSize: 11, maxLines: 1 });
+  medFitBoxText(leftSpot, '4 parts diluant  (Total = 5 parts)', 245, 274, 510, { size: 17, fill: ACC, weight: 800, anchor: 'middle', minSize: 12, maxLines: 1 });
   const barDot = glowDot(leftSpot, 7, GOLD, 1);
 
-  medFitBoxText(leftSpot, 'Pour 5 mL final (1:5) → 1 mL mère + 4 mL diluant (C ÷ 5)', 111, 336, 648, { size: 18, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
+  medFitBoxText(leftSpot, 'Pour 5 mL final (1:5) → 1 mL mère + 4 mL diluant (C ÷ 5)', 95, 346, 670, { size: 18, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 12, maxLines: 2 });
 
-  glassCard(leftSpot, 125, 386, 620, 170, TEAL, 16, 'left');
-  medFitBoxText(leftSpot, 'DILUER UNE CONCENTRATION EN RAPPORT (1:X)', 141, 422, 588, { size: 18, fill: TEAL, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(leftSpot, 'Ex. 250 mL acide borique 1:200 depuis stock 5 % p/v :', 145, 464, 580, { size: 17, fill: GOLD, weight: 700, minSize: 12, maxLines: 2 });
-  medFitBoxText(leftSpot, '1:200 = 100/200 = 0,5 % → 5 × V₁ = 0,5 × 250 → 25 mL + 225 mL eau', 145, 514, 580, { size: 16, fill: MED.chalk, weight: 800, minSize: 11, maxLines: 2 });
+  mk('rect', { x: 95, y: 392, width: 670, height: 158, rx: 10, fill: SURFACE }, leftSpot);
+  mk('rect', { x: 95, y: 392, width: 4, height: 158, rx: 2, fill: TEAL }, leftSpot);
+  medFitBoxText(leftSpot, 'DILUER UNE CONCENTRATION EN RAPPORT (1:X)', 116, 428, 630, { size: 17, fill: TEAL, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
+  medFitBoxText(leftSpot, 'Ex. 250 mL acide borique 1:200 depuis stock 5 % p/v :', 116, 472, 630, { size: 17, fill: GOLD, weight: 700, anchor: 'start', minSize: 12, maxLines: 1 });
+  medFitBoxText(leftSpot, '1:200 = 100/200 = 0,5 % → 5 × V₁ = 0,5 × 250 → 25 mL + 225 mL eau', 116, 518, 630, { size: 16, fill: MED.chalk, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
 
-  // Right card: Units (L vs mL) & Patient Reverse Dilution (x=825..1505, y=145..585)
+  hairline(w, 800, 178, 800, 586, RULE, 1.5);
+
+  // Right zone: Units (L vs mL) & Patient Reverse Dilution
   const rG = G(w, { o: 0, x: 20 });
   const rightSpot = G(rG);
-  glassCard(rightSpot, 825, 145, 680, 440, GOLD, 22);
-  medFitBoxText(rightSpot, 'UNITÉS mL vs L & DILUTION PAR LE PATIENT', 841, 186, 648, { size: 20, fill: GOLD, weight: 800, minSize: 12, maxLines: 1 });
+  colHeader(rightSpot, 'UNITÉS mL vs L & DILUTION PAR LE PATIENT', 835, 198, 670, GOLD, 18);
 
-  glassCard(rightSpot, 855, 220, 620, 132, CRIM, 16, 'left');
-  medFitBoxText(rightSpot, '⚠ CONVERTIR LES LITRES EN mL AVANT C₁V₁ = C₂V₂', 875, 256, 580, { size: 17, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(rightSpot, '5 % × 5 mL dans 2 L (2000 mL) = 25 / 2000 = 0,0125 %', 875, 304, 580, { size: 18, fill: MED.chalk, weight: 800, minSize: 12, maxLines: 2 });
+  mk('rect', { x: 835, y: 238, width: 4, height: 108, rx: 2, fill: CRIM }, rightSpot);
+  medFitBoxText(rightSpot, 'CONVERTIR LES LITRES EN mL AVANT C₁V₁ = C₂V₂', 855, 268, 645, { size: 17, fill: CRIM, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
+  medFitBoxText(rightSpot, '5 % × 5 mL dans 2 L (2000 mL) = 25 / 2000 = 0,0125 %', 855, 314, 645, { size: 18, fill: MED.chalk, weight: 800, anchor: 'start', minSize: 12, maxLines: 2 });
 
-  glassCard(rightSpot, 855, 374, 620, 182, GREEN, 16, 'left');
-  medFitBoxText(rightSpot, 'DILUTION À LA MAISON PAR LE PATIENT (SENS INVERSE)', 875, 410, 580, { size: 17, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(rightSpot, 'Patient dilue 1/10 pour obtenir 0,005 % (KMnO₄) :', 875, 452, 580, { size: 17, fill: GOLD, weight: 700, minSize: 12, maxLines: 1 });
-  medFitBoxText(rightSpot, 'Stock pharmacie = 10 × plus fort = 0,05 % (0,05 g/100 mL)', 875, 492, 580, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
-  medFitBoxText(rightSpot, 'Pour 2 L (2000 mL) : 1 g = 1000 mg ÷ 400 mg/cp = 2,5 cp !', 875, 534, 580, { size: 17, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
+  hairline(rightSpot, 835, 368, 1505, 368, RULE, 1);
+
+  mk('rect', { x: 835, y: 392, width: 670, height: 158, rx: 10, fill: SURFACE }, rightSpot);
+  mk('rect', { x: 835, y: 392, width: 4, height: 158, rx: 2, fill: GREEN }, rightSpot);
+  medFitBoxText(rightSpot, 'DILUTION À LA MAISON PAR LE PATIENT (SENS INVERSE)', 855, 428, 630, { size: 16, fill: GREEN, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
+  medFitBoxText(rightSpot, 'Patient dilue 1/10 pour obtenir 0,005 % (KMnO₄) :', 855, 466, 630, { size: 16, fill: GOLD, weight: 700, anchor: 'start', minSize: 12, maxLines: 1 });
+  medFitBoxText(rightSpot, 'Stock pharmacie = 10 × plus fort = 0,05 % (0,05 g/100 mL)', 855, 502, 630, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 12, maxLines: 1 });
+  medFitBoxText(rightSpot, 'Pour 2 L (2000 mL) : 1 g = 1000 mg ÷ 400 mg/cp = 2,5 cp !', 855, 536, 630, { size: 16, fill: GREEN, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
   tw(rG, { o: 1, x: 0 }, m('patient'), 0.55, out);
 
-  cam.to({ x: 435, y: 365, z: 1.12 }, m('one_in', 0.1), 1.0);
-  cam.to({ x: 1165, y: 365, z: 1.12 }, m('patient', 0.1), 1.0);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('check_u', 0.1), 1.1);
+  cam.to({ x: 430, y: 375, z: 1.08 }, m('one_in', 0.1), 1.0);
+  cam.to({ x: 1170, y: 375, z: 1.08 }, m('patient', 0.1), 1.0);
+  cam.to({ x: 800, y: 420, z: 0.96 }, m('check_u', 0.1), 1.1);
 
   spotByMarks(D, [
     { el: leftSpot,  at: [0, m('one_in')] },
@@ -372,7 +364,7 @@ const BEATS = [
 
   const tickRatio = (t) => {
     const u = (Math.sin(t * 2.3) + 1) * 0.5;
-    put(barDot, { x: 140 + u * 98, y: 222 });
+    put(barDot, { x: 108 + u * 106, y: 238 });
   };
   tickRatio(0);
   if (!REDUCED_MOTION) clockRun(tickRatio, D);
@@ -417,72 +409,78 @@ const BEATS = [
 // ============================================================================
 ['alligation_cross', 'Alligation alternée, poudre pure 100 % & renforcement', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const w = cam.world;
-
-  medSectionTag(p, 'Partie 3 · Croix d’alligation alternée & renforcement');
+  AT.header(p, 'Croix d’alligation & renforcement', 'Partie 3 · Soustraction diagonale, poudre pure 100 % & stock en main');
   medBadge(p, 'exam', m('boost'));
 
-  // Left: Living Animated Alligation Cross (x=95..765, y=145..585)
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Alligation'],
+    [m('cross'), 'action', 'Croix diagonale'],
+    [m('boost'), 'nuance', 'Poudre & stock'],
+    [m('verify'), 'action', 'Vérif 10 s'],
+  ]);
+
+  const cam = camera(p, D, { x: 800, y: 420, z: 0.96 });
+  const w = cam.world;
+
+  // Left: Living Animated Alligation Cross (bespoke SVG mechanism)
   const leftSpot = G(w);
-  glassCard(leftSpot, 95, 145, 670, 440, GOLD, 22);
-  medFitBoxText(leftSpot, 'LA CROIX D’ALLIGATION (EX. 10 % & 3 % → 5 %)', 111, 186, 638, { size: 19, fill: GOLD, weight: 800, minSize: 12, maxLines: 1 });
+  colHeader(leftSpot, 'LA CROIX D’ALLIGATION (EX. 10 % & 3 % → 5 %)', 95, 198, 670, GOLD, 18);
 
   // Diagonal X lines
-  const diag2 = path(leftSpot, 'M255 245 L580 415', { stroke: ACC, 'stroke-width': 4, 'stroke-dasharray': '8 8', opacity: 0.75 });
-  const diag1 = path(leftSpot, 'M255 415 L580 245', { stroke: GOLD, 'stroke-width': 4, 'stroke-dasharray': '8 8', opacity: 0.75 });
+  const diag2 = path(leftSpot, 'M245 268 L575 426', { stroke: ACC, 'stroke-width': 3.5, 'stroke-dasharray': '8 8', opacity: 0.78 });
+  const diag1 = path(leftSpot, 'M245 426 L575 268', { stroke: GOLD, 'stroke-width': 3.5, 'stroke-dasharray': '8 8', opacity: 0.78 });
   const diagDot1 = glowDot(leftSpot, 7, GOLD, 1);
   const diagDot2 = glowDot(leftSpot, 7, ACC, 1);
 
-  // Corner boxes
-  mk('rect', { x: 125, y: 215, width: 145, height: 60, rx: 12, fill: 'rgba(242,184,75,0.22)', stroke: GOLD, 'stroke-width': 2.5 }, leftSpot);
-  medFitBoxText(leftSpot, 'Forte : 10 %', 133, 252, 129, { size: 18, fill: GOLD, weight: 800, anchor: 'middle', minSize: 12, maxLines: 1 });
+  // Corner labels on soft washes (no thick nested borders)
+  mk('rect', { x: 105, y: 238, width: 150, height: 56, rx: 10, fill: 'rgba(242,184,75,0.16)' }, leftSpot);
+  medFitBoxText(leftSpot, 'Forte : 10 %', 113, 273, 134, { size: 18, fill: GOLD, weight: 800, anchor: 'middle', minSize: 12, maxLines: 1 });
 
-  mk('rect', { x: 125, y: 385, width: 145, height: 60, rx: 12, fill: 'rgba(129,140,248,0.22)', stroke: ACC, 'stroke-width': 2.5 }, leftSpot);
-  medFitBoxText(leftSpot, 'Faible : 3 %', 133, 422, 129, { size: 18, fill: ACC, weight: 800, anchor: 'middle', minSize: 12, maxLines: 1 });
+  mk('rect', { x: 105, y: 400, width: 150, height: 56, rx: 10, fill: 'rgba(129,140,248,0.16)' }, leftSpot);
+  medFitBoxText(leftSpot, 'Faible : 3 %', 113, 435, 134, { size: 18, fill: ACC, weight: 800, anchor: 'middle', minSize: 12, maxLines: 1 });
 
   // Center target circle
-  mk('circle', { cx: 418, cy: 330, r: 44, fill: 'rgba(18,28,24,0.95)', stroke: GREEN, 'stroke-width': 3.5 }, leftSpot);
-  T(leftSpot, '5 %', { x: 418, y: 338, size: 26, weight: 800, fill: GREEN, anchor: 'middle' });
+  mk('circle', { cx: 410, cy: 347, r: 44, fill: 'rgba(18,28,24,0.95)', stroke: GREEN, 'stroke-width': 3 }, leftSpot);
+  T(leftSpot, '5 %', { x: 410, y: 356, size: 26, weight: 800, fill: GREEN, anchor: 'middle' });
 
-  // Right parts boxes
-  mk('rect', { x: 565, y: 215, width: 175, height: 60, rx: 12, fill: 'rgba(242,184,75,0.16)', stroke: GOLD, 'stroke-width': 2.5 }, leftSpot);
-  medFitBoxText(leftSpot, '5 − 3 = 2 parts', 575, 252, 155, { size: 17, fill: GOLD, weight: 800, anchor: 'middle', minSize: 12, maxLines: 1 });
+  // Right parts labels
+  mk('rect', { x: 565, y: 238, width: 185, height: 56, rx: 10, fill: 'rgba(242,184,75,0.12)' }, leftSpot);
+  medFitBoxText(leftSpot, '5 − 3 = 2 parts', 575, 273, 165, { size: 17, fill: GOLD, weight: 800, anchor: 'middle', minSize: 12, maxLines: 1 });
 
-  mk('rect', { x: 565, y: 385, width: 175, height: 60, rx: 12, fill: 'rgba(129,140,248,0.16)', stroke: ACC, 'stroke-width': 2.5 }, leftSpot);
-  medFitBoxText(leftSpot, '10 − 5 = 5 parts', 575, 422, 155, { size: 17, fill: ACC, weight: 800, anchor: 'middle', minSize: 12, maxLines: 1 });
+  mk('rect', { x: 565, y: 400, width: 185, height: 56, rx: 10, fill: 'rgba(129,140,248,0.12)' }, leftSpot);
+  medFitBoxText(leftSpot, '10 − 5 = 5 parts', 575, 435, 165, { size: 17, fill: ACC, weight: 800, anchor: 'middle', minSize: 12, maxLines: 1 });
 
-  medFitBoxText(leftSpot, 'Total = 2 + 5 = 7 parts (jamais 10 − 3 = 7 !)', 111, 492, 638, { size: 18, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(leftSpot, 'Pour 50 g : (2/7)×50 = 14,29 g (10 %) · (5/7)×50 = 35,71 g (3 %)', 111, 538, 638, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(leftSpot, 'Total = 2 + 5 = 7 parts (jamais 10 − 3 = 7 !)', 95, 502, 670, { size: 18, fill: CRIM, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
+  medFitBoxText(leftSpot, 'Pour 50 g : (2/7)×50 = 14,29 g (10 %) · (5/7)×50 = 35,71 g (3 %)', 95, 546, 670, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
 
-  // Right: 2 Critical Alligation Extensions (x=805..1505, y=145..585)
+  hairline(w, 800, 178, 800, 586, RULE, 1.5);
+
+  // Right: 2 Critical Alligation Extensions
   const extG = G(w, { o: 0, x: 20 });
   const rightSpot = G(extG);
-  glassCard(rightSpot, 805, 145, 700, 205, PURP, 20);
-  medFitBoxText(rightSpot, '1. POUDRE PURE = 100 % (POIDS FIXE vs AJOUT)', 821, 184, 668, { size: 19, fill: PURP, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(rightSpot, '60 g crème 6 % depuis crème 4 % + poudre 100 % :', 821, 228, 668, { size: 17, fill: GOLD, weight: 700, minSize: 12, maxLines: 1 });
-  medFitBoxText(rightSpot, 'Parts : (6−4)=2 poudre · (100−6)=94 crème → Total 96 parts', 821, 268, 668, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
-  medFitBoxText(rightSpot, 'Poudre = (2/96) × 60 g = 1,25 g (⚠ pas 1,2 g qui donne 61,2 g !)', 821, 314, 668, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
+  colHeader(rightSpot, '1. POUDRE PURE = 100 % (POIDS FIXE vs AJOUT)', 835, 198, 670, PURP, 18);
+  medFitBoxText(rightSpot, '60 g crème 6 % depuis crème 4 % + poudre 100 % :', 835, 246, 670, { size: 17, fill: GOLD, weight: 700, anchor: 'start', minSize: 12, maxLines: 1 });
+  medFitBoxText(rightSpot, 'Parts : (6−4)=2 poudre · (100−6)=94 crème → Total 96 parts', 835, 286, 670, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 12, maxLines: 2 });
+  medFitBoxText(rightSpot, 'Poudre = (2/96) × 60 g = 1,25 g (pas 1,2 g qui donne 61,2 g !)', 835, 330, 670, { size: 17, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
 
-  glassCard(rightSpot, 805, 375, 700, 210, TEAL, 20);
-  medFitBoxText(rightSpot, '2. RENFORCER UN FLACON EN MAIN (GARDER 100 % DU STOCK)', 821, 414, 668, { size: 19, fill: TEAL, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(rightSpot, 'Mettre aux MÊMES unités : Tobra 0,3 % = 3 mg/mL · NaCl 3 % = 513 mmol/L', 821, 458, 668, { size: 16, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(rightSpot, 'Associez les parts du faible au volume existant (ex. 5 mL ou 500 mL)', 821, 504, 668, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
-  medFitBoxText(rightSpot, '✓ Vérif 10 s : (C₁V₁ + C₂V₂) ÷ (V₁ + V₂) = C_cible exacte !', 821, 550, 668, { size: 17, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
+  hairline(rightSpot, 835, 368, 1505, 368, RULE, 1);
+
+  colHeader(rightSpot, '2. RENFORCER UN FLACON EN MAIN (100 % DU STOCK)', 835, 404, 670, TEAL, 18);
+  medFitBoxText(rightSpot, 'Mêmes unités : Tobra 0,3 % = 3 mg/mL · NaCl 3 % = 513 mmol/L', 835, 452, 670, { size: 16, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(rightSpot, 'Associez les parts du faible au volume existant (ex. 5 mL ou 500 mL)', 835, 496, 670, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 12, maxLines: 2 });
+  medFitBoxText(rightSpot, 'Vérif 10 s : (C₁V₁ + C₂V₂) ÷ (V₁ + V₂) = C_cible exacte !', 835, 542, 670, { size: 17, fill: GREEN, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
   tw(extG, { o: 1, x: 0 }, m('boost'), 0.55, out);
 
-  cam.to({ x: 430, y: 350, z: 1.12 }, m('cross', 0.1), 1.0);
-  cam.to({ x: 1155, y: 365, z: 1.10 }, m('boost', 0.1), 1.0);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('verify', 0.1), 1.1);
+  cam.to({ x: 430, y: 370, z: 1.08 }, m('cross', 0.1), 1.0);
+  cam.to({ x: 1170, y: 375, z: 1.08 }, m('boost', 0.1), 1.0);
+  cam.to({ x: 800, y: 420, z: 0.96 }, m('verify', 0.1), 1.1);
 
   spotByMarks(D, [
     { el: leftSpot,  at: [0, m('cross')] },
     { el: rightSpot, at: [m('boost')] },
   ], m('verify'));
 
-  show(medLabel(p, 'Astuce NaCl : 0,9 % = 154 mmol/L → NaCl 3 % = (3 / 0,9) × 154 = 513 mmol/L de Na⁺', {
-    x: 800, y: 710, size: 21, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('verify', 0.2));
+  show(AT.caption(p, 'Astuce NaCl : 0,9 % = 154 mmol/L → NaCl 3 % = (3 / 0,9) × 154 = 513 mmol/L de Na⁺', 'nuance'), m('verify', 0.2));
 
   const tickCross = (t) => {
     const u = (t * 0.45) % 1;
@@ -513,63 +511,69 @@ const BEATS = [
 // ============================================================================
 ['advanced_traps', 'Pièges avancés : 2 actifs, déplacement poudre & overfill IV', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const w = cam.world;
-
-  medSectionTag(p, 'Partie 4 · 2 actifs, volume de déplacement & overfill IV');
+  AT.header(p, 'Pièges avancés BEPC', 'Partie 4 · Deux actifs, volume de déplacement de la poudre & overfill IV');
   medBadge(p, 'exam', m('overfill'));
 
-  // 3 side-by-side animated cards (x=70, 560, 1050, w=470, y=155..600)
-  // Card 1: Two Active Ingredients
-  const s1 = G(w);
-  glassCard(s1, 70, 155, 470, 445, ACC, 20);
-  medFitBoxText(s1, '1. DEUX ACTIFS (A + B)', 86, 196, 438, { size: 20, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(s1, '50 mL total : A (4 % → 0,1 %) + reste en B (10 %)', 86, 242, 438, { size: 17, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(s1, '① C₁V₁ : V_A = (0,1×50)/4 = 1,25 mL', 86, 304, 438, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(s1, '② Reste : V_B = 50 − 1,25 = 48,75 mL', 86, 356, 438, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(s1, '③ B à 10 % (100 mg/mL) = 4875 mg', 86, 408, 438, { size: 17, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(s1, '④ ÷ 5 doses = 975 mg de B / dose', 86, 460, 438, { size: 18, fill: GREEN, weight: 800, minSize: 12, maxLines: 2 });
-  medFitBoxText(s1, 'Bonus NPT : µmol × PA = µg (ex. Se = 79)', 86, 540, 438, { size: 16, fill: MED.dim, weight: 700, minSize: 11, maxLines: 2 });
+  AT.moodTrack(D, [
+    [0, 'neutral', '2 actifs'],
+    [m('two_act'), 'neutral', 'A + B'],
+    [m('displace'), 'alert', 'Déplacement'],
+    [m('overfill'), 'alert', 'Overfill IV'],
+  ]);
 
-  // Card 2: Powder Displacement Volume
+  const cam = camera(p, D, { x: 800, y: 420, z: 0.96 });
+  const w = cam.world;
+
+  // 3 open columns separated by single vertical hairlines
+  // Column 1: Two Active Ingredients
+  const s1 = G(w);
+  colHeader(s1, '1. DEUX ACTIFS (A + B)', 85, 200, 440, ACC, 19);
+  medFitBoxText(s1, '50 mL total : A (4 % → 0,1 %) + reste en B (10 %)', 85, 250, 440, { size: 17, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(s1, '1) C₁V₁ : V_A = (0,1×50)/4 = 1,25 mL', 85, 314, 440, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(s1, '2) Reste : V_B = 50 − 1,25 = 48,75 mL', 85, 362, 440, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(s1, '3) B à 10 % (100 mg/mL) = 4875 mg', 85, 410, 440, { size: 17, fill: TEAL, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(s1, '4) ÷ 5 doses = 975 mg de B / dose', 85, 458, 440, { size: 18, fill: GREEN, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
+  medFitBoxText(s1, 'Bonus NPT : µmol × PA = µg (ex. Se = 79)', 85, 534, 440, { size: 16, fill: MED.dim, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+
+  hairline(w, 555, 178, 555, 586, RULE, 1.5);
+
+  // Column 2: Powder Displacement Volume (bespoke vial diagram)
   const g2 = G(w, { o: 0, y: 14 });
   const s2 = G(g2);
-  glassCard(s2, 565, 155, 470, 445, PURP, 20);
-  medFitBoxText(s2, '2. DÉPLACEMENT DE POUDRE', 581, 196, 438, { size: 20, fill: PURP, weight: 800, minSize: 12, maxLines: 1 });
-  // Animated vial diagram inside card 2
-  mk('rect', { x: 650, y: 226, width: 300, height: 54, rx: 10, fill: 'rgba(20,30,27,0.9)', stroke: PURP, 'stroke-width': 2 }, s2);
-  mk('rect', { x: 654, y: 230, width: 48, height: 46, rx: 7, fill: 'rgba(242,184,75,0.45)' }, s2);
-  mk('rect', { x: 706, y: 230, width: 240, height: 46, rx: 7, fill: 'rgba(129,140,248,0.28)' }, s2);
-  medFitBoxText(s2, '3 mL', 656, 259, 44, { size: 13, fill: GOLD, weight: 800, anchor: 'middle', minSize: 11, maxLines: 1 });
-  medFitBoxText(s2, '17 mL eau → Total 20 mL', 714, 259, 224, { size: 15, fill: MED.chalk, weight: 700, anchor: 'middle', minSize: 11, maxLines: 1 });
-  medFitBoxText(s2, '10 000 U + 17 mL = 500 U/mL (20 mL)', 581, 326, 438, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(s2, 'Déplacement = 20 − 17 = 3 mL poudre', 581, 378, 438, { size: 18, fill: GOLD, weight: 800, minSize: 12, maxLines: 2 });
-  medFitBoxText(s2, 'Cible 1000 U/mL → V_total = 10 mL', 581, 430, 438, { size: 17, fill: ACC, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(s2, 'Eau à ajouter = 10 − 3 = 7 mL !', 581, 482, 438, { size: 19, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(s2, '⚠ Jamais 17 ÷ 2 = 8,5 mL ni 10 mL !', 581, 540, 438, { size: 16, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
+  colHeader(s2, '2. DÉPLACEMENT DE POUDRE', 585, 200, 430, PURP, 19);
+  mk('rect', { x: 585, y: 236, width: 430, height: 50, rx: 10, fill: SURFACE }, s2);
+  mk('rect', { x: 589, y: 240, width: 64, height: 42, rx: 7, fill: 'rgba(242,184,75,0.40)' }, s2);
+  mk('rect', { x: 657, y: 240, width: 354, height: 42, rx: 7, fill: 'rgba(129,140,248,0.24)' }, s2);
+  medFitBoxText(s2, '3 mL', 591, 267, 60, { size: 13, fill: GOLD, weight: 800, anchor: 'middle', minSize: 11, maxLines: 1 });
+  medFitBoxText(s2, '17 mL eau → Total 20 mL', 665, 267, 338, { size: 15, fill: MED.chalk, weight: 700, anchor: 'middle', minSize: 11, maxLines: 1 });
+  medFitBoxText(s2, '10 000 U + 17 mL = 500 U/mL (20 mL)', 585, 332, 430, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(s2, 'Déplacement = 20 − 17 = 3 mL poudre', 585, 382, 430, { size: 18, fill: GOLD, weight: 800, anchor: 'start', minSize: 12, maxLines: 2 });
+  medFitBoxText(s2, 'Cible 1000 U/mL → V_total = 10 mL', 585, 432, 430, { size: 17, fill: ACC, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(s2, 'Eau à ajouter = 10 − 3 = 7 mL !', 585, 482, 430, { size: 19, fill: GREEN, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
+  medFitBoxText(s2, 'Jamais 17 ÷ 2 = 8,5 mL ni 10 mL !', 585, 534, 430, { size: 16, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   tw(g2, { o: 1, y: 0 }, m('displace'), 0.55, out);
 
-  // Card 3: IV Bag Overfill
+  hairline(w, 1045, 178, 1045, 586, RULE, 1.5);
+
+  // Column 3: IV Bag Overfill (bespoke bag fill bar)
   const g3 = G(w, { o: 0, y: 14 });
   const s3 = G(g3);
-  glassCard(s3, 1060, 155, 470, 445, CRIM, 20);
-  medFitBoxText(s3, '3. OVERFILL (SAC IV)', 1076, 196, 438, { size: 20, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
-  // Animated bag fill bar
-  mk('rect', { x: 1135, y: 226, width: 320, height: 54, rx: 10, fill: 'rgba(20,30,27,0.9)', stroke: CRIM, 'stroke-width': 2 }, s3);
-  const bagBar = mk('rect', { x: 1139, y: 230, width: 312, height: 46, rx: 7, fill: 'rgba(240,101,101,0.32)' }, s3);
-  medFitBoxText(s3, '100 mL nominal + 10 mL overfill = 110 mL', 1143, 259, 304, { size: 14, fill: MED.chalk, weight: 800, anchor: 'middle', minSize: 11, maxLines: 1 });
+  colHeader(s3, '3. OVERFILL (SAC IV)', 1075, 200, 440, CRIM, 19);
+  mk('rect', { x: 1075, y: 236, width: 440, height: 50, rx: 10, fill: SURFACE }, s3);
+  const bagBar = mk('rect', { x: 1079, y: 240, width: 432, height: 42, rx: 7, fill: 'rgba(240,101,101,0.30)' }, s3);
+  medFitBoxText(s3, '100 mL nominal + 10 mL overfill = 110 mL', 1085, 267, 420, { size: 14, fill: MED.chalk, weight: 800, anchor: 'middle', minSize: 11, maxLines: 1 });
 
-  medFitBoxText(s3, 'Volume final EXACT exigé : 100 mL', 1076, 326, 438, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-  medFitBoxText(s3, 'Médicament à injecter : 60 mL', 1076, 372, 438, { size: 17, fill: GOLD, weight: 700, minSize: 11, maxLines: 1 });
-  medFitBoxText(s3, 'Soluté à garder : 100 − 60 = 40 mL', 1076, 418, 438, { size: 18, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(s3, 'Retirer = 110 − 40 = 70 mL du sac !', 1076, 472, 438, { size: 19, fill: GREEN, weight: 800, minSize: 12, maxLines: 2 });
-  medFitBoxText(s3, 'Raccourci : Retirer = V_méd + Overfill', 1076, 540, 438, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(s3, 'Volume final EXACT exigé : 100 mL', 1075, 332, 440, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(s3, 'Médicament à injecter : 60 mL', 1075, 378, 440, { size: 17, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(s3, 'Soluté à garder : 100 − 60 = 40 mL', 1075, 424, 440, { size: 18, fill: ACC, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
+  medFitBoxText(s3, 'Retirer = 110 − 40 = 70 mL du sac !', 1075, 476, 440, { size: 19, fill: GREEN, weight: 800, anchor: 'start', minSize: 12, maxLines: 2 });
+  medFitBoxText(s3, 'Raccourci : Retirer = V_méd + Overfill', 1075, 534, 440, { size: 17, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
   tw(g3, { o: 1, y: 0 }, m('overfill'), 0.55, out);
 
-  cam.to({ x: 305, y: 375, z: 1.15 }, m('two_act', 0.1), 1.0);
-  cam.to({ x: 800, y: 375, z: 1.15 }, m('displace', 0.1), 1.0);
-  cam.to({ x: 1295, y: 375, z: 1.15 }, m('overfill', 0.1), 1.0);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('overfill', 4.5), 1.1);
+  cam.to({ x: 305, y: 390, z: 1.12 }, m('two_act', 0.1), 1.0);
+  cam.to({ x: 800, y: 390, z: 1.12 }, m('displace', 0.1), 1.0);
+  cam.to({ x: 1295, y: 390, z: 1.12 }, m('overfill', 0.1), 1.0);
+  cam.to({ x: 800, y: 420, z: 0.96 }, m('overfill', 4.5), 1.1);
 
   spotByMarks(D, [
     { el: s1, at: [0, m('two_act')] },
@@ -596,61 +600,62 @@ const BEATS = [
 
 ['sim_alligation', 'Simulateur · Atelier d’alligation & de dilution BEPC', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Croix d’alligation & bilan de masse');
+  AT.header(p, 'Simulateur · Alligation & dilution', 'Croix d’alligation & vérification instantanée du bilan de masse');
 
-  // Top-left panel (x=80..780, y=96..392)
-  glassCard(p, 80, 96, 700, 296, ACC, 20);
-  const scenTitle = medFitBoxText(p, 'Scénario : Onguent 10 % & 3 % → cible 5 %', 92, 128, 676, { size: 18, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
+  // Top-left panel
+  mk('rect', { x: 80, y: 120, width: 700, height: 266, rx: 14, fill: SURFACE }, p);
+  accentRule(p, 80, 120, 700, ACC);
+  const scenTitle = medFitBoxText(p, 'Scénario : Onguent 10 % & 3 % → cible 5 %', 104, 156, 652, { size: 17, fill: ACC, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
 
   // Mini animated beaker inside left panel
-  const simBeaker = dilutionBeaker(p, { x: 112, y: 158, w: 112, h: 145, fillFrac: 0.55, fillCol: GOLD, dotCol: CRIM, dotCount: 7 });
+  const simBeaker = dilutionBeaker(p, { x: 112, y: 176, w: 110, h: 138, fillFrac: 0.55, fillCol: GOLD, dotCol: CRIM, dotCount: 7 });
   simBeaker.tick(0, 0.9);
   if (!REDUCED_MOTION) clockRun((t) => simBeaker.tick(t, 0.9), D);
 
   // Live alligation readout beside beaker
-  T(p, 'Forte (C_haute)', { x: 262, y: 178, size: 15, weight: 700, fill: MED.dim });
-  const hiValT = T(p, '10 % → 2 parts', { x: 748, y: 178, size: 20, weight: 800, fill: GOLD, anchor: 'end' });
+  T(p, 'Forte (C_haute)', { x: 262, y: 196, size: 15, weight: 700, fill: MED.dim });
+  const hiValT = T(p, '10 % → 2 parts', { x: 752, y: 196, size: 20, weight: 800, fill: GOLD, anchor: 'end' });
 
-  T(p, 'Cible (C_désirée)', { x: 262, y: 224, size: 15, weight: 700, fill: MED.dim });
-  const tgValT = T(p, '5 %', { x: 748, y: 224, size: 20, weight: 800, fill: GREEN, anchor: 'end' });
+  T(p, 'Cible (C_désirée)', { x: 262, y: 242, size: 15, weight: 700, fill: MED.dim });
+  const tgValT = T(p, '5 %', { x: 752, y: 242, size: 20, weight: 800, fill: GREEN, anchor: 'end' });
 
-  T(p, 'Faible (C_basse)', { x: 262, y: 270, size: 15, weight: 700, fill: MED.dim });
-  const loValT = T(p, '3 % → 5 parts', { x: 748, y: 270, size: 20, weight: 800, fill: ACC, anchor: 'end' });
+  T(p, 'Faible (C_basse)', { x: 262, y: 288, size: 15, weight: 700, fill: MED.dim });
+  const loValT = T(p, '3 % → 5 parts', { x: 752, y: 288, size: 20, weight: 800, fill: ACC, anchor: 'end' });
 
-  const statusLbl = medLabel(p, 'Total = 7 parts · Vérification bilan de masse : 5,0 % ✓', { x: 430, y: 358, size: 16, fill: GREEN, stroke: GREEN });
+  const statusLbl = medLabel(p, 'Total = 7 parts · Vérification bilan de masse : 5,0 %', { x: 430, y: 360, size: 16, fill: GREEN, stroke: GREEN });
 
-  // Top-right panel: 4 Live Calculation Meters (x=810..1520, y=96..392)
-  glassCard(p, 810, 96, 710, 296, TEAL, 20);
-  medFitBoxText(p, 'PROPORTIONS & QUANTITÉS EXACTES', 822, 128, 686, { size: 18, fill: MED.dim, weight: 800, minSize: 12, maxLines: 1 });
+  // Top-right panel: 4 Live Calculation Meters
+  mk('rect', { x: 810, y: 120, width: 710, height: 266, rx: 14, fill: SURFACE }, p);
+  accentRule(p, 810, 120, 710, TEAL);
+  medFitBoxText(p, 'PROPORTIONS & QUANTITÉS EXACTES', 834, 156, 662, { size: 17, fill: MED.dim, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
 
   const meters = [
-    { key: 'pHi', name: 'Parts Forte',     y: 175, col: GOLD },
-    { key: 'pLo', name: 'Parts Faible',    y: 230, col: ACC },
-    { key: 'qHi', name: 'Quantité Forte',  y: 285, col: PURP },
-    { key: 'qLo', name: 'Quantité Faible', y: 340, col: TEAL },
+    { key: 'pHi', name: 'Parts Forte',     y: 196, col: GOLD },
+    { key: 'pLo', name: 'Parts Faible',    y: 246, col: ACC },
+    { key: 'qHi', name: 'Quantité Forte',  y: 296, col: PURP },
+    { key: 'qLo', name: 'Quantité Faible', y: 346, col: TEAL },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 225, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 848, mt.y + 6, 201, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-    mk('rect', { x: 1080, y: mt.y - 10, width: 235, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1080, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
+    medFitBoxText(p, mt.name, 834, mt.y + 6, 200, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+    mk('rect', { x: 1055, y: mt.y - 9, width: 255, height: 18, rx: 9, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1055, y: mt.y - 9, width: 60, height: 18, rx: 9, fill: mt.col }, p);
     const st  = T(p, '—', { x: 1425, y: mt.y + 6, size: 15, weight: 800, fill: mt.col, anchor: 'middle' });
     return { ...mt, bar, st };
   });
 
-  const alertRibbon = medLabel(p, 'Sélectionnez un scénario d’alligation BEPC et vérifiez la quantité exacte à peser ou mesurer', {
+  const alertRibbon = medLabel(p, 'Sélectionnez un scénario d’alligation BEPC et vérifiez la quantité exacte', {
     x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
   });
 
   const SCENARIOS = {
-    ong:  { title: 'Scénario : Onguent 10 % & 3 % → cible 5 %', hi: 10, lo: 3, tg: 5, unit: 'g', mode: 'total', baseQty: 50, uLabel: '%', fill: 0.55, col: GOLD,
-            note: 'Piège classique : 10 − 5 = 5 parts (pas 10 − 3 = 7 !). Pour 50 g → 14,29 g & 35,71 g ✓' },
-    hc:   { title: 'Scénario : Poudre HC 100 % + Crème 0,5 % → 2,5 %', hi: 100, lo: 0.5, tg: 2.5, unit: 'g', mode: 'total', baseQty: 135, uLabel: '%', fill: 0.35, col: PURP,
-            note: 'Poudre pure = 100 % → 2 parts / 99,5 parts × 135 g = 2,71 g poudre + 132,3 g crème ✓' },
-    tobr: { title: 'Scénario : Tobramycine 40 mg/mL + 5 mL à 0,3 % (3 mg/mL)', hi: 40, lo: 3, tg: 13.5, unit: 'mL', mode: 'keepLow', baseQty: 5, uLabel: ' mg/mL', fill: 0.68, col: TEAL,
-            note: '0,3 % = 3 mg/mL · 26,5 parts = 5 mL → 10,5 parts = (10,5/26,5) × 5 = 1,98 mL ✓' },
-    nacl: { title: 'Scénario : NaCl 3 % (513 mmol/L) + 500 mL à 110 → 144 mmol/L', hi: 513, lo: 110, tg: 144, unit: 'mL', mode: 'keepLow', baseQty: 500, uLabel: ' mmol/L', fill: 0.80, col: ACC,
-            note: '369 parts = 500 mL → 34 parts = (34/369) × 500 = 46,1 mL de NaCl 3 % ✓' },
+    ong:  { title: 'Scénario : Onguent 10 % & 3 % → cible 5 %', hi: 10, lo: 3, tg: 5, unit: 'g', mode: 'total', baseQty: 50, uLabel: '%', fill: 0.55, col: GOLD, mood: 'neutral', moodLbl: 'Onguent 10/3 %',
+            note: 'Piège classique : 10 − 5 = 5 parts (pas 10 − 3 = 7 !). Pour 50 g → 14,29 g & 35,71 g' },
+    hc:   { title: 'Scénario : Poudre HC 100 % + Crème 0,5 % → 2,5 %', hi: 100, lo: 0.5, tg: 2.5, unit: 'g', mode: 'total', baseQty: 135, uLabel: '%', fill: 0.35, col: PURP, mood: 'nuance', moodLbl: 'Poudre pure 100 %',
+            note: 'Poudre pure = 100 % → 2 parts / 99,5 parts × 135 g = 2,71 g poudre + 132,3 g crème' },
+    tobr: { title: 'Scénario : Tobramycine 40 mg/mL + 5 mL à 0,3 % (3 mg/mL)', hi: 40, lo: 3, tg: 13.5, unit: 'mL', mode: 'keepLow', baseQty: 5, uLabel: ' mg/mL', fill: 0.68, col: TEAL, mood: 'action', moodLbl: 'Renforcement Tobra',
+            note: '0,3 % = 3 mg/mL · 26,5 parts = 5 mL → 10,5 parts = (10,5/26,5) × 5 = 1,98 mL' },
+    nacl: { title: 'Scénario : NaCl 3 % (513 mmol/L) + 500 mL à 110 → 144 mmol/L', hi: 513, lo: 110, tg: 144, unit: 'mL', mode: 'keepLow', baseQty: 500, uLabel: ' mmol/L', fill: 0.80, col: ACC, mood: 'alert', moodLbl: 'NaCl 3 % hyperton.',
+            note: '369 parts = 500 mL → 34 parts = (34/369) × 500 = 46,1 mL de NaCl 3 %' },
   };
 
   const fmt = (n) => (Math.round(n * 100) / 100).toString().replace('.', ',');
@@ -660,6 +665,7 @@ const BEATS = [
     mult: 1,
     render() {
       const sc = SCENARIOS[this.scen];
+      AT.mood(sc.mood, sc.moodLbl);
       const pHi = +(sc.tg - sc.lo).toFixed(2);
       const pLo = +(sc.hi - sc.tg).toFixed(2);
       const pTot = +(pHi + pLo).toFixed(2);
@@ -682,7 +688,7 @@ const BEATS = [
 
       const checkC = ((qHi * sc.hi) + (qLo * sc.lo)) / (qHi + qLo);
       const modeLbl = sc.mode === 'total' ? `Total ${fmt(qty)} ${sc.unit}` : `Stock faible ${fmt(qty)} ${sc.unit}`;
-      statusLbl.setText(`${modeLbl} · Bilan de masse = ${fmt(checkC)}${sc.uLabel} ✓`, GREEN);
+      statusLbl.setText(`${modeLbl} · Bilan de masse = ${fmt(checkC)}${sc.uLabel}`, GREEN);
       alertRibbon.setText(sc.note, sc.col);
 
       const fHi = Math.max(10, (pHi / pTot) * 100);
@@ -695,7 +701,7 @@ const BEATS = [
       };
       mUI.forEach((mRow) => {
         const [bp, txt, col] = vals[mRow.key];
-        mRow.bar.setAttribute('width', (2.35 * Math.min(100, Math.max(10, bp))).toFixed(1));
+        mRow.bar.setAttribute('width', (2.55 * Math.min(100, Math.max(10, bp))).toFixed(1));
         mRow.bar.setAttribute('fill', col);
         mRow.st.textContent = txt;
         mRow.st.setAttribute('fill', col);
@@ -788,7 +794,7 @@ const BEATS = [
             'Non : 6,5 % serait la moyenne d’un mélange 50/50 (25 g + 25 g).',
             'Non : les deux concentrations sont déjà en % p/p, aucune conversion en mg/mL n’est requise.',
           ],
-          () => floatText('Toujours soustraire vers la cible (5 %) ✓', 800, 400, GREEN)
+          () => floatText('Toujours soustraire vers la cible (5 %)', 800, 400, GREEN)
         )(qBox, api);
       },
     },
@@ -797,32 +803,19 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 133 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 133 · Synthèse finale');
-
-  const pillars = [
-    ['1. Équation C₁V₁ = C₂V₂ & Diluant', 'Masse constante · V_diluant = V_final − V_mère · Diluer un tube : soustraire le poids initial · Ignorer la taille d’ampoule distractrice', ACC],
-    ['2. Rapports 1:X & Dilution patient', '« 1 dans 5 » = 1 part mère + 4 parts diluant (C ÷ 5) · 1:200 = 0,5 % · Convertir L en mL · Patient dilue 1/10 → stock 10× plus fort', GREEN],
-    ['3. Alligation alternée (Croix)', 'Soustraire en diagonale vers la cible · Poudre pure = 100 %, base = 0 % · Renforcer un stock : associer les parts faibles au stock · Vérifier 10 s !', GOLD],
-    ['4. Pièges avancés BEPC', '2 actifs : V_B = V_total − V_A · Déplacement poudre : V_eau = V_cible − V_dépl · Overfill sac IV : retirer = V_méd + Overfill', PURP],
-  ];
-
-  const sSpots = [];
-  pillars.forEach(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    const spotG = G(g);
-    glassCard(spotG, 95, y, 1410, 102, col, 18, 'left');
-    medFitBoxText(spotG, hd, 118, y + 38, 1370, { size: 22, fill: col, weight: 800, anchor: 'start', minSize: 13, maxLines: 1 });
-    medFitBoxText(spotG, body, 118, y + 76, 1370, { size: 19, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 12, maxLines: 2 });
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
-    sSpots.push({ el: spotG, at: [m('recap', i * 0.5)] });
-  });
-  spotByMarks(D, sSpots, m('end'));
-
   const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: ACC, o: 0, stroke: ACC,
-  }), m('end'));
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe · Chapitre 133',
+    subtitle: `Annales BEPC complétées : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`,
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['1. C₁V₁ = C₂V₂ & diluant', 'Masse constante · V_diluant = V_final − V_mère', 'Tube : soustraire le poids initial · Ignorer l’ampoule distractrice'],
+      ['2. Rapports 1:X & dilution patient', '« 1 dans 5 » = 1 mère + 4 diluant (C ÷ 5) · 1:200 = 0,5 %', 'Convertir L en mL · Patient dilue 1/10 → stock 10× plus fort'],
+      ['3. Alligation alternée (Croix)', 'Soustraire en diagonale vers la cible · Poudre pure = 100 %, base = 0 %', 'Renforcer un stock : parts faibles = stock · Vérifier 10 s'],
+      ['4. Pièges avancés BEPC', '2 actifs : V_B = V_total − V_A · Déplacement : V_eau = V_cible − V_dépl', 'Overfill sac IV : retirer = V_méd + Overfill'],
+    ],
+  });
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

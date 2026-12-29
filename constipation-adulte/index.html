@@ -31,6 +31,8 @@ const BLUE  = '#6ec2f7';
 const GREEN = '#6fd38a';
 const PURP  = '#b08af5';
 const TEAL  = '#4ec9b0';
+const HAIR  = 'rgba(255,255,255,0.12)';
+const WASH  = 'rgba(255,255,255,0.035)';
 
 const CHAPTER = {
   number: 52,
@@ -49,10 +51,18 @@ function glowDot(p, r, fill, o = 1) {
   return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
 }
 
-function glassCard(p, { x, y, w, h, rx = 20, accent = AMBER }) {
-  const g = G(p);
-  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, g);
-  mk('rect', { x: x + 16, y: y + 1, width: Math.max(0, w - 32), height: 4, rx: 2, fill: accent, opacity: 0.92 }, g);
+function atRule(parent, x, y, w, stroke = HAIR) {
+  return path(parent, `M${x} ${y} H${x + w}`, { stroke, 'stroke-width': 1.5, fill: 'none' });
+}
+
+function atColLabel(parent, txt, x, y, col = AMBER, iconName = null, size = 18) {
+  const g = G(parent);
+  let tx = x;
+  if (iconName) {
+    AT.icon(g, iconName, x + 11, y - 6, 18, col);
+    tx = x + 32;
+  }
+  T(g, txt, { x: tx, y, size, weight: 800, fill: col, 'letter-spacing': '0.03em' });
   return g;
 }
 
@@ -67,7 +77,7 @@ function runSpotlight(cards, D, extraTick, allOnAt) {
     }
     for (const [el, st] of cards) {
       if (st <= t) {
-        const o = showAll || Math.abs(st - activeT) < 0.001 ? 1 : 0.36;
+        const o = showAll || Math.abs(st - activeT) < 0.001 ? 1 : 0.38;
         if (el._spotO !== o) {
           el._spotO = o;
           put(el, { o });
@@ -78,83 +88,86 @@ function runSpotlight(cards, D, extraTick, allOnAt) {
   }, D);
 }
 
-/* ---------- Reusable SVG Stage 1: Colonic Transit & Osmosis ---------- */
+/* ---------- Bespoke SVG Stage 1: Colonic Transit & Osmosis ---------- */
 function colonTransitStage(w) {
   const g = G(w);
 
-  // Left-top: Colonic Lumen with Peristalsis + Water Molecules (x=90..860, y=155..390)
-  const cLumen = glassCard(g, { x: 90, y: 155, w: 770, h: 235, rx: 26, accent: AMBER });
-  medFitBoxText(cLumen, 'LUMIÈRE COLIQUE · PÉRISTALTISME & HYDRATATION', 90, 192, 770, { size: 19, fill: AMBER, weight: 800, maxLines: 1 });
+  // Left-top: Colonic Lumen with Peristalsis + Water Molecules
+  const cLumen = G(g);
+  atColLabel(cLumen, 'LUMIÈRE COLIQUE · PÉRISTALTISME & HYDRATATION', 92, 224, AMBER, 'spark', 17);
+  atRule(cLumen, 92, 240, 750, HAIR);
 
-  // Colon walls
-  const topWall = path(cLumen, 'M130 232 Q310 218 475 232 T820 232', { stroke: AMBER, 'stroke-width': 7, fill: 'none', 'stroke-linecap': 'round' });
-  const botWall = path(cLumen, 'M130 332 Q310 346 475 332 T820 332', { stroke: AMBER, 'stroke-width': 7, fill: 'none', 'stroke-linecap': 'round' });
-  const lumenPath = path(cLumen, 'M155 282 Q310 274 475 282 T810 282', { stroke: 'none', fill: 'none' });
+  const topWall = path(cLumen, 'M120 278 Q305 264 470 278 T815 278', { stroke: AMBER, 'stroke-width': 6.5, fill: 'none', 'stroke-linecap': 'round' });
+  const botWall = path(cLumen, 'M120 368 Q305 382 470 368 T815 368', { stroke: AMBER, 'stroke-width': 6.5, fill: 'none', 'stroke-linecap': 'round' });
+  const lumenPath = path(cLumen, 'M145 323 Q305 316 470 323 T805 323', { stroke: 'none', fill: 'none' });
 
-  // Stool boluses + water droplets
   const boluses = Array.from({ length: 5 }, (_, i) => ({
-    el: mk('ellipse', { cx: 0, cy: 0, rx: 22, ry: 14, fill: 'rgba(251,146,60,0.45)', stroke: GOLD, 'stroke-width': 2.5 }, cLumen),
+    el: mk('ellipse', { cx: 0, cy: 0, rx: 20, ry: 13, fill: 'rgba(251,146,60,0.42)', stroke: GOLD, 'stroke-width': 2 }, cLumen),
     phase: i / 5,
   }));
   const waters = Array.from({ length: 10 }, (_, i) => ({
-    el: glowDot(cLumen, 5.5, BLUE, 0.9),
+    el: glowDot(cLumen, 5, BLUE, 0.9),
     phase: i / 10,
     lane: (i % 2 === 0 ? -1 : 1),
   }));
-  const lumenStatus = medFitBoxText(cLumen, 'Transit normal : eau + fibres + péristaltisme coordonné', 90, 368, 770, { size: 16, fill: TEAL, weight: 700, maxLines: 1 });
+  const lumenStatus = medFitBoxText(cLumen, 'Transit normal : eau + fibres + péristaltisme coordonné', 92, 408, 750, { size: 16, fill: TEAL, weight: 700, maxLines: 1 });
 
-  // Left-bottom: 3 Pathophysiological Types (x=90..860, y=418..620)
+  // Left-bottom: 3 Pathophysiological Types (open columns)
   const cTypes = G(g);
-  const types = [
-    ['1. Transit normal', 'Fonctionnelle (la plus fréquente)', GREEN, 90],
-    ['2. Transit lent', 'Diabète, opioïdes · Fibres peu efficaces', GOLD, 353],
-    ['3. Dyssynergie', 'Plancher pelvien · Biofeedback (>70 %)', PURP, 616],
-  ];
-  types.forEach(([t1, t2, col, x]) => {
-    glassCard(cTypes, { x, y: 418, w: 244, h: 202, rx: 20, accent: col });
-    medFitBoxText(cTypes, t1, x, 464, 244, { size: 18, fill: col, weight: 800, maxLines: 1 });
-    medFitBoxText(cTypes, t2, x + 12, 534, 220, { size: 16, fill: MED.chalk, weight: 600, maxLines: 2 });
+  atRule(cTypes, 92, 434, 750, HAIR);
+  [
+    ['1. Transit normal', 'Fonctionnelle (la + fréquente)', GREEN, 92],
+    ['2. Transit lent', 'Diabète, opioïdes · Fibres peu utiles', GOLD, 348],
+    ['3. Dyssynergie', 'Plancher pelvien · Biofeedback (>70 %)', PURP, 604],
+  ].forEach(([t1, t2, col, x]) => {
+    path(cTypes, `M${x} 464 V555`, { stroke: col, 'stroke-width': 3.5, 'stroke-linecap': 'round' });
+    T(cTypes, t1, { x: x + 16, y: 486, size: 17, weight: 800, fill: col });
+    medFitBoxText(cTypes, t2, x + 16, 526, 225, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
   });
 
-  // Right: Rome IV + Drug/Systemic Causes (x=895..1510, y=155..620)
-  const cRome = glassCard(g, { x: 895, y: 155, w: 615, h: 220, rx: 24, accent: BLUE });
-  medFitBoxText(cRome, 'CRITÈRES DE ROME IV (≥ 2 × 3 MOIS · DÉBUT ≥ 6 MOIS)', 895, 192, 615, { size: 17, fill: BLUE, weight: 800, maxLines: 1 });
-  medFitBoxText(cRome, '• < 3 selles spontanées / semaine', 920, 232, 565, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 1 });
-  medFitBoxText(cRome, '• > 25 % : selles dures, poussée, évacuation incomplète,', 920, 268, 565, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
-  medFitBoxText(cRome, '  blocage anorectal ou manœuvres manuelles', 920, 296, 565, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
-  medFitBoxText(cRome, '★ Pas de douleur liée aux selles (sinon = SII-C)', 920, 344, 565, { size: 15, fill: TEAL, weight: 700, anchor: 'start', maxLines: 1 });
+  path(g, 'M872 205 V595', { stroke: HAIR, 'stroke-width': 1.5 });
 
-  const cCauses = glassCard(g, { x: 895, y: 398, w: 615, h: 222, rx: 24, accent: CRIM });
-  medFitBoxText(cCauses, 'CAUSES À RÉVISER AVANT TOUT LAXATIF', 895, 434, 615, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(cCauses, '• Rx : Opioïdes, Anticholinergiques (olanzapine), Fer,', 920, 476, 565, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(cCauses, '  Diltiazem / Vérapamil, Antiacides Al/Ca, Ondansétron', 920, 506, 565, { size: 15, fill: GOLD, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(cCauses, '• Systémiques : Diabète (neuropathie autonomique),', 920, 548, 565, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(cCauses, '  Hypothyroïdie (TSH), Hypercalcémie, Grossesse', 920, 578, 565, { size: 15, fill: TEAL, weight: 700, anchor: 'start', maxLines: 1 });
+  // Right: Rome IV + Drug/Systemic Causes
+  const cRome = G(g);
+  atColLabel(cRome, 'ROME IV (≥ 2 × 3 MOIS · DÉBUT ≥ 6 MOIS)', 902, 224, BLUE, 'clock', 16);
+  atRule(cRome, 902, 240, 605, HAIR);
+  medFitBoxText(cRome, '• < 3 selles spontanées / semaine', 902, 276, 605, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(cRome, '• > 25 % : selles dures, poussée, évacuation incomplète,', 902, 310, 605, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+  medFitBoxText(cRome, '  blocage anorectal ou manœuvres manuelles', 902, 336, 605, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+  medFitBoxText(cRome, 'Pas de douleur liée aux selles (sinon = SII-C)', 902, 376, 605, { size: 15, fill: TEAL, weight: 700, anchor: 'start', maxLines: 1 });
+
+  const cCauses = G(g);
+  atRule(cCauses, 902, 408, 605, HAIR);
+  atColLabel(cCauses, 'CAUSES À RÉVISER AVANT TOUT LAXATIF', 902, 444, CRIM, 'alert', 17);
+  medFitBoxText(cCauses, '• Rx : Opioïdes, Anticholinergiques (olanzapine), Fer,', 902, 480, 605, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(cCauses, '  Diltiazem / Vérapamil, Antiacides Al/Ca, Ondansétron', 902, 508, 605, { size: 15, fill: GOLD, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(cCauses, '• Systémiques : Diabète (neuropathie autonomique),', 902, 544, 605, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(cCauses, '  Hypothyroïdie (TSH), Hypercalcémie, Grossesse', 902, 572, 605, { size: 15, fill: TEAL, weight: 700, anchor: 'start', maxLines: 1 });
 
   g.tick = (t, { slowed = 0 } = {}) => {
     const animT = REDUCED_MOTION ? 0 : t;
     const speed = 0.14 * (1 - 0.72 * slowed);
-    const amp = 10 * (1 - 0.7 * slowed);
+    const amp = 9 * (1 - 0.7 * slowed);
     const dy = Math.sin(animT * 2.6) * amp;
-    topWall.setAttribute('d', `M130 232 Q310 ${(222 - dy).toFixed(1)} 475 232 T820 232`);
-    botWall.setAttribute('d', `M130 332 Q310 ${(342 + dy).toFixed(1)} 475 332 T820 332`);
+    topWall.setAttribute('d', `M120 278 Q305 ${(268 - dy).toFixed(1)} 470 278 T815 278`);
+    botWall.setAttribute('d', `M120 368 Q305 ${(378 + dy).toFixed(1)} 470 368 T815 368`);
     const len = lumenPath.getTotalLength();
     for (const b of boluses) {
       const u = (b.phase + animT * speed) % 1;
       const pt = lumenPath.getPointAtLength(u * len);
       put(b.el, { x: pt.x, y: pt.y });
-      b.el.setAttribute('rx', (22 - 5 * slowed).toFixed(1));
-      b.el.setAttribute('ry', (14 - 3 * slowed).toFixed(1));
-      b.el.setAttribute('fill', slowed > 0.5 ? 'rgba(242,109,109,0.45)' : 'rgba(251,146,60,0.45)');
+      b.el.setAttribute('rx', (20 - 5 * slowed).toFixed(1));
+      b.el.setAttribute('ry', (13 - 3 * slowed).toFixed(1));
+      b.el.setAttribute('fill', slowed > 0.5 ? 'rgba(242,109,109,0.45)' : 'rgba(251,146,60,0.42)');
     }
     for (const wt of waters) {
       const u = (wt.phase + animT * (speed + 0.06)) % 1;
       const pt = lumenPath.getPointAtLength(u * len);
-      const yOff = wt.lane * (26 - 12 * slowed);
+      const yOff = wt.lane * (24 - 12 * slowed);
       put(wt.el, { x: pt.x, y: pt.y + yOff, o: 0.9 - 0.55 * slowed });
     }
     lumenStatus.textContent = slowed > 0.5
-      ? '⚠ Transit ralenti : déshydratation fécale → selles dures & poussée !'
+      ? 'Transit ralenti : déshydratation fécale → selles dures & poussée'
       : 'Transit normal : eau + fibres + péristaltisme coordonné';
     lumenStatus.setAttribute('fill', slowed > 0.5 ? CRIM : TEAL);
   };
@@ -162,58 +175,61 @@ function colonTransitStage(w) {
   return { g, cLumen, cTypes, cRome, cCauses };
 }
 
-/* ---------- Reusable SVG Stage 2: Opioid Mu-Receptor Blockade ---------- */
+/* ---------- Bespoke SVG Stage 2: Opioid Mu-Receptor Blockade ---------- */
 function opioidColonStage(w) {
   const g = G(w);
 
-  // Top-left: Enteric Mu-Receptor Blockade (x=90..850, y=150..410)
-  const cMu = glassCard(g, { x: 90, y: 150, w: 760, h: 260, rx: 26, accent: CRIM });
-  medFitBoxText(cMu, 'RÉCEPTEURS μ ENTÉRIQUES · BLOCAGE OPIOÏDE', 90, 188, 760, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
+  const cMu = G(g);
+  atColLabel(cMu, 'RÉCEPTEURS μ ENTÉRIQUES · BLOCAGE OPIOÏDE', 92, 224, CRIM, 'ban', 17);
+  atRule(cMu, 92, 240, 740, HAIR);
 
-  path(cMu, 'M130 242 H810', { stroke: AMBER, 'stroke-width': 7, fill: 'none', 'stroke-linecap': 'round' });
-  path(cMu, 'M130 342 H810', { stroke: AMBER, 'stroke-width': 7, fill: 'none', 'stroke-linecap': 'round' });
-  const oicPath = path(cMu, 'M185 292 H765', { stroke: 'none', fill: 'none' });
+  path(cMu, 'M120 292 H805', { stroke: AMBER, 'stroke-width': 6.5, fill: 'none', 'stroke-linecap': 'round' });
+  path(cMu, 'M120 382 H805', { stroke: AMBER, 'stroke-width': 6.5, fill: 'none', 'stroke-linecap': 'round' });
+  const oicPath = path(cMu, 'M175 337 H755', { stroke: 'none', fill: 'none' });
 
-  // 3 mu-receptors docked along top wall
-  const muDots = [270, 470, 670].map((rx) => {
-    mk('rect', { x: rx - 22, y: 218, width: 44, height: 22, rx: 8, fill: 'rgba(242,109,109,0.35)', stroke: CRIM, 'stroke-width': 2 }, cMu);
-    T(cMu, 'μ', { x: rx, y: 234, size: 15, weight: 800, fill: '#fff', anchor: 'middle' });
-    return mk('circle', { cx: rx, cy: 206, r: 9, fill: PURP, opacity: 0.9 }, cMu);
+  const muDots = [265, 465, 665].map((rx) => {
+    mk('rect', { x: rx - 20, y: 270, width: 40, height: 20, rx: 7, fill: 'rgba(242,109,109,0.3)', stroke: CRIM, 'stroke-width': 1.8 }, cMu);
+    T(cMu, 'μ', { x: rx, y: 285, size: 14, weight: 800, fill: '#fff', anchor: 'middle' });
+    return mk('circle', { cx: rx, cy: 258, r: 8, fill: PURP, opacity: 0.9 }, cMu);
   });
 
-  // Trapped stool boluses
   const trapped = Array.from({ length: 5 }, (_, i) => ({
-    el: mk('ellipse', { cx: 0, cy: 0, rx: 20, ry: 15, fill: 'rgba(242,109,109,0.45)', stroke: CRIM, 'stroke-width': 2.5 }, cMu),
+    el: mk('ellipse', { cx: 0, cy: 0, rx: 19, ry: 14, fill: 'rgba(242,109,109,0.42)', stroke: CRIM, 'stroke-width': 2 }, cMu),
     phase: i / 5,
   }));
-  const oicStatus = medFitBoxText(cMu, 'Agonisme μ → péristaltisme figé · Psyllium = inutile (s’accumule !)', 90, 384, 760, { size: 16, fill: GOLD, weight: 800, maxLines: 1 });
+  const oicStatus = medFitBoxText(cMu, 'Agonisme μ → péristaltisme figé · Psyllium = inutile (s’accumule !)', 92, 420, 740, { size: 15, fill: GOLD, weight: 800, maxLines: 1 });
 
-  // Top-right: Prophylaxis & Rotation (x=885..1510, y=150..410)
-  const cProph = glassCard(g, { x: 885, y: 150, w: 625, h: 260, rx: 26, accent: GREEN });
-  medFitBoxText(cProph, '1re INTENTION : PROPHYLAXIE CONCOMITANTE', 885, 188, 625, { size: 19, fill: GREEN, weight: 800, maxLines: 1 });
-  medFitBoxText(cProph, '✓ Amorcer Stimulant (séné, bisacodyl) OU PEG 3350', 910, 236, 575, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(cProph, '  EN MÊME TEMPS que l’opioïde, à horaire régulier !', 910, 266, 575, { size: 16, fill: GREEN, weight: 800, anchor: 'start', maxLines: 1 });
-  medFitBoxText(cProph, '✗ JAMAIS Psyllium seul · JAMAIS Docusate', 910, 312, 575, { size: 16, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
-  medFitBoxText(cProph, '★ Rotation : Timbre fentanyl < morphine LP · Oxy/naloxone', 910, 358, 575, { size: 15, fill: TEAL, weight: 700, anchor: 'start', maxLines: 1 });
+  path(g, 'M862 205 V432', { stroke: HAIR, 'stroke-width': 1.5 });
 
-  // Bottom: 2nd-line PAMORA (x=90..1510, y=440..625)
-  const cNal = glassCard(g, { x: 90, y: 440, w: 690, h: 185, rx: 22, accent: PURP });
-  medFitBoxText(cNal, '2e INTENTION : NALOXÉGOL 25 mg PO/j (à jeun)', 90, 480, 690, { size: 19, fill: PURP, weight: 800, maxLines: 1 });
-  medFitBoxText(cNal, '• Antagoniste μ périphérique après échec des laxatifs courants', 112, 524, 646, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(cNal, '• 12,5 mg si IR modérée–terminale · CI inhibiteurs puissants CYP3A4', 112, 562, 646, { size: 15, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
-  medFitBoxText(cNal, '  (clarithromycine, kétoconazole, ritonavir, voriconazole)', 112, 594, 646, { size: 15, fill: MED.dim, weight: 600, anchor: 'start', maxLines: 1 });
+  const cProph = G(g);
+  atColLabel(cProph, '1re INTENTION : PROPHYLAXIE CONCOMITANTE', 892, 224, GREEN, 'check', 17);
+  atRule(cProph, 892, 240, 615, HAIR);
+  medFitBoxText(cProph, 'Amorcer Stimulant (séné, bisacodyl) OU PEG 3350', 892, 286, 615, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(cProph, 'EN MÊME TEMPS que l’opioïde, à horaire régulier', 892, 316, 615, { size: 16, fill: GREEN, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(cProph, 'JAMAIS Psyllium seul · JAMAIS Docusate', 892, 360, 615, { size: 16, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(cProph, 'Rotation : Timbre fentanyl < morphine LP · Oxy/naloxone', 892, 404, 615, { size: 15, fill: TEAL, weight: 700, anchor: 'start', maxLines: 1 });
 
-  const cMeth = glassCard(g, { x: 810, y: 440, w: 700, h: 185, rx: 22, accent: GOLD });
-  medFitBoxText(cMeth, 'SOINS PALLIATIFS : MÉTHYLNALTREXONE SC q2j', 810, 480, 700, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
-  medFitBoxText(cMeth, '• En appoint si réponse insuffisante aux laxatifs conventionnels', 832, 524, 656, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(cMeth, '• Posologie selon le poids · Cesser si échec après 4 doses (1 sem)', 832, 562, 656, { size: 15, fill: TEAL, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(cMeth, '⚠ Risque de perforation intestinale (tumeur, AINS, stéroïdes)', 832, 594, 656, { size: 15, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
+  atRule(g, 92, 452, 1415, HAIR);
+
+  const cNal = G(g);
+  atColLabel(cNal, '2e INTENTION : NALOXÉGOL 25 mg PO/j (à jeun)', 92, 492, PURP, 'pill', 17);
+  medFitBoxText(cNal, '• Antagoniste μ périphérique après échec des laxatifs courants', 92, 530, 680, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(cNal, '• 12,5 mg si IR modérée–terminale · CI inhibiteurs puissants CYP3A4', 92, 562, 680, { size: 15, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(cNal, '  (clarithromycine, kétoconazole, ritonavir, voriconazole)', 92, 590, 680, { size: 14, fill: MED.dim, weight: 600, anchor: 'start', maxLines: 1 });
+
+  path(g, 'M800 470 V600', { stroke: HAIR, 'stroke-width': 1.5 });
+
+  const cMeth = G(g);
+  atColLabel(cMeth, 'SOINS PALLIATIFS : MÉTHYLNALTREXONE SC q2j', 832, 492, GOLD, 'alert', 17);
+  medFitBoxText(cMeth, '• En appoint si réponse insuffisante aux laxatifs conventionnels', 832, 530, 675, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(cMeth, '• Posologie selon le poids · Cesser si échec après 4 doses (1 sem)', 832, 562, 675, { size: 15, fill: TEAL, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(cMeth, 'Risque de perforation intestinale (tumeur, AINS, stéroïdes)', 832, 590, 675, { size: 15, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
 
   g.tick = (t, { released = 0 } = {}) => {
     const animT = REDUCED_MOTION ? 0 : t;
     const len = oicPath.getTotalLength();
     muDots.forEach((dot, idx) => {
-      const pulse = 8 + 3 * Math.abs(Math.sin(animT * 3 + idx));
+      const pulse = 7 + 3 * Math.abs(Math.sin(animT * 3 + idx));
       dot.setAttribute('r', pulse.toFixed(1));
       dot.setAttribute('fill', released > 0.5 ? GREEN : PURP);
     });
@@ -221,11 +237,11 @@ function opioidColonStage(w) {
       const u = released > 0.5 ? ((animT * 0.16 + b.phase) % 1) : b.phase;
       const pt = oicPath.getPointAtLength(u * len);
       put(b.el, { x: pt.x, y: pt.y });
-      b.el.setAttribute('fill', released > 0.5 ? 'rgba(111,211,138,0.45)' : 'rgba(242,109,109,0.45)');
+      b.el.setAttribute('fill', released > 0.5 ? 'rgba(111,211,138,0.42)' : 'rgba(242,109,109,0.42)');
       b.el.setAttribute('stroke', released > 0.5 ? GREEN : CRIM);
     });
     oicStatus.textContent = released > 0.5
-      ? '✓ Stimulant / PEG / PAMORA : motilité relancée sans perte d’analgésie centrale !'
+      ? 'Stimulant / PEG / PAMORA : motilité relancée sans perte d’analgésie centrale'
       : 'Agonisme μ → péristaltisme figé · Psyllium = inutile (s’accumule !)';
     oicStatus.setAttribute('fill', released > 0.5 ? GREEN : GOLD);
   };
@@ -241,63 +257,45 @@ const BEATS = [
 // ============================================================================
 ['intro', "Chapitre 52 : La constipation chez l'adulte", (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.90 });
-  cam.to({ x: 800, y: 450, z: 0.96 }, 0.15, 2.0);
-  const w = cam.world;
-
-  // Living colonic lumen hero animation
-  path(w, 'M240 505 Q520 482 800 505 T1360 505', { stroke: AMBER, 'stroke-width': 8, fill: 'none', 'stroke-linecap': 'round', opacity: 0.85 });
-  path(w, 'M240 605 Q520 628 800 605 T1360 605', { stroke: AMBER, 'stroke-width': 8, fill: 'none', 'stroke-linecap': 'round', opacity: 0.85 });
-  const introPath = path(w, 'M260 555 Q520 538 800 555 T1340 555', { stroke: 'none', fill: 'none' });
-  const drops = Array.from({ length: 14 }, (_, i) => ({
-    el: glowDot(w, i % 3 === 0 ? 11 : 6, i % 3 === 0 ? AMBER : BLUE, 0.88),
-    phase: i / 14,
-    lane: (i % 3) - 1,
-  }));
-  const tickIntro = (t) => {
-    const len = introPath.getTotalLength();
-    for (const d of drops) {
-      const u = (d.phase + t * 0.16) % 1;
-      const pt = introPath.getPointAtLength(u * len);
-      put(d.el, { x: pt.x, y: pt.y + d.lane * 20 });
-    }
-  };
-  tickIntro(0);
-  if (!REDUCED_MOTION) clockRun(tickIntro, D);
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'GASTRO-ENTÉROLOGIE & HÉPATOLOGIE · CHAPITRE 52', {
-    x: 800, y: 120, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  AT.moodTrack(D, [[0, 'neutral', 'Gastro-entérologie · Chapitre 52']]);
+  AT.intro(p, D, {
+    tag: 'GASTRO-ENTÉROLOGIE & HÉPATOLOGIE · CHAPITRE 52',
+    title: "La constipation chez l'adulte",
+    subtitle: 'Diagnostic, causes médicamenteuses, opioïdes & choix du laxatif',
+    rule1: 'Un symptôme, non une maladie : réviser les médicaments AVANT d’ajouter un laxatif',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['< 3', 'Selles/sem (critère Rome IV)'],
+      ['25–38 g', 'Cible quotidienne de fibres'],
+      ['2,2–3 L', 'Apport liquidien quotidien'],
+      ['3–4 sem', 'Sevrage progressif d’un laxatif'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  T(titleG, "La constipation chez l'adulte", { x: 800, y: 215, size: 70, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'Diagnostic, causes médicamenteuses, opioïdes & choix du laxatif', { x: 800, y: 286, size: 36, weight: 800, fill: AMBER, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, 'Un symptôme, non une maladie : réviser les médicaments AVANT d’ajouter un laxatif !', {
-    x: 800, y: 396, size: 23, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Repères BEPC : Fibres 25–38 g/j · PEG 3350 > lactulose · Docusate = NON recommandé', {
-    x: 800, y: 710, size: 22, fill: MED.chalk, o: 0, stroke: AMBER,
-  }), m('rule2'));
 }],
 
 ['physio_rome', '3 types, critères de Rome IV & causes à réviser', (m, D) => {
   const p = panel(0);
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Physiopathologie colique'],
+    [m('types'), 'action', '3 types de constipation'],
+    [m('rome'), 'nuance', 'Critères de Rome IV'],
+    [m('causes'), 'alert', 'Causes médicamenteuses & systémiques'],
+  ]);
+  AT.header(p, '3 types, Rome IV & causes à réviser', 'Exclure une cause médicamenteuse ou systémique avant tout laxatif');
   const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
   const stage = colonTransitStage(cam.world);
-
-  medSectionTag(p, 'Partie 1 · Physiopathologie, Rome IV & Causes secondaires');
   medBadge(p, 'exam', m('causes'));
 
-  cam.to({ x: 475, y: 295, z: 1.18 }, m('types', 0.2), 1.2);
-  cam.to({ x: 1190, y: 285, z: 1.16 }, m('rome', 0.2), 1.2);
-  cam.to({ x: 1190, y: 500, z: 1.16 }, m('causes', 0.2), 1.2);
+  cam.to({ x: 475, y: 345, z: 1.15 }, m('types', 0.2), 1.2);
+  cam.to({ x: 1190, y: 300, z: 1.14 }, m('rome', 0.2), 1.2);
+  cam.to({ x: 1190, y: 500, z: 1.14 }, m('causes', 0.2), 1.2);
   cam.to({ x: 800, y: 450, z: 0.96 }, m('causes', 4.5), 1.2);
 
-  const cap1 = medLabel(p, '3 types : Transit normal (fonctionnel) · Transit lent · Dyssynergie (biofeedback >70 %)', { x: 800, y: 742, size: 21, fill: AMBER, o: 0, stroke: AMBER });
-  const cap2 = medLabel(p, 'Rome IV : ≥ 2 critères × 3 mois (début ≥ 6 mois) · < 3 selles spontanées / semaine', { x: 800, y: 742, size: 21, fill: BLUE, o: 0, stroke: BLUE });
-  const cap3 = medLabel(p, 'Causes majeures : Opioïdes · Diltiazem/Vérapamil · Anticholinergiques · Diabète (neuropathie)', { x: 800, y: 742, size: 21, fill: CRIM, o: 0, stroke: CRIM });
+  const cap1 = AT.caption(p, '3 types : Transit normal (fonctionnel) · Transit lent · Dyssynergie (biofeedback >70 %)', 'action');
+  const cap2 = AT.caption(p, 'Rome IV : ≥ 2 critères × 3 mois (début ≥ 6 mois) · < 3 selles spontanées / semaine', 'nuance');
+  const cap3 = AT.caption(p, 'Causes majeures : Opioïdes · Diltiazem/Vérapamil · Anticholinergiques · Diabète (neuropathie)', 'alert');
+  put(cap1, { o: 0 }); put(cap2, { o: 0 }); put(cap3, { o: 0 });
 
   show(cap1, m('types', 0.2));
   hide(cap1, m('rome', -0.1), 0.25);
@@ -312,56 +310,57 @@ const BEATS = [
 
 ['redflags_nonpharm', 'Signaux d’alarme, endoscopie & mesures non pharmacologiques', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 1 · Drapeaux rouges & fondations non pharmacologiques');
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Drapeaux rouges & hygiène de vie'],
+    [m('alarm'), 'alert', 'Signaux d’alarme → orienter'],
+    [m('nonpharm'), 'action', 'Mesures non pharmacologiques'],
+  ]);
+  AT.header(p, 'Signaux d’alarme & Non-pharmacologique', 'Orienter immédiatement si drapeau rouge ; maintenir les mesures de base toujours');
   medBadge(p, 'exam', m('alarm'));
 
-  // Left: Red Flags & Endoscopy (x=85..775, y=135..615)
-  const rfG = G(p, { o: 0, x: -18 });
-  const sLeft = glassCard(rfG, { x: 85, y: 135, w: 690, h: 480, rx: 22, accent: CRIM });
-  const alDot = mk('circle', { cx: 120, cy: 170, r: 9, fill: CRIM }, sLeft);
-  medFitBoxText(sLeft, '🚨 SIGNAUX D’ALARME → ORIENTER (PAS D’OTC)', 85, 176, 690, { size: 20, fill: CRIM, weight: 800, maxLines: 1 });
-  const flags = [
-    ['• Début ou changement soudain à ≥ 50 ans', GOLD],
-    ['• Saignement digestif ou anémie ferriprive inexpliquée', MED.chalk],
-    ['• Perte de poids involontaire · Masse abdominale palpable', MED.chalk],
-    ['• Antécédents familiaux de cancer colorectal', MED.chalk],
-    ['• Arrêt total des selles SANS gaz (iléus/occlusion) → URGENCE !', CRIM],
-    ['• Symptômes sévères réfractaires nuisant à la vie quotidienne', MED.chalk],
-  ];
-  flags.forEach(([txt, col], i) => {
-    medFitBoxText(sLeft, txt, 112, 228 + i * 52, 640, { size: 16, fill: col, weight: 700, anchor: 'start', maxLines: 1 });
+  // Left: Red Flags
+  const rfG = G(p, { o: 0, x: -16 });
+  atColLabel(rfG, 'SIGNAUX D’ALARME → ORIENTER (PAS D’OTC)', 88, 224, CRIM, 'alert', 17);
+  atRule(rfG, 88, 244, 675, CRIM);
+  [
+    ['Début ou changement soudain à ≥ 50 ans', GOLD],
+    ['Saignement digestif ou anémie ferriprive inexpliquée', MED.chalk],
+    ['Perte de poids involontaire · Masse abdominale palpable', MED.chalk],
+    ['Antécédents familiaux de cancer colorectal', MED.chalk],
+    ['Arrêt total des selles SANS gaz (iléus/occlusion) → URGENCE', CRIM],
+    ['Symptômes sévères réfractaires nuisant à la vie quotidienne', MED.chalk],
+  ].forEach(([txt, col], i) => {
+    medFitBoxText(rfG, `• ${txt}`, 88, 282 + i * 44, 675, { size: 16, fill: col, weight: 700, anchor: 'start', maxLines: 1 });
   });
-  mk('rect', { x: 112, y: 534, width: 636, height: 60, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, sLeft);
-  medFitBoxText(sLeft, 'Coloscopie : PAS de routine · indiquée si ≥ 50 ans, alarme ou CCR fam.', 112, 568, 636, { size: 14, fill: GOLD, weight: 700, maxLines: 1 });
-  tw(rfG, { o: 1, x: 0 }, m('alarm'), 0.55, out);
+  atRule(rfG, 88, 548, 675, GOLD);
+  medFitBoxText(rfG, 'Coloscopie : PAS de routine · indiquée si ≥ 50 ans, alarme ou CCR familial', 88, 582, 675, { size: 15, fill: GOLD, weight: 700, anchor: 'start', maxLines: 1 });
+  tw(rfG, { o: 1, x: 0 }, m('alarm'), 0.5, out);
 
-  // Right: Non-pharmacological foundations (x=815..1515, y=135..615)
-  const npG = G(p, { o: 0, x: 18 });
-  const sRight = glassCard(npG, { x: 815, y: 135, w: 700, h: 480, rx: 22, accent: GREEN });
-  medFitBoxText(sRight, 'MESURES NON PHARMACOLOGIQUES (TOUJOURS MAINTENUES)', 815, 176, 700, { size: 19, fill: GREEN, weight: 800, maxLines: 1 });
+  path(p, 'M795 205 V605', { stroke: HAIR, 'stroke-width': 1.5 });
 
-  const npItems = [
+  // Right: Non-pharmacological foundations
+  const npG = G(p, { o: 0, x: 16 });
+  atColLabel(npG, 'MESURES NON PHARMACOLOGIQUES', 830, 224, GREEN, 'check', 17);
+  atRule(npG, 830, 244, 675, GREEN);
+  [
     ['1. Fibres : 25–38 g/jour', 'Augmenter GRADUELLEMENT (évite ballonnements/abandon)', AMBER],
-    ['2. Liquides : 2,2–3 L/jour', 'Fibres sans liquide = aggravent la constipation !', BLUE],
+    ['2. Liquides : 2,2–3 L/jour', 'Fibres sans liquide = aggravent la constipation', BLUE],
     ['3. Horaire & Réflexe gastrocolique', 'Moment fixe après le déjeuner · Ne pas ignorer l’envie', TEAL],
     ['4. Petit banc sous les pieds', 'Redresse l’angle anorectal · Évite les efforts de poussée', GREEN],
     ['5. Biofeedback (si dyssynergie)', 'Améliore > 70 % · Inutile si transit lent isolé', PURP],
-  ];
-  npItems.forEach(([h1, h2, col], i) => {
-    const y = 208 + i * 76;
-    mk('rect', { x: 842, y, width: 646, height: 64, rx: 13, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, sRight);
-    medFitBoxText(sRight, h1, 858, y + 26, 616, { size: 17, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(sRight, h2, 858, y + 50, 616, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+  ].forEach(([h1, h2, col], i) => {
+    const y = 274 + i * 68;
+    path(npG, `M830 ${y} V${y + 44}`, { stroke: col, 'stroke-width': 3.5, 'stroke-linecap': 'round' });
+    T(npG, h1, { x: 850, y: y + 18, size: 17, weight: 800, fill: col });
+    T(npG, h2, { x: 850, y: y + 42, size: 15, weight: 600, fill: MED.chalk });
   });
-  tw(npG, { o: 1, x: 0 }, m('nonpharm'), 0.55, out);
+  tw(npG, { o: 1, x: 0 }, m('nonpharm'), 0.5, out);
 
-  show(medLabel(p, 'Complications des efforts de poussée : hémorroïdes, fissures, ulcère stercoral, fécalome (extraction par un pro !)', {
-    x: 800, y: 702, size: 20, fill: MED.chalk, o: 0, stroke: AMBER,
-  }), m('posture'));
+  const cap = AT.caption(p, 'Complications des efforts de poussée : hémorroïdes, fissures, ulcère stercoral, fécalome (extraction par un pro)', 'nuance');
+  put(cap, { o: 0 });
+  show(cap, m('posture'));
 
-  runSpotlight([[sLeft, m('alarm')], [sRight, m('nonpharm')]], D, (t) => {
-    if (!REDUCED_MOTION) alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
-  }, m('posture'));
+  runSpotlight([[rfG, m('alarm')], [npG, m('nonpharm')]], D, null, m('posture'));
 }],
 
 ['q_part1', 'Questions BEPC · Drapeaux rouges, Diltiazem & Diabète', () => { panel(0); }, {
@@ -375,12 +374,12 @@ const BEATS = [
 
 ['blanks_reperes', 'Rappel éclair · 4 repères chiffrés de la constipation adulte', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Repères numériques BEPC');
-  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(240,180,90,0.08)', stroke: AMBER, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'constipation adulte', { x: 800, y: 312, size: 19, weight: 700, fill: AMBER, anchor: 'middle' });
-  medLabel(p, 'Rome IV · Fibres · Liquides · Sevrage des laxatifs', { x: 800, y: 440, size: 22, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Rappel éclair · 4 repères chiffrés',
+    subtitle: 'Rome IV · Fibres · Liquides · Sevrage des laxatifs',
+    bigLabel: '4 repères',
+    subLabel: 'constipation adulte',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -409,47 +408,59 @@ const BEATS = [
 // ============================================================================
 ['laxatives_ladder', 'Classes de laxatifs : Lest, Osmotiques, Stimulants & Piège Docusate', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Hiérarchie des laxatifs & sécurité électrolytique');
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Hiérarchie des laxatifs'],
+    [m('bulk'), 'action', '1. Agents de lest (psyllium)'],
+    [m('osmo'), 'action', '2. Osmotiques (PEG 3350 #1)'],
+    [m('docusate'), 'alert', 'Piège BEPC : Docusate non recommandé'],
+  ]);
+  AT.header(p, 'Classes de laxatifs & Piège du docusate', 'PEG 3350 sans électrolytes = osmotique le plus sûr en IC, IR et gériatrie');
   medBadge(p, 'exam', m('docusate'));
 
-  // 3 columns (x=90, 577, 1065, width=445, y=135..545)
-  const c1 = G(p, { o: 0, y: 18 });
-  const s1 = glassCard(c1, { x: 90, y: 135, w: 445, h: 410, rx: 22, accent: GREEN });
-  medFitBoxText(s1, '1. AGENTS DE LEST', 90, 176, 445, { size: 21, fill: GREEN, weight: 800, maxLines: 1 });
-  medPill(s1, { x: 312, y: 230, label: 'Psyllium 3,4 g 1–3×/j PO', color: GREEN, size: 17 });
-  medFitBoxText(s1, '• Prendre avec ≥ 250 mL d’eau (sinon obstruction !)', 110, 294, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(s1, '• Espacer de 2 heures tout autre médicament', 110, 356, 405, { size: 16, fill: GOLD, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(s1, '• Sans gluten → choix en maladie cœliaque', 110, 406, 405, { size: 16, fill: TEAL, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(s1, '✗ Inefficace en CIO, transit lent, dyssynergie', 110, 466, 405, { size: 16, fill: CRIM, weight: 800, anchor: 'start', maxLines: 2 });
-  tw(c1, { o: 1, y: 0 }, m('bulk'), 0.55, out);
+  // 3 open columns separated by hairlines
+  const cols = [
+    [90, GREEN, '1. AGENTS DE LEST', 'Psyllium 3,4 g 1–3×/j PO', 'pill', [
+      ['≥ 250 mL d’eau (sinon obstruction)', MED.chalk],
+      ['Espacer de 2 h tout autre Rx', GOLD],
+      ['Sans gluten → maladie cœliaque', TEAL],
+      ['Inefficace en CIO, transit lent, dyssynergie', CRIM],
+    ], m('bulk')],
+    [575, BLUE, '2. OSMOTIQUES (PEG #1)', 'PEG 3350 17 g/j > Lactulose', 'spark', [
+      ['Sans électrolytes → 1er choix IC / IR / âgé', GREEN],
+      ['Surdosage (BID) → diarrhée : stopper & réhydrater', GOLD],
+      ['Éviter sels de Mg (↑Mg) et PO₄ de Na (↓DFGe)', CRIM],
+      ['Phosphate de Na : risque décès âgé fragile', CRIM],
+    ], m('osmo')],
+    [1060, AMBER, '3. STIMULANTS & RECTAUX', 'Bisacodyl · Séné · Glycérine PR', 'clock', [
+      ['Bisacodyl : PO 6–12 h · Suppo 10 mg 15–60 min', MED.chalk],
+      ['Séné : mélanose bénigne · ↓K⁺ chronique', GOLD],
+      ['Éviter si maladie diverticulaire (↑ pression)', CRIM],
+      ['Suppo glycérine : si envie + blocage', TEAL],
+    ], m('osmo', 3.5)],
+  ];
 
-  const c2 = G(p, { o: 0, y: 18 });
-  const s2 = glassCard(c2, { x: 577, y: 135, w: 445, h: 410, rx: 22, accent: BLUE });
-  medFitBoxText(s2, '2. OSMOTIQUES (PEG #1)', 577, 176, 445, { size: 21, fill: BLUE, weight: 800, maxLines: 1 });
-  medPill(s2, { x: 800, y: 230, label: 'PEG 3350 17 g/j > Lactulose', color: BLUE, size: 17 });
-  medFitBoxText(s2, '• Sans électrolytes → 1er choix en IC / IR / âgé !', 597, 294, 405, { size: 16, fill: GREEN, weight: 800, anchor: 'start', maxLines: 2 });
-  medFitBoxText(s2, '• Surdosage prolongé (BID) → diarrhée & déshydratation : ARRÊTER & réhydrater', 597, 366, 405, { size: 15, fill: GOLD, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(s2, '✗ Éviter sels de Mg (↑Mg) et phosphate de Na (↓DFGe, ↑PO4, décès âgé fragile) en IR/IC', 597, 458, 405, { size: 15, fill: CRIM, weight: 700, anchor: 'start', maxLines: 2 });
-  tw(c2, { o: 1, y: 0 }, m('osmo'), 0.55, out);
+  path(p, 'M550 215 V525 M1035 215 V525', { stroke: HAIR, 'stroke-width': 1.5 });
 
-  const c3 = G(p, { o: 0, y: 18 });
-  const s3 = glassCard(c3, { x: 1065, y: 135, w: 445, h: 410, rx: 22, accent: AMBER });
-  medFitBoxText(s3, '3. STIMULANTS & RECTAUX', 1065, 176, 445, { size: 21, fill: AMBER, weight: 800, maxLines: 1 });
-  medPill(s3, { x: 1287, y: 230, label: 'Bisacodyl · Séné · Glycérine PR', color: AMBER, size: 16 });
-  medFitBoxText(s3, '• Bisacodyl : PO 6–12 h · Suppo 10 mg = 15–60 min', 1085, 294, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(s3, '• Séné : mélanose colique bénigne · Hypokaliémie chronique', 1085, 364, 405, { size: 15, fill: GOLD, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(s3, '✗ Éviter stimulants si maladie diverticulaire (↑ pression)', 1085, 434, 405, { size: 15, fill: CRIM, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(s3, '• Suppo glycérine : si envie + blocage', 1085, 496, 395, { size: 14, fill: TEAL, weight: 700, anchor: 'start', maxLines: 1 });
-  tw(c3, { o: 1, y: 0 }, m('osmo', 3.5), 0.55, out);
+  const cSpots = cols.map(([x, col, title, sub, ic, items, tCue]) => {
+    const g = G(p, { o: 0, y: 14 });
+    atColLabel(g, title, x, 224, col, ic, 18);
+    atRule(g, x, 242, 435, col);
+    T(g, sub, { x, y: 276, size: 17, weight: 800, fill: MED.chalk });
+    items.forEach(([txt, icCol], i) => {
+      medFitBoxText(g, `• ${txt}`, x, 326 + i * 50, 435, { size: 15, fill: icCol, weight: 700, anchor: 'start', maxLines: 2 });
+    });
+    tw(g, { o: 1, y: 0 }, tCue, 0.5, out);
+    return [g, tCue];
+  });
 
-  // Bottom red banner: Docusate trap
-  const docG = G(p, { o: 0, y: 16 });
-  const sDoc = glassCard(docG, { x: 90, y: 572, w: 1420, h: 112, rx: 20, accent: CRIM });
-  medFitBoxText(sDoc, '⚠ PIÈGE BEPC #1 : LE DOCUSATE N’EST RECOMMANDÉ POUR AUCUN TYPE DE CONSTIPATION !', 90, 614, 1420, { size: 21, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(sDoc, 'Simple surfactant (émollient) · Aucune distension colique · Aucun péristaltisme · Inefficace en fonctionnelle ET en CIO', 90, 656, 1420, { size: 17, fill: MED.chalk, weight: 700, maxLines: 1 });
-  tw(docG, { o: 1, y: 0 }, m('docusate'), 0.55, out);
+  // Bottom red hairline banner: Docusate trap
+  const docG = G(p, { o: 0, y: 14 });
+  atRule(docG, 90, 560, 1410, CRIM);
+  atColLabel(docG, 'PIÈGE BEPC #1 : LE DOCUSATE N’EST RECOMMANDÉ POUR AUCUN TYPE DE CONSTIPATION', 90, 600, CRIM, 'ban', 19);
+  medFitBoxText(docG, 'Simple surfactant (émollient) · Aucune distension colique · Aucun péristaltisme · Inefficace en fonctionnelle ET en CIO', 90, 636, 1410, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  tw(docG, { o: 1, y: 0 }, m('docusate'), 0.5, out);
 
-  runSpotlight([[s1, m('bulk')], [s2, m('osmo')], [s3, m('osmo', 3.5)], [sDoc, m('docusate')]], D);
+  runSpotlight([...cSpots, [docG, m('docusate')]], D);
 }],
 
 ['q_part2', 'Questions BEPC · PEG 3350, Patient âgé/IC & Surdosage', () => { panel(0); }, {
@@ -466,19 +477,25 @@ const BEATS = [
 // ============================================================================
 ['oic_mech', 'Constipation induite par les opioïdes (CIO) & PAMORA', (m, D) => {
   const p = panel(0);
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Constipation opioïde (CIO)'],
+    [m('mu'), 'alert', 'Blocage μ entérique'],
+    [m('prophylaxis'), 'action', 'Prophylaxie concomitante'],
+    [m('secondline'), 'nuance', '2e intention : PAMORA'],
+  ]);
+  AT.header(p, 'Constipation induite par les opioïdes (CIO)', 'Prophylaxie systématique dès le début de l’opioïde (stimulant ou PEG)');
   const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
   const stage = opioidColonStage(cam.world);
-
-  medSectionTag(p, 'Partie 3 · Constipation induite par les opioïdes (CIO)');
   medBadge(p, 'exam', m('prophylaxis'));
 
-  cam.to({ x: 470, y: 280, z: 1.18 }, m('mu', 0.2), 1.2);
-  cam.to({ x: 1190, y: 280, z: 1.18 }, m('prophylaxis', 0.2), 1.2);
+  cam.to({ x: 470, y: 315, z: 1.15 }, m('mu', 0.2), 1.2);
+  cam.to({ x: 1190, y: 315, z: 1.15 }, m('prophylaxis', 0.2), 1.2);
   cam.to({ x: 800, y: 450, z: 0.96 }, m('secondline', 0.2), 1.2);
 
-  const cap1 = medLabel(p, 'Agonisme μ entérique : supprime le péristaltisme → le psyllium échoue !', { x: 800, y: 742, size: 21, fill: CRIM, o: 0, stroke: CRIM });
-  const cap2 = medLabel(p, 'Prophylaxie : amorcer Stimulant ou PEG EN MÊME TEMPS que l’opioïde (horaire régulier)', { x: 800, y: 742, size: 21, fill: GREEN, o: 0, stroke: GREEN });
-  const cap3 = medLabel(p, 'Réfractaire : Naloxégol 25 mg (CI CYP3A4) ou Méthylnaltrexone SC (palliatif)', { x: 800, y: 742, size: 21, fill: PURP, o: 0, stroke: PURP });
+  const cap1 = AT.caption(p, 'Agonisme μ entérique : supprime le péristaltisme → le psyllium échoue', 'alert');
+  const cap2 = AT.caption(p, 'Prophylaxie : amorcer Stimulant ou PEG EN MÊME TEMPS que l’opioïde (horaire régulier)', 'action');
+  const cap3 = AT.caption(p, 'Réfractaire : Naloxégol 25 mg (CI CYP3A4) ou Méthylnaltrexone SC (palliatif)', 'nuance');
+  put(cap1, { o: 0 }); put(cap2, { o: 0 }); put(cap3, { o: 0 });
 
   show(cap1, m('mu', 0.2));
   hide(cap1, m('prophylaxis', -0.1), 0.25);
@@ -493,45 +510,44 @@ const BEATS = [
 
 ['sim_constipation', 'Simulateur · Sélectionneur de laxatif adulte', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Choix du laxatif & Sécurité adulte');
+  AT.header(p, 'Simulateur · Choix du laxatif & Sécurité adulte', 'Évaluez l’efficacité, la sécurité électrolytique et le risque d’occlusion');
 
-  // Top-left: Clinical Profile & Status (y=96..392)
-  glassCard(p, { x: 80, y: 96, w: 700, h: 296, rx: 20, accent: AMBER });
-  const scenTitle = medFitBoxText(p, 'Scénario : Opioïde + olanzapine (3 j, avec gaz)', 100, 128, 660, { size: 16, fill: AMBER, weight: 800, maxLines: 1 });
+  // Top-left: Clinical Profile & Status (flat Atelier wash)
+  mk('rect', { x: 80, y: 120, width: 700, height: 274, rx: 14, fill: WASH, stroke: HAIR, 'stroke-width': 1.5 }, p);
+  const scenTitle = medFitBoxText(p, 'Scénario : Opioïde + olanzapine (3 j, avec gaz)', 100, 156, 660, { size: 17, fill: AMBER, weight: 800, maxLines: 1 });
 
-  T(p, 'Motilité colique estimée', { x: 112, y: 174, size: 17, weight: 800, fill: MED.chalk });
-  const motValT = T(p, '25 %', { x: 745, y: 174, size: 21, weight: 800, fill: CRIM, anchor: 'end' });
-  mk('rect', { x: 112, y: 188, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const motBar = mk('rect', { x: 112, y: 188, width: 160, height: 26, rx: 13, fill: CRIM }, p);
+  T(p, 'Motilité colique estimée', { x: 112, y: 198, size: 16, weight: 800, fill: MED.chalk });
+  const motValT = T(p, '25 %', { x: 745, y: 198, size: 20, weight: 800, fill: CRIM, anchor: 'end' });
+  mk('rect', { x: 112, y: 212, width: 633, height: 22, rx: 11, fill: 'rgba(255,255,255,0.08)' }, p);
+  const motBar = mk('rect', { x: 112, y: 212, width: 160, height: 22, rx: 11, fill: CRIM }, p);
 
-  T(p, 'Marge de sécurité (électrolytes / occlusion)', { x: 112, y: 268, size: 17, weight: 800, fill: MED.chalk });
-  const safeValT = T(p, '60 %', { x: 745, y: 268, size: 21, weight: 800, fill: GOLD, anchor: 'end' });
-  mk('rect', { x: 112, y: 282, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const safeBar = mk('rect', { x: 112, y: 282, width: 380, height: 26, rx: 13, fill: GOLD }, p);
+  T(p, 'Marge de sécurité (électrolytes / occlusion)', { x: 112, y: 278, size: 16, weight: 800, fill: MED.chalk });
+  const safeValT = T(p, '60 %', { x: 745, y: 278, size: 20, weight: 800, fill: GOLD, anchor: 'end' });
+  mk('rect', { x: 112, y: 292, width: 633, height: 22, rx: 11, fill: 'rgba(255,255,255,0.08)' }, p);
+  const safeBar = mk('rect', { x: 112, y: 292, width: 380, height: 22, rx: 11, fill: GOLD }, p);
 
-  const statusLbl = medLabel(p, 'Choisissez un agent adapté à la cause clinique', { x: 430, y: 360, size: 17, fill: GOLD, stroke: GOLD });
+  const statusLbl = medLabel(p, 'Choisissez un agent adapté à la cause clinique', { x: 430, y: 362, size: 17, fill: GOLD });
 
-  // Top-right: 4 Live Gauges (y=96..392)
-  glassCard(p, { x: 810, y: 96, w: 710, h: 296, rx: 20, accent: BLUE });
-  medFitBoxText(p, 'ÉVALUATION PHARMACOTHÉRAPEUTIQUE EN DIRECT', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
+  // Top-right: 4 Live Gauges
+  mk('rect', { x: 810, y: 120, width: 710, height: 274, rx: 14, fill: WASH, stroke: HAIR, 'stroke-width': 1.5 }, p);
+  atColLabel(p, 'ÉVALUATION PHARMACOTHÉRAPEUTIQUE', 836, 154, MED.dim, 'scale', 16);
 
   const meters = [
-    { key: 'eff',  name: 'Efficacité clinique',   y: 175, col: GREEN },
-    { key: 'elec', name: 'Sécurité électrolytes', y: 230, col: BLUE },
-    { key: 'obstr', name: 'Risque blocage/échec', y: 285, col: CRIM },
-    { key: 'guid', name: 'Conformité BEPC',       y: 340, col: AMBER },
+    { key: 'eff',   name: 'Efficacité clinique',   y: 196, col: GREEN },
+    { key: 'elec',  name: 'Sécurité électrolytes', y: 248, col: BLUE },
+    { key: 'obstr', name: 'Risque blocage/échec',  y: 300, col: CRIM },
+    { key: 'guid',  name: 'Conformité BEPC',       y: 352, col: AMBER },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 836, mt.y + 6, 235, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
-    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
+    T(p, mt.name, { x: 840, y: mt.y + 6, size: 16, weight: 700, fill: MED.chalk });
+    mk('rect', { x: 1080, y: mt.y - 9, width: 275, height: 18, rx: 9, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1080, y: mt.y - 9, width: 60, height: 18, rx: 9, fill: mt.col }, p);
     const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
     return { ...mt, bar, st };
   });
 
   const alertRibbon = medLabel(p, 'Testez chaque scénario et sélectionnez l’intervention appropriée', {
-    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
+    x: 800, y: 428, size: 18, fill: GOLD,
   });
 
   const SCENS = {
@@ -549,68 +565,86 @@ const BEATS = [
       let mot = 25, safe = 70, eff = 15, elec = 85, obstr = 35, guid = 15;
       let sTxt = 'Sélectionnez une option ci-dessous', sCol = GOLD;
       let aTxt = 'Comparez Psyllium, PEG 3350, Bisacodyl/Séné, Docusate, Sels Mg/PO4 ou Référence', aCol = GOLD;
+      let mood = 'neutral', moodLbl = 'Simulateur constipation';
 
       if (this.pick === 'docusate') {
         mot = 22; safe = 55; eff = 10; elec = 85; obstr = 75; guid = 5;
-        sTxt = '✗ DOCUSATE : INUTILE DANS TOUTE CONSTIPATION !'; sCol = CRIM;
-        aTxt = '⚠ PIÈGE BEPC : le docusate n’ajoute ni masse ni péristaltisme — jamais recommandé !'; aCol = CRIM;
+        sTxt = 'DOCUSATE : INUTILE DANS TOUTE CONSTIPATION'; sCol = CRIM;
+        aTxt = 'PIÈGE BEPC : le docusate n’ajoute ni masse ni péristaltisme — jamais recommandé !'; aCol = CRIM;
+        mood = 'alert'; moodLbl = 'Docusate non recommandé';
       } else if (this.scen === 'ileus') {
         if (this.pick === 'refer') {
           mot = 75; safe = 98; eff = 95; elec = 95; obstr = 10; guid = 100;
-          sTxt = '✓ RÉFÉRENCE URGENTE : SUSPICION D’OCCLUSION !'; sCol = GREEN;
-          aTxt = '✓ EXACT : Arrêt selles + absence de gaz sous 5 co bisacodyl = iléus/occlusion → médecin/urgences !'; aCol = GREEN;
+          sTxt = 'RÉFÉRENCE URGENTE : SUSPICION D’OCCLUSION'; sCol = GREEN;
+          aTxt = 'EXACT : Arrêt selles + absence de gaz sous 5 co bisacodyl = iléus/occlusion → urgences !'; aCol = GREEN;
+          mood = 'action'; moodLbl = 'Référence urgente correcte';
         } else if (this.pick !== 'none') {
           mot = 10; safe = 12; eff = 10; elec = 45; obstr = 98; guid = 5;
-          sTxt = '🚨 DANGER : NE PAS DONNER DE LAXATIF SI OCCLUSION !'; sCol = CRIM;
-          aTxt = '🚨 ABSENCE DE GAZ = DRAPEAU ROUGE D’OCCLUSION ! Toute escalade ou fibre aggrave le risque de perforation.'; aCol = CRIM;
+          sTxt = 'DANGER : NE PAS DONNER DE LAXATIF SI OCCLUSION'; sCol = CRIM;
+          aTxt = 'ABSENCE DE GAZ = DRAPEAU ROUGE D’OCCLUSION ! Risque de perforation.'; aCol = CRIM;
+          mood = 'alert'; moodLbl = 'Danger : occlusion intestinale';
+        } else {
+          mood = 'alert'; moodLbl = 'Suspecter une occlusion';
         }
       } else if (this.scen === 'oic') {
         if (this.pick === 'peg' || this.pick === 'stim') {
           mot = 88; safe = 92; eff = 92; elec = 92; obstr = 12; guid = 98;
-          sTxt = '✓ 1re LIGNE CIO : PEG 3350 OU STIMULANT !'; sCol = GREEN;
-          aTxt = '✓ PARFAIT : Le stimulant relance le péristaltisme bloqué par l’opioïde ; le PEG est aussi de 1re ligne !'; aCol = GREEN;
+          sTxt = '1re LIGNE CIO : PEG 3350 OU STIMULANT'; sCol = GREEN;
+          aTxt = 'PARFAIT : Stimulant ou PEG relance le transit bloqué par l’opioïde !'; aCol = GREEN;
+          mood = 'action'; moodLbl = '1re ligne CIO optimale';
         } else if (this.pick === 'psyllium') {
           mot = 18; safe = 35; eff = 15; elec = 90; obstr = 92; guid = 10;
-          sTxt = '⚠ ÉCHEC DU PSYLLIUM SOUS OPIOÏDE !'; sCol = CRIM;
-          aTxt = '⚠ L’opioïde fige le péristaltisme : ajouter du psyllium augmente la masse sans propulsion (risque fécalome) !'; aCol = CRIM;
+          sTxt = 'ÉCHEC DU PSYLLIUM SOUS OPIOÏDE'; sCol = CRIM;
+          aTxt = 'L’opioïde fige le péristaltisme : le psyllium s’accumule (risque fécalome) !'; aCol = CRIM;
+          mood = 'alert'; moodLbl = 'Échec du psyllium en CIO';
         } else if (this.pick === 'mg') {
           mot = 55; safe = 55; eff = 55; elec = 40; obstr = 35; guid = 45;
           sTxt = 'Option secondaire non privilégiée'; sCol = GOLD;
           aTxt = 'Les sels de Mg/PO4 sont moins recommandés que le PEG ou un stimulant en CIO.'; aCol = GOLD;
+          mood = 'nuance'; moodLbl = 'Option de 2e ligne';
         } else if (this.pick === 'refer') {
           mot = 30; safe = 85; eff = 25; elec = 90; obstr = 30; guid = 30;
           sTxt = 'Gaz présents : traitement ambulatoire possible'; sCol = GOLD;
-          aTxt = 'Avec émission de gaz et sans signe d’alarme, initier PEG ou stimulant plutôt que les urgences.'; aCol = GOLD;
+          aTxt = 'Avec émission de gaz et sans signe d’alarme, initier PEG ou stimulant.'; aCol = GOLD;
+          mood = 'nuance'; moodLbl = 'Ambulatoire possible';
         }
       } else if (this.scen === 'cardiac') {
         if (this.pick === 'peg') {
           mot = 88; safe = 98; eff = 94; elec = 100; obstr = 10; guid = 100;
-          sTxt = '✓ PEG 3350 : ZÉRO ÉLECTROLYTE → CHOIX #1 !'; sCol = GREEN;
-          aTxt = '✓ PARFAIT : Le PEG 3350 ne contient aucun sel/électrolyte — osmotique le plus sûr en IC, IR et gériatrie !'; aCol = GREEN;
+          sTxt = 'PEG 3350 : ZÉRO ÉLECTROLYTE → CHOIX #1'; sCol = GREEN;
+          aTxt = 'PARFAIT : Le PEG 3350 est l’osmotique le plus sûr en IC, IR et gériatrie !'; aCol = GREEN;
+          mood = 'action'; moodLbl = 'PEG 3350 : choix #1';
         } else if (this.pick === 'mg') {
           mot = 65; safe = 15; eff = 55; elec = 10; obstr = 40; guid = 8;
-          sTxt = '🚨 RISQUE HYPERMAGNÉSÉMIE / ↓DFGe / SURCHARGE !'; sCol = CRIM;
-          aTxt = '🚨 ÉVITER les sels de magnésium et le phosphate de sodium en maladie cardiaque ou rénale !'; aCol = CRIM;
+          sTxt = 'RISQUE HYPERMAGNÉSÉMIE / ↓DFGe / SURCHARGE'; sCol = CRIM;
+          aTxt = 'ÉVITER les sels de magnésium et le phosphate de sodium en maladie cardiaque ou rénale !'; aCol = CRIM;
+          mood = 'alert'; moodLbl = 'Danger électrolytique';
         } else if (this.pick === 'psyllium' || this.pick === 'stim') {
           mot = 70; safe = 78; eff = 72; elec = 82; obstr = 25; guid = 72;
           sTxt = 'Acceptable, mais PEG 3350 reste l’osmotique #1'; sCol = BLUE;
           aTxt = 'Chez une patiente âgée cardiaque, le PEG 3350 est le 1er choix osmotique sans électrolytes.'; aCol = BLUE;
+          mood = 'nuance'; moodLbl = 'Option acceptable';
         }
       } else if (this.scen === 'preg') {
         if (this.pick === 'psyllium') {
           mot = 86; safe = 98; eff = 90; elec = 98; obstr = 10; guid = 100;
-          sTxt = '✓ PSYLLIUM : 1re INTENTION EN GROSSESSE !'; sCol = GREEN;
-          aTxt = '✓ PARFAIT : Non absorbé, sécuritaire en grossesse/allaitement (avec bonne hydratation) !'; aCol = GREEN;
+          sTxt = 'PSYLLIUM : 1re INTENTION EN GROSSESSE'; sCol = GREEN;
+          aTxt = 'PARFAIT : Non absorbé, sécuritaire en grossesse/allaitement (avec bonne hydratation) !'; aCol = GREEN;
+          mood = 'action'; moodLbl = 'Psyllium : 1er choix grossesse';
         } else if (this.pick === 'peg' || this.pick === 'stim') {
           mot = 80; safe = 82; eff = 82; elec = 90; obstr = 18; guid = 78;
           sTxt = 'Option de 2e/3e ligne en grossesse'; sCol = BLUE;
           aTxt = 'Psyllium en 1re intention, puis antiacide Mg, puis stimulant court terme ou PEG si réfractaire.'; aCol = BLUE;
+          mood = 'nuance'; moodLbl = 'Option de 2e ligne';
         } else if (this.pick === 'mg') {
           mot = 78; safe = 85; eff = 80; elec = 85; obstr = 18; guid = 82;
-          sTxt = '✓ Antiacide Mg utile (constipation + RGO 3e trim.)'; sCol = TEAL;
+          sTxt = 'Antiacide Mg utile (constipation + RGO 3e trim.)'; sCol = TEAL;
           aTxt = 'Après le psyllium, un antiacide liquide au magnésium aide aussi les brûlures d’estomac du 3e trimestre !'; aCol = TEAL;
+          mood = 'nuance'; moodLbl = 'Utile si RGO associé';
         }
       }
+
+      AT.mood(mood, moodLbl);
 
       motValT.textContent = `${mot} %`;
       motValT.setAttribute('fill', mot >= 75 ? GREEN : mot >= 45 ? GOLD : CRIM);
@@ -628,14 +662,14 @@ const BEATS = [
       if (liveEl) liveEl.textContent = `${SCENS[this.scen]} — Motilité ${mot} %, Sécurité ${safe} %. ${sTxt} — ${aTxt}`;
 
       const vals = {
-        eff:   [eff, eff >= 80 ? 'OPTIMAL ✓' : eff >= 50 ? 'PARTIEL' : 'FAIBLE', eff >= 80 ? GREEN : eff >= 50 ? GOLD : CRIM],
-        elec:  [elec, elec >= 80 ? 'SÛR ✓' : elec >= 45 ? 'PRUDENCE' : 'DANGER !', elec >= 80 ? BLUE : elec >= 45 ? GOLD : CRIM],
-        obstr: [obstr, obstr >= 70 ? 'ÉLEVÉ !' : obstr >= 35 ? 'MODÉRÉ' : 'FAIBLE ✓', obstr >= 70 ? CRIM : obstr >= 35 ? GOLD : GREEN],
-        guid:  [guid, guid >= 85 ? 'EXACT ✓' : guid >= 50 ? '2e LIGNE' : 'ÉVITER !', guid >= 85 ? GREEN : guid >= 50 ? GOLD : CRIM],
+        eff:   [eff, eff >= 80 ? 'OPTIMAL' : eff >= 50 ? 'PARTIEL' : 'FAIBLE', eff >= 80 ? GREEN : eff >= 50 ? GOLD : CRIM],
+        elec:  [elec, elec >= 80 ? 'SÛR' : elec >= 45 ? 'PRUDENCE' : 'DANGER', elec >= 80 ? BLUE : elec >= 45 ? GOLD : CRIM],
+        obstr: [obstr, obstr >= 70 ? 'ÉLEVÉ' : obstr >= 35 ? 'MODÉRÉ' : 'FAIBLE', obstr >= 70 ? CRIM : obstr >= 35 ? GOLD : GREEN],
+        guid:  [guid, guid >= 85 ? 'EXACT' : guid >= 50 ? '2e LIGNE' : 'ÉVITER', guid >= 85 ? GREEN : guid >= 50 ? GOLD : CRIM],
       };
       mUI.forEach((mRow) => {
         const [pct, txt, col] = vals[mRow.key];
-        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
+        mRow.bar.setAttribute('width', (2.75 * pct).toFixed(1));
         mRow.bar.setAttribute('fill', col);
         mRow.st.textContent = txt;
         mRow.st.setAttribute('fill', col);
@@ -753,40 +787,48 @@ const BEATS = [
 // ============================================================================
 ['rx_preg_wean', 'Agents sur ordonnance, Grossesse/Allaitement & Sevrage', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 4 · Réfractaire, Grossesse & Sevrage des laxatifs');
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Réfractaire, grossesse & sevrage'],
+    [m('rx'), 'nuance', 'Agents sur ordonnance'],
+    [m('preg'), 'alert', 'Grossesse & allaitement'],
+    [m('wean'), 'action', 'Sevrage progressif (3–4 sem)'],
+  ]);
+  AT.header(p, 'Ordonnance, Grossesse & Sevrage des laxatifs', 'Prucalopride, linaclotide, hiérarchie grossesse et désescalade en 3–4 semaines');
   medBadge(p, 'exam', m('preg'));
 
-  // Top-left: Prescription Agents (x=90..775, y=135..445)
-  const rxG = G(p, { o: 0, x: -18 });
-  const sRx = glassCard(rxG, { x: 90, y: 135, w: 685, h: 310, rx: 22, accent: PURP });
-  medFitBoxText(sRx, 'AGENTS SUR ORDONNANCE (APRÈS ÉCHEC CONVENTIONNEL)', 90, 174, 685, { size: 18, fill: PURP, weight: 800, maxLines: 1 });
-  medFitBoxText(sRx, '• Prucalopride (agoniste 5-HT4 prokinétique) : 2 mg/j PO', 112, 224, 645, { size: 17, fill: GOLD, weight: 800, anchor: 'start', maxLines: 1 });
-  medFitBoxText(sRx, '  Femme après échec ≥ 2 classes · 1 mg si > 65 ans ou ClCr < 30', 112, 258, 620, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
-  medFitBoxText(sRx, '  Cesser si aucun bénéfice à 4 semaines (efficacité ↓ à 6 mois chez 1/3)', 112, 288, 645, { size: 15, fill: TEAL, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(sRx, '• Linaclotide (sécrétagogue) : 145 mcg/j ≥ 30 min avant 1er repas', 112, 344, 645, { size: 17, fill: BLUE, weight: 800, anchor: 'start', maxLines: 1 });
-  medFitBoxText(sRx, '  Après échec PEG + bisacodyl · Réduire à 72 mcg si diarrhée gênante', 112, 378, 645, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
-  tw(rxG, { o: 1, x: 0 }, m('rx'), 0.55, out);
+  // Top-left: Prescription Agents
+  const rxG = G(p, { o: 0, x: -16 });
+  atColLabel(rxG, 'AGENTS SUR ORDONNANCE (RÉFRACTAIRE)', 90, 224, PURP, 'pill', 17);
+  atRule(rxG, 90, 244, 675, PURP);
+  medFitBoxText(rxG, '• Prucalopride (agoniste 5-HT₄ prokinétique) : 2 mg/j PO', 90, 286, 675, { size: 17, fill: GOLD, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(rxG, '  Femme après échec ≥ 2 classes · 1 mg si > 65 ans ou ClCr < 30', 90, 316, 675, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+  medFitBoxText(rxG, '  Cesser si aucun bénéfice à 4 semaines (↓ à 6 mois chez 1/3)', 90, 344, 675, { size: 15, fill: TEAL, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(rxG, '• Linaclotide (sécrétagogue) : 145 mcg/j ≥ 30 min avant repas', 90, 396, 675, { size: 17, fill: BLUE, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(rxG, '  Après échec PEG + bisacodyl · Réduire à 72 mcg si diarrhée', 90, 426, 675, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+  tw(rxG, { o: 1, x: 0 }, m('rx'), 0.5, out);
 
-  // Top-right: Pregnancy & Lactation (x=815..1510, y=135..445)
-  const prG = G(p, { o: 0, x: 18 });
-  const sPr = glassCard(prG, { x: 815, y: 135, w: 695, h: 310, rx: 22, accent: GREEN });
-  medFitBoxText(sPr, 'GROSSESSE & ALLAITEMENT', 815, 174, 695, { size: 20, fill: GREEN, weight: 800, maxLines: 1 });
-  medFitBoxText(sPr, '✓ Ordre grossesse : 1) Psyllium → 2) Antiacide Mg (RGO) → 3) Stimulant court terme → 4) PEG/lactulose', 835, 224, 655, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(sPr, '✓ Allaitement : Agents de lest #1 → Hydroxyde de Mg → Stimulant court terme', 835, 288, 655, { size: 15, fill: TEAL, weight: 700, anchor: 'start', maxLines: 2 });
-  mk('rect', { x: 840, y: 334, width: 645, height: 92, rx: 14, fill: 'rgba(242,109,109,0.14)', stroke: CRIM, 'stroke-width': 2 }, sPr);
-  medFitBoxText(sPr, '✗ INTERDITS EN GROSSESSE : Huile de ricin (contractions !), Huile minérale', 840, 368, 645, { size: 16, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(sPr, '  (pneumonie lipoïde / vit. A-D-E-K), Docusate, Linaclotide', 845, 404, 620, { size: 14, fill: GOLD, weight: 700, maxLines: 1 });
-  tw(prG, { o: 1, x: 0 }, m('preg'), 0.55, out);
+  path(p, 'M795 205 V456', { stroke: HAIR, 'stroke-width': 1.5 });
 
-  // Bottom: Weaning & Follow-up (x=90..1510, y=475..645)
-  const wG = G(p, { o: 0, y: 16 });
-  const sWean = glassCard(wG, { x: 90, y: 475, w: 1420, h: 170, rx: 22, accent: AMBER });
-  medFitBoxText(sWean, 'SEVRAGE DES LAXATIFS CHRONIQUES & SURVEILLANCE OFFICINALE', 90, 514, 1420, { size: 20, fill: AMBER, weight: 800, maxLines: 1 });
-  medFitBoxText(sWean, '• Diminuer graduellement la fréquence sur 3 à 4 semaines + optimiser fibres/liquides + osmotique intermittent au besoin', 90, 560, 1420, { size: 17, fill: MED.chalk, weight: 700, maxLines: 1 });
-  medFitBoxText(sWean, '• Réévaluer un laxatif d’appoint aux 3 mois · Achats répétés de séné → conseiller (sans jugement ni refus sec) sur l’abus', 90, 608, 1420, { size: 17, fill: GOLD, weight: 700, maxLines: 1 });
-  tw(wG, { o: 1, y: 0 }, m('wean'), 0.55, out);
+  // Top-right: Pregnancy & Lactation
+  const prG = G(p, { o: 0, x: 16 });
+  atColLabel(prG, 'GROSSESSE & ALLAITEMENT', 830, 224, GREEN, 'shield', 17);
+  atRule(prG, 830, 244, 675, GREEN);
+  medFitBoxText(prG, 'Grossesse : 1) Psyllium → 2) Antiacide Mg (RGO) → 3) Stimulant court terme → 4) PEG', 830, 286, 675, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(prG, 'Allaitement : Agents de lest #1 → Hydroxyde de Mg → Stimulant court terme', 830, 340, 675, { size: 15, fill: TEAL, weight: 700, anchor: 'start', maxLines: 2 });
+  atRule(prG, 830, 384, 675, CRIM);
+  medFitBoxText(prG, 'INTERDITS EN GROSSESSE : Huile de ricin (contractions !), Huile minérale', 830, 412, 675, { size: 15, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(prG, '(pneumonie lipoïde / vit. A-D-E-K), Docusate, Linaclotide', 830, 440, 675, { size: 14, fill: GOLD, weight: 700, anchor: 'start', maxLines: 1 });
+  tw(prG, { o: 1, x: 0 }, m('preg'), 0.5, out);
 
-  runSpotlight([[sRx, m('rx')], [sPr, m('preg')], [sWean, m('wean')]], D);
+  // Bottom: Weaning & Follow-up
+  const wG = G(p, { o: 0, y: 14 });
+  atRule(wG, 90, 488, 1415, AMBER);
+  atColLabel(wG, 'SEVRAGE DES LAXATIFS CHRONIQUES & SURVEILLANCE OFFICINALE', 90, 526, AMBER, 'clock', 18);
+  medFitBoxText(wG, '• Diminuer graduellement la fréquence sur 3 à 4 semaines + optimiser fibres/liquides + osmotique intermittent au besoin', 90, 570, 1415, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  medFitBoxText(wG, '• Réévaluer un laxatif d’appoint aux 3 mois · Achats répétés de séné → conseiller (sans jugement ni refus sec) sur l’abus', 90, 610, 1415, { size: 16, fill: GOLD, weight: 700, anchor: 'start', maxLines: 1 });
+  tw(wG, { o: 1, y: 0 }, m('wean'), 0.5, out);
+
+  runSpotlight([[rxG, m('rx')], [prG, m('preg')], [wG, m('wean')]], D);
 }],
 
 ['q_part4', 'Question BEPC · Dysmotilité réfractaire & Prucalopride', () => { panel(0); }, {
@@ -823,32 +865,20 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 52 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 52 · Synthèse finale');
-
-  const pillars = [
-    ['1. Évaluation & Drapeaux rouges', 'Rome IV (< 3 selles/sem) · Réviser Rx (Opioïdes, Diltiazem/Vérapamil, Anticholinergiques, Fer) & Diabète · Alarme ≥ 50 ans ou arrêt sans gaz → orienter', CRIM],
-    ['2. Non-pharm & Hiérarchie', 'Fibres 25–38 g/j graduel + Liquides 2,2–3 L/j + Petit banc · Psyllium (≥250 mL, 2 h d’écart) → PEG 3350 #1 sans électrolytes → Stimulants · Docusate = NON', BLUE],
-    ['3. Constipation opioïde (CIO)', 'Psyllium inefficace · Prophylaxie concomitante Stimulant ou PEG · Rotation timbre fentanyl · 2e int. Naloxégol 25 mg (CI CYP3A4) / Méthylnaltrexone palliatif', AMBER],
-    ['4. Ordonnance, Grossesse & Sevrage', 'Prucalopride (5-HT4, réévaluer 4 sem) · Linaclotide · Grossesse : Psyllium #1 (éviter ricin & huile minérale) · Sevrage 3–4 sem · Surdosage PEG → stopper & réhydrater', GREEN],
-  ];
-
-  const spots = [];
-  pillars.forEach(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    const sp = glassCard(g, { x: 95, y, w: 1410, h: 102, rx: 18, accent: col });
-    medFitBoxText(sp, hd, 110, y + 36, 1380, { size: 21, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(sp, body, 110, y + 74, 1380, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
-    const tCue = m('recap', i * 0.5);
-    tw(g, { o: 1, x: 0 }, tCue, 0.5, out);
-    spots.push([sp, tCue]);
-  });
-  runSpotlight(spots, D, null, m('end'));
-
   const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: AMBER, o: 0, stroke: AMBER,
-  }), m('end'));
+  AT.moodTrack(D, [[0, 'neutral', 'Synthèse · Chapitre 52']]);
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe · Chapitre 52 (BEPC)',
+    subtitle: `Annales BEPC complétées : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`,
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['1. Évaluation & Drapeaux rouges', 'Rome IV (< 3 selles/sem) · Réviser Rx (opioïdes, diltiazem, antichol., fer)', 'Alarme ≥ 50 ans ou arrêt sans gaz → orienter immédiatement'],
+      ['2. Non-pharm & Hiérarchie', 'Fibres 25–38 g/j + Liquides 2,2–3 L/j + Petit banc', 'Psyllium → PEG 3350 #1 sans électrolytes → Stimulants · Docusate = NON'],
+      ['3. Constipation opioïde (CIO)', 'Psyllium inefficace · Prophylaxie concomitante Stimulant ou PEG', '2e int. Naloxégol 25 mg (CI CYP3A4) / Méthylnaltrexone palliatif'],
+      ['4. Ordonnance, Grossesse & Sevrage', 'Prucalopride (4 sem) · Linaclotide · Grossesse : Psyllium #1', 'Éviter ricin & huile minérale · Sevrage 3–4 sem · Surdosage PEG → stopper'],
+    ],
+  });
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

@@ -25,7 +25,6 @@
 MED.accent = '#f4a261';
 const DERM  = '#f4a261';
 const CRIM  = '#f26d6d';
-const ROSE  = '#e86b7a';
 const GOLD  = '#f2b84b';
 const BLUE  = '#6ec2f7';
 const GREEN = '#6fd38a';
@@ -47,108 +46,70 @@ const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
-/* ---------- Reusable vector primitives for Chapter 96 ---------- */
-
 function glowDot(p, r, fill, o = 1) {
   return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
 }
 
-function glassCard(p, x, y, width, height, col, rx = 22) {
-  mk('rect', { x, y, width, height, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, p);
-  mk('rect', { x: x + 18, y: y + 1, width: Math.max(40, width - 36), height: 4, rx: 2, fill: col }, p);
-}
-
-function spotlightCards(cards, marks, D, allAt = Infinity) {
-  if (!REDUCED_MOTION) cards.forEach((c) => { c.style.transition = 'opacity 0.35s ease'; });
-  const sorted = [...marks].sort((a, b) => a.t - b.t);
-  let lastKey = '';
-  clockRun((t) => {
-    let key;
-    let activeSet = null;
-    if (t >= allAt || !sorted.length || t < sorted[0].t) {
-      key = 'ALL';
-    } else {
-      let active = sorted[0].idx;
-      for (let i = 0; i < sorted.length; i++) {
-        if (t >= sorted[i].t) active = sorted[i].idx;
-      }
-      activeSet = Array.isArray(active) ? active : [active];
-      key = activeSet.join(',');
-    }
-    if (key !== lastKey) {
-      lastKey = key;
-      cards.forEach((c, i) => {
-        c.style.opacity = (!activeSet || activeSet.includes(i)) ? '1' : '0.36';
-      });
-    }
-  }, D);
-}
-
-// Reusable Epidermal Barrier + TEWL + Lipid Seal Stage
+// Bespoke Epidermal Barrier + TEWL + Lipid Seal Stage
 function daBarrierStage(w) {
   const g = G(w);
 
-  // 1. Top-left: Epidermal Stratum Corneum Brick-and-Mortar Wall (x=85..855, y=145..410)
+  // 1. Top-left: Epidermal Stratum Corneum Brick-and-Mortar Wall inside clean .at-surface
   const topLeftSpot = G(g);
-  glassCard(topLeftSpot, 85, 145, 770, 265, DERM, 24);
-  medFitBoxText(topLeftSpot, 'BARRIÈRE ÉPIDERMIQUE · DÉFAUT DE FILAGGRINE', 97, 182, 746, { size: 19, fill: DERM, weight: 800, minSize: 11, maxLines: 1 });
+  mk('rect', { x: 80, y: 140, width: 760, height: 272, rx: 14, class: 'at-surface' }, topLeftSpot);
+  T(topLeftSpot, 'BARRIÈRE ÉPIDERMIQUE · DÉFAUT DE FILAGGRINE', { x: 460, y: 178, size: 17, weight: 800, anchor: 'middle', class: 'at-accent' });
 
-  // Lipid seal film (fades in when treated)
-  const sealFilm = mk('rect', { x: 115, y: 214, width: 710, height: 22, rx: 11, fill: 'rgba(78,201,176,0.42)', stroke: TEAL, 'stroke-width': 2.5, opacity: 0.1 }, topLeftSpot);
-  const sealTxt = medFitBoxText(topLeftSpot, 'Film lipidique occlusif (émollient / gelée de pétrole)', 125, 230, 690, { size: 14, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
+  const sealFilm = mk('rect', { x: 112, y: 208, width: 696, height: 22, rx: 11, fill: 'rgba(78,201,176,0.42)', stroke: TEAL, 'stroke-width': 2.5, opacity: 0.1 }, topLeftSpot);
+  const sealTxt = medFitBoxText(topLeftSpot, 'Film lipidique occlusif (émollient / gelée de pétrole)', 122, 224, 676, { size: 14, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
   sealTxt.setAttribute('opacity', '0.1');
 
-  // Corneocyte bricks with gaps
-  const bricks = [];
   for (let row = 0; row < 2; row++) {
     for (let col = 0; col < 5; col++) {
-      const bx = 128 + col * 138 + (row ? 22 : 0);
-      const by = 252 + row * 48;
-      bricks.push(mk('rect', { x: bx, y: by, width: 108, height: 34, rx: 9, fill: 'rgba(242,184,75,0.22)', stroke: GOLD, 'stroke-width': 2 }, topLeftSpot));
+      const bx = 122 + col * 138 + (row ? 22 : 0);
+      const by = 248 + row * 48;
+      mk('rect', { x: bx, y: by, width: 108, height: 34, rx: 9, fill: 'rgba(242,184,75,0.22)', stroke: GOLD, 'stroke-width': 2 }, topLeftSpot);
     }
   }
-  medFitBoxText(topLeftSpot, 'Brèches → fuite d’eau (PIE ↑) & entrée d’irritants / S. aureus', 97, 382, 746, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
+  medFitBoxText(topLeftSpot, 'Brèches → fuite d’eau (PIE ↑) & entrée d’irritants / S. aureus', 94, 382, 732, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
 
-  // Animated water molecules escaping upward
   const waters = Array.from({ length: 10 }, (_, i) => ({
     el: glowDot(topLeftSpot, 6.5, BLUE, 0.9),
     phase: i / 10,
-    x: 170 + (i % 5) * 135,
+    x: 165 + (i % 5) * 135,
   }));
-  // Animated irritants / allergens entering downward
   const irritants = Array.from({ length: 6 }, (_, i) => ({
     el: glowDot(topLeftSpot, 6, CRIM, 0.9),
     phase: i / 6,
-    x: 210 + (i % 3) * 210,
+    x: 205 + (i % 3) * 210,
   }));
 
-  // 2. Right: Age-based Distribution & Dark Skin Panel (x=895..1515, y=145..615)
+  // 2. Right: Age-based Distribution & Dark Skin Panel inside clean .at-surface
   const rightSpot = G(g);
-  glassCard(rightSpot, 895, 145, 620, 470, BLUE, 24);
-  medFitBoxText(rightSpot, 'DISTRIBUTION SELON L’ÂGE & PEAUX FONCÉES', 907, 184, 596, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
+  mk('rect', { x: 876, y: 140, width: 644, height: 470, rx: 14, class: 'at-surface' }, rightSpot);
+  T(rightSpot, 'DISTRIBUTION SELON L’ÂGE & PEAUX FONCÉES', { x: 1198, y: 180, size: 17, weight: 800, anchor: 'middle', class: 'at-accent' });
 
   const distRows = [
-    ['Nourrisson (< 2 ans)', 'Visage (joues) + faces d’extension des membres', GOLD],
-    ['Enfant (> 2 ans)', 'Plis des coudes, creux poplités + nuque', TEAL],
-    ['Ado & Adulte', 'Plis + visage et mains (eczéma chronique)', PURP],
-    ['Image inversée', 'Psoriasis = faces d’extension, bien délimité, squames', MED.dim],
+    ['Nourrisson (< 2 ans)', 'Visage (joues) + faces d’extension des membres', 'at-warn'],
+    ['Enfant (> 2 ans)', 'Plis des coudes, creux poplités + nuque', 'at-good'],
+    ['Ado & Adulte', 'Plis + visage et mains (eczéma chronique)', 'at-accent'],
+    ['Image inversée', 'Psoriasis = faces d’extension, squames épaisses', 'at-ink'],
   ];
-  distRows.forEach(([hd, body, col], i) => {
+  distRows.forEach(([hd, body, cls], i) => {
     const y = 212 + i * 74;
-    mk('rect', { x: 917, y, width: 576, height: 62, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, rightSpot);
-    medFitBoxText(rightSpot, `${hd} : ${body}`, 929, y + 36, 552, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+    T(rightSpot, hd, { x: 908, y: y + 24, size: 16, weight: 800, anchor: 'start', class: cls });
+    T(rightSpot, body, { x: 908, y: y + 50, size: 14, weight: 500, anchor: 'start', class: 'at-ink' });
+    mk('line', { x1: 908, y1: y + 66, x2: 1488, y2: y + 66, class: 'at-hair', 'stroke-width': 1 }, rightSpot);
   });
 
-  mk('rect', { x: 917, y: 514, width: 576, height: 82, rx: 14, fill: 'rgba(242,109,109,0.12)', stroke: CRIM, 'stroke-width': 2.5 }, rightSpot);
-  medFitBoxText(rightSpot, '⚠ PEAUX FONCÉES : érythème violacé ou hyperpigmenté', 929, 546, 552, { size: 16, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(rightSpot, 'Chercher la rougeur fait sous-estimer la gravité → sous-traitement !', 929, 578, 552, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 1 });
+  T(rightSpot, 'PEAUX FONCÉES : érythème violacé ou hyperpigmenté', { x: 1198, y: 540, size: 16, weight: 800, anchor: 'middle', class: 'at-bad' });
+  T(rightSpot, 'Chercher la rougeur sous-estime la gravité → sous-traitement', { x: 1198, y: 572, size: 14, weight: 600, anchor: 'middle', class: 'at-ink' });
 
-  // 3. Bottom-left: Itch-Scratch Cycle + Status (x=85..855, y=435..615)
+  // 3. Bottom-left: Itch-Scratch Cycle inside clean .at-surface
   const botLeftSpot = G(g);
-  glassCard(botLeftSpot, 85, 435, 770, 180, GOLD, 22);
-  medFitBoxText(botLeftSpot, 'CYCLE PRURIT → GRATTAGE → BRÈCHE', 97, 472, 746, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(botLeftSpot, 'Prurit (présent même sans éruption) → Grattage → Lichénification & surinfection', 97, 514, 746, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  const barLbl = medLabel(botLeftSpot, 'Barrière rompue : perte en eau ↑ & inflammation active', { x: 470, y: 575, size: 18, fill: CRIM, stroke: CRIM });
+  mk('rect', { x: 80, y: 432, width: 760, height: 178, rx: 14, class: 'at-surface' }, botLeftSpot);
+  T(botLeftSpot, 'CYCLE PRURIT → GRATTAGE → BRÈCHE', { x: 460, y: 472, size: 17, weight: 800, anchor: 'middle', class: 'at-warn' });
+  medFitBoxText(botLeftSpot, 'Prurit (présent même sans éruption) → Grattage → Lichénification & surinfection', 94, 514, 732, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  const barLbl = T(botLeftSpot, 'Barrière rompue : perte en eau ↑ & inflammation active', { x: 460, y: 574, size: 16, weight: 800, anchor: 'middle', class: 'at-bad' });
 
   let lastSt = -1;
   g.tick = (t, { sealed = 0 } = {}) => {
@@ -157,19 +118,24 @@ function daBarrierStage(w) {
     const mt = REDUCED_MOTION ? 0 : t;
     for (const wDot of waters) {
       const u = (wDot.phase + mt * (0.35 - 0.25 * sealed)) % 1;
-      const y = 350 - u * (140 - 95 * sealed);
+      const y = 346 - u * (140 - 95 * sealed);
       put(wDot.el, { x: wDot.x + Math.sin(mt * 3 + wDot.phase * 6) * 8, y, o: (1 - 0.72 * sealed) * (1 - u * 0.6) });
     }
     for (const ir of irritants) {
       const u = (ir.phase + mt * 0.28) % 1;
-      const y = 198 + u * (135 - 115 * sealed);
+      const y = 194 + u * (135 - 115 * sealed);
       put(ir.el, { x: ir.x, y, o: (1 - 0.88 * sealed) * (1 - u * 0.4) });
     }
     const st = sealed > 0.5 ? 1 : 0;
     if (st !== lastSt) {
       lastSt = st;
-      if (st === 0) barLbl.setText('Barrière rompue : perte en eau ↑ & poussée active', CRIM);
-      else barLbl.setText('✓ Film lipidique + CST : eau scellée & prurit brisé !', GREEN);
+      if (st === 0) {
+        barLbl.textContent = 'Barrière rompue : perte en eau ↑ & poussée active';
+        barLbl.setAttribute('class', 'at-bad');
+      } else {
+        barLbl.textContent = 'Film lipidique + CST : eau scellée & prurit brisé';
+        barLbl.setAttribute('class', 'at-good');
+      }
     }
   };
 
@@ -184,42 +150,19 @@ const BEATS = [
 // ============================================================================
 ['intro', 'Chapitre 96 : Dermatite atopique et eczéma', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.90 });
-  cam.to({ x: 800, y: 450, z: 0.96 }, 0.15, 2.0);
-  const w = cam.world;
-
-  // Living epidermis wave + water droplets at bottom
-  glassCard(w, 240, 520, 1120, 94, DERM, 22);
-  medFitBoxText(w, 'COUCHE CORNÉE · BARRIÈRE ÉPIDERMIQUE DÉFICIENTE (FILAGGRINE)', 260, 574, 1080, { size: 19, fill: DERM, weight: 800, minSize: 11, maxLines: 1 });
-  const drops = Array.from({ length: 14 }, (_, i) => ({
-    el: glowDot(w, 6, BLUE, 0.85),
-    phase: i / 14,
-    x: 290 + i * 78,
-  }));
-  const drawDrops = (t) => {
-    for (const d of drops) {
-      const u = (d.phase + t * 0.32) % 1;
-      put(d.el, { x: d.x, y: 520 - u * 62, o: 0.9 * (1 - u) });
-    }
-  };
-  drawDrops(0);
-  if (!REDUCED_MOTION) clockRun(drawDrops, D);
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'DERMATOLOGIE · CHAPITRE 96 · CONSENSUS CANADIEN 2025 & SCP 2026', {
-    x: 800, y: 120, size: 19, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  AT.intro(p, D, {
+    tag: 'DERMATOLOGIE · CHAPITRE 96 · CONSENSUS CANADIEN 2025 & SCP 2026',
+    title: 'Dermatite atopique et eczéma',
+    subtitle: 'Barrière cutanée, CST en FTU, épargne cortisonique & urgences',
+    rule1: 'Règle d’or : le sous-traitement par CST fait plus de tort que le médicament lui-même',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['1 FTU = 0,5 g', '≈ 250 cm² (2 paumes)'],
+      ['Anti-H1', 'Inefficaces'],
+      ['2 sem.', 'Délai réévaluation'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  T(titleG, 'Dermatite atopique et eczéma', { x: 800, y: 215, size: 68, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'Barrière cutanée, CST en FTU, épargne cortisonique & urgences', { x: 800, y: 286, size: 34, weight: 800, fill: DERM, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, 'Règle d’or : le sous-traitement par CST fait plus de tort que le médicament lui-même', {
-    x: 800, y: 392, size: 23, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Repères BEPC : 1 FTU = 0,5 g ≈ 250 cm² · Antihistaminiques inefficaces · Réévaluer à 2 semaines', {
-    x: 800, y: 700, size: 21, fill: MED.chalk, o: 0, stroke: DERM,
-  }), m('rule2'));
 }],
 
 ['barrier_distrib', 'Barrière épidermique, distribution selon l’âge & peaux foncées', (m, D) => {
@@ -227,16 +170,17 @@ const BEATS = [
   const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
   const stage = daBarrierStage(cam.world);
 
-  medSectionTag(p, 'Partie 1 · Physiopathologie, Distribution & Peaux foncées');
+  AT.header(p, 'Barrière épidermique & distribution', 'Partie 1 · Physiopathologie, âges et peaux foncées');
   medBadge(p, 'exam', m('dark'));
 
-  cam.to({ x: 470, y: 280, z: 1.20 }, m('barrier', 0.2), 1.2);
-  cam.to({ x: 1180, y: 375, z: 1.15 }, m('distrib', 0.2), 1.2);
+  cam.to({ x: 460, y: 276, z: 1.15 }, m('barrier', 0.2), 1.2);
+  cam.to({ x: 1185, y: 375, z: 1.12 }, m('distrib', 0.2), 1.2);
   cam.to({ x: 800, y: 450, z: 0.96 }, m('dark', 0.1), 1.1);
 
-  const cap1 = medLabel(p, 'Défaut de filaggrine → perte hydrique (PIE) → l’hydratant est un TRAITEMENT, non un confort', { x: 800, y: 742, size: 21, fill: DERM, o: 0, stroke: DERM });
-  const cap2 = medLabel(p, 'Nourrisson : visage & extension · Enfant : plis · Adulte : plis, visage & mains (< 5 % persiste)', { x: 800, y: 742, size: 21, fill: BLUE, o: 0, stroke: BLUE });
-  const cap3 = medLabel(p, 'Peaux foncées : inflammation violacée/hyperpigmentée · Sceller la barrière brise le grattage', { x: 800, y: 742, size: 21, fill: GREEN, o: 0, stroke: GREEN });
+  const cap1 = AT.caption(p, 'Défaut de filaggrine → perte hydrique (PIE) → l’hydratant est un TRAITEMENT, non un confort', 'at-accent');
+  const cap2 = AT.caption(p, 'Nourrisson : visage & extension · Enfant : plis · Adulte : plis, visage & mains (< 5 % persiste)', 'at-warn');
+  const cap3 = AT.caption(p, 'Peaux foncées : inflammation violacée/hyperpigmentée · Sceller la barrière brise le grattage', 'at-good');
+  cap1.setAttribute('opacity', '0'); cap2.setAttribute('opacity', '0'); cap3.setAttribute('opacity', '0');
 
   show(cap1, m('barrier', 0.2));
   hide(cap1, m('distrib', -0.1), 0.25);
@@ -247,64 +191,50 @@ const BEATS = [
   clockRun((t) => {
     stage.g.tick(t, { sealed: ramp(t, m('dark', 0.5), m('dark', 1.8)) });
   }, D);
-  spotlightCards([stage.topLeftSpot, stage.rightSpot, stage.botLeftSpot], [
-    { t: m('barrier'), idx: [0, 2] },
-    { t: m('distrib'), idx: 1 },
-    { t: m('dark'), idx: [0, 1, 2] },
-  ], D);
+
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Barrière épidermique'],
+    [m('barrier'), 'alert', 'Brèches & fuite PIE'],
+    [m('distrib'), 'nuance', 'Distribution selon l’âge'],
+    [m('dark'), 'action', 'Peaux foncées & scellage'],
+  ]);
 }],
 
 ['triggers_bath', 'Soins de la peau, déclencheurs & mythes à bannir', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 1 · Hydratation « Soak & Seal » & Ce qui n’aide pas');
+  AT.header(p, 'Hydratation « Soak & Seal » & mythes', 'Partie 1 · Soins non pharmacologiques et pièges BEPC');
   medBadge(p, 'exam', m('myths'));
 
-  // Left: Soak & Seal + Moisturizers (x=85..775, y=135..600)
-  const sLh = G(p);
-  const lhG = G(sLh, { o: 0, x: -16 });
-  glassCard(lhG, 85, 135, 690, 465, TEAL, 22);
-  medFitBoxText(lhG, 'HYDRATATION & SOINS NON PHARMACOLOGIQUES', 97, 174, 666, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
-
-  const careRows = [
-    ['Quantité > Marque', 'Pot de 500 g sans parfum · Gelée de pétrole très efficace', GREEN],
-    ['« Soak & Seal »', 'Bain tiède bref (5–10 min), tapoter, émollient dans les 3 min', BLUE],
-    ['Prurit aigu / œdème', 'Compresses fraîches humides · Avoine colloïdale · Menthol/camphre', GOLD],
-    ['Ordre d’application', 'Médicament d’abord puis hydratant (ou indifférent si 2 crèmes)', MED.chalk],
-  ];
-  careRows.forEach(([hd, body, col], i) => {
-    const y = 206 + i * 92;
-    mk('rect', { x: 109, y, width: 642, height: 78, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, lhG);
-    medFitBoxText(lhG, `${hd} : ${body}`, 121, y + 44, 618, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  AT.twoCol(p, {
+    y: 136,
+    leftMark: m('soak'),
+    splitMark: m('myths'),
+    left: {
+      header: { icon: 'check', title: 'Hydratation & soins non pharm.', cls: 'at-good' },
+      rows: [
+        { title: 'Quantité > Marque', desc: 'Pot de 500 g sans parfum · Gelée de pétrole très efficace' },
+        { title: '« Soak & Seal »', desc: 'Bain tiède bref (5–10 min), tapoter, émollient dans les 3 min' },
+        { title: 'Prurit aigu / œdème', desc: 'Compresses fraîches humides · Avoine colloïdale · Menthol/camphre' },
+        { title: 'Ordre d’application', desc: 'Médicament d’abord puis hydratant (ou indifférent si 2 crèmes)' },
+      ],
+    },
+    right: {
+      header: { icon: 'ban', title: 'Ce qui n’aide pas (pièges BEPC)', cls: 'at-bad' },
+      rows: [
+        { icon: 'ban', title: 'Antihistaminiques (H1)', desc: 'Prurit NON médié par l’histamine · Sédatifs déconseillés la nuit' },
+        { icon: 'alert', title: 'Régimes d’éviction', desc: 'Non recommandés · Introduire tôt les allergènes (4–6 mois)' },
+        { title: 'Huiles de bain (2025)', desc: 'Pas de bénéfice ajouté & glissant (si utilisées : fin de bain)' },
+        { title: 'Irritants à réduire', desc: 'Parfums, savons forts, laine, sueur/chaleur, air sec' },
+      ],
+      footer: { text: 'Meilleur tx du prurit : émollient occlusif + anti-inflammatoire topique', cls: 'at-good' },
+    },
   });
-  tw(lhG, { o: 1, x: 0 }, m('soak'), 0.55, out);
 
-  // Right: Myths & What Doesn't Help (x=815..1515, y=135..600)
-  const sMy = G(p);
-  const myG = G(sMy, { o: 0, x: 16 });
-  glassCard(myG, 815, 135, 700, 465, CRIM, 22);
-  medFitBoxText(myG, '✗ CE QUI N’AIDE PAS (PIÈGES BEPC)', 827, 174, 676, { size: 20, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-
-  const mythRows = [
-    ['Antihistaminiques (H1)', 'Prurit NON médié par l’histamine · Sédatifs déconseillés même la nuit !', CRIM],
-    ['Régimes d’éviction', 'Non recommandés · Introduire tôt les allergènes (4–6 mois) · Lait entier ok', GOLD],
-    ['Huiles de bain (2025)', 'Pas de bénéfice ajouté & baignoire glissante (si utilisées : fin de bain)', PURP],
-    ['Irritants à réduire', 'Parfums, savons forts, laine, sueur/chaleur, air sec · Traiter poussée de stress', ROSE],
-  ];
-  mythRows.forEach(([hd, body, col], i) => {
-    const y = 206 + i * 92;
-    mk('rect', { x: 839, y, width: 652, height: 78, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, myG);
-    medFitBoxText(myG, `${hd} : ${body}`, 851, y + 44, 628, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  });
-  tw(myG, { o: 1, x: 0 }, m('myths'), 0.55, out);
-
-  spotlightCards([sLh, sMy], [
-    { t: m('soak'), idx: 0 },
-    { t: m('myths'), idx: 1 },
-  ], D);
-
-  show(medLabel(p, '★ Meilleur traitement du prurit et des troubles du sommeil = émollient occlusif + anti-inflammatoire topique !', {
-    x: 800, y: 690, size: 20, fill: GREEN, o: 0, stroke: GREEN,
-  }), m('myths', 1.4));
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Soins cutanés'],
+    [m('soak'), 'action', 'Soak & Seal (< 3 min)'],
+    [m('myths'), 'alert', 'Mythes & anti-H1 inutiles'],
+  ], { lead: false });
 }],
 
 ['q_part1', 'Questions BEPC · Soak & Seal, Avoine & Menthol/Camphre', () => { panel(0); }, {
@@ -318,12 +248,12 @@ const BEATS = [
 
 ['blanks_reperes', 'Rappel éclair · 4 repères chiffrés de la dermatite atopique', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Repères numériques BEPC');
-  const ring = mk('circle', { cx: 800, cy: 280, r: 95, fill: 'rgba(244,162,97,0.09)', stroke: DERM, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 repères', { x: 800, y: 274, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'haute rentabilité BEPC', { x: 800, y: 308, size: 19, weight: 700, fill: DERM, anchor: 'middle' });
-  medLabel(p, 'Persistance adulte · Poids d’1 FTU · Surface couverte · Délai de réévaluation', { x: 800, y: 435, size: 21, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Vérification active · Repères numériques BEPC',
+    subtitle: 'Persistance adulte · Poids d’1 FTU · Surface couverte · Délai réévaluation',
+    bigLabel: '4 repères',
+    subLabel: 'haute rentabilité BEPC',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -352,116 +282,92 @@ const BEATS = [
 // ============================================================================
 ['cst_ftu', 'Corticostéroïdes topiques, puissance par site & calcul FTU', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Corticostéroïdes topiques & Unités phalangettes');
+  AT.header(p, 'Corticostéroïdes topiques & calcul FTU', 'Partie 2 · Puissance guidée par le site et lutte contre la corticophobie');
   medBadge(p, 'exam', m('ftu'));
 
-  // Left: Site-guided Potency Ladder (x=85..775, y=135..595)
-  const leftSpot = G(p);
-  glassCard(leftSpot, 85, 135, 690, 460, DERM, 22);
-  medFitBoxText(leftSpot, 'PUISSANCE CST SELON LE SITE & LE VÉHICULE', 97, 174, 666, { size: 20, fill: DERM, weight: 800, minSize: 11, maxLines: 1 });
-
-  const potRows = [
-    ['Faible (Visage & Plis)', 'Hydrocortisone 1 % · Désonide · 2–3×/j si besoin', GREEN],
-    ['Moyenne (Corps & Cuir chev.)', 'Valérate de bétaméthasone · Mométasone · 1×/j suffit', GOLD],
-    ['Élevée / Très élevée (Paumes/Plantes)', 'Dipropionate bétaméthasone · Clobétasol (≤ 50 g/sem)', CRIM],
-  ];
-  potRows.forEach(([hd, body, col], i) => {
-    const y = 204 + i * 94;
-    mk('rect', { x: 110, y, width: 640, height: 78, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2.5 }, leftSpot);
-    medFitBoxText(leftSpot, hd, 122, y + 32, 616, { size: 17, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(leftSpot, body, 122, y + 60, 616, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
+  AT.twoCol(p, {
+    y: 136,
+    leftMark: 0,
+    splitMark: m('ftu'),
+    left: {
+      header: { icon: 'pill', title: 'Puissance CST selon le site', cls: 'at-accent' },
+      rows: [
+        { title: 'Faible (visage & plis)', desc: 'Hydrocortisone 1 % · Désonide · 2–3×/j si besoin' },
+        { title: 'Moyenne (corps & cuir chev.)', desc: 'Valérate de bétaméthasone · Mométasone · 1×/j suffit' },
+        { title: 'Élevée / très élevée (paumes/plantes)', desc: 'Dipropionate bétaméthasone · Clobétasol (≤ 50 g/sem)' },
+      ],
+      footer: { text: 'Véhicule : Onguent > Crème > Lotion · Atrophie : Bétaméthasone > Désonide', cls: 'at-warn' },
+    },
+    right: {
+      header: { icon: 'scale', title: 'Calculateur FTU & corticophobie', cls: 'at-warn' },
+      rows: [
+        { title: 'Formule pratique', desc: 'FTU × 0,5 g × applications/j × jours (1 FTU = 2 paumes / 250 cm²)' },
+        { title: 'Exemple enfant 10 ans (tronc)', desc: '3,5 FTU × 1×/j × 14 j = 24,5 g → servir ~25–30 g' },
+        { title: 'Entretien proactif', desc: 'CST ou tacrolimus 2×/sem sur les sites récidivants' },
+      ],
+      callout: {
+        tone: 'bad',
+        icon: 'ban',
+        title: 'Ne jamais dire « utilisez-en peu »',
+        lines: ['La tachyphylaxie apparente est presque toujours une sous-utilisation.'],
+        mark: m('ftu'),
+      },
+    },
   });
 
-  mk('rect', { x: 110, y: 492, width: 640, height: 82, rx: 14, fill: 'rgba(110,194,247,0.10)', stroke: BLUE, 'stroke-width': 2 }, leftSpot);
-  medFitBoxText(leftSpot, 'Véhicule : Onguent > Crème > Lotion (mieux absorbé, moins irritant)', 122, 524, 616, { size: 16, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(leftSpot, 'Risque atrophie/vergetures : Bétaméthasone > Désonide / Hydrocortisone 1 %', 122, 556, 616, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 1 });
-
-  // Right: FTU Formula & Corticophobia Box (x=815..1515, y=135..595)
-  const rightSpot = G(p);
-  const ftuG = G(rightSpot, { o: 0, x: 18 });
-  glassCard(ftuG, 815, 135, 700, 460, GOLD, 22);
-  medFitBoxText(ftuG, 'CALCULATEUR FTU & PIÈGE CORTICOPHOBIE', 827, 174, 676, { size: 20, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
-
-  medPill(ftuG, { x: 1165, y: 232, label: '1 FTU = 0,5 g = 2 paumes d’adulte (250 cm²)', color: GOLD, size: 18 });
-
-  mk('rect', { x: 845, y: 274, width: 640, height: 136, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2.5 }, ftuG);
-  medFitBoxText(ftuG, 'Formule : FTU × 0,5 g × applications/j × jours', 857, 310, 616, { size: 18, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(ftuG, 'Ex. Tronc antérieur enfant 10 ans (3,5 FTU × 1×/j × 14 j)', 857, 348, 616, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-  medFitBoxText(ftuG, '= 24,5 g → servir ~25–30 g (un tube de 15 g s’épuise trop vite !)', 857, 384, 616, { size: 16, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
-
-  // Animated tube fill bar
-  mk('rect', { x: 845, y: 428, width: 640, height: 18, rx: 9, fill: 'rgba(255,255,255,0.08)' }, ftuG);
-  const tubeBar = mk('rect', { x: 845, y: 428, width: 420, height: 18, rx: 9, fill: TEAL }, ftuG);
-
-  mk('rect', { x: 845, y: 462, width: 640, height: 112, rx: 16, fill: 'rgba(242,109,109,0.12)', stroke: CRIM, 'stroke-width': 2.5 }, ftuG);
-  medFitBoxText(ftuG, '✗ NE JAMAIS DIRE « UTILISEZ-EN PEU » !', 857, 498, 616, { size: 18, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(ftuG, 'Tachyphylaxie apparente = presque toujours sous-utilisation', 857, 532, 616, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-  medFitBoxText(ftuG, 'Entretien proactif : CST ou tacrolimus 2×/sem sur sites récidivants', 857, 560, 616, { size: 15, fill: GOLD, weight: 700, minSize: 11, maxLines: 1 });
-  tw(ftuG, { o: 1, x: 0 }, m('ftu'), 0.55, out);
-
-  spotlightCards([leftSpot, rightSpot], [
-    { t: 0, idx: 0 },
-    { t: m('ftu'), idx: 1 },
-  ], D);
-
-  if (!REDUCED_MOTION) {
-    clockRun((t) => {
-      const w = 140 + 500 * (0.5 + 0.5 * Math.sin(t * 1.4));
-      tubeBar.setAttribute('width', w.toFixed(1));
-    }, D);
-  }
+  AT.moodTrack(D, [
+    [0, 'action', 'Puissance CST par site'],
+    [m('ftu'), 'alert', 'Quantités FTU & corticophobie'],
+  ]);
 }],
 
 ['sim_da', 'Simulateur · Choix topique, Site & Sécurité Dermatite atopique', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Stratégie Topique & Pièges Dermatite Atopique');
+  AT.header(p, 'Simulateur · Stratégie dermatite atopique', 'Sélectionnez les interventions adaptées au scénario clinique');
 
-  // Top-left: Skin Barrier & Inflammation Meters (y=96..392)
-  glassCard(p, 80, 96, 700, 296, DERM, 20);
-  const scenTitle = medFitBoxText(p, 'Scénario : Enfant 7 ans · Échec HC 1 % sur tronc + insomnie', 92, 128, 676, { size: 18, fill: DERM, weight: 800, minSize: 11, maxLines: 1 });
+  // Top-left panel
+  mk('rect', { x: 80, y: 112, width: 700, height: 280, rx: 14, class: 'at-surface' }, p);
+  const scenTitle = medFitBoxText(p, 'Scénario : Enfant 7 ans · Échec HC 1 % sur tronc + insomnie', 104, 144, 652, { size: 17, fill: DERM, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
 
-  // Barrier Integrity bar
-  T(p, 'Intégrité barrière cutanée (%)', { x: 112, y: 174, size: 17, weight: 800, fill: MED.chalk });
-  const barValT = T(p, '35 %', { x: 745, y: 174, size: 22, weight: 800, fill: CRIM, anchor: 'end' });
-  mk('rect', { x: 112, y: 188, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const barBar = mk('rect', { x: 112, y: 188, width: 220, height: 26, rx: 13, fill: CRIM }, p);
+  T(p, 'Intégrité barrière cutanée (%)', { x: 112, y: 190, size: 16, weight: 800, fill: MED.chalk });
+  const barValT = T(p, '35 %', { x: 745, y: 190, size: 22, weight: 800, fill: CRIM, anchor: 'end' });
+  mk('rect', { x: 112, y: 204, width: 633, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, p);
+  const barBar = mk('rect', { x: 112, y: 204, width: 220, height: 24, rx: 12, fill: CRIM }, p);
 
-  // Pruritus / Inflammation bar
-  T(p, 'Inflammation & prurit nocturne', { x: 112, y: 268, size: 17, weight: 800, fill: MED.chalk });
-  const infValT = T(p, '80 %', { x: 745, y: 268, size: 22, weight: 800, fill: CRIM, anchor: 'end' });
-  mk('rect', { x: 112, y: 282, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const infBar = mk('rect', { x: 112, y: 282, width: 506, height: 26, rx: 13, fill: CRIM }, p);
+  T(p, 'Inflammation & prurit nocturne', { x: 112, y: 274, size: 16, weight: 800, fill: MED.chalk });
+  const infValT = T(p, '80 %', { x: 745, y: 274, size: 22, weight: 800, fill: CRIM, anchor: 'end' });
+  mk('rect', { x: 112, y: 288, width: 633, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, p);
+  const infBar = mk('rect', { x: 112, y: 288, width: 506, height: 24, rx: 12, fill: CRIM }, p);
 
-  const statusLbl = medLabel(p, 'Échec HC 1 % : passer au CST modéré + émollient !', { x: 430, y: 364, size: 17, fill: GOLD, stroke: GOLD });
+  const statusLbl = T(p, 'Échec HC 1 % : passer au CST modéré + émollient', { x: 430, y: 364, size: 16, weight: 700, anchor: 'middle', fill: GOLD });
 
-  // Top-right: 4 Safety & Efficacy Meters (y=96..392)
-  glassCard(p, 810, 96, 710, 296, MED.dim, 20);
-  medFitBoxText(p, 'CONTRÔLE CLINIQUE & ALERTES DE SÉCURITÉ', 822, 128, 686, { size: 18, fill: MED.dim, weight: 800, minSize: 11, maxLines: 1 });
+  // Top-right panel
+  mk('rect', { x: 810, y: 112, width: 710, height: 280, rx: 14, class: 'at-surface' }, p);
+  T(p, 'CONTRÔLE CLINIQUE & ALERTES DE SÉCURITÉ', { x: 834, y: 144, size: 16, weight: 800, anchor: 'start', class: 'at-accent' });
 
   const meters = [
-    { key: 'ctrl', name: 'Contrôle poussée',     y: 175, col: GREEN },
-    { key: 'atro', name: 'Risque atrophie site', y: 230, col: GOLD },
-    { key: 'sed',  name: 'Piège antihistam.',    y: 285, col: PURP },
-    { key: 'urg',  name: 'Alerte infection',     y: 340, col: CRIM },
+    { key: 'ctrl', name: 'Contrôle poussée',     y: 188, col: GREEN },
+    { key: 'atro', name: 'Risque atrophie site', y: 240, col: GOLD },
+    { key: 'sed',  name: 'Piège antihistam.',    y: 292, col: PURP },
+    { key: 'urg',  name: 'Alerte infection',     y: 344, col: CRIM },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 846, mt.y + 6, 215, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
+    medFitBoxText(p, mt.name, 834, mt.y + 6, 230, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
     mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
     const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
     const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
     return { ...mt, bar, st };
   });
 
-  const alertRibbon = medLabel(p, 'Sélectionnez les interventions adaptées au scénario clinique', {
-    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
+  const alertRibbon = T(p, 'Sélectionnez les interventions adaptées au scénario clinique', {
+    x: 800, y: 428, size: 18, weight: 700, anchor: 'middle', fill: GOLD,
   });
 
   const SCENARIOS = {
     tronc:   { name: 'Scénario : Enfant 7 ans · Échec HC 1 % sur tronc + insomnie', site: 'body', herpes: false },
     visage:  { name: 'Scénario : Adulte · Poussées fréquentes du visage et des plis', site: 'face', herpes: false },
     sommeil: { name: 'Scénario : Enfant sous CST modéré · Prurit nocturne tenace', site: 'body', herpes: false },
-    herpes:  { name: 'Scénario : Érosions douloureuses à l’emporte-pièce + fièvre !', site: 'body', herpes: true },
+    herpes:  { name: 'Scénario : Érosions douloureuses à l’emporte-pièce + fièvre', site: 'body', herpes: true },
   };
 
   const sim = S.daSim = {
@@ -508,23 +414,41 @@ const BEATS = [
       });
 
       if (sc.herpes) {
-        statusLbl.setText('🚨 ECZÉMA HERPÉTIQUE : ÉVALUATION LE JOUR MÊME !', CRIM);
-        alertRibbon.setText('🚨 URGENCE : Ne pas majorer les CST ni appliquer d’ICT · Orienter immédiatement pour antiviral !', CRIM);
+        statusLbl.textContent = 'ECZÉMA HERPÉTIQUE : ÉVALUATION LE JOUR MÊME';
+        statusLbl.setAttribute('fill', CRIM);
+        alertRibbon.textContent = 'URGENCE : Ne pas majorer les CST ni appliquer d’ICT · Orienter immédiatement pour antiviral';
+        alertRibbon.setAttribute('fill', CRIM);
+        AT.mood('alert', 'Urgence herpétique');
       } else if (d.antih) {
-        statusLbl.setText('⚠ ANTIHISTAMINIQUE INEFFICACE SUR CE PRURIT !', CRIM);
-        alertRibbon.setText('⚠ Le prurit de la DA n’est PAS histaminergique : retirer l’antihistaminique sédatif et traiter la peau !', CRIM);
+        statusLbl.textContent = 'ANTIHISTAMINIQUE INEFFICACE SUR CE PRURIT';
+        statusLbl.setAttribute('fill', CRIM);
+        alertRibbon.textContent = 'Le prurit de la DA n’est PAS histaminergique : retirer l’anti-H1 sédatif et traiter la peau';
+        alertRibbon.setAttribute('fill', CRIM);
+        AT.mood('alert', 'Piège anti-H1');
       } else if (sc.site === 'face' && d.cstMod) {
-        statusLbl.setText('⚠ RISQUE D’ATROPHIE SUR LE VISAGE / PLIS !', CRIM);
-        alertRibbon.setText('⚠ Visage/plis récidivants : remplacer le CST modéré par Tacrolimus (ICT) ou CST faible !', CRIM);
+        statusLbl.textContent = 'RISQUE D’ATROPHIE SUR LE VISAGE / PLIS';
+        statusLbl.setAttribute('fill', CRIM);
+        alertRibbon.textContent = 'Visage/plis récidivants : remplacer le CST modéré par Tacrolimus (ICT) ou CST faible';
+        alertRibbon.setAttribute('fill', CRIM);
+        AT.mood('alert', 'Risque atrophie');
       } else if (this.scen === 'visage' && d.emo && d.tacro && !d.cstMod) {
-        statusLbl.setText('✓ Émollient + Tacrolimus : visage protégé !', GREEN);
-        alertRibbon.setText('✓ PARFAIT : Épargne cortisonique sur le visage/plis · Prévenir de la brûlure transitoire au début !', GREEN);
+        statusLbl.textContent = 'Émollient + Tacrolimus : visage protégé';
+        statusLbl.setAttribute('fill', GREEN);
+        alertRibbon.textContent = 'PARFAIT : Épargne cortisonique sur le visage/plis · Prévenir de la brûlure transitoire';
+        alertRibbon.setAttribute('fill', GREEN);
+        AT.mood('action', 'Visage protégé');
       } else if ((this.scen === 'tronc' || this.scen === 'sommeil') && d.emo && d.cstMod) {
-        statusLbl.setText('✓ Barrière scellée + CST modéré (ex. mométasone) !', GREEN);
-        alertRibbon.setText('✓ OPTIMAL : Émollient occlusif (vaseline) + CST modéré en FTU suffisantes soulagent prurit et sommeil !', GREEN);
+        statusLbl.textContent = 'Barrière scellée + CST modéré (ex. mométasone)';
+        statusLbl.setAttribute('fill', GREEN);
+        alertRibbon.textContent = 'OPTIMAL : Émollient occlusif + CST modéré en FTU suffisantes soulagent prurit et sommeil';
+        alertRibbon.setAttribute('fill', GREEN);
+        AT.mood('action', 'Combo gagnant');
       } else {
-        statusLbl.setText('Combinez émollient + anti-inflammatoire adapté au site', GOLD);
-        alertRibbon.setText('Testez les options ci-dessous pour maîtriser la poussée sans alerte', GOLD);
+        statusLbl.textContent = 'Combinez émollient + anti-inflammatoire adapté au site';
+        statusLbl.setAttribute('fill', GOLD);
+        alertRibbon.textContent = 'Testez les options ci-dessous pour maîtriser la poussée sans alerte';
+        alertRibbon.setAttribute('fill', GOLD);
+        AT.mood('neutral', 'Simulation DA');
       }
       const simLive = document.getElementById('simLive');
       if (simLive) simLive.textContent = `${sc.name} — Barrière ${barrier} %, Inflammation ${infl} %. ${alertRibbon.textContent || ''}`;
@@ -671,56 +595,28 @@ const BEATS = [
 // ============================================================================
 ['sparing_systemics', 'Épargne cortisonique : ICT, PDE4, JAK & Biologiques', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 3 · Au-delà des CST : 2e intention & Systémiques');
+  AT.header(p, 'Épargne cortisonique & systémiques', 'Partie 3 · ICT, PDE4, JAK topiques/oraux et biologiques');
   medBadge(p, 'exam', m('ict'));
 
-  // Left: ICT Card (x=85..540, y=135..605)
-  const s1 = G(p);
-  const c1 = G(s1, { o: 0, y: 16 });
-  glassCard(c1, 85, 135, 455, 470, BLUE, 22);
-  medFitBoxText(c1, '1. CALCINEURINE (ICT)', 97, 178, 431, { size: 21, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
-  medPill(c1, { x: 312, y: 234, label: 'Option reine : visage & plis', color: BLUE, size: 17 });
-  medFitBoxText(c1, '• Pimécrolimus 1 % crème ≥ 3 mois', 107, 294, 411, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(c1, '• Tacrolimus 0,03 % ≥ 2 ans · 0,1 % ≥ 16 ans', 107, 336, 411, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(c1, '• Court terme & intermittent long terme (2×/sem entretien)', 107, 384, 411, { size: 16, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 109, y: 444, width: 407, height: 134, rx: 14, fill: 'rgba(242,184,75,0.12)', stroke: GOLD, 'stroke-width': 2 }, c1);
-  medFitBoxText(c1, '★ PRÉVENIR AVANT LA 1re DOSE :', 121, 478, 383, { size: 16, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c1, 'Brûlure / picotement transitoires (passent en quelques jours)', 121, 518, 383, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  tw(c1, { o: 1, y: 0 }, m('ict'), 0.55, out);
+  AT.table(p, {
+    y: 144,
+    headers: ['Classe thérapeutique', 'Agents & indications clés', 'Conseil / piège BEPC'],
+    colWidths: [340, 620, 480],
+    rows: [
+      ['1. Calcineurine (ICT)\nVisage & plis', 'Pimécrolimus 1 % ≥ 3 mois · Tacrolimus 0,03 % ≥ 2 ans, 0,1 % ≥ 16 ans (entretien 2×/sem)', 'Prévenir : brûlure / picotement transitoires'],
+      ['2. PDE4 & JAK topiques\nLégère à modérée', 'Crisaborole (≥ 3 mois) · Roflumilast (≥ 6 ans) · Ruxolitinib 1,5 % (≥ 2 ans)', 'Mains chroniques : delgocitinib · alitrétinoïne'],
+      ['3. Biologiques\nModérée à sévère', 'Dupilumab (≥ 6 mois), lébrikizumab, tralokinumab, némolizumab (≥ 12 ans)', 'Pas de labo systématique en routine'],
+      ['4. JAK oraux & CST\nSystémiques', 'Abrocitinib / Upadacitinib (≥ 12 ans) : vaccin zona, FSC/lipides/ALT, CI grossesse', 'ÉVITER CST oraux (rebond sévère à l’arrêt)'],
+    ],
+    marks: [m('ict'), m('topical'), m('syst'), m('syst')],
+  });
 
-  // Middle: Newer Topicals (PDE4 & Topical JAK) (x=572..1027, y=135..605)
-  const s2 = G(p);
-  const c2 = G(s2, { o: 0, y: 16 });
-  glassCard(c2, 572, 135, 455, 470, TEAL, 22);
-  medFitBoxText(c2, '2. PDE4 & JAK TOPIQUES', 584, 178, 431, { size: 21, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
-  medPill(c2, { x: 800, y: 234, label: 'DA légère à modérée (non stéroïdien)', color: TEAL, size: 16 });
-  medFitBoxText(c2, '• Crisaborole (PDE4) : dès 3 mois', 594, 298, 411, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(c2, '• Roflumilast crème (PDE4) : dès 6 ans', 594, 340, 411, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(c2, '• Ruxolitinib 1,5 % (JAK top.) : dès 2 ans', 594, 384, 411, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(c2, '  (Pas de labo systématique, surface/quantité limitées)', 594, 424, 411, { size: 15, fill: MED.dim, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 596, y: 484, width: 407, height: 94, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: PURP, 'stroke-width': 2 }, c2);
-  medFitBoxText(c2, 'Eczéma chronique des mains (adulte) :', 608, 518, 383, { size: 16, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c2, 'Delgocitinib crème · Alitrétinoïne orale', 608, 552, 383, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-  tw(c2, { o: 1, y: 0 }, m('topical'), 0.55, out);
-
-  // Right: Biologics, Oral JAK & Systemic Steroid Trap (x=1060..1515, y=135..605)
-  const s3 = G(p);
-  const c3 = G(s3, { o: 0, y: 16 });
-  glassCard(c3, 1060, 135, 455, 470, PURP, 22);
-  medFitBoxText(c3, '3. BIOLOGIQUES & JAK ORAUX', 1072, 178, 431, { size: 21, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c3, '• Biologiques : Dupilumab (≥ 6 mois), lébrikizumab, tralokinumab, némolizumab (≥ 12 ans)', 1082, 240, 411, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c3, '• JAK oraux (≥ 12 ans) : Abrocitinib, Upadacitinib → vaccin zona, FSC/lipides/ALT, CI grossesse', 1082, 314, 411, { size: 15, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c3, '• Classiques hors-indication : Méthotrexate, Photothérapie', 1082, 382, 411, { size: 15, fill: MED.dim, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 1084, y: 444, width: 407, height: 134, rx: 14, fill: 'rgba(242,109,109,0.14)', stroke: CRIM, 'stroke-width': 2.5 }, c3);
-  medFitBoxText(c3, '✗ ÉVITER LES CST SYSTÉMIQUES !', 1096, 480, 383, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c3, 'Rebond sévère à l’arrêt · Réservés aux crises aiguës ou court relais', 1096, 524, 383, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  tw(c3, { o: 1, y: 0 }, m('syst'), 0.55, out);
-
-  spotlightCards([s1, s2, s3], [
-    { t: m('ict'), idx: 0 },
-    { t: m('topical'), idx: 1 },
-    { t: m('syst'), idx: 2 },
-  ], D);
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Épargne cortisonique'],
+    [m('ict'), 'action', 'ICT (visage & plis)'],
+    [m('topical'), 'nuance', 'PDE4 & JAK topiques'],
+    [m('syst'), 'alert', 'Biologiques & éviter CST oraux'],
+  ], { lead: false });
 }],
 
 ['q_part3', 'Questions BEPC · Tacrolimus, Brûlure ICT & Relais systémique', () => { panel(0); }, {
@@ -738,51 +634,47 @@ const BEATS = [
 // ============================================================================
 ['complications_redflags', 'Complications infectieuses, pédiatrie & signaux d’alarme', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 4 · Impétigo, Eczéma herpétique & Orientation');
+  AT.header(p, 'Complications infectieuses & pédiatrie', 'Partie 4 · Impétigo, eczéma herpétique et critères de référence');
   medBadge(p, 'exam', m('herpes'));
 
-  // Top-left: Bacterial Superinfection (Impetigo) (x=85..775, y=135..385)
-  const sImp = G(p);
-  const impG = G(sImp, { o: 0, x: -16 });
-  glassCard(impG, 85, 135, 690, 250, GOLD, 22);
-  medFitBoxText(impG, '1. SURINFECTION BACTÉRIENNE (IMPÉTIGO)', 97, 174, 666, { size: 20, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(impG, '• Signes : suintement nouveau, croûtes couleur miel, pustules, fièvre', 107, 224, 646, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(impG, '• Diagnostic CLINIQUE : la plupart sont colonisés par S. aureus', 107, 282, 646, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(impG, '  → Un écouvillon superficiel ne distingue pas colonisation et infection !', 107, 326, 646, { size: 16, fill: MED.dim, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(impG, { o: 1, x: 0 }, m('impetigo'), 0.55, out);
+  AT.twoCol(p, {
+    y: 136,
+    leftMark: m('impetigo'),
+    splitMark: m('herpes'),
+    left: {
+      header: { icon: 'alert', title: 'Surinfection bactérienne (impétigo)', cls: 'at-warn' },
+      rows: [
+        { title: 'Signes cliniques', desc: 'Suintement nouveau, croûtes couleur miel, pustules, fièvre' },
+        { title: 'Diagnostic clinique', desc: 'La plupart sont colonisés par S. aureus — écouvillon peu utile' },
+      ],
+    },
+    right: {
+      header: { icon: 'alert', title: 'Eczéma herpétique = urgence', cls: 'at-bad' },
+      rows: [
+        { icon: 'alert', title: 'Présentation typique', desc: 'Éruption rapide et douloureuse d’érosions monomorphes à l’emporte-pièce + fièvre' },
+        { icon: 'ban', title: 'Conduite immédiate', desc: 'Évaluation le jour même (antiviral) · Ne pas majorer le CST' },
+      ],
+    },
+  });
 
-  // Top-right: Eczema Herpeticum (EMERGENCY) (x=815..1515, y=135..385)
-  const sHerp = G(p);
-  const herpG = G(sHerp, { o: 0, x: 16 });
-  glassCard(herpG, 815, 135, 700, 250, CRIM, 22);
-  const alDot = mk('circle', { cx: 850, cy: 170, r: 9, fill: CRIM }, herpG);
-  medFitBoxText(herpG, '🚨 2. ECZÉMA HERPÉTIQUE = URGENCE', 855, 176, 645, { size: 20, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(herpG, '• Éruption rapide et DOULOUREUSE d’érosions monomorphes à l’emporte-pièce', 837, 228, 656, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(herpG, '• Souvent accompagnée de fièvre et malaise général', 837, 286, 656, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(herpG, '→ Évaluation le JOUR MÊME (antiviral requis) · Ne pas monter le CST !', 837, 334, 656, { size: 16, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(herpG, { o: 1, x: 0 }, m('herpes'), 0.55, out);
+  const refG = G(p, { o: 0, y: 12 });
+  AT.steps(refG, {
+    y: 492,
+    title: 'QUAND RÉFÉRER & RÉFLEXE PHARMACIEN EN PÉDIATRIE',
+    items: [
+      { num: '1', title: '< 2 ans incertain', desc: 'Éruption étendue ou retard staturopondéral' },
+      { num: '2', title: 'Échec à 2 semaines', desc: 'Compter les tubes utilisés + écarter infection' },
+      { num: '3', title: 'Step-up enfant 7 ans', desc: 'CST modéré (mométasone) avant pimécrolimus' },
+    ],
+  });
+  tw(refG, { o: 1, y: 0 }, m('refer'), 0.45, out);
 
-  // Bottom: Pediatric & Referral Checklist (x=85..1515, y=415..620)
-  const sRef = G(p);
-  const refG = G(sRef, { o: 0, y: 16 });
-  glassCard(refG, 85, 415, 1430, 205, TEAL, 22);
-  medFitBoxText(refG, 'QUAND RÉFÉRER & RÉFLEXE PHARMACIEN EN PÉDIATRIE', 97, 452, 1406, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(refG, '• Nourrisson < 2 ans avec nouvelle éruption incertaine, atteinte étendue ou retard staturopondéral → orienter au médecin', 110, 498, 1380, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(refG, '• Aucune amélioration à 2 semaines → demander COMBIEN de tubes utilisés + chercher surinfection ou dermatite de contact', 110, 540, 1380, { size: 17, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(refG, '• Échec d’un CST faible sur le corps (enfant 7 ans) → recommander CST modéré (mométasone) avant pimécrolimus', 110, 582, 1380, { size: 17, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-  tw(refG, { o: 1, y: 0 }, m('refer'), 0.55, out);
-
-  spotlightCards([sImp, sHerp, sRef], [
-    { t: m('impetigo'), idx: 0 },
-    { t: m('herpes'), idx: 1 },
-    { t: m('refer'), idx: 2 },
-  ], D);
-
-  if (!REDUCED_MOTION) {
-    clockRun((t) => {
-      alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
-    }, D);
-  }
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Complications'],
+    [m('impetigo'), 'nuance', 'Impétigo (clinique)'],
+    [m('herpes'), 'alert', 'Eczéma herpétique urgent'],
+    [m('refer'), 'action', 'Pédiatrie & référence'],
+  ], { lead: false });
 }],
 
 ['q_part4', 'Questions BEPC · Pédiatrie, Step-up CST & Hydratation nocturne', () => { panel(0); }, {
@@ -797,32 +689,19 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 96 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 96 · Synthèse finale');
-
-  const pillars = [
-    ['1. Barrière & Distribution', 'Défaut de filaggrine · Plis (enfant), visage/extension (nourrisson), visage/mains (adulte) · Érythème violacé sur peau foncée · < 5 % persiste', DERM],
-    ['2. Hydratation & Mythes', 'Quantité > marque (pot 500 g, vaseline) · Soak & Seal (< 3 min) · Antihistaminiques inutiles (prurit non H1) · Pas de régime d’éviction', TEAL],
-    ['3. CST & Unités phalangettes', 'Faible (visage/plis), moyenne (corps), élevée (paumes/plantes) · Onguent > Crème · 1 FTU = 0,5 g ≈ 250 cm² · Sous-traitement > risques CST', GOLD],
-    ['4. Épargne & Urgences', 'ICT (visage/plis, brûlure transitoire, 2×/sem entretien) · Dupilumab/JAK si sévère · Éviter CST oraux · Impétigo = clinique · Eczéma herpétique = URGENCE', GREEN],
-  ];
-
-  const pSpots = [];
-  pillars.forEach(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    const spotG = G(g);
-    glassCard(spotG, 95, y, 1410, 102, col, 18);
-    medFitBoxText(spotG, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(spotG, body, 110, y + 76, 1380, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
-    pSpots.push(spotG);
-  });
-  spotlightCards(pSpots, pillars.map((_, i) => ({ t: m('recap', i * 0.5), idx: i })), D, m('end'));
-
   const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: DERM, o: 0, stroke: DERM,
-  }), m('end'));
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe · Chapitre 96',
+    subtitle: `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`,
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['1. Barrière & Distribution', 'Défaut filaggrine · Plis (enfant), visage/extension (nourrisson)', 'Peau foncée : violacé · < 5 % persiste à l’âge adulte'],
+      ['2. Hydratation & Mythes', 'Pot 500 g, vaseline · Soak & Seal (< 3 min)', 'Antihistaminiques inutiles · Pas de régime d’éviction'],
+      ['3. CST & Unités phalangettes', 'Faible (visage/plis), moyenne (corps), élevée (paumes/plantes)', '1 FTU = 0,5 g ≈ 250 cm² · Sous-traitement > risques CST'],
+      ['4. Épargne & Urgences', 'ICT (brûlure transitoire, 2×/sem) · Dupilumab/JAK · 0 CST oral', 'Impétigo = clinique · Eczéma herpétique = URGENCE'],
+    ],
+  });
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

@@ -43,21 +43,25 @@ const CHAPTER = {
 };
 
 const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
-const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+const RULE = 'rgba(232,226,214,0.14)';
+const SURFACE = 'rgba(232,226,214,0.035)';
 
 function glowDot(p, r, fill, o = 1) {
   return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
 }
 
-function glassCard(p, x, y, w, h, col, rx = 22, accentSide = 'top') {
-  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 2 }, p);
-  const inset = Math.max(18, rx);
-  if (accentSide === 'left') {
-    mk('rect', { x, y: y + inset, width: 5, height: h - inset * 2, rx: 2.5, fill: col }, p);
-  } else {
-    mk('rect', { x: x + inset, y, width: w - inset * 2, height: 5, rx: 2.5, fill: col }, p);
-  }
+function hairline(p, x1, y1, x2, y2, stroke = RULE, sw = 1.5) {
+  return mk('line', { x1, y1, x2, y2, stroke, 'stroke-width': sw }, p);
+}
+
+function accentRule(p, x, y, w, col = MED.accent) {
+  return mk('rect', { x, y, width: w, height: 3, rx: 1.5, fill: col }, p);
+}
+
+function colHeader(p, text, x, y, w, col = MED.accent, size = 19) {
+  medFitBoxText(p, text, x, y, w, { size, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+  accentRule(p, x, y + 12, Math.min(84, w), col);
+  hairline(p, x, y + 13.5, x + w, y + 13.5, RULE, 1);
 }
 
 function spotByMarks(D, items, allAt = Infinity, extraTick = null) {
@@ -81,7 +85,7 @@ function spotByMarks(D, items, allAt = Infinity, extraTick = null) {
         lastKey = key;
         items.forEach((it) => {
           const on = bestT < 0 || it.at.some((mt) => mt === bestT);
-          it.el.style.opacity = on ? '1' : '0.36';
+          it.el.style.opacity = on ? '1' : '0.32';
         });
       }
     }
@@ -89,64 +93,70 @@ function spotByMarks(D, items, allAt = Infinity, extraTick = null) {
   }, D);
 }
 
-/* ---------- Reusable Animated SGLT1 ORS Absorption vs Osmotic Loss Stage ---------- */
+/* ---------- Bespoke Animated SGLT1 ORS Absorption vs Osmotic Loss Stage ---------- */
 function sglt1AbsorptionStage(w) {
   const g = G(w);
 
-  // Left panel: Intestinal Lumen -> SGLT1 -> Enterocyte -> Capillary (x=85..955, y=135..615)
-  const leftCard = G(g);
-  glassCard(leftCard, 85, 135, 870, 480, TEAL, 24);
-  medFitBoxText(leftCard, 'TRANSPORT COUPLÉ Na⁺ / GLUCOSE (SGLT1) · INTESTIN GRÊLE', 85, 174, 870, { size: 19, fill: TEAL, weight: 800, maxLines: 1 });
+  // Left panel: Intestinal Lumen -> SGLT1 -> Enterocyte -> Capillary (x=85..955)
+  const leftZone = G(g);
+  colHeader(leftZone, 'TRANSPORT COUPLÉ Na⁺ / GLUCOSE (SGLT1) · INTESTIN GRÊLE', 85, 198, 865, TEAL, 18);
 
-  // 3 Vertical Zones: Lumen (110..350), Enterocyte (385..655), Capillary (690..930)
-  mk('rect', { x: 110, y: 205, width: 240, height: 325, rx: 16, fill: 'rgba(240,180,90,0.09)', stroke: AMBER, 'stroke-width': 2 }, leftCard);
-  medFitBoxText(leftCard, 'LUMIÈRE INTESTINALE', 110, 236, 240, { size: 15, fill: AMBER, weight: 800, maxLines: 1 });
+  // 3 Vertical Zones: Lumen, Enterocyte, Capillary (soft washes, hairline dividers)
+  mk('rect', { x: 85, y: 232, width: 255, height: 300, rx: 12, fill: 'rgba(240,180,90,0.06)' }, leftZone);
+  medFitBoxText(leftZone, 'LUMIÈRE INTESTINALE', 85, 260, 255, { size: 14, fill: AMBER, weight: 800, maxLines: 1 });
 
-  mk('rect', { x: 385, y: 205, width: 270, height: 325, rx: 16, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, leftCard);
-  medFitBoxText(leftCard, 'ENTÉROCYTE (INTACT !)', 385, 236, 270, { size: 15, fill: BLUE, weight: 800, maxLines: 1 });
+  mk('rect', { x: 380, y: 232, width: 280, height: 300, rx: 12, fill: 'rgba(110,194,247,0.06)' }, leftZone);
+  medFitBoxText(leftZone, 'ENTÉROCYTE (INTACT)', 380, 260, 280, { size: 14, fill: BLUE, weight: 800, maxLines: 1 });
 
-  mk('rect', { x: 690, y: 205, width: 240, height: 325, rx: 16, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 2 }, leftCard);
-  medFitBoxText(leftCard, 'SANG / RÉHYDRATATION', 690, 236, 240, { size: 15, fill: CRIM, weight: 800, maxLines: 1 });
+  mk('rect', { x: 700, y: 232, width: 250, height: 300, rx: 12, fill: 'rgba(240,101,101,0.06)' }, leftZone);
+  medFitBoxText(leftZone, 'SANG / RÉHYDRATATION', 700, 260, 250, { size: 14, fill: CRIM, weight: 800, maxLines: 1 });
 
-  // SGLT1 transporter channel on apical membrane (x=368, y=335)
-  mk('rect', { x: 334, y: 312, width: 68, height: 84, rx: 14, fill: 'rgba(111,211,138,0.28)', stroke: GREEN, 'stroke-width': 3 }, leftCard);
-  T(leftCard, 'SGLT1', { x: 368, y: 359, size: 12, weight: 800, fill: MED.chalk, anchor: 'middle' });
+  // SGLT1 transporter channel on apical membrane
+  mk('rect', { x: 326, y: 326, width: 68, height: 80, rx: 14, fill: 'rgba(111,211,138,0.22)' }, leftZone);
+  hairline(leftZone, 360, 232, 360, 326, RULE, 2);
+  hairline(leftZone, 360, 406, 360, 434, RULE, 2);
+  hairline(leftZone, 360, 496, 360, 532, RULE, 2);
+  hairline(leftZone, 680, 232, 680, 532, RULE, 2);
+  T(leftZone, 'SGLT1', { x: 360, y: 372, size: 12, weight: 800, fill: MED.chalk, anchor: 'middle' });
 
-  // Water osmosis channel below (x=368, y=455)
-  mk('rect', { x: 342, y: 425, width: 52, height: 64, rx: 14, fill: 'rgba(110,194,247,0.25)', stroke: BLUE, 'stroke-width': 2.5 }, leftCard);
-  T(leftCard, 'H₂O', { x: 368, y: 462, size: 14, weight: 800, fill: BLUE, anchor: 'middle' });
+  // Water osmosis channel below
+  mk('rect', { x: 334, y: 434, width: 52, height: 62, rx: 14, fill: 'rgba(110,194,247,0.20)' }, leftZone);
+  T(leftZone, 'H₂O', { x: 360, y: 470, size: 14, weight: 800, fill: BLUE, anchor: 'middle' });
 
-  const modeLbl = medLabel(leftCard, 'SRO 245 mOsm/L : Glucose + Na⁺ entraînent l’H₂O vers le sang ✓', { x: 520, y: 572, size: 17, fill: GREEN, stroke: GREEN });
+  const modeLbl = medLabel(leftZone, 'SRO 245 mOsm/L : Glucose + Na⁺ entraînent l’H₂O vers le sang', { x: 518, y: 578, size: 17, fill: GREEN, stroke: GREEN });
 
   // Animated particles: Na+ (gold), Glucose (green), H2O (blue)
-  const naDots  = Array.from({ length: 5 }, (_, i) => ({ el: glowDot(leftCard, 7, GOLD, 0.95), ph: i / 5 }));
-  const glcDots = Array.from({ length: 5 }, (_, i) => ({ el: glowDot(leftCard, 7, GREEN, 0.95), ph: (i + 0.35) / 5 }));
-  const h2oDots = Array.from({ length: 6 }, (_, i) => ({ el: glowDot(leftCard, 8, BLUE, 0.92), ph: i / 6 }));
+  const naDots  = Array.from({ length: 5 }, (_, i) => ({ el: glowDot(leftZone, 7, GOLD, 0.95), ph: i / 5 }));
+  const glcDots = Array.from({ length: 5 }, (_, i) => ({ el: glowDot(leftZone, 7, GREEN, 0.95), ph: (i + 0.35) / 5 }));
+  const h2oDots = Array.from({ length: 6 }, (_, i) => ({ el: glowDot(leftZone, 8, BLUE, 0.92), ph: i / 6 }));
 
-  // Right panel: Comparison SRO 245 vs Juice/Cola (x=985..1515, y=135..615)
-  const rightCard = G(g);
-  glassCard(rightCard, 985, 135, 530, 480, GOLD, 24);
-  medFitBoxText(rightCard, 'SRO HYPOTONIQUE vs BOISSONS SUCRÉES', 985, 174, 530, { size: 18, fill: GOLD, weight: 800, maxLines: 1 });
+  hairline(g, 978, 178, 978, 608, RULE, 1.5);
 
-  glassCard(rightCard, 1012, 205, 476, 168, GREEN, 16, 'left');
-  medFitBoxText(rightCard, '✓ SRO OMS (245 mOsm/L)', 1012, 238, 476, { size: 19, fill: GREEN, weight: 800, maxLines: 1 });
-  medFitBoxText(rightCard, '• Fonctionne MÊME si l’intestin est enflammé', 1034, 276, 434, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(rightCard, '• ↓ volume selles 20 % · ↓ vomissements 30 % · ↓ IV 30 %', 1034, 314, 434, { size: 15, fill: TEAL, weight: 800, anchor: 'start' });
-  medFitBoxText(rightCard, '• Le glucose transporte le Na⁺ (pas pour les calories !)', 1034, 352, 434, { size: 15, fill: GOLD, weight: 700, anchor: 'start' });
+  // Right panel: Comparison SRO 245 vs Juice/Cola (x=1008..1515)
+  const rightZone = G(g);
+  colHeader(rightZone, 'SRO HYPOTONIQUE vs BOISSONS SUCRÉES', 1008, 198, 507, GOLD, 17);
 
-  glassCard(rightCard, 1012, 396, 476, 192, CRIM, 16, 'left');
-  medFitBoxText(rightCard, '✗ JUS · COLA · BOISSONS SPORTIVES', 1012, 430, 476, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(rightCard, '• Trop de sucre + trop peu de sodium (> 500 mOsm/L)', 1034, 468, 434, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(rightCard, '• Charge osmotique attire l’eau DANS la lumière → aggrave la diarrhée !', 1034, 514, 434, { size: 15, fill: ROSE, weight: 800, anchor: 'start' });
-  medFitBoxText(rightCard, '(Seule exception : jus pomme dilué 50/50 si déshydratation minime)', 1034, 562, 434, { size: 14, fill: MED.dim, weight: 600, anchor: 'start' });
+  mk('rect', { x: 1008, y: 238, width: 4, height: 140, rx: 2, fill: GREEN }, rightZone);
+  medFitBoxText(rightZone, 'SRO OMS (245 mOsm/L)', 1028, 266, 485, { size: 18, fill: GREEN, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(rightZone, '• Fonctionne MÊME si l’intestin est enflammé', 1028, 302, 485, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(rightZone, '• ↓ selles 20 % · ↓ vomissements 30 % · ↓ IV 30 %', 1028, 336, 485, { size: 15, fill: TEAL, weight: 800, anchor: 'start' });
+  medFitBoxText(rightZone, '• Le glucose transporte le Na⁺ (pas calories)', 1028, 370, 485, { size: 15, fill: GOLD, weight: 700, anchor: 'start' });
+
+  hairline(rightZone, 1008, 404, 1515, 404, RULE, 1);
+
+  mk('rect', { x: 1008, y: 426, width: 4, height: 152, rx: 2, fill: CRIM }, rightZone);
+  medFitBoxText(rightZone, 'À ÉVITER : JUS · COLA · SPORTIVES', 1028, 454, 485, { size: 18, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(rightZone, '• Trop de sucre + trop peu de Na⁺ (> 500 mOsm/L)', 1028, 490, 485, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(rightZone, '• Charge osmotique → eau fuit vers la lumière', 1028, 526, 485, { size: 15, fill: ROSE, weight: 800, anchor: 'start' });
+  medFitBoxText(rightZone, '(Exception : jus pomme 50/50 si minime)', 1028, 562, 485, { size: 14, fill: MED.dim, weight: 600, anchor: 'start' });
 
   let lastMode = -1;
   g.setMode = (hyperOsm = 0) => {
     const mode = hyperOsm > 0.5 ? 1 : 0;
     if (mode !== lastMode) {
       lastMode = mode;
-      if (mode === 0) modeLbl.setText('SRO 245 mOsm/L : Glucose + Na⁺ entraînent l’H₂O vers le sang ✓', GREEN);
-      else modeLbl.setText('⚠ JUS / COLA HYPEROSMOLAIRE : l’H₂O fuit vers la lumière → DIARRHÉE ↑ !', CRIM);
+      if (mode === 0) modeLbl.setText('SRO 245 mOsm/L : Glucose + Na⁺ entraînent l’H₂O vers le sang', GREEN);
+      else modeLbl.setText('JUS / COLA HYPEROSMOLAIRE : l’H₂O fuit vers la lumière → DIARRHÉE ↑', CRIM);
     }
     return mode;
   };
@@ -154,20 +164,20 @@ function sglt1AbsorptionStage(w) {
     const mode = g.setMode(hyperOsm);
     for (const d of naDots) {
       const u = (d.ph + t * 0.34) % 1;
-      put(d.el, { x: 145 + u * 740, y: 336 + Math.sin(u * 6.28) * 6, o: mode ? 0.2 : 0.95 });
+      put(d.el, { x: 120 + u * 780, y: 350 + Math.sin(u * 6.28) * 6, o: mode ? 0.2 : 0.95 });
     }
     for (const d of glcDots) {
       const u = (d.ph + t * 0.34) % 1;
-      put(d.el, { x: 145 + u * 740, y: 372 + Math.cos(u * 6.28) * 6, o: mode ? 0.2 : 0.95 });
+      put(d.el, { x: 120 + u * 780, y: 384 + Math.cos(u * 6.28) * 6, o: mode ? 0.2 : 0.95 });
     }
     for (const d of h2oDots) {
       const u = (d.ph + t * 0.38) % 1;
-      const x = mode ? (885 - u * 740) : (145 + u * 740);
-      put(d.el, { x, y: 456 + Math.sin(u * 9) * 8, o: 0.92 });
+      const x = mode ? (900 - u * 780) : (120 + u * 780);
+      put(d.el, { x, y: 465 + Math.sin(u * 9) * 8, o: 0.92 });
     }
   };
 
-  return { g, leftCard, rightCard };
+  return { g, leftZone, rightZone };
 }
 
 /* ---------- BEATS ---------- */
@@ -178,60 +188,44 @@ const BEATS = [
 // ============================================================================
 ['intro', 'Chapitre 51 : Diarrhée aiguë', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.90 });
-  cam.to({ x: 800, y: 450, z: 0.96 }, 0.15, 2.2);
-  const w = cam.world;
-
-  // Ambient flowing hydration droplets
-  const wavePath = path(w, 'M180 578 Q500 535 800 578 T1420 578', { stroke: TEAL, 'stroke-width': 3, fill: 'none', opacity: 0.35, 'stroke-dasharray': '10 10' });
-  const drops = Array.from({ length: 12 }, (_, i) => ({
-    el: glowDot(w, 7 + (i % 3) * 2, i % 3 === 0 ? BLUE : i % 3 === 1 ? TEAL : MED.accent, 0.72),
-    ph: i / 12,
-    dy: ((i % 3) - 1) * 28,
-  }));
-  const tickIntro = (t) => {
-    const len = wavePath.getTotalLength();
-    drops.forEach((d) => {
-      const u = (d.ph + t * 0.18) % 1;
-      const pt = wavePath.getPointAtLength(u * len);
-      put(d.el, { x: pt.x, y: pt.y + d.dy });
-    });
-  };
-  tickIntro(0);
-  if (!REDUCED_MOTION) clockRun(tickIntro, D);
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'GASTRO-ENTÉROLOGIE · CHAPITRE 51 · OMS / UNICEF & IDSA/SHEA', {
-    x: 800, y: 122, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  AT.intro(p, D, {
+    tag: 'GASTRO-ENTÉROLOGIE · CHAPITRE 51 · OMS / UNICEF & IDSA/SHEA',
+    title: 'Diarrhée aiguë',
+    subtitle: 'Réhydratation (SRO), signaux d’alarme, OTC & C. difficile',
+    rule1: 'La RÉHYDRATATION est le traitement · Tout le reste est symptomatique',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['≥ 10 %', 'Déshydratation sévère'],
+      ['245', 'mOsm/L SRO OMS'],
+      ['16 mg/j', 'Lopéramide max'],
+      ['> 38,5 °C', 'Seuil fièvre'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  T(titleG, 'Diarrhée aiguë', { x: 800, y: 222, size: 74, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'Réhydratation (SRO), signaux d’alarme, OTC & C. difficile', { x: 800, y: 292, size: 36, weight: 800, fill: MED.accent, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, 'La RÉHYDRATATION est le traitement · Tout le reste est symptomatique', {
-    x: 800, y: 405, size: 25, fill: TEAL, o: 0, stroke: TEAL,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Repères BEPC : Déshydratation sévère ≥ 10 % · SRO 245 mOsm/L · Lopéramide max 16 mg/j · Fièvre > 38,5 °C', {
-    x: 800, y: 720, size: 21, fill: MED.chalk, o: 0, stroke: MED.accent,
-  }), m('rule2'));
 }],
 
 ['sglt1_ors', 'SRO 245 mOsm/L : Absorption couplée Na⁺/Glucose (SGLT1)', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const stage = sglt1AbsorptionStage(cam.world);
-
-  medSectionTag(p, 'Partie 1 · Physiologie de la réhydratation orale (SGLT1)');
+  AT.header(p, 'Physiologie de la réhydratation (SGLT1)', 'Partie 1 · Absorption couplée Na⁺ / Glucose vs boissons hyperosmolaires');
   medBadge(p, 'exam', m('juice'));
 
-  cam.to({ x: 460, y: 380, z: 1.24 }, m('sglt1', 0.15), 1.2);
-  cam.to({ x: 1180, y: 420, z: 1.18 }, m('juice', 0.15), 1.2);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('summary_ors', 0.1), 1.2);
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Transport SGLT1'],
+    [m('sglt1'), 'action', 'Absorption Na⁺/Glc'],
+    [m('juice'), 'alert', 'Piège hyperosmolaire'],
+    [m('summary_ors'), 'action', 'SRO 245 mOsm/L'],
+  ]);
 
-  const cap1 = medLabel(p, 'Le transporteur SGLT1 absorbe Na⁺ + Glucose + H₂O même dans un intestin enflammé !', { x: 800, y: 750, size: 22, fill: TEAL, o: 0, stroke: TEAL });
-  const cap2 = medLabel(p, 'Jus, cola & boissons sportives : hyperosmolaires → attirent l’eau dans la lumière et aggravent la diarrhée', { x: 800, y: 750, size: 21, fill: CRIM, o: 0, stroke: CRIM });
-  const cap3 = medLabel(p, 'Formule OMS/UNICEF 245 mOsm/L : moins de selles (−20 %), moins de vomissements (−30 %), moins d’IV (−30 %)', { x: 800, y: 750, size: 21, fill: GREEN, o: 0, stroke: GREEN });
+  const cam = camera(p, D, { x: 800, y: 420, z: 0.96 });
+  const stage = sglt1AbsorptionStage(cam.world);
+
+  cam.to({ x: 460, y: 390, z: 1.16 }, m('sglt1', 0.15), 1.2);
+  cam.to({ x: 1220, y: 410, z: 1.14 }, m('juice', 0.15), 1.2);
+  cam.to({ x: 800, y: 420, z: 0.96 }, m('summary_ors', 0.1), 1.2);
+
+  const cap1 = AT.caption(p, 'Le transporteur SGLT1 absorbe Na⁺ + Glucose + H₂O même dans un intestin enflammé !', 'action');
+  const cap2 = AT.caption(p, 'Jus, cola & boissons sportives : hyperosmolaires → attirent l’eau dans la lumière et aggravent la diarrhée', 'alert');
+  const cap3 = AT.caption(p, 'Formule OMS/UNICEF 245 mOsm/L : selles (−20 %), vomissements (−30 %), recours IV (−30 %)', 'info');
 
   show(cap1, m('sglt1', 0.2)); hide(cap1, m('juice', -0.1), 0.25);
   show(cap2, m('juice', 0.15)); hide(cap2, m('summary_ors', -0.1), 0.25);
@@ -239,8 +233,8 @@ const BEATS = [
 
   stage.g.tick(0, { hyperOsm: 0 });
   spotByMarks(D, [
-    { el: stage.leftCard,  at: [0, m('sglt1')] },
-    { el: stage.rightCard, at: [m('juice')] },
+    { el: stage.leftZone,  at: [0, m('sglt1')] },
+    { el: stage.rightZone, at: [m('juice')] },
   ], m('summary_ors'), (t) => {
     const isJuice = t >= m('juice', 0.4) && t < m('summary_ors', 0.2) ? 1 : 0;
     stage.g.setMode(isJuice);
@@ -256,45 +250,50 @@ const BEATS = [
 
 ['causes_redflags', 'Causes, Signaux d’alarme & Évaluation de la déshydratation', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 1 · Étiologies, Signaux d’alarme & Sévérité');
+  AT.header(p, 'Étiologies, sévérité & alarmes', 'Partie 1 · Triage initial avant toute recommandation OTC');
   medBadge(p, 'exam', m('alarm'));
 
-  // Left-top: Causes (x=85..775, y=125..365)
-  const causesSpot = G(p);
-  glassCard(causesSpot, 85, 125, 690, 240, BLUE, 22);
-  medFitBoxText(causesSpot, 'CAUSES CLÉS À CONNAÎTRE AU BEPC', 85, 162, 690, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
-  medFitBoxText(causesSpot, '• Virale (#1) : ROTAVIRUS (nourrissons/enfants) · Norovirus (adultes, aliments)', 106, 206, 648, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
-  medFitBoxText(causesSpot, '• Médicaments (vérifier EN PREMIER !) : ATB large spectre, metformine, Mg, colchicine, IPP, ISRS, lithium, orlistat', 106, 256, 648, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(causesSpot, '• Acides biliaires (post-iléectomie) → CHOLESTYRAMINE · Fécalome → débordement', 106, 318, 648, { size: 15, fill: TEAL, weight: 800, anchor: 'start' });
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Causes clés'],
+    [m('dehyd'), 'nuance', 'Déshydratation'],
+    [m('alarm'), 'alert', 'Signaux d’alarme'],
+  ]);
 
-  // Left-bottom: Dehydration Ladder (x=85..775, y=388..620)
+  // Left-top: Causes
+  const causesSpot = G(p);
+  colHeader(causesSpot, 'CAUSES CLÉS À CONNAÎTRE AU BEPC', 85, 196, 680, BLUE, 19);
+  medFitBoxText(causesSpot, '• Virale (#1) : ROTAVIRUS (nourrissons/enfants) · Norovirus (adultes, aliments)', 85, 248, 680, { size: 16, fill: GOLD, weight: 800, anchor: 'start', maxLines: 2 });
+  medFitBoxText(causesSpot, '• Médicaments (vérifier EN PREMIER !) : ATB large spectre, metformine, Mg, colchicine, IPP, ISRS, lithium, orlistat', 85, 298, 680, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(causesSpot, '• Acides biliaires (post-iléectomie) → CHOLESTYRAMINE · Fécalome → débordement', 85, 356, 680, { size: 15, fill: TEAL, weight: 800, anchor: 'start', maxLines: 2 });
+
+  // Left-bottom: Dehydration Ladder
   const dehG = G(p, { o: 0, y: 14 });
   const dehSpot = G(dehG);
-  glassCard(dehSpot, 85, 388, 690, 232, AMBER, 22);
-  medFitBoxText(dehSpot, 'ÉVALUER LA DÉSHYDRATATION (OLIGURIE EN 1er, PAS POLYURIE !)', 85, 424, 690, { size: 17, fill: AMBER, weight: 800, maxLines: 1 });
-  medFitBoxText(dehSpot, '• Légère (< 5 %) : alerte, peau/bouche sèche, ↓ légère urines → SRO après chaque selle', 106, 468, 648, { size: 15, fill: GREEN, weight: 700, anchor: 'start' });
-  medFitBoxText(dehSpot, '• Modérée (5–9 %) : agité/irritable, yeux enfoncés, pli lent → SRO 75 mL/kg sur 4 h', 106, 518, 648, { size: 15, fill: GOLD, weight: 700, anchor: 'start' });
-  medFitBoxText(dehSpot, '• Sévère (≥ 10 %) : léthargique, sans larmes, incapable de boire → URGENCE IV !', 106, 568, 648, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
+  colHeader(dehSpot, 'DÉSHYDRATATION (OLIGURIE EN 1er, PAS POLYURIE !)', 85, 424, 680, AMBER, 17);
+  medFitBoxText(dehSpot, '• Légère (< 5 %) : alerte, peau/bouche sèche → SRO après chaque selle', 85, 474, 680, { size: 15, fill: GREEN, weight: 700, anchor: 'start' });
+  medFitBoxText(dehSpot, '• Modérée (5–9 %) : agité/irritable, yeux enfoncés → SRO 75 mL/kg / 4 h', 85, 520, 680, { size: 15, fill: GOLD, weight: 700, anchor: 'start' });
+  medFitBoxText(dehSpot, '• Sévère (≥ 10 %) : léthargique, sans larmes → URGENCE IV !', 85, 568, 680, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
   tw(dehG, { o: 1, y: 0 }, m('dehyd'), 0.55, out);
 
-  // Right: Red Flags -> Refer (x=815..1515, y=125..620)
+  hairline(p, 795, 174, 795, 610, RULE, 1.5);
+
+  // Right: Red Flags -> Refer
   const alG = G(p, { o: 0, x: 20 });
   const alSpot = G(alG);
-  glassCard(alSpot, 815, 125, 700, 495, CRIM, 22);
-  const alDot = mk('circle', { cx: 852, cy: 162, r: 9, fill: CRIM }, alSpot);
-  medFitBoxText(alSpot, '🚨 SIGNAUX D’ALARME : ORIENTER (PAS D’AUTOSOINS)', 815, 168, 700, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
+  const alDot = mk('circle', { cx: 838, cy: 194, r: 8, fill: CRIM }, alSpot);
+  colHeader(alSpot, 'SIGNAUX D’ALARME : ORIENTER (PAS D’AUTOSOINS)', 856, 196, 659, CRIM, 18);
 
   const flags = [
     '• Sang ou mucus anormal dans les selles (infection invasive)',
     '• Fièvre > 38,5 °C ou douleur/crampes abdominales sévères',
-    '• Diarrhée sévère (> 6 selles/j > 48 h) OU persistante/intermittente (> 48 h, ex. 10 j + fatigue)',
+    '• Diarrhée sévère (> 6 selles/j > 48 h) OU persistante (> 48 h / 10 j + fatigue)',
     '• Vomissements persistants > 4 h ou incapacité à garder les liquides',
-    '• Prise récente d’antibiotiques (jusqu’à 3 mois) → suspecter C. difficile',
+    '• Prise récente d’antibiotiques (≤ 3 mois) → suspecter C. difficile',
     '• Âge < 2 ans ou personne âgée fragile · Signes de déshydratation',
     '• Grossesse, immunosuppression, diabète, IC ou maladie rénale',
   ];
   flags.forEach((f, i) => {
-    medFitBoxText(alSpot, f, 838, 218 + i * 55, 656, { size: 16, fill: i === 2 || i === 4 ? GOLD : MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+    medFitBoxText(alSpot, f, 830, 250 + i * 52, 685, { size: 16, fill: i === 2 || i === 4 ? GOLD : MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
   });
   tw(alG, { o: 1, x: 0 }, m('alarm'), 0.55, out);
 
@@ -306,7 +305,7 @@ const BEATS = [
 
   if (!REDUCED_MOTION) {
     clockRun((t) => {
-      alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
+      alDot.setAttribute('r', (6 + 3.5 * Math.abs(Math.sin(t * 4))).toFixed(1));
     }, D);
   }
 }],
@@ -323,12 +322,12 @@ const BEATS = [
 
 ['blanks_reperes', 'Rappel éclair · 4 repères chiffrés du chapitre 51', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Repères numériques BEPC');
-  const ring = mk('circle', { cx: 800, cy: 280, r: 95, fill: 'rgba(240,180,90,0.09)', stroke: AMBER, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 repères', { x: 800, y: 274, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'haute rentabilité BEPC', { x: 800, y: 308, size: 19, weight: 700, fill: AMBER, anchor: 'middle' });
-  medLabel(p, 'Déshydratation sévère · Osmolarité SRO · Dose max lopéramide · Seuil fièvre', { x: 800, y: 440, size: 21, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Vérification active · Repères numériques BEPC',
+    subtitle: 'Déshydratation sévère · Osmolarité SRO · Dose max lopéramide · Seuil fièvre',
+    bigLabel: '4 repères',
+    subLabel: 'haute rentabilité BEPC',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -357,39 +356,47 @@ const BEATS = [
 // ============================================================================
 ['ors_nutrition', 'Réhydratation pratique, Alimentation précoce & Hygiène', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Volumes SRO, Recette d’urgence, Réalimentation & Zinc');
+  AT.header(p, 'SRO pratique, alimentation & hygiène', 'Partie 2 · Volumes pédiatriques, recette d’urgence, zinc & lavage des mains');
   medBadge(p, 'exam', m('recipe'));
 
-  // Left: Pediatric ORS Volumes + Homemade Recipe (x=85..775, y=130..615)
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Volumes SRO'],
+    [m('recipe'), 'nuance', 'Recette maison'],
+    [m('food'), 'action', 'Alimentation & hygiène'],
+  ]);
+
+  // Left: Pediatric ORS Volumes + Homemade Recipe
   const leftSpot = G(p);
-  glassCard(leftSpot, 85, 130, 690, 485, TEAL, 22);
-  medFitBoxText(leftSpot, 'SRO EN PRATIQUE : VOLUMES & CONSERVATION', 85, 168, 690, { size: 19, fill: TEAL, weight: 800, maxLines: 1 });
-  medFitBoxText(leftSpot, '• 0–6 mois : 30–90 mL/h  |  6–24 mois : 90–125 mL/h  |  > 2 ans : 125–250 mL/h', 108, 214, 645, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(leftSpot, '• Ou calcul pondéral : 15 mL/kg/h (60 mL/kg sur 4 h) · Poursuivre l’allaitement !', 108, 260, 645, { size: 15, fill: GREEN, weight: 700, anchor: 'start' });
-  medFitBoxText(leftSpot, '• Si vomissements : 15 mL à la cuillère Q10–15 min (évaluer si > 4–6 h)', 108, 306, 645, { size: 15, fill: GOLD, weight: 700, anchor: 'start' });
-  medFitBoxText(leftSpot, '• Conservation ouvert (frigo) : Gastrolyte 24 h · Pedialyte 48 h · Hydralyte 30 j', 108, 352, 645, { size: 15, fill: MED.dim, weight: 600, anchor: 'start' });
+  colHeader(leftSpot, 'SRO EN PRATIQUE : VOLUMES & CONSERVATION', 85, 196, 680, TEAL, 19);
+  medFitBoxText(leftSpot, '• 0–6 mois : 30–90 mL/h  |  6–24 mois : 90–125 mL/h  |  > 2 ans : 125–250 mL/h', 85, 248, 680, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(leftSpot, '• Calcul pondéral : 15 mL/kg/h (60 mL/kg sur 4 h) · Poursuivre l’allaitement !', 85, 294, 680, { size: 15, fill: GREEN, weight: 700, anchor: 'start' });
+  medFitBoxText(leftSpot, '• Si vomissements : 15 mL à la cuillère Q10–15 min (évaluer si > 4–6 h)', 85, 340, 680, { size: 15, fill: GOLD, weight: 700, anchor: 'start' });
+  medFitBoxText(leftSpot, '• Frigo (ouvert) : Gastrolyte 24 h · Pedialyte 48 h · Hydralyte 30 j', 85, 386, 680, { size: 15, fill: MED.dim, weight: 600, anchor: 'start' });
 
   const recG = G(leftSpot, { o: 0, y: 14 });
-  glassCard(recG, 108, 404, 644, 184, AMBER, 16, 'left');
-  medFitBoxText(recG, '★ RECETTE D’URGENCE MAISON (SI AUCUNE SRO COMMERCIALE)', 108, 440, 644, { size: 17, fill: AMBER, weight: 800, maxLines: 1 });
-  medFitBoxText(recG, '6 c. à thé de SUCRE  +  ½ c. à thé de SEL  dans 1 L d’eau potable', 108, 492, 644, { size: 19, fill: MED.chalk, weight: 800, maxLines: 1 });
-  medFitBoxText(recG, '(30 mL sucre + 2,5 mL sel · Déconseillée en routine : erreurs !)', 124, 544, 608, { size: 14, fill: GOLD, weight: 700, maxLines: 1 });
+  mk('rect', { x: 85, y: 428, width: 680, height: 152, rx: 10, fill: SURFACE }, recG);
+  mk('rect', { x: 85, y: 428, width: 4, height: 152, rx: 2, fill: AMBER }, recG);
+  medFitBoxText(recG, 'RECETTE D’URGENCE MAISON (SI AUCUNE SRO COMMERCIALE)', 106, 464, 640, { size: 16, fill: AMBER, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(recG, '6 c. à thé de SUCRE  +  ½ c. à thé de SEL  dans 1 L d’eau potable', 106, 510, 640, { size: 18, fill: MED.chalk, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(recG, '(30 mL sucre + 2,5 mL sel · Déconseillée en routine : erreurs !)', 106, 550, 640, { size: 14, fill: GOLD, weight: 700, anchor: 'start', maxLines: 1 });
   tw(recG, { o: 1, y: 0 }, m('recipe'), 0.55, out);
 
-  // Right: Early Refeeding, Zinc & Hand Hygiene (x=815..1515, y=130..615)
+  hairline(p, 795, 174, 795, 610, RULE, 1.5);
+
+  // Right: Early Refeeding, Zinc & Hand Hygiene
   const nutG = G(p, { o: 0, x: 20 });
   const nutSpot = G(nutG);
-  glassCard(nutSpot, 815, 130, 700, 485, GREEN, 22);
-  medFitBoxText(nutSpot, 'ALIMENTATION PRÉCOCE, ZINC & HYGIÈNE', 815, 168, 700, { size: 19, fill: GREEN, weight: 800, maxLines: 1 });
-  medFitBoxText(nutSpot, '✓ Reprendre une alimentation normale dans les 6 HEURES suivant la SRO', 838, 218, 656, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
-  medFitBoxText(nutSpot, '✗ PAS de repos intestinal, PAS de dilution du lait, PAS de régime BRATT !', 838, 268, 656, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
-  medFitBoxText(nutSpot, '• Éviter gras, très sucré, caféine et alcool pendant les symptômes', 838, 316, 656, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(nutSpot, '• Zinc (OMS/UNICEF enfant) : 10 mg/j (< 6 mois) · 20 mg/j (> 6 mois) × 10–14 j', 838, 366, 656, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  colHeader(nutSpot, 'ALIMENTATION PRÉCOCE, ZINC & HYGIÈNE', 830, 196, 685, GREEN, 19);
+  medFitBoxText(nutSpot, '• Reprendre une alimentation normale dans les 6 HEURES suivant la SRO', 830, 248, 685, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
+  medFitBoxText(nutSpot, '• PAS de repos intestinal, PAS de dilution du lait, PAS de régime BRATT !', 830, 294, 685, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(nutSpot, '• Éviter gras, très sucré, caféine et alcool pendant les symptômes', 830, 340, 685, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(nutSpot, '• Zinc (OMS/UNICEF enfant) : 10 mg/j (< 6 mois) · 20 mg/j (> 6 mois) × 10–14 j', 830, 386, 685, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
 
-  glassCard(nutSpot, 838, 422, 654, 166, BLUE, 16, 'left');
-  medFitBoxText(nutSpot, '🧼 HYGIÈNE DES MAINS : EAU + SAVON OBLIGATOIRES !', 838, 460, 654, { size: 18, fill: BLUE, weight: 800, maxLines: 1 });
-  medFitBoxText(nutSpot, '• Les gels hydroalcooliques ne tuent PAS le norovirus ni les spores de C. difficile', 860, 506, 612, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(nutSpot, '• Rester à la maison au moins 48 h après la fin des symptômes (aliments, santé, garderie)', 860, 552, 612, { size: 15, fill: TEAL, weight: 700, anchor: 'start' });
+  mk('rect', { x: 830, y: 428, width: 685, height: 152, rx: 10, fill: SURFACE }, nutSpot);
+  mk('rect', { x: 830, y: 428, width: 4, height: 152, rx: 2, fill: BLUE }, nutSpot);
+  medFitBoxText(nutSpot, 'HYGIÈNE DES MAINS : EAU + SAVON OBLIGATOIRES', 850, 464, 645, { size: 17, fill: BLUE, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(nutSpot, '• Les gels hydroalcooliques ne tuent PAS le norovirus ni les spores de C. difficile', 850, 506, 645, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(nutSpot, '• Rester à la maison ≥ 48 h après la fin des symptômes (aliments, santé, garderie)', 850, 550, 645, { size: 15, fill: TEAL, weight: 700, anchor: 'start', maxLines: 2 });
   tw(nutG, { o: 1, x: 0 }, m('food'), 0.55, out);
 
   spotByMarks(D, [
@@ -413,45 +420,50 @@ const BEATS = [
 // ============================================================================
 ['pharma_otc', 'Lopéramide, Bismuth, Probiotiques & Acides biliaires', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 3 · Pharmacothérapie symptomatique & contre-indications');
+  AT.header(p, 'Pharmacothérapie OTC & acides biliaires', 'Partie 3 · Lopéramide, sous-salicylate de bismuth & probiotiques');
   medBadge(p, 'exam', m('bismuth'));
 
-  // Col 1: Loperamide (x=85..535, y=135..615)
+  AT.moodTrack(D, [
+    [m('loper'), 'neutral', 'Lopéramide'],
+    [m('bismuth'), 'alert', 'Bismuth (IR/Reye)'],
+    [m('probio'), 'action', 'Probiotiques & bile'],
+  ], { lead: false });
+
+  // 3 open columns separated by single vertical hairlines
   const c1 = G(p, { o: 0, y: 18 });
   const s1 = G(c1);
-  glassCard(s1, 85, 135, 450, 480, AMBER, 22);
-  medFitBoxText(s1, '1. LOPÉRAMIDE (ANTIMOTILITÉ)', 85, 174, 450, { size: 19, fill: AMBER, weight: 800, maxLines: 1 });
-  medPill(s1, { x: 310, y: 224, label: '4 mg puis 2 mg/selle · Max 16 mg/j', color: AMBER, size: 14 });
-  medFitBoxText(s1, '✓ Adulte > 12 ans, diarrhée non sanglante et sans fièvre', 106, 286, 408, { size: 15, fill: GREEN, weight: 700, anchor: 'start' });
-  medFitBoxText(s1, '✗ INTERDIT < 3 ans (effets opiacés SNC + masque pertes)', 106, 350, 408, { size: 15, fill: CRIM, weight: 800, anchor: 'start' });
-  medFitBoxText(s1, '✗ CI : SANG, FIÈVRE > 38,5 °C, ou suspicion C. difficile !', 106, 422, 408, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
-  medFitBoxText(s1, '⚠ Hautes doses = arythmies cardiaques graves (QT/TdP)', 106, 502, 408, { size: 15, fill: GOLD, weight: 700, anchor: 'start' });
+  colHeader(s1, '1. LOPÉRAMIDE (ANTIMOTILITÉ)', 85, 200, 440, AMBER, 19);
+  medPill(s1, { x: 305, y: 256, label: '4 mg puis 2 mg/selle · Max 16 mg/j', color: AMBER, size: 14 });
+  medFitBoxText(s1, '• Adulte > 12 ans, diarrhée non sanglante et sans fièvre', 85, 322, 440, { size: 15, fill: GREEN, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(s1, '• INTERDIT < 3 ans (effets opiacés SNC + masque pertes)', 85, 386, 440, { size: 15, fill: CRIM, weight: 800, anchor: 'start', maxLines: 2 });
+  medFitBoxText(s1, '• CI : SANG, FIÈVRE > 38,5 °C, ou suspicion C. difficile !', 85, 456, 440, { size: 16, fill: CRIM, weight: 800, anchor: 'start', maxLines: 2 });
+  medFitBoxText(s1, '• Hautes doses = arythmies cardiaques graves (QT/TdP)', 85, 530, 440, { size: 15, fill: GOLD, weight: 700, anchor: 'start', maxLines: 2 });
   tw(c1, { o: 1, y: 0 }, m('loper'), 0.55, out);
 
-  // Col 2: Bismuth Subsalicylate (x=575..1025, y=135..615)
+  hairline(p, 555, 178, 555, 610, RULE, 1.5);
+
   const c2 = G(p, { o: 0, y: 18 });
   const s2 = G(c2);
-  glassCard(s2, 575, 135, 450, 480, PURP, 22);
-  medFitBoxText(s2, '2. SOUS-SALICYLATE DE BISMUTH', 575, 174, 450, { size: 19, fill: PURP, weight: 800, maxLines: 1 });
-  medPill(s2, { x: 800, y: 224, label: 'Pepto-Bismol (Alternative au lopéramide)', color: PURP, size: 14 });
-  medFitBoxText(s2, '★ Prévenir : SELLES NOIRES & LANGUE NOIRE bénignes (≠ méléna)', 596, 288, 408, { size: 15, fill: GOLD, weight: 800, anchor: 'start' });
-  medFitBoxText(s2, '✗ PAS < 2 ans · Éviter enfant/ado fébrile viral (syndrome de REYE)', 596, 366, 408, { size: 15, fill: CRIM, weight: 700, anchor: 'start' });
-  medFitBoxText(s2, '✗ CI ABSOLUE : INSUFFISANCE RÉNALE SÉVÈRE (accumulation bismuth + salicylate) !', 596, 444, 408, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
-  medFitBoxText(s2, '• Allergie salicylates · Interaction anticoagulants', 596, 540, 408, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+  colHeader(s2, '2. SOUS-SALICYLATE DE BISMUTH', 585, 200, 430, PURP, 18);
+  medPill(s2, { x: 800, y: 256, label: 'Alternative au lopéramide', color: PURP, size: 14 });
+  medFitBoxText(s2, '• Prévenir : SELLES NOIRES & LANGUE NOIRE bénignes (≠ méléna)', 585, 322, 430, { size: 15, fill: GOLD, weight: 800, anchor: 'start', maxLines: 2 });
+  medFitBoxText(s2, '• PAS < 2 ans · Éviter enfant/ado fébrile viral (syndrome de REYE)', 585, 394, 430, { size: 15, fill: CRIM, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(s2, '• CI ABSOLUE : INSUFFISANCE RÉNALE SÉVÈRE (accumulation bismuth + salicylate) !', 585, 468, 430, { size: 16, fill: CRIM, weight: 800, anchor: 'start', maxLines: 3 });
+  medFitBoxText(s2, '• Allergie salicylates · Interaction anticoagulants', 585, 556, 430, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
   tw(c2, { o: 1, y: 0 }, m('bismuth'), 0.55, out);
 
-  // Col 3: Probiotics & Bile Acid Diarrhea (x=1065..1515, y=135..615)
+  hairline(p, 1045, 178, 1045, 610, RULE, 1.5);
+
   const c3 = G(p, { o: 0, y: 18 });
   const s3 = G(c3);
-  glassCard(s3, 1065, 135, 450, 480, BLUE, 22);
-  medFitBoxText(s3, '3. PROBIOTIQUES & ACIDES BILIAIRES', 1065, 174, 450, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
-  medPill(s3, { x: 1290, y: 224, label: 'Données propres à la SOUCHE', color: BLUE, size: 15 });
-  medFitBoxText(s3, '• L. rhamnosus GG : rotavirus & DAA', 1086, 286, 408, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(s3, '• S. boulardii : DAA & prévention récidives C. diff (⚠ fongémie si immunosupprimé)', 1086, 344, 408, { size: 15, fill: GOLD, weight: 700, anchor: 'start' });
-  medFitBoxText(s3, '✗ Yogourt & kéfir non prouvés en prévention DAA', 1086, 424, 408, { size: 15, fill: MED.dim, weight: 600, anchor: 'start' });
-  glassCard(s3, 1086, 472, 408, 112, GREEN, 14, 'left');
-  medFitBoxText(s3, '★ DIARRHÉE AUX ACIDES BILIAIRES', 1086, 510, 408, { size: 16, fill: GREEN, weight: 800, maxLines: 1 });
-  medFitBoxText(s3, 'Post-iléectomie → CHOLESTYRAMINE (résine chélatrice)', 1102, 552, 384, { size: 15, fill: MED.chalk, weight: 800 });
+  colHeader(s3, '3. PROBIOTIQUES & BILE', 1075, 200, 440, BLUE, 19);
+  medPill(s3, { x: 1295, y: 256, label: 'Données propres à la SOUCHE', color: BLUE, size: 15 });
+  medFitBoxText(s3, '• L. rhamnosus GG : rotavirus & DAA', 1075, 322, 440, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(s3, '• S. boulardii : DAA & prévention récidives C. diff (fongémie si immunosupprimé)', 1075, 376, 440, { size: 15, fill: GOLD, weight: 700, anchor: 'start', maxLines: 2 });
+  medFitBoxText(s3, '• Yogourt & kéfir non prouvés en prévention DAA', 1075, 444, 440, { size: 15, fill: MED.dim, weight: 600, anchor: 'start' });
+  mk('rect', { x: 1075, y: 492, width: 4, height: 84, rx: 2, fill: GREEN }, s3);
+  medFitBoxText(s3, 'DIARRHÉE AUX ACIDES BILIAIRES', 1094, 524, 420, { size: 16, fill: GREEN, weight: 800, anchor: 'start', maxLines: 1 });
+  medFitBoxText(s3, 'Post-iléectomie → CHOLESTYRAMINE (résine chélatrice)', 1094, 560, 420, { size: 15, fill: MED.chalk, weight: 800, anchor: 'start', maxLines: 2 });
   tw(c3, { o: 1, y: 0 }, m('probio'), 0.55, out);
 
   spotByMarks(D, [
@@ -463,44 +475,45 @@ const BEATS = [
 
 ['sim_diarrhee', 'Simulateur · Triage, SRO & Sécurité Antidiarrhéiques', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Réhydratation, Lopéramide & Orientation');
+  AT.header(p, 'Simulateur · Diarrhée aiguë', 'Réhydratation, lopéramide & orientation d’urgence');
 
-  // Top-left: Hydration & Clinical Risk Gauges (y=96..392)
-  glassCard(p, 80, 96, 700, 296, MED.accent, 20);
-  const scenTitle = medFitBoxText(p, 'Scénario : Post-clindamycine · Diarrhée profuse + Fièvre 38,9 °C', 80, 128, 700, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+  // Top-left: Hydration & Clinical Risk Gauges
+  mk('rect', { x: 80, y: 120, width: 700, height: 266, rx: 14, fill: SURFACE }, p);
+  accentRule(p, 80, 120, 700, MED.accent);
+  const scenTitle = medFitBoxText(p, 'Scénario : Post-clindamycine · Diarrhée profuse + Fièvre 38,9 °C', 104, 156, 652, { size: 17, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
 
-  T(p, 'Statut d’hydratation', { x: 112, y: 174, size: 17, weight: 800, fill: MED.chalk });
-  const hydValT = T(p, '55 %', { x: 745, y: 174, size: 22, weight: 800, fill: GOLD, anchor: 'end' });
-  mk('rect', { x: 112, y: 188, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const hydBar = mk('rect', { x: 112, y: 188, width: 348, height: 26, rx: 13, fill: GOLD }, p);
+  T(p, 'Statut d’hydratation', { x: 104, y: 196, size: 17, weight: 800, fill: MED.chalk });
+  const hydValT = T(p, '55 %', { x: 752, y: 196, size: 22, weight: 800, fill: GOLD, anchor: 'end' });
+  mk('rect', { x: 104, y: 210, width: 648, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, p);
+  const hydBar = mk('rect', { x: 104, y: 210, width: 348, height: 24, rx: 12, fill: GOLD }, p);
 
-  T(p, 'Risque de complication (mégacôlon / choc / Reye / IR)', { x: 112, y: 264, size: 16, weight: 800, fill: MED.chalk });
-  const rskValT = T(p, 'Modéré', { x: 745, y: 264, size: 20, weight: 800, fill: GOLD, anchor: 'end' });
-  mk('rect', { x: 112, y: 278, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const rskBar = mk('rect', { x: 112, y: 278, width: 220, height: 26, rx: 13, fill: GOLD }, p);
+  T(p, 'Risque de complication (mégacôlon / choc / Reye / IR)', { x: 104, y: 278, size: 16, weight: 800, fill: MED.chalk });
+  const rskValT = T(p, 'Modéré', { x: 752, y: 278, size: 20, weight: 800, fill: GOLD, anchor: 'end' });
+  mk('rect', { x: 104, y: 292, width: 648, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, p);
+  const rskBar = mk('rect', { x: 104, y: 292, width: 220, height: 24, rx: 12, fill: GOLD }, p);
 
-  const statusLbl = medLabel(p, 'Sélectionnez une conduite thérapeutique ci-dessous', { x: 430, y: 364, size: 17, fill: GOLD, stroke: GOLD });
+  const statusLbl = medLabel(p, 'Sélectionnez une conduite thérapeutique ci-dessous', { x: 430, y: 360, size: 17, fill: GOLD, stroke: GOLD });
 
-  // Top-right: 4 Safety Meters (y=96..392)
-  glassCard(p, 810, 96, 710, 296, TEAL, 20);
-  medFitBoxText(p, 'CONTRÔLE CLINIQUE & SÉCURITÉ PHARMACEUTIQUE', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
+  // Top-right: 4 Safety Meters
+  mk('rect', { x: 810, y: 120, width: 710, height: 266, rx: 14, fill: SURFACE }, p);
+  accentRule(p, 810, 120, 710, TEAL);
+  medFitBoxText(p, 'CONTRÔLE CLINIQUE & SÉCURITÉ PHARMACEUTIQUE', 834, 156, 662, { size: 17, fill: MED.dim, weight: 800, anchor: 'start', maxLines: 1 });
 
   const meters = [
-    { key: 'sglt', name: 'Efficacité SGLT1 / SRO', y: 175, col: TEAL },
-    { key: 'mega', name: 'Risque mégacôlon / C. diff', y: 230, col: CRIM },
-    { key: 'osmo', name: 'Charge osmotique', y: 285, col: GOLD },
-    { key: 'tri',  name: 'Justesse du triage', y: 340, col: GREEN },
+    { key: 'sglt', name: 'Efficacité SGLT1 / SRO', y: 196, col: TEAL },
+    { key: 'mega', name: 'Risque mégacôlon / C. diff', y: 246, col: CRIM },
+    { key: 'osmo', name: 'Charge osmotique', y: 296, col: GOLD },
+    { key: 'tri',  name: 'Justesse du triage', y: 346, col: GREEN },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 836, mt.y + 6, 235, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
-    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 50, height: 20, rx: 10, fill: mt.col }, p);
+    medFitBoxText(p, mt.name, 834, mt.y + 6, 235, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+    mk('rect', { x: 1085, y: mt.y - 9, width: 270, height: 18, rx: 9, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1085, y: mt.y - 9, width: 50, height: 18, rx: 9, fill: mt.col }, p);
     const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
     return { ...mt, bar, st };
   });
 
-  const alertRibbon = medLabel(p, 'Testez les options (SRO, Jus, Lopéramide, Bismuth, Orientation) selon le patient', {
+  const alertRibbon = medLabel(p, 'Testez les options (SRO, Jus, Lopéramide, Orientation) selon le patient', {
     x: 800, y: 424, size: 19, fill: AMBER, stroke: AMBER,
   });
 
@@ -521,74 +534,87 @@ const BEATS = [
       let hyd = 55, rsk = 35, sglt = 20, mega = 15, osmo = 15, tri = 25;
       let stTxt = 'Choisissez l’action prioritaire', stCol = GOLD;
       let ribTxt = 'Comparez les actions ci-dessous pour observer l’impact clinique', ribCol = AMBER;
+      let mood = 'neutral', moodLbl = 'Triage en cours';
 
       if (a === 'sro') {
         hyd = sc === 'infant_sev' ? 40 : 94; sglt = 96; osmo = 12; mega = 12;
         if (sc === 'child_mild' || sc === 'adult_nc') {
-          rsk = 10; tri = 96; stTxt = '✓ SRO 245 mOsm/L = Traitement de 1re ligne !'; stCol = GREEN;
-          ribTxt = '✓ PARFAIT : SRO par petites gorgées + reprise alimentaire dans les 6 heures !'; ribCol = GREEN;
+          rsk = 10; tri = 96; stTxt = 'SRO 245 mOsm/L = Traitement de 1re ligne !'; stCol = GREEN;
+          ribTxt = 'PARFAIT : SRO par petites gorgées + reprise alimentaire dans les 6 heures !'; ribCol = GREEN;
+          mood = 'action'; moodLbl = 'SRO optimal';
         } else if (sc === 'infant_sev') {
-          rsk = 85; tri = 25; stTxt = '⚠ Déshydratation sévère (< 2 ans, léthargique) → IV !'; stCol = CRIM;
-          ribTxt = '🚨 URGENCE : Enfant < 2 ans léthargique sans larmes = URGENCES (réhydratation IV), pas autosoins !'; ribCol = CRIM;
+          rsk = 85; tri = 25; stTxt = 'Déshydratation sévère (< 2 ans, léthargique) → IV !'; stCol = CRIM;
+          ribTxt = 'URGENCE : Enfant < 2 ans léthargique sans larmes = URGENCES (IV), pas autosoins !'; ribCol = CRIM;
+          mood = 'alert'; moodLbl = 'Urgence IV';
         } else {
-          rsk = 55; tri = 65; stTxt = '✓ SRO utile en soutien, MAIS orientation C. diff urgente !'; stCol = GOLD;
-          ribTxt = '⚠ Hydrater est bien, mais post-clindamycine + 38,9 °C exige orientation médicale + arrêt clindamycine !'; ribCol = GOLD;
+          rsk = 55; tri = 65; stTxt = 'SRO utile en soutien, MAIS orientation C. diff urgente !'; stCol = GOLD;
+          ribTxt = 'Hydrater est bien, mais post-clindamycine + 38,9 °C exige orientation + arrêt ATB !'; ribCol = GOLD;
+          mood = 'nuance'; moodLbl = 'Soutien + orientation';
         }
       } else if (a === 'juice') {
         hyd = 28; rsk = 78; sglt = 12; osmo = 95; mega = 20; tri = 10;
-        stTxt = '✗ Charge osmotique ↑ → Diarrhée aggravée !'; stCol = CRIM;
-        ribTxt = '✗ ERREUR FRÉQUENTE : Jus, cola et boissons sportives ont trop de sucre et trop peu de Na⁺ !'; ribCol = CRIM;
+        stTxt = 'Charge osmotique ↑ → Diarrhée aggravée !'; stCol = CRIM;
+        ribTxt = 'ERREUR FRÉQUENTE : Jus, cola et boissons sportives ont trop de sucre et trop peu de Na⁺ !'; ribCol = CRIM;
+        mood = 'alert'; moodLbl = 'Hyperosmolaire';
       } else if (a === 'loper') {
         if (sc === 'cdiff') {
           hyd = 45; rsk = 98; mega = 98; tri = 5;
-          stTxt = '🚨 DANGER : Ralentir le péristaltisme en C. diff / fièvre !'; stCol = CRIM;
-          ribTxt = '🚨 CONTRE-INDICATION ABSOLUE : Jamais de lopéramide si fièvre > 38,5 °C, sang ou suspicion C. difficile !'; ribCol = CRIM;
+          stTxt = 'DANGER : Ralentir le péristaltisme en C. diff / fièvre !'; stCol = CRIM;
+          ribTxt = 'CONTRE-INDICATION ABSOLUE : Jamais de lopéramide si fièvre > 38,5 °C, sang ou C. difficile !'; ribCol = CRIM;
+          mood = 'alert'; moodLbl = 'CI absolue';
         } else if (sc === 'infant_sev') {
           hyd = 20; rsk = 98; mega = 85; tri = 5;
-          stTxt = '🚨 INTERDIT < 3 ans (effets centraux opiacés !)'; stCol = CRIM;
-          ribTxt = '🚨 CONTRE-INDICE < 3 ANS : Lopéramide interdit chez un nourrisson de 15 mois !'; ribCol = CRIM;
+          stTxt = 'INTERDIT < 3 ans (effets centraux opiacés !)'; stCol = CRIM;
+          ribTxt = 'CONTRE-INDIQUÉ < 3 ANS : Lopéramide interdit chez un nourrisson de 15 mois !'; ribCol = CRIM;
+          mood = 'alert'; moodLbl = 'Interdit < 3 ans';
         } else if (sc === 'adult_nc') {
           hyd = 80; rsk = 15; sglt = 65; mega = 12; tri = 92;
-          stTxt = '✓ Acceptable en appoint de la SRO (max 16 mg/j)'; stCol = GREEN;
-          ribTxt = '✓ SÛR chez l’adulte sans sang ni fièvre (4 mg puis 2 mg/selle, max 16 mg/j) en complément de la SRO !'; ribCol = GREEN;
+          stTxt = 'Acceptable en appoint de la SRO (max 16 mg/j)'; stCol = GREEN;
+          ribTxt = 'SÛR chez l’adulte sans sang ni fièvre (4 mg puis 2 mg/selle, max 16 mg/j) + SRO !'; ribCol = GREEN;
+          mood = 'action'; moodLbl = 'Appoint sûr';
         } else {
           hyd = 50; rsk = 60; tri = 35;
-          stTxt = '⚠ Prudence < 12 ans : SRO seule en 1re ligne !'; stCol = GOLD;
-          ribTxt = '⚠ Chez un enfant de 7 ans, la SRO est le standard de 1re ligne avant tout antimotilité.'; ribCol = GOLD;
+          stTxt = 'Prudence < 12 ans : SRO seule en 1re ligne !'; stCol = GOLD;
+          ribTxt = 'Chez un enfant de 7 ans, la SRO est le standard de 1re ligne avant tout antimotilité.'; ribCol = GOLD;
+          mood = 'nuance'; moodLbl = 'Prudence pédiatrie';
         }
       } else if (a === 'refer') {
         if (sc === 'cdiff' || sc === 'infant_sev') {
           hyd = 88; rsk = 12; sglt = 80; mega = 10; tri = 98;
-          stTxt = '✓ ORIENTATION MÉDICALE URGENTE EXACTE !'; stCol = GREEN;
+          stTxt = 'ORIENTATION MÉDICALE URGENTE EXACTE !'; stCol = GREEN;
           ribTxt = sc === 'cdiff'
-            ? '✓ PARFAIT : Cesser la clindamycine, orienter pour test C. difficile et NE PAS donner de lopéramide !'
-            : '✓ PARFAIT : Nourrisson 15 mois léthargique sans larmes = Urgences immédiatement pour IV !';
+            ? 'PARFAIT : Cesser la clindamycine, orienter pour test C. difficile et éviter le lopéramide !'
+            : 'PARFAIT : Nourrisson 15 mois léthargique sans larmes = Urgences immédiatement pour IV !';
           ribCol = GREEN;
+          mood = 'action'; moodLbl = 'Orientation exacte';
         } else {
           hyd = 65; rsk = 15; tri = 55;
           stTxt = 'Autosoins possibles en l’absence de signal d’alarme'; stCol = GOLD;
           ribTxt = 'Aucun signal d’alarme ici : réhydratation orale (SRO) et suivi à 48 h suffisent.'; ribCol = GOLD;
+          mood = 'nuance'; moodLbl = 'Autosoins possibles';
         }
       }
 
+      AT.mood(mood, moodLbl);
+
       hydValT.textContent = `${hyd} %`;
       hydValT.setAttribute('fill', hyd >= 80 ? GREEN : hyd >= 50 ? GOLD : CRIM);
-      hydBar.setAttribute('width', (6.33 * hyd).toFixed(1));
+      hydBar.setAttribute('width', (6.48 * hyd).toFixed(1));
       hydBar.setAttribute('fill', hyd >= 80 ? GREEN : hyd >= 50 ? GOLD : CRIM);
 
-      rskValT.textContent = rsk >= 70 ? 'CRITIQUE !' : rsk >= 40 ? 'Modéré' : 'Faible ✓';
+      rskValT.textContent = rsk >= 70 ? 'CRITIQUE !' : rsk >= 40 ? 'Modéré' : 'Faible';
       rskValT.setAttribute('fill', rsk >= 70 ? CRIM : rsk >= 40 ? GOLD : GREEN);
-      rskBar.setAttribute('width', (6.33 * rsk).toFixed(1));
+      rskBar.setAttribute('width', (6.48 * rsk).toFixed(1));
       rskBar.setAttribute('fill', rsk >= 70 ? CRIM : rsk >= 40 ? GOLD : GREEN);
 
       statusLbl.setText(stTxt, stCol);
       alertRibbon.setText(ribTxt, ribCol);
 
       const vals = {
-        sglt: [sglt, sglt >= 80 ? 'ACTIF ✓' : 'FAIBLE', sglt >= 80 ? TEAL : GOLD],
-        mega: [mega, mega >= 70 ? 'DANGER !' : 'SÛR ✓', mega >= 70 ? CRIM : GREEN],
-        osmo: [osmo, osmo >= 70 ? 'HYPER !' : 'HYPO ✓', osmo >= 70 ? CRIM : GREEN],
-        tri:  [tri, tri >= 85 ? 'OPTIMAL ✓' : tri >= 50 ? 'PARTIEL' : 'ERREUR !', tri >= 85 ? GREEN : tri >= 50 ? GOLD : CRIM],
+        sglt: [sglt, sglt >= 80 ? 'ACTIF' : 'FAIBLE', sglt >= 80 ? TEAL : GOLD],
+        mega: [mega, mega >= 70 ? 'DANGER !' : 'SÛR', mega >= 70 ? CRIM : GREEN],
+        osmo: [osmo, osmo >= 70 ? 'HYPER !' : 'HYPO', osmo >= 70 ? CRIM : GREEN],
+        tri:  [tri, tri >= 85 ? 'OPTIMAL' : tri >= 50 ? 'PARTIEL' : 'ERREUR !', tri >= 85 ? GREEN : tri >= 50 ? GOLD : CRIM],
       };
       mUI.forEach((mRow) => {
         const [pct, txt, col] = vals[mRow.key];
@@ -689,7 +715,7 @@ const BEATS = [
             'Le lopéramide ralentit le péristaltisme et expose à une aggravation ou un mégacôlon toxique en cas de C. difficile ou de fièvre > 38,5 °C.',
             'Poursuivre l’antibiotique aggrave la colite à C. difficile et les boissons sportives sont hyperosmolaires.',
           ],
-          () => floatText('Post-ATB + fièvre → Cesser ATB + Orienter ✓', 800, 400, GREEN)
+          () => floatText('Post-ATB + fièvre → Cesser ATB + Orienter', 800, 400, GREEN)
         )(qBox, api);
       },
     },
@@ -736,39 +762,45 @@ const BEATS = [
 // ============================================================================
 ['cdiff_mastery', 'Clostridioides difficile : Risques, Sévérité, Traitement & Suivi', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 4 · Infection à Clostridioides difficile (IDSA/SHEA)');
+  AT.header(p, 'Clostridioides difficile (IDSA/SHEA)', 'Partie 4 · Risques, sévérité biologique, traitement PO & suivi clinique');
   medBadge(p, 'exam', m('po_only'));
 
-  // Top-left: Risk Factors & First 24h (x=85..775, y=125..360)
+  AT.moodTrack(D, [
+    [m('risks'), 'neutral', 'Facteurs de risque'],
+    [m('sev'), 'alert', 'Cotation sévérité'],
+    [m('po_only'), 'action', 'Vancomycine PO'],
+  ], { lead: false });
+
+  // Top-left: Risk Factors & First 24h
   const rfG = G(p, { o: 0, x: -16 });
   const rfSpot = G(rfG);
-  glassCard(rfSpot, 85, 125, 690, 235, AMBER, 22);
-  medFitBoxText(rfSpot, '1. FACTEURS DE RISQUE & PREMIÈRES 24 H', 85, 162, 690, { size: 19, fill: AMBER, weight: 800, maxLines: 1 });
-  medFitBoxText(rfSpot, '• ATB (≤ 3 mois) : clindamycine, amoxicilline/ampicilline, céphalo, FQ', 106, 204, 648, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(rfSpot, '• Hôte #1 : ÂGE > 65 ANS · Hospitalisation · IPP (↑ pH → ↓ barrière acide → cesser !)', 106, 250, 648, { size: 15, fill: GOLD, weight: 800, anchor: 'start' });
-  medFitBoxText(rfSpot, '• 1re action : CESSER l’ATB en cause + 24 premières h = RÉHYDRATATION / ÉLECTROLYTES', 106, 306, 648, { size: 15, fill: TEAL, weight: 800, anchor: 'start' });
+  colHeader(rfSpot, '1. FACTEURS DE RISQUE & PREMIÈRES 24 H', 85, 196, 680, AMBER, 19);
+  medFitBoxText(rfSpot, '• ATB (≤ 3 mois) : clindamycine, amoxicilline/ampicilline, céphalo, FQ', 85, 246, 680, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(rfSpot, '• Hôte #1 : ÂGE > 65 ANS · Hospitalisation · IPP (↑ pH → cesser !)', 85, 290, 680, { size: 15, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(rfSpot, '• 1re action : CESSER l’ATB + 24 premières h = RÉHYDRATATION / ÉLECTROLYTES', 85, 334, 680, { size: 15, fill: TEAL, weight: 800, anchor: 'start' });
   tw(rfG, { o: 1, x: 0 }, m('risks'), 0.55, out);
 
-  // Top-right: Severity Classification (x=815..1515, y=125..360)
+  hairline(p, 795, 174, 795, 360, RULE, 1.5);
+
+  // Top-right: Severity Classification
   const sevG = G(p, { o: 0, x: 16 });
   const sevSpot = G(sevG);
-  glassCard(sevSpot, 815, 125, 700, 235, CRIM, 22);
-  medFitBoxText(sevSpot, '2. COTATION DE LA SÉVÉRITÉ (PIÈGE LABO BEPC)', 815, 162, 700, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(sevSpot, '• Non sévère : GB < 15 × 10⁹/L  ET  Créatinine ≤ 133 µmol/L (< 1,5× base)', 838, 210, 656, { size: 15, fill: GREEN, weight: 700, anchor: 'start' });
-  medFitBoxText(sevSpot, '• SÉVÈRE : GB ≥ 15 × 10⁹/L  OU  Créatinine > 133 µmol/L (≥ 1,5× base) !', 838, 260, 656, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
-  medFitBoxText(sevSpot, '• Fulminante : hypotension/choc, iléus ou mégacôlon toxique', 838, 312, 656, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
+  colHeader(sevSpot, '2. COTATION DE LA SÉVÉRITÉ (PIÈGE LABO BEPC)', 830, 196, 685, CRIM, 19);
+  medFitBoxText(sevSpot, '• Non sévère : GB < 15 × 10⁹/L  ET  Créatinine ≤ 133 µmol/L (< 1,5× base)', 830, 246, 685, { size: 15, fill: GREEN, weight: 700, anchor: 'start' });
+  medFitBoxText(sevSpot, '• SÉVÈRE : GB ≥ 15 × 10⁹/L  OU  Créatinine > 133 µmol/L (≥ 1,5× base) !', 830, 290, 685, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(sevSpot, '• Fulminante : hypotension/choc, iléus ou mégacôlon toxique', 830, 334, 685, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
   tw(sevG, { o: 1, x: 0 }, m('sev'), 0.55, out);
 
-  // Bottom: Treatment + PO-only trap + Clinical Follow-up (x=85..1515, y=384..635)
+  hairline(p, 85, 382, 1515, 382, RULE, 1.5);
+
+  // Bottom: Treatment + PO-only trap + Clinical Follow-up
   const txG = G(p, { o: 0, y: 16 });
   const txSpot = G(txG);
-  glassCard(txSpot, 85, 384, 1430, 251, BLUE, 22);
-  medFitBoxText(txSpot, '3. TRAITEMENT ANTIMICROBIEN & SUIVI CLINIQUE (IDSA/SHEA)', 85, 422, 1430, { size: 20, fill: BLUE, weight: 800, maxLines: 1 });
-
-  medFitBoxText(txSpot, '• 1er épisode (toute sévérité) : Fidaxomicine 200 mg PO BID × 10 j (préférée)  OU  Vancomycine 125 mg PO QID × 10 j  (Métronidazole = dernier recours)', 110, 468, 1380, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
-  medFitBoxText(txSpot, '🚨 PIÈGE CRITIQUE : Vancomycine TOUJOURS PAR VOIE ORALE (PO) — la voie IV n’atteint PAS la lumière du côlon !', 110, 514, 1380, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
-  medFitBoxText(txSpot, '• 1re récidive : Fidaxomicine (préférée) ou Vancomycine PO dégressive et pulsée · Récidives multiples : FMT / bezlotoxumab / S. boulardii', 110, 560, 1380, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(txSpot, '✓ SUIVI PUREMENT CLINIQUE (↓ selles en ~5 j) · ✗ NE JAMAIS refaire un test de selles ("test of cure") ! · Isolement + EAU ET SAVON', 110, 606, 1380, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  colHeader(txSpot, '3. TRAITEMENT ANTIMICROBIEN & SUIVI CLINIQUE (IDSA/SHEA)', 85, 418, 1430, BLUE, 19);
+  medFitBoxText(txSpot, '• 1er épisode (toute sévérité) : Fidaxomicine 200 mg PO BID × 10 j (préférée)  OU  Vancomycine 125 mg PO QID × 10 j  (Métronidazole = dernier recours)', 85, 468, 1430, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
+  medFitBoxText(txSpot, '• PIÈGE CRITIQUE : Vancomycine TOUJOURS PAR VOIE ORALE (PO) — la voie IV n’atteint PAS la lumière du côlon !', 85, 514, 1430, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(txSpot, '• 1re récidive : Fidaxomicine (préférée) ou Vancomycine PO dégressive et pulsée · Récidives multiples : FMT / bezlotoxumab / S. boulardii', 85, 560, 1430, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(txSpot, '• SUIVI PUREMENT CLINIQUE (↓ selles en ~5 j) · NE JAMAIS refaire un test de selles ("test of cure") ! · Isolement + EAU ET SAVON', 85, 606, 1430, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
   tw(txG, { o: 1, y: 0 }, m('po_only'), 0.55, out);
 
   spotByMarks(D, [
@@ -793,32 +825,19 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 51 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 51 · Synthèse finale');
-
-  const pillars = [
-    ['1. Réhydratation (SRO 245 mOsm/L)', 'Traitement #1 (SGLT1 Na⁺/Glucose) · Pas jus/cola · Recette urgence : 6 c. thé sucre + ½ c. thé sel / 1 L · Alimentation < 6 h (pas BRATT) · Zinc enfant', TEAL],
-    ['2. Signaux d’alarme & Déshydratation', 'Sang, fièvre > 38,5 °C, > 48 h, < 2 ans, ATB récents → Orienter · Oligurie baisse en 1er (pas polyurie) · Sévère ≥ 10 % = Urgences IV', CRIM],
-    ['3. OTC & Acides biliaires', 'Lopéramide : pas < 3 ans, max 16 mg/j, CI sang/fièvre/C. diff · Bismuth : selles/langue noires, pas < 2 ans/Reye, CI IR sévère · Acides biliaires = cholestyramine', AMBER],
-    ['4. Clostridioides difficile', 'Risques : ATB, > 65 ans, IPP · Cesser ATB + 24 h liquides · Fidaxomicine ou Vancomycine PO (JAMAIS IV !) · Sévère : GB ≥ 15 ou Cr > 133 · Suivi clinique (0 test guérison) · Eau + savon', BLUE],
-  ];
-
-  const sSpots = [];
-  pillars.forEach(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    const spotG = G(g);
-    glassCard(spotG, 95, y, 1410, 102, col, 18, 'left');
-    medFitBoxText(spotG, hd, 118, y + 38, 1370, { size: 21, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(spotG, body, 118, y + 76, 1370, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
-    sSpots.push({ el: spotG, at: [m('recap', i * 0.5)] });
-  });
-  spotByMarks(D, sSpots, m('end'));
-
   const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: MED.accent, o: 0, stroke: MED.accent,
-  }), m('end'));
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe · Chapitre 51',
+    subtitle: `Annales BEPC complétées : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`,
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['1. Réhydratation (SRO 245 mOsm/L)', 'Traitement #1 (SGLT1 Na⁺/Glucose) · Pas jus/cola', 'Urgence : 6 c. thé sucre + ½ c. thé sel / 1 L · Alimentation < 6 h'],
+      ['2. Alarmes & déshydratation', 'Sang, fièvre > 38,5 °C, > 48 h, < 2 ans, ATB récents → Orienter', 'Oligurie baisse en 1er · Sévère ≥ 10 % = Urgences IV'],
+      ['3. OTC & acides biliaires', 'Lopéramide : pas < 3 ans, max 16 mg/j, CI sang/fièvre/C. diff', 'Bismuth : selles noires, CI IR sévère · Bile = cholestyramine'],
+      ['4. Clostridioides difficile', 'Risques : ATB, > 65 ans, IPP · Fidaxo ou Vanco PO (JAMAIS IV)', 'Sévère : GB ≥ 15 ou Cr > 133 · Suivi clinique · Eau + savon'],
+    ],
+  });
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
