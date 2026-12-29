@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" data-system="uro">
+<html lang="fr" data-system="obgyn">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,8 +22,9 @@
 <script>
 'use strict';
 
-MED.accent = '#4ec9b0';
+MED.accent = '#f472b6';
 const RED = '#f06565';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const CHAPTER = {
   number: 109,
@@ -35,8 +36,26 @@ const CHAPTER = {
 };
 
 const BAND_Q = { x: 80, y: 575, w: 1280, cls: 'band' };
+const SIM_Q  = { x: 80, y: 545, w: 1440, cls: 'band sim-band', maxH: 418 };
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+function v3Card(parent, { x, y, w, h, color, r = 18, strip = 'left', stripW = 5 }) {
+  mk('rect', { x, y, width: w, height: h, rx: r, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, parent);
+  if (strip === 'top') {
+    mk('rect', { x: x + 16, y, width: Math.max(0, w - 32), height: stripW, rx: stripW / 2, fill: color }, parent);
+  } else {
+    mk('rect', { x, y: y + 16, width: stripW, height: Math.max(0, h - 32), rx: stripW / 2, fill: color }, parent);
+  }
+}
+
+function spotlight(items) {
+  for (let i = 0; i < items.length - 1; i++) {
+    if (items[i + 1].t > items[i].t + 0.05) {
+      tw(items[i].g, { o: 0.36 }, items[i + 1].t, 0.35, out);
+    }
+  }
+}
 
 const BEATS = [
 ['intro', 'Soins d’affirmation de genre', (m, D) => {
@@ -66,9 +85,11 @@ const BEATS = [
     return c;
   });
 
-  clockRun((t) => {
-    rings.forEach((c, i) => c.setAttribute('stroke-dashoffset', String((i ? -1 : 1) * t * 24)));
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      rings.forEach((c, i) => c.setAttribute('stroke-dashoffset', String((i ? -1 : 1) * t * 24)));
+    }, D);
+  }
 
   const domains = ['Social', 'Psychologique', 'Juridique', 'Médical'];
   domains.forEach((d, i) => {
@@ -87,7 +108,7 @@ const BEATS = [
 
   // Left: Binding rules
   const gL = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 90, y: 155, width: 675, height: 520, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: MED.accent, 'stroke-width': 3 }, gL);
+  v3Card(gL, { x: 90, y: 155, w: 675, h: 520, color: MED.accent, r: 18, strip: 'top', stripW: 5 });
   T(gL, 'CONSEILS DE SÉCURITÉ · BINDING', { x: 427, y: 215, size: 26, weight: 800, fill: MED.accent, anchor: 'middle' });
   medLabel(gL, '✓ Limiter le port à 8 – 12 heures / jour', { x: 427, y: 310, size: 24, fill: MED.green, stroke: MED.green });
   medLabel(gL, '✓ Retirer impérativement pour dormir', { x: 427, y: 390, size: 24, fill: MED.chalk });
@@ -97,13 +118,14 @@ const BEATS = [
 
   // Right: WPATH SOC-8 criteria
   const gR = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 835, y: 155, width: 675, height: 520, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: MED.blue, 'stroke-width': 3 }, gR);
+  v3Card(gR, { x: 835, y: 155, w: 675, h: 520, color: MED.blue, r: 18, strip: 'top', stripW: 5 });
   T(gR, 'ADMISSIBILITÉ · WPATH SOC-8', { x: 1172, y: 215, size: 26, weight: 800, fill: MED.blue, anchor: 'middle' });
   medLabel(gR, '1. Incongruence de genre marquée et soutenue', { x: 1172, y: 310, size: 22, fill: MED.chalk });
   medLabel(gR, '2. Aptitude à consentir (risques, bénéfices, fertilité)', { x: 1172, y: 390, size: 21, fill: MED.chalk });
   medLabel(gR, '3. Comorbidités évaluées et prises en charge', { x: 1172, y: 470, size: 22, fill: MED.chalk });
   medLabel(gR, 'Adolescents : avoir atteint le STADE 2 DE TANNER', { x: 1172, y: 565, size: 22, fill: MED.gold, stroke: MED.gold });
   tw(gR, { o: 1, x: 0 }, m('soc'), 0.55, out);
+  spotlight([{ g: gL, t: m('bind') }, { g: gR, t: m('soc') }]);
 }],
 
 ['gnrh', 'Suppression pubertaire (GnRH)', (m, D) => {
@@ -154,12 +176,15 @@ const BEATS = [
     { y: 300, tag: 'PRUDENCE (voie orale)', name: '17-β-estradiol oral ou sublingual', col: MED.gold, t: m('form', 1.1) },
     { y: 385, tag: 'À ÉVITER (risque TEV)', name: 'Éthinylestradiol · Estrogènes conjugués équins', col: RED, t: m('form', 2.2) },
   ];
-  rows.forEach((r) => {
+  const rowItems = rows.map((r) => {
     const g = G(p, { x: -24, o: 0 });
-    medLabel(g, r.tag, { x: 350, y: r.y, size: 22, fill: r.col, stroke: r.col });
-    T(g, r.name, { x: 580, y: r.y + 8, size: 26, weight: 700, fill: MED.chalk, anchor: 'start' });
+    v3Card(g, { x: 140, y: r.y - 34, w: 1320, h: 68, color: r.col, r: 14, strip: 'left', stripW: 5 });
+    medLabel(g, r.tag, { x: 350, y: r.y, size: 21, fill: r.col, stroke: r.col });
+    T(g, r.name, { x: 580, y: r.y + 8, size: 25, weight: 700, fill: MED.chalk, anchor: 'start' });
     tw(g, { o: 1, x: 0 }, r.t, 0.5, out);
+    return { g, t: r.t };
   });
+  spotlight(rowItems);
 
   // Hormonal targets
   show(medRuns(p, [
@@ -189,8 +214,9 @@ const BEATS = [
 
   const sim = S.aaSim = {
     mode: 'spiro',
-    set(mode) {
-      this.mode = mode;
+    liveEl: null,
+    render() {
+      const mode = this.mode;
       if (mode === 'spiro') {
         cardBg.setAttribute('stroke', MED.accent);
         headT.textContent = 'SPIRONOLACTONE'; headT.setAttribute('fill', MED.accent);
@@ -204,26 +230,46 @@ const BEATS = [
         l2.setText('Risque hépatique (suivi ALT) + MÉNINGIOME (> 10 mg/j et > 2 ans)', MED.gold);
         l3.setText('Signaler : céphalées, troubles visuels/auditifs, perte odorat, faiblesse', RED);
       }
+      if (this.liveEl) {
+        this.liveEl.textContent = mode === 'spiro'
+          ? 'Spironolactone sélectionnée : ajuster selon la réponse clinique, surveiller potassium et créatinine.'
+          : 'Acétate de cyprotérone sélectionné : dose maximale 10 mg par jour, surveiller ALT et signes de méningiome.';
+      }
+    },
+    set(mode) {
+      this.mode = mode;
+      this.render();
     },
   };
-  sim.set('spiro');
+  sim.render();
 
   prog((q) => { if (q > 0.5) sim.set('cypro'); }, m('cypro'), 0.2, lin);
 }, {
-  ask: (done) => quiz(BAND_Q, [
+  ask: (done) => quiz(SIM_Q, [
     {
       id: 'c-aa-sim',
       prompt: ['Comparez les deux agents, puis : ', h('b', '', 'comment juge-t-on l’efficacité de la spironolactone'), ' ?'],
       build(body, api) {
         const sim = S.aaSim;
         const bar = h('div', 'sim-controls');
+        const live = h('div', 'sr-only', '');
+        live.setAttribute('aria-live', 'polite');
+        sim.liveEl = live;
         const b1 = h('button', 'sim-btn' + (sim.mode === 'spiro' ? ' on safe' : ''), 'Spironolactone');
         const b2 = h('button', 'sim-btn' + (sim.mode === 'cypro' ? ' on warn' : ''), 'Acétate de cyprotérone');
         b1.type = b2.type = 'button';
-        b1.onclick = () => { sim.set('spiro'); b1.className = 'sim-btn on safe'; b2.className = 'sim-btn'; };
-        b2.onclick = () => { sim.set('cypro'); b2.className = 'sim-btn on warn'; b1.className = 'sim-btn'; };
+        const sync = () => {
+          b1.className = 'sim-btn' + (sim.mode === 'spiro' ? ' on safe' : '');
+          b2.className = 'sim-btn' + (sim.mode === 'cypro' ? ' on warn' : '');
+          b1.setAttribute('aria-pressed', String(sim.mode === 'spiro'));
+          b2.setAttribute('aria-pressed', String(sim.mode === 'cypro'));
+        };
+        b1.onclick = () => { sim.set('spiro'); sync(); };
+        b2.onclick = () => { sim.set('cypro'); sync(); };
+        sync();
+        sim.render();
         bar.append(b1, b2);
-        body.appendChild(bar);
+        body.append(bar, live);
         const qBox = h('div', '');
         body.appendChild(qBox);
         return choice(
@@ -253,7 +299,7 @@ const BEATS = [
 
   // Left: Irreversible effects
   const gL = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 155, width: 675, height: 375, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: RED, 'stroke-width': 3 }, gL);
+  v3Card(gL, { x: 90, y: 155, w: 675, h: 375, color: RED, r: 18, strip: 'top', stripW: 5 });
   T(gL, 'EFFETS IRRÉVERSIBLES (AVANT DÉBUT)', { x: 427, y: 215, size: 25, weight: 800, fill: RED, anchor: 'middle' });
   medLabel(gL, 'Voix plus grave (6–12 mois)', { x: 427, y: 295, size: 24, fill: MED.chalk });
   medLabel(gL, 'Pilosité faciale et corporelle (3–6 mois)', { x: 427, y: 365, size: 24, fill: MED.chalk });
@@ -262,12 +308,13 @@ const BEATS = [
 
   // Right: Targets & monitoring
   const gR = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 835, y: 155, width: 675, height: 375, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: MED.accent, 'stroke-width': 3 }, gR);
+  v3Card(gR, { x: 835, y: 155, w: 675, h: 375, color: MED.accent, r: 18, strip: 'top', stripW: 5 });
   T(gR, 'CIBLES & SURVEILLANCE', { x: 1172, y: 215, size: 25, weight: 800, fill: MED.accent, anchor: 'middle' });
   medLabel(gR, 'Cible : 13,8 – 24,2 nmol/L (mi-intervalle IM/SC)', { x: 1172, y: 295, size: 22, fill: MED.green, stroke: MED.green });
   medLabel(gR, 'Transdermique : ≥ 1 sem d’usage, ≥ 2 h après dose', { x: 1172, y: 365, size: 21, fill: MED.chalk });
   medLabel(gR, 'Hématocrite / Hb tous les 3 mois (1re année)', { x: 1172, y: 435, size: 22, fill: MED.gold });
   tw(gR, { o: 1, y: 0 }, m('target'), 0.55, out);
+  spotlight([{ g: gL, t: m('irrev') }, { g: gR, t: m('target') }]);
 
   // Bottom injection angle callout
   show(medRuns(p, [
@@ -335,13 +382,15 @@ const BEATS = [
     { y: 565, title: 'DÉPISTAGE & CALCULATEURS', body: 'Dépister TOUS les tissus présents (col, seins) · Framingham / Cockcroft-Gault incertains (utiliser les 2 sexes)', col: MED.gold, t: m('screen') },
   ];
 
-  cards.forEach((c) => {
+  const cardItems = cards.map((c) => {
     const g = G(p, { x: -24, o: 0 });
-    mk('rect', { x: 96, y: c.y - 58, width: 1408, height: 120, rx: 16, fill: 'rgba(255,255,255,0.04)', stroke: c.col, 'stroke-width': 3 }, g);
+    v3Card(g, { x: 96, y: c.y - 58, w: 1408, h: 120, color: c.col, r: 16, strip: 'left', stripW: 6 });
     T(g, c.title, { x: 130, y: c.y - 16, size: 24, weight: 800, fill: c.col, anchor: 'start' });
     T(g, c.body, { x: 130, y: c.y + 28, size: 20, weight: 600, fill: MED.chalk, anchor: 'start' });
     tw(g, { o: 1, x: 0 }, c.t, 0.55, out);
+    return { g, t: c.t };
   });
+  spotlight(cardItems);
 }],
 
 ['q_bank109', 'Questions BEPC · Soins d’affirmation de genre', () => { panel(0); }, {
@@ -361,13 +410,16 @@ const BEATS = [
     ['Masculinisant : T 13,8–24,2 · Hct 3 mois · Voix irréversible · Contraception obligatoire.', 'w3', RED],
   ];
 
-  points.forEach(([txt, mark, col], i) => {
+  const wrapItems = points.map(([txt, mark, col], i) => {
     const g = G(p, { x: -20, y: 235 + i * 130, o: 0 });
-    mk('rect', { x: 115, y: -36, width: 48, height: 48, rx: 10, fill: col }, g);
-    T(g, String(i + 1), { x: 139, y: -1, size: 28, weight: 800, fill: MED.board, anchor: 'middle' });
-    T(g, txt, { x: 188, y: -2, size: 26, weight: 700, fill: MED.chalk, anchor: 'start' });
+    v3Card(g, { x: 95, y: -52, w: 1410, h: 92, color: col, r: 16, strip: 'left', stripW: 6 });
+    mk('rect', { x: 120, y: -30, width: 48, height: 48, rx: 10, fill: col }, g);
+    T(g, String(i + 1), { x: 144, y: 4, size: 28, weight: 800, fill: MED.board, anchor: 'middle' });
+    T(g, txt, { x: 192, y: 3, size: 26, weight: 700, fill: MED.chalk, anchor: 'start' });
     tw(g, { o: 1, x: 0 }, m(mark), 0.6, out);
+    return { g, t: m(mark) };
   });
+  spotlight(wrapItems);
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

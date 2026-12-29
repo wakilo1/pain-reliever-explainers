@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" data-system="uro">
+<html lang="fr" data-system="law">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,8 +22,9 @@
 <script>
 'use strict';
 
-MED.accent = '#4ec9b0';
+MED.accent = '#94a3b8';
 const TEAL  = '#4ec9b0';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const BLUE  = '#6ec2f7';
 const GREEN = '#6fd38a';
 const GOLD  = '#f2b84b';
@@ -41,11 +42,29 @@ const CHAPTER = {
 };
 
 const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const SIM_Q  = { x: 80, y: 545, w: 1440, cls: 'band sim-band', maxH: 418 };
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
 function glowDot(p, r, fill, o = 1) {
   return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+function v3Card(parent, { x, y, w, h, color, r = 18, strip = 'left', stripW = 5 }) {
+  mk('rect', { x, y, width: w, height: h, rx: r, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, parent);
+  if (strip === 'top') {
+    mk('rect', { x: x + 16, y, width: Math.max(0, w - 32), height: stripW, rx: stripW / 2, fill: color }, parent);
+  } else {
+    mk('rect', { x, y: y + 16, width: stripW, height: Math.max(0, h - 32), rx: stripW / 2, fill: color }, parent);
+  }
+}
+
+function spotlight(items) {
+  for (let i = 0; i < items.length - 1; i++) {
+    if (items[i + 1].t > items[i].t + 0.05) {
+      tw(items[i].g, { o: 0.36 }, items[i + 1].t, 0.35, out);
+    }
+  }
 }
 
 /* ---------- BEATS ---------- */
@@ -73,21 +92,35 @@ const BEATS = [
   medFitBoxText(w, 'NIVEAU PRIMAIRE', 1154, 514, 322, { size: 20, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(w, 'Essais originaux · Cohortes · Cas', 1154, 558, 322, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
 
-  path(w, 'M462 536 H623 M977 536 H1138', { stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '10 8' });
+  const link1 = path(w, 'M462 536 H623', { stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '10 8' });
+  const link2 = path(w, 'M977 536 H1138', { stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '10 8' });
 
   const flowDots = Array.from({ length: 10 }, (_, i) => ({
     el: glowDot(w, 6, i % 2 ? TEAL : GOLD, 0.9),
     phase: i / 10,
-    lane: i < 5 ? 0 : 1,
+    pathEl: i < 5 ? link1 : link2,
   }));
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      for (const d of flowDots) {
+        const len = d.pathEl.getTotalLength();
+        if (len > 0) {
+          const u = (d.phase + t * 0.35) % 1;
+          const pt = d.pathEl.getPointAtLength(u * len);
+          put(d.el, { x: pt.x, y: pt.y });
+        }
+      }
+    }, D);
+  } else {
     for (const d of flowDots) {
-      const u = (d.phase + t * 0.35) % 1;
-      const x = d.lane === 0 ? 468 + u * 150 : 983 + u * 150;
-      put(d.el, { x, y: 536 + Math.sin(u * 12) * 5 });
+      const len = d.pathEl.getTotalLength();
+      if (len > 0) {
+        const pt = d.pathEl.getPointAtLength(d.phase * len);
+        put(d.el, { x: pt.x, y: pt.y });
+      }
     }
-  }, D);
+  }
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'DONNÉES PROBANTES & LITTÉRATURE · CHAPITRE 129 · BEPC', {
@@ -113,7 +146,7 @@ const BEATS = [
 
   // Left: 3 Levels of Literature (x=75..645, y=130..625)
   const lvG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 75, y: 130, width: 570, height: 495, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: TEAL, 'stroke-width': 2.5 }, lvG);
+  v3Card(lvG, { x: 75, y: 130, w: 570, h: 495, color: TEAL, r: 22, strip: 'top', stripW: 5 });
   medFitBoxText(lvG, 'LES 3 NIVEAUX (DEGRÉ DE TRAITEMENT)', 89, 168, 542, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
 
   const levels = [
@@ -137,22 +170,28 @@ const BEATS = [
     { y: 538, col: PURP, hd: 'Bugs & Drugs · Critères de Beers / STOPP-START', txt: 'Bugs & Drugs = antimicrobiens empiriques canadiens · Beers = médicaments inappropriés chez l’aîné', t: m('outils_can', 1.1) },
   ];
 
-  canItems.forEach((it) => {
+  const canSpot = canItems.map((it) => {
     const g = G(p, { o: 0, x: 24 });
-    mk('rect', { x: 680, y: it.y, width: 845, height: 88, rx: 16, fill: 'rgba(255,255,255,0.04)', stroke: it.col, 'stroke-width': 2.2 }, g);
-    medFitBoxText(g, it.hd, 694, it.y + 30, 817, { size: 18, fill: it.col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(g, it.txt, 694, it.y + 64, 817, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    v3Card(g, { x: 680, y: it.y, w: 845, h: 88, color: it.col, r: 16, strip: 'left', stripW: 5 });
+    medFitBoxText(g, it.hd, 698, it.y + 30, 813, { size: 18, fill: it.col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+    medFitBoxText(g, it.txt, 698, it.y + 64, 813, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
     tw(g, { o: 1, x: 0 }, it.t, 0.45, out);
+    return { g, t: it.t };
   });
+  spotlight([{ g: lvG, t: m('niveaux') }, ...canSpot]);
 
   show(medLabel(p, 'Piège BEPC : un article de synthèse narratif N’EST PAS une source primaire (c’est du tertiaire) !', {
     x: 800, y: 695, size: 21, fill: CRIM, o: 0, stroke: CRIM,
   }), m('niveaux', 1.4));
 
   const pulseDot = glowDot(p, 7, TEAL, 0.9);
-  clockRun((t) => {
-    put(pulseDot, { x: 662, y: 580 - ((t * 55) % 420) });
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      put(pulseDot, { x: 662, y: 580 - ((t * 55) % 420) });
+    }, D);
+  } else {
+    put(pulseDot, { x: 662, y: 370 });
+  }
 }],
 
 ['q_part1', 'Questions BEPC · Niveaux de littérature & Rayon canadien', () => { panel(0); }, {
@@ -201,16 +240,18 @@ const BEATS = [
       t: m('fabricant', 0.7) },
   ];
 
-  cards.forEach((c) => {
+  const cardSpot = cards.map((c) => {
     const g = G(p, { o: 0, y: 16 });
-    mk('rect', { x: c.x, y: c.y, width: c.w, height: c.h, rx: 18, fill: 'rgba(255,255,255,0.035)', stroke: c.col, 'stroke-width': 2.5 }, g);
+    v3Card(g, { x: c.x, y: c.y, w: c.w, h: c.h, color: c.col, r: 18, strip: 'top', stripW: 5 });
     medFitBoxText(g, c.hd, c.x + 14, c.y + 38, c.w - 28, { size: 17, fill: c.col, weight: 800, minSize: 11, maxLines: 2 });
     mk('rect', { x: c.x + 16, y: c.y + 68, width: c.w - 32, height: 64, rx: 10, fill: 'rgba(18,28,24,0.88)', stroke: c.col, 'stroke-width': 1.4 }, g);
     medFitBoxText(g, c.l1, c.x + 30, c.y + 102, c.w - 60, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
     mk('rect', { x: c.x + 16, y: c.y + 144, width: c.w - 32, height: 64, rx: 10, fill: 'rgba(18,28,24,0.88)', stroke: MED.dim, 'stroke-width': 1.4 }, g);
     medFitBoxText(g, c.l2, c.x + 30, c.y + 178, c.w - 60, { size: 15, fill: MED.dim, weight: 600, minSize: 11, maxLines: 2 });
     tw(g, { o: 1, y: 0 }, c.t, 0.45, out);
+    return { g, t: c.t };
   });
+  spotlight(cardSpot);
 
   show(medLabel(p, 'Distinction BEPC : « Approuvé au Canada ? » = CPS · « Preuves hors indication ? » = Micromedex !', {
     x: 800, y: 690, size: 21, fill: GOLD, o: 0, stroke: GOLD,
@@ -224,7 +265,9 @@ const BEATS = [
   T(p, '4 réflexes', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: TEAL, anchor: 'middle' });
   medLabel(p, 'Off-label · Étranger · Compatibilité IV · Logique booléenne', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => put(ring, { r: t * 14 }), D);
+  }
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -278,7 +321,7 @@ const BEATS = [
   dbs.forEach(([hd, txt, col], i) => {
     const x = 70 + i * 296;
     const g = G(p, { o: 0, y: 16 });
-    mk('rect', { x, y: 130, width: 278, height: 215, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    v3Card(g, { x, y: 130, w: 278, h: 215, color: col, r: 18, strip: 'top', stripW: 5 });
     medFitBoxText(g, hd, x + 14, 174, 250, { size: 18, fill: col, weight: 800, minSize: 11, maxLines: 2 });
     medFitBoxText(g, txt, x + 14, 250, 250, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 4 });
     tw(g, { o: 1, y: 0 }, m('bases', i * 0.2), 0.45, out);
@@ -297,9 +340,9 @@ const BEATS = [
       why: 'Écarte sans discernement des articles pertinents qui mentionnent le mot exclu !' },
   ];
 
-  ops.forEach((o, i) => {
+  const opSpot = ops.map((o, i) => {
     const g = G(p, { o: 0, y: 20 });
-    mk('rect', { x: o.x, y: 380, width: o.w, height: 260, rx: 20, fill: 'rgba(18,28,24,0.88)', stroke: o.col, 'stroke-width': 2.5 }, g);
+    v3Card(g, { x: o.x, y: 380, w: o.w, h: 260, color: o.col, r: 20, strip: 'top', stripW: 5 });
     medFitBoxText(g, o.op, o.x + 14, 418, o.w - 28, { size: 19, fill: o.col, weight: 800, minSize: 11, maxLines: 2 });
     // Mini Venn
     const cx = o.x + o.w / 2;
@@ -308,8 +351,11 @@ const BEATS = [
     if (i === 0) mk('ellipse', { cx, cy: 482, rx: 14, ry: 24, fill: TEAL, opacity: 0.75 }, g);
     medFitBoxText(g, o.ex, o.x + 14, 548, o.w - 28, { size: 16, fill: o.col, weight: 800, minSize: 11, maxLines: 1 });
     medFitBoxText(g, o.why, o.x + 14, 594, o.w - 28, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-    tw(g, { o: 1, y: 0 }, m('booleen', i * 0.35), 0.5, out);
+    const t = m('booleen', i * 0.35);
+    tw(g, { o: 1, y: 0 }, t, 0.5, out);
+    return { g, t };
   });
+  spotlight(opSpot);
 
   show(medLabel(p, 'Piège BEPC : « steroid AND pulmonary sarcoid » rate sa cible (trop large pour steroid, trop étroit pour pulmonary) !', {
     x: 800, y: 702, size: 19, fill: GOLD, o: 0, stroke: GOLD,
@@ -392,6 +438,7 @@ const BEATS = [
   const sim = S.infoSim = {
     scen: 'offlabel',
     src: 'micromedex',
+    liveEl: null,
     render() {
       const sc = SCENARIOS[this.scen];
       const match = this.src === sc.right;
@@ -416,18 +463,24 @@ const BEATS = [
       });
 
       alertRibbon.setText(match ? sc.okMsg : sc.badMsg, match ? GREEN : CRIM);
+      if (this.liveEl) {
+        this.liveEl.textContent = `${sc.title}. ${match ? sc.okMsg : sc.badMsg}`;
+      }
     },
     setScen(s) { this.scen = s; this.render(); },
     setSrc(sr) { this.src = sr; this.render(); },
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz(SIM_Q, [
     {
       id: 'c-129-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quelle requête booléenne PubMed cible les corticostéroïdes dans la sarcoïdose'), ' ?'],
       build(body, api) {
         const sim = S.infoSim;
+        const live = h('div', 'sr-only', '');
+        live.setAttribute('aria-live', 'polite');
+        sim.liveEl = live;
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['offlabel', 'Usage hors indication'],
@@ -436,12 +489,17 @@ const BEATS = [
           ['qt', 'Syndrome du QT long'],
         ];
         const sBtns = [];
+        const syncS = () => sBtns.forEach(([kk, bb]) => {
+          const on = sim.scen === kk;
+          bb.className = 'sim-btn' + (on ? ' on warn' : '');
+          bb.setAttribute('aria-pressed', String(on));
+        });
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            syncS();
           };
           sBtns.push([k, b]);
           row1.appendChild(b);
@@ -456,18 +514,26 @@ const BEATS = [
           ['credible', 'CredibleMeds'],
         ];
         const pBtns = [];
+        const syncP = () => pBtns.forEach(([kk, bb]) => {
+          const on = sim.src === kk;
+          bb.className = 'sim-btn' + (on ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', String(on));
+        });
         srcList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.src === k ? ' on safe' : ''), lbl);
           b.type = 'button';
           b.onclick = () => {
             sim.setSrc(k);
-            pBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.src === kk ? ' on safe' : ''));
+            syncP();
           };
           pBtns.push([k, b]);
           row2.appendChild(b);
         });
+        syncS();
+        syncP();
+        sim.render();
 
-        body.append(row1, row2);
+        body.append(row1, row2, live);
         const qBox = h('div', '');
         body.appendChild(qBox);
         return choice(
@@ -511,7 +577,7 @@ const BEATS = [
 
   // Col 1: Pregnancy & Lactation (x=75..540)
   const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 75, y: 135, width: 465, height: 485, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 3 }, c1);
+  v3Card(c1, { x: 75, y: 135, w: 465, h: 485, color: TEAL, r: 22, strip: 'top', stripW: 5 });
   medFitBoxText(c1, 'GROSSESSE & ALLAITEMENT', 89, 178, 437, { size: 21, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
   medPill(c1, { x: 307, y: 238, label: '⚠ Motherisk FERMÉ (avril 2019)', color: CRIM, size: 16 });
   medFitBoxText(c1, 'Grossesse : Briggs (Drugs in Pregnancy and Lactation), MotherToBaby, CTC · Allaitement : LactMed (NIH, gratuit)', 92, 312, 431, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 4 });
@@ -522,7 +588,7 @@ const BEATS = [
 
   // Col 2: Evaluating a Tertiary Source (x=567..1032)
   const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 567, y: 135, width: 465, height: 485, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, c2);
+  v3Card(c2, { x: 567, y: 135, w: 465, h: 485, color: BLUE, r: 22, strip: 'top', stripW: 5 });
   medFitBoxText(c2, 'ÉVALUER UNE SOURCE TERTIAIRE', 581, 178, 437, { size: 21, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
   medPill(c2, { x: 800, y: 238, label: '1er réflexe : DATE DE RÉVISION', color: BLUE, size: 16 });
   medFitBoxText(c2, 'Vérifiez : actualité · citations · révision par pairs (≠ nombre d’auteurs) · financement · juridiction canadienne', 584, 312, 431, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 4 });
@@ -533,7 +599,7 @@ const BEATS = [
 
   // Col 3: Wrong Tools & Public Health (x=1060..1525)
   const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1060, y: 135, width: 465, height: 485, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: ROSE, 'stroke-width': 3 }, c3);
+  v3Card(c3, { x: 1060, y: 135, w: 465, h: 485, color: ROSE, r: 22, strip: 'top', stripW: 5 });
   medFitBoxText(c3, 'PIÈGES : REMINGTON & PDR', 1074, 178, 437, { size: 21, fill: ROSE, weight: 800, minSize: 11, maxLines: 2 });
   medPill(c3, { x: 1292, y: 238, label: 'Remington = Galénique (0 clinique)', color: ROSE, size: 16 });
   medFitBoxText(c3, 'Remington : chimie/formulation sans citations (≠ interactions)', 1076, 294, 431, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
@@ -542,6 +608,7 @@ const BEATS = [
   medFitBoxText(c3, 'SANTÉ PUBLIQUE & SYNONYMES', 1097, 456, 391, { size: 18, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(c3, 'Santé Canada / ASPC / Cœur+AVC / Diabète Canada · Synonyme : acide folinique = leucovorin (≠ acide folique !)', 1097, 520, 391, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
   tw(c3, { o: 1, y: 0 }, m('pieges'), 0.55, out);
+  spotlight([{ g: c1, t: m('grossesse') }, { g: c2, t: m('eval') }, { g: c3, t: m('pieges') }]);
 
   show(medLabel(p, 'Un produit nouvellement commercialisé (conservation, stabilité) → Monographie & service médical du fabricant !', {
     x: 800, y: 695, size: 20, fill: TEAL, o: 0, stroke: TEAL,
@@ -595,14 +662,17 @@ const BEATS = [
     ['4. Grossesse, Évaluation & Pièges', 'Motherisk fermé avril 2019 → Briggs, MotherToBaby, LactMed · Évaluer : date de révision en premier, disponibilité = critère le MOINS pertinent · Remington = galénique (0 clinique/interactions) · PDR = étiquette FDA (≠ Canada, ≠ off-label)', GREEN],
   ];
 
-  pillars.forEach(([hd, body, col], i) => {
+  const sumItems = pillars.map(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 104, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 109, y + 36, 1382, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-    medFitBoxText(g, body, 109, y + 74, 1382, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    v3Card(g, { x: 95, y, w: 1410, h: 104, color: col, r: 18, strip: 'left', stripW: 6 });
+    medFitBoxText(g, hd, 118, y + 36, 1364, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+    medFitBoxText(g, body, 118, y + 74, 1364, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    const t = m('recap', i * 0.5);
+    tw(g, { o: 1, x: 0 }, t, 0.5, out);
+    return { g, t };
   });
+  spotlight(sumItems);
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

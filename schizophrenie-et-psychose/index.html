@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" data-system="neuro">
+<html lang="fr" data-system="psych">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,8 +22,9 @@
 <script>
 'use strict';
 
-MED.accent = '#b08af5';
-const PURP  = '#b08af5';
+MED.accent = '#c084fc';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const PURP  = '#c084fc';
 const CRIM  = '#f06565';
 const ROSE  = '#e86b7a';
 const GOLD  = '#f2b84b';
@@ -46,6 +47,19 @@ const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
 function glowDot(p, r, fill, o = 1) {
   return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+function v3Card(parent, x, y, w, h, col, { rx = 18, strip = 'top' } = {}) {
+  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.2 }, parent);
+  if (strip === 'left') {
+    mk('rect', { x: x + 1, y: y + 12, width: 5, height: Math.max(8, h - 24), rx: 2.5, fill: col }, parent);
+  } else {
+    mk('rect', { x: x + 16, y: y + 1, width: Math.max(16, w - 32), height: 4, rx: 2, fill: col }, parent);
+  }
+}
+
+function spotlight(items, atTime) {
+  items.forEach(({ el, active }) => tw(el, { o: active ? 1 : 0.36 }, atTime, 0.45, out));
 }
 
 /* ---------- Reusable 4-Dopamine Pathways Stage ---------- */
@@ -95,23 +109,22 @@ function dopaminePathwaysStage(w) {
 
   const pulses = [];
   cards.forEach((c, idx) => {
-    path(g, `M${c.p0[0]} ${c.p0[1]} Q${(c.p0[0] + c.p1[0]) / 2} ${c.p1[1]} ${c.p1[0]} ${c.p1[1]}`, {
+    const pEl = path(g, `M${c.p0[0]} ${c.p0[1]} Q${(c.p0[0] + c.p1[0]) / 2} ${c.p1[1]} ${c.p1[0]} ${c.p1[1]}`, {
       stroke: c.col, 'stroke-width': 4, fill: 'none', 'stroke-dasharray': '8 6', opacity: 0.75,
     });
-    mk('rect', { x: c.x, y: c.y, width: c.w, height: c.h, rx: 20, fill: 'rgba(18,24,28,0.88)', stroke: c.col, 'stroke-width': 2.5 }, g);
+    v3Card(g, c.x, c.y, c.w, c.h, c.col, { rx: 20, strip: 'top' });
     medFitBoxText(g, c.title, c.x + 14, c.y + 38, c.w - 28, { size: 19, fill: c.col, weight: 800, maxLines: 1 });
     medFitBoxText(g, c.line1, c.x + 14, c.y + 84, c.w - 28, { size: 17, fill: MED.chalk, weight: 700 });
     medFitBoxText(g, c.line2, c.x + 14, c.y + 130, c.w - 28, { size: 15, fill: MED.dim, weight: 600 });
     medFitBoxText(g, c.foot,  c.x + 14, c.y + 182, c.w - 28, { size: 15, fill: c.col, weight: 700 });
-    pulses.push({ dot: glowDot(g, 7, c.col, 0.95), p0: c.p0, p1: c.p1, phase: idx * 0.25 });
+    pulses.push({ dot: glowDot(g, 7, c.col, 0.95), pEl, len: pEl.getTotalLength(), phase: idx * 0.25 });
   });
 
   g.tick = (t) => {
     for (const pl of pulses) {
       const u = (t * 0.55 + pl.phase) % 1;
-      const x = pl.p0[0] + (pl.p1[0] - pl.p0[0]) * u;
-      const y = pl.p0[1] + (pl.p1[1] - pl.p0[1]) * u;
-      put(pl.dot, { x, y });
+      const pt = pl.pEl.getPointAtLength(u * pl.len);
+      put(pl.dot, { x: pt.x, y: pt.y });
     }
   };
   return { g };
@@ -133,18 +146,20 @@ const BEATS = [
   const wavePath = path(w, 'M180 560 Q490 500 800 560 T1420 560', {
     stroke: PURP, 'stroke-width': 4, fill: 'none', opacity: 0.55,
   });
+  const waveLen = wavePath.getTotalLength();
   const nodes = Array.from({ length: 10 }, (_, i) => ({
     el: glowDot(w, 8, i % 2 ? PURP : TEAL, 0.9),
     phase: i / 10,
   }));
-  clockRun((t) => {
+  const placeNodes = (t) => {
     for (const n of nodes) {
       const u = (n.phase + t * 0.18) % 1;
-      const x = 180 + u * 1240;
-      const y = 560 + Math.sin(u * Math.PI * 4 + t * 2.2) * 34;
-      put(n.el, { x, y });
+      const pt = wavePath.getPointAtLength(u * waveLen);
+      put(n.el, { x: pt.x, y: pt.y });
     }
-  }, D);
+  };
+  placeNodes(0);
+  if (!REDUCED_MOTION) clockRun(placeNodes, D);
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'PSYCHIATRIE & DÉPENDANCES · CHAPITRE 76 · PRÉPARATION BEPC', {
@@ -186,7 +201,8 @@ const BEATS = [
   hide(cap2, m('side', -0.1), 0.25);
   show(cap3, m('side', 0.15));
 
-  clockRun((t) => stage.g.tick(t), D);
+  stage.g.tick(0);
+  if (!REDUCED_MOTION) clockRun((t) => stage.g.tick(t), D);
 }],
 
 ['diag_timeline', 'Diagnostic par durée, urgences & durée d’entretien', (m, D) => {
@@ -195,8 +211,9 @@ const BEATS = [
   medBadge(p, 'exam', m('maint'));
 
   // Top: Diagnostic Duration Bar (x=85..1515, y=130..315)
-  mk('rect', { x: 85, y: 130, width: 1430, height: 185, rx: 22, fill: 'rgba(176,138,245,0.07)', stroke: PURP, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'C’EST LA DURÉE QUI SÉPARE LES TROUBLES PSYCHOTIQUES (DIAGNOSTIC PROVISOIRE AU DÉBUT)', 100, 166, 1400, { size: 18, fill: PURP, weight: 800 });
+  const durG = G(p);
+  v3Card(durG, 85, 130, 1430, 185, PURP, { rx: 22, strip: 'top' });
+  medFitBoxText(durG, 'C’EST LA DURÉE QUI SÉPARE LES TROUBLES PSYCHOTIQUES (DIAGNOSTIC PROVISOIRE AU DÉBUT)', 100, 166, 1400, { size: 18, fill: PURP, weight: 800 });
 
   const phases = [
     { x: 112, w: 300, t: 'Psychotique bref', s: '1 jour à < 1 mois (retour complet)', col: TEAL },
@@ -205,37 +222,39 @@ const BEATS = [
     { x: 1152, w: 336, t: 'Schizoaffectif', s: '≥ 2 sem psychose sans humeur', col: BLUE },
   ];
   phases.forEach((ph) => {
-    mk('rect', { x: ph.x, y: 192, width: ph.w, height: 102, rx: 14, fill: 'rgba(18,24,28,0.9)', stroke: ph.col, 'stroke-width': 2.2 }, p);
-    medFitBoxText(p, ph.t, ph.x + 12, 226, ph.w - 24, { size: 17, fill: ph.col, weight: 800, maxLines: 1 });
-    medFitBoxText(p, ph.s, ph.x + 12, 266, ph.w - 24, { size: 15, fill: MED.chalk, weight: 600 });
+    v3Card(durG, ph.x, 192, ph.w, 102, ph.col, { rx: 14, strip: 'top' });
+    medFitBoxText(durG, ph.t, ph.x + 12, 226, ph.w - 24, { size: 17, fill: ph.col, weight: 800, maxLines: 1 });
+    medFitBoxText(durG, ph.s, ph.x + 12, 266, ph.w - 24, { size: 15, fill: MED.chalk, weight: 600 });
   });
 
   // Bottom-left: Red flags, Acute Agitation & Motivational Interviewing (x=85..780, y=345..620)
   const emG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 85, y: 345, width: 695, height: 275, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 2.5 }, emG);
+  v3Card(emG, 85, 345, 695, 275, CRIM, { rx: 22, strip: 'left' });
   const alDot = mk('circle', { cx: 120, cy: 382, r: 8, fill: CRIM }, emG);
-  medFitBoxText(emG, 'URGENCES, AGITATION & COMMUNICATION', 105, 388, 655, { size: 19, fill: CRIM, weight: 800 });
-  medFitBoxText(emG, '• Psychose aiguë / paranoïa au comptoir → Référer urgence psychiatrique !', 105, 438, 655, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(emG, '• Agitation aiguë sévère → Lorazépam IM (rapide 15–30 min, prévisible)', 105, 488, 655, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
-  medFitBoxText(emG, '• Patient délirant (ex. imprimante qui l’espionne) → Entrevue motivationnelle', 105, 538, 655, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
-  medFitBoxText(emG, '  (empathie + adhérence ; ne jamais confronter ni valider le délire !)', 105, 582, 655, { size: 15, fill: MED.dim, weight: 600, anchor: 'start' });
+  medFitBoxText(emG, 'URGENCES, AGITATION & COMMUNICATION', 112, 388, 648, { size: 19, fill: CRIM, weight: 800 });
+  medFitBoxText(emG, '• Psychose aiguë / paranoïa au comptoir → Référer urgence psychiatrique !', 112, 438, 648, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(emG, '• Agitation aiguë sévère → Lorazépam IM (rapide 15–30 min, prévisible)', 112, 488, 648, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(emG, '• Patient délirant (ex. imprimante qui l’espionne) → Entrevue motivationnelle', 112, 538, 648, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
+  medFitBoxText(emG, '  (empathie + adhérence ; ne jamais confronter ni valider le délire !)', 112, 582, 648, { size: 15, fill: MED.dim, weight: 600, anchor: 'start' });
   tw(emG, { o: 1, x: 0 }, m('urgent'), 0.55, out);
+  spotlight([{ el: durG, active: false }, { el: emG, active: true }], m('urgent'));
 
   // Bottom-right: Maintenance Duration & Relapse Risk (x=820..1515, y=345..620)
   const mtG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 820, y: 345, width: 695, height: 275, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 2.5 }, mtG);
-  medFitBoxText(mtG, 'DURÉE DU TRAITEMENT D’ENTRETIEN (RECHUTE 70–90 %)', 835, 388, 665, { size: 19, fill: GREEN, weight: 800 });
-  medFitBoxText(mtG, '• 1er épisode psychotique en rémission : au moins 1 à 2 ANS', 840, 440, 655, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
-  medFitBoxText(mtG, '• ≥ 2 épisodes : stable sans rechute au moins 5 ANS', 840, 490, 655, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(mtG, '• Schizophrénie réfractaire : durée INDÉTERMINÉE (à vie)', 840, 540, 655, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
-  medFitBoxText(mtG, '• Arrêt éventuel : réduire ≤ 20 % toutes les 2–4 sem · Psychose dépressive = AD + AP', 840, 588, 655, { size: 15, fill: MED.dim, weight: 600, anchor: 'start' });
+  v3Card(mtG, 820, 345, 695, 275, GREEN, { rx: 22, strip: 'left' });
+  medFitBoxText(mtG, 'DURÉE DU TRAITEMENT D’ENTRETIEN (RECHUTE 70–90 %)', 842, 388, 656, { size: 19, fill: GREEN, weight: 800 });
+  medFitBoxText(mtG, '• 1er épisode psychotique en rémission : au moins 1 à 2 ANS', 846, 440, 648, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(mtG, '• ≥ 2 épisodes : stable sans rechute au moins 5 ANS', 846, 490, 648, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(mtG, '• Schizophrénie réfractaire : durée INDÉTERMINÉE (à vie)', 846, 540, 648, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(mtG, '• Arrêt éventuel : réduire ≤ 20 % toutes les 2–4 sem · Psychose dépressive = AD + AP', 846, 588, 648, { size: 15, fill: MED.dim, weight: 600, anchor: 'start' });
   tw(mtG, { o: 1, x: 0 }, m('maint'), 0.55, out);
+  spotlight([{ el: emG, active: false }, { el: mtG, active: true }], m('maint'));
 
   show(medLabel(p, 'Écarter d’abord les imitateurs : substances, delirium, trouble thymique psychotique, cause médicale', {
     x: 800, y: 695, size: 20, fill: MED.chalk, o: 0, stroke: PURP,
   }), m('maint', 1.2));
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     alDot.setAttribute('r', (6 + 3.5 * Math.abs(Math.sin(t * 4))).toFixed(1));
   }, D);
 }],
@@ -257,7 +276,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: PURP, anchor: 'middle' });
   medLabel(p, 'Diagnostic · Clozapine · Surveillance NAN · Repas Lurasidone', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -290,8 +309,9 @@ const BEATS = [
   medBadge(p, 'exam', m('cloz'));
 
   // Left: 3-Step Ladder (x=85..775, y=135..595)
-  mk('rect', { x: 85, y: 135, width: 690, height: 460, rx: 22, fill: 'rgba(176,138,245,0.07)', stroke: PURP, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'ALGORITHME THÉRAPEUTIQUE CANADIEN', 100, 174, 660, { size: 20, fill: PURP, weight: 800 });
+  const ladG = G(p);
+  v3Card(ladG, 85, 135, 690, 460, PURP, { rx: 22, strip: 'top' });
+  medFitBoxText(ladG, 'ALGORITHME THÉRAPEUTIQUE CANADIEN', 100, 174, 660, { size: 20, fill: PURP, weight: 800 });
 
   const steps = [
     ['1re intention : 2e génération (ex. Rispéridone, Aripi…)', 'Même efficacité sur symptômes positifs · Choix = tolérance + bilan métabolique de départ', BLUE],
@@ -300,14 +320,14 @@ const BEATS = [
   ];
   steps.forEach(([hd, bd, col], i) => {
     const y = 204 + i * 120;
-    mk('rect', { x: 110, y, width: 640, height: 102, rx: 14, fill: 'rgba(18,24,28,0.9)', stroke: col, 'stroke-width': 2.5 }, p);
-    medFitBoxText(p, hd, 124, y + 36, 612, { size: 17, fill: col, weight: 800, anchor: 'start' });
-    medFitBoxText(p, bd, 124, y + 74, 612, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start' });
+    v3Card(ladG, 110, y, 640, 102, col, { rx: 14, strip: 'left' });
+    medFitBoxText(ladG, hd, 128, y + 36, 606, { size: 17, fill: col, weight: 800, anchor: 'start' });
+    medFitBoxText(ladG, bd, 128, y + 74, 606, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start' });
   });
 
   // Right-top: Animated Metabolic Risk Spectrum (x=815..1515, y=135..395)
   const metG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 260, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: GOLD, 'stroke-width': 2.5 }, metG);
+  v3Card(metG, 815, 135, 700, 260, GOLD, { rx: 22, strip: 'top' });
   medFitBoxText(metG, 'SPECTRE DU RISQUE MÉTABOLIQUE (POIDS · LIPIDES · DIABÈTE)', 830, 172, 670, { size: 18, fill: GOLD, weight: 800 });
 
   const barRows = [
@@ -324,23 +344,29 @@ const BEATS = [
     return { r, bw };
   });
   tw(metG, { o: 1, x: 0 }, m('metab'), 0.55, out);
+  spotlight([{ el: ladG, active: false }, { el: metG, active: true }], m('metab'));
 
   // Right-bottom: Long-Acting Injectables (LAI) (x=815..1515, y=420..595)
   const laiG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 420, width: 700, height: 175, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 2.5 }, laiG);
-  medFitBoxText(laiG, 'INJECTABLES À ACTION PROLONGÉE (IAP)', 830, 458, 670, { size: 19, fill: TEAL, weight: 800 });
-  medFitBoxText(laiG, '✓ Proposer dès le 1er ÉPISODE en décision partagée (après tolérance orale)', 835, 506, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(laiG, '✓ Soutiennent l’observance · Ne jamais présenter comme une punition !', 835, 552, 660, { size: 16, fill: GREEN, weight: 700, anchor: 'start' });
+  v3Card(laiG, 815, 420, 700, 175, TEAL, { rx: 22, strip: 'left' });
+  medFitBoxText(laiG, 'INJECTABLES À ACTION PROLONGÉE (IAP)', 836, 458, 664, { size: 19, fill: TEAL, weight: 800 });
+  medFitBoxText(laiG, '✓ Proposer dès le 1er ÉPISODE en décision partagée (après tolérance orale)', 840, 506, 654, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(laiG, '✓ Soutiennent l’observance · Ne jamais présenter comme une punition !', 840, 552, 654, { size: 16, fill: GREEN, weight: 700, anchor: 'start' });
   tw(laiG, { o: 1, x: 0 }, m('cloz'), 0.55, out);
+  spotlight([{ el: ladG, active: true }, { el: metG, active: false }, { el: laiG, active: true }], m('cloz'));
 
   show(medLabel(p, 'Patient obèse, dyslipidémique ou diabétique → Privilégier Aripiprazole, Ziprasidone ou Lurasidone', {
     x: 800, y: 690, size: 21, fill: GREEN, o: 0, stroke: GREEN,
   }), m('metab', 1.5));
 
-  clockRun((t) => {
-    const k = ramp(t, m('metab', 0.2), m('metab', 1.6));
-    mBars.forEach(({ r, bw }) => r.setAttribute('width', (24 + (bw - 24) * k).toFixed(1)));
-  }, D);
+  if (REDUCED_MOTION) {
+    mBars.forEach(({ r, bw }) => r.setAttribute('width', bw.toFixed(1)));
+  } else {
+    clockRun((t) => {
+      const k = ramp(t, m('metab', 0.2), m('metab', 1.6));
+      mBars.forEach(({ r, bw }) => r.setAttribute('width', (24 + (bw - 24) * k).toFixed(1)));
+    }, D);
+  }
 }],
 
 ['q_part2', 'Questions BEPC · 1re intention, Métabolique & Clozapine', () => { panel(0); }, {
@@ -427,24 +453,29 @@ const BEATS = [
       trap: '✗ JAMAIS d’anticholinergique : AGGRAVE les mouvements !',
     },
   ];
-  epsCards.forEach((c) => {
+  const epsEls = epsCards.map((c) => {
     const g = G(p, { o: 0, y: 16 });
-    mk('rect', { x: c.x, y: 230, width: 330, height: 385, rx: 20, fill: 'rgba(18,24,28,0.9)', stroke: c.col, 'stroke-width': 2.5 }, g);
+    v3Card(g, c.x, 230, 330, 385, c.col, { rx: 20, strip: 'top' });
     medFitBoxText(g, c.hd, c.x + 12, 268, 306, { size: 18, fill: c.col, weight: 800, maxLines: 1 });
     medPill(g, { x: c.x + 165, y: 312, label: c.sub, color: c.col, size: 15 });
     medFitBoxText(g, c.sign, c.x + 14, 376, 302, { size: 16, fill: MED.chalk, weight: 600 });
-    mk('rect', { x: c.x + 14, y: 432, width: 302, height: 74, rx: 12, fill: 'rgba(111,211,138,0.10)', stroke: GREEN, 'stroke-width': 1.8 }, g);
+    mk('rect', { x: c.x + 14, y: 432, width: 302, height: 74, rx: 12, fill: 'rgba(111,211,138,0.10)', stroke: GREEN, 'stroke-width': 1.5 }, g);
     medFitBoxText(g, c.act, c.x + 24, 466, 282, { size: 15, fill: GREEN, weight: 700 });
-    mk('rect', { x: c.x + 14, y: 520, width: 302, height: 76, rx: 12, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 1.8 }, g);
+    mk('rect', { x: c.x + 14, y: 520, width: 302, height: 76, rx: 12, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 1.5 }, g);
     medFitBoxText(g, c.trap, c.x + 24, 556, 282, { size: 15, fill: CRIM, weight: 700 });
     tw(g, { o: 1, y: 0 }, m(c.mark), 0.5, out);
+    return { g, mark: c.mark };
+  });
+  epsEls.forEach((it, idx) => {
+    if (idx > 0) spotlight(epsEls.map((x, j) => ({ el: x.g, active: j === idx })), m(it.mark));
   });
 
   show(medLabel(p, '★ Piège BEPC #1 : L’akathisie (surtout aripiprazole / lurasidone) mime l’agitation — ne JAMAIS majorer la dose !', {
     x: 800, y: 690, size: 20, fill: GOLD, o: 0, stroke: GOLD,
   }), m('akat', 1.4));
 
-  clockRun((t) => {
+  put(scanDot, { x: 140, y: 168 });
+  if (!REDUCED_MOTION) clockRun((t) => {
     const u = (t * 0.16) % 1;
     put(scanDot, { x: 140 + u * 1320, y: 168 });
   }, D);
@@ -457,36 +488,38 @@ const BEATS = [
 
   // 3 columns (x=90, 577, 1065, w=445, y=140..600)
   const c1 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 90, y: 140, width: 445, height: 460, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, c1);
+  v3Card(c1, 90, 140, 445, 460, BLUE, { rx: 22, strip: 'top' });
   medFitBoxText(c1, '1re GÉNÉRATION & SMN', 105, 180, 415, { size: 20, fill: BLUE, weight: 800 });
   medFitBoxText(c1, 'Haute puissance (Halopéridol, Fluphénazine)', 105, 232, 415, { size: 16, fill: GOLD, weight: 800 });
   medFitBoxText(c1, '→ EPS ++, SMN ++, ↑ prolactine ++', 105, 272, 415, { size: 16, fill: MED.chalk, weight: 600 });
   medFitBoxText(c1, 'Faible puissance (Chlorpromazine)', 105, 330, 415, { size: 16, fill: TEAL, weight: 800 });
   medFitBoxText(c1, '→ Sédation, xérostomie/M₁, hypotension α₁, poids', 105, 372, 415, { size: 16, fill: MED.chalk, weight: 600 });
-  mk('rect', { x: 112, y: 432, width: 401, height: 142, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2 }, c1);
+  mk('rect', { x: 112, y: 432, width: 401, height: 142, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 1.8 }, c1);
   medFitBoxText(c1, '🚨 SYNDROME MALIN NEUROLEPTIQUES', 124, 466, 377, { size: 16, fill: CRIM, weight: 800, maxLines: 1 });
   medFitBoxText(c1, 'Fièvre + rigidité « tuyau de plomb » + confusion + CPK ↑ → Urgence médicale !', 124, 518, 377, { size: 15, fill: MED.chalk, weight: 700 });
   tw(c1, { o: 1, y: 0 }, m('fga'), 0.55, out);
 
   const c2 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 577, y: 140, width: 445, height: 460, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.5 }, c2);
+  v3Card(c2, 577, 140, 445, 460, GOLD, { rx: 22, strip: 'top' });
   medFitBoxText(c2, 'PIÈGES 2e / 3e GÉNÉRATION', 592, 180, 415, { size: 20, fill: GOLD, weight: 800 });
   medFitBoxText(c2, '• Lurasidone : REPAS ≥ 350 kcal obligatoire ! (sinon absorption ↓) · EI : akathisie', 595, 240, 410, { size: 16, fill: GREEN, weight: 700, anchor: 'start' });
   medFitBoxText(c2, '• Ziprasidone : ↑ QTc la plus forte des 2e gén. → ECG de base (risque mort subite)', 595, 326, 410, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
   medFitBoxText(c2, '• Aripiprazole / Cariprazine : agonistes partiels D₂, neutres poids, akathisie ++', 595, 414, 410, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(c2, '• Rispéridone / Palipéridone : ↑ PROLACTINE · Brexpiprazole : peu d’akathisie', 595, 502, 410, { size: 16, fill: PURP, weight: 700, anchor: 'start' });
   tw(c2, { o: 1, y: 0 }, m('sga'), 0.55, out);
+  spotlight([{ el: c1, active: false }, { el: c2, active: true }], m('sga'));
 
   const c3 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 1065, y: 140, width: 445, height: 460, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 2.5 }, c3);
+  v3Card(c3, 1065, 140, 445, 460, GREEN, { rx: 22, strip: 'top' });
   medFitBoxText(c3, 'SUIVI MÉTABOLIQUE (CLASSE)', 1080, 180, 415, { size: 20, fill: GREEN, weight: 800 });
   medFitBoxText(c3, '• Départ : Poids, tour de taille, PA, glycémie/HbA1c, lipides', 1085, 240, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(c3, '• Poids / IMC : chaque mois × 6 mois, puis aux 3 mois', 1085, 312, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(c3, '• Glycémie + Lipides + PA : à 12 semaines puis chaque année', 1085, 384, 405, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
-  mk('rect', { x: 1087, y: 446, width: 401, height: 128, rx: 14, fill: 'rgba(18,24,28,0.9)', stroke: TEAL, 'stroke-width': 2 }, c3);
+  mk('rect', { x: 1087, y: 446, width: 401, height: 128, rx: 14, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.2 }, c3);
   medFitBoxText(c3, '★ PIÈGE BEPC : FSC DE ROUTINE ?', 1100, 480, 375, { size: 17, fill: TEAL, weight: 800 });
   medFitBoxText(c3, 'NON pour l’olanzapine ou tout autre AP ! La FSC répétée est réservée à la CLOZAPINE.', 1100, 528, 375, { size: 15, fill: MED.chalk, weight: 700 });
   tw(c3, { o: 1, y: 0 }, m('monit'), 0.55, out);
+  spotlight([{ el: c1, active: false }, { el: c2, active: false }, { el: c3, active: true }], m('monit'));
 }],
 
 ['q_part3', 'Questions BEPC · EPS, Lurasidone, QT Ziprasidone & Bilan', () => { panel(0); }, {
@@ -510,30 +543,32 @@ const BEATS = [
 
   // Top-left: ANC Monitoring Schedule (x=85..775, y=135..365)
   const ancG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 85, y: 135, width: 690, height: 230, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 2.5 }, ancG);
-  medFitBoxText(ancG, '1. AGRANULOCYTOSE : SURVEILLANCE NAN', 100, 172, 660, { size: 19, fill: CRIM, weight: 800 });
-  medFitBoxText(ancG, '• Sem. 1–26 : hebdo  |  Sem. 27–52 : aux 2 sem  |  > 1 an : aux 4 sem', 105, 220, 650, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
-  medFitBoxText(ancG, '• Règle d’or : « Pas de sang, pas de médicament » · Fièvre/infection = FSC jour même', 105, 268, 650, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(ancG, '• Interruption > 3 jours → NAN hebdo pendant ≥ 6 semaines supplémentaires', 105, 316, 650, { size: 16, fill: ROSE, weight: 700, anchor: 'start' });
+  v3Card(ancG, 85, 135, 690, 230, CRIM, { rx: 22, strip: 'left' });
+  medFitBoxText(ancG, '1. AGRANULOCYTOSE : SURVEILLANCE NAN', 106, 172, 654, { size: 19, fill: CRIM, weight: 800 });
+  medFitBoxText(ancG, '• Sem. 1–26 : hebdo  |  Sem. 27–52 : aux 2 sem  |  > 1 an : aux 4 sem', 110, 220, 646, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(ancG, '• Règle d’or : « Pas de sang, pas de médicament » · Fièvre/infection = FSC jour même', 110, 268, 646, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(ancG, '• Interruption > 3 jours → NAN hebdo pendant ≥ 6 semaines supplémentaires', 110, 316, 646, { size: 16, fill: ROSE, weight: 700, anchor: 'start' });
   tw(ancG, { o: 1, x: 0 }, m('anc'), 0.55, out);
 
   // Top-right: Smoking & CYP1A2 + Dose Interruption (x=815..1515, y=135..365)
   const tabG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 230, rx: 22, fill: 'rgba(242,184,75,0.09)', stroke: GOLD, 'stroke-width': 2.5 }, tabG);
-  medFitBoxText(tabG, '2. TABAC (CYP1A2) & REPRISE APRÈS OUBLI', 830, 172, 670, { size: 19, fill: GOLD, weight: 800 });
-  medFitBoxText(tabG, '• Fumée (hydrocarbures, pas nicotine) induit CYP1A2 → Arrêt tabac = taux ↑↑', 835, 222, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(tabG, '  → DIMINUER la dose de clozapine (même lors d’une hospitalisation !)', 835, 264, 660, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
-  medFitBoxText(tabG, '• Oubli ≥ 2 jours (> 48 h) → REPRISE obligatoire à 12,5 mg (hypotension J1–J2 !)', 835, 316, 660, { size: 16, fill: TEAL, weight: 800, anchor: 'start' });
+  v3Card(tabG, 815, 135, 700, 230, GOLD, { rx: 22, strip: 'left' });
+  medFitBoxText(tabG, '2. TABAC (CYP1A2) & REPRISE APRÈS OUBLI', 836, 172, 664, { size: 19, fill: GOLD, weight: 800 });
+  medFitBoxText(tabG, '• Fumée (hydrocarbures, pas nicotine) induit CYP1A2 → Arrêt tabac = taux ↑↑', 840, 222, 654, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(tabG, '  → DIMINUER la dose de clozapine (même lors d’une hospitalisation !)', 840, 264, 654, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
+  medFitBoxText(tabG, '• Oubli ≥ 2 jours (> 48 h) → REPRISE obligatoire à 12,5 mg (hypotension J1–J2 !)', 840, 316, 654, { size: 16, fill: TEAL, weight: 800, anchor: 'start' });
   tw(tabG, { o: 1, x: 0 }, m('tabac'), 0.55, out);
+  spotlight([{ el: ancG, active: false }, { el: tabG, active: true }], m('tabac'));
 
   // Bottom: 4 Other Critical Risks + Least EPS Pearl (x=85..1515, y=395..615)
   const riskG = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 85, y: 395, width: 1430, height: 220, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 2.5 }, riskG);
-  medFitBoxText(riskG, '3. AUTRES RISQUES VITAUX & AVANTAGE EXTRAPYRAMIDAL UNIQUE', 100, 434, 1400, { size: 19, fill: PURP, weight: 800 });
-  medFitBoxText(riskG, '• Myocardite (surtout 1er mois) : douleur thoracique, dyspnée, tachycardie → Troponine + CRP + ECG, CESSER clozapine', 110, 480, 1380, { size: 16, fill: CRIM, weight: 700, anchor: 'start' });
-  medFitBoxText(riskG, '• Constipation / Iléus : cause de décès reconnue → dépister et traiter activement !  ·  Hypotension (J1–J2) · Convulsions (haute dose) · Hypersialorrhée', 110, 526, 1380, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(riskG, '★ EFFET LE MOINS FRÉQUENT sous clozapine : Symptômes extrapyramidaux (EPS) & dyskinésie tardive ≈ placebo !', 110, 578, 1380, { size: 17, fill: GREEN, weight: 800, anchor: 'start' });
+  v3Card(riskG, 85, 395, 1430, 220, PURP, { rx: 22, strip: 'left' });
+  medFitBoxText(riskG, '3. AUTRES RISQUES VITAUX & AVANTAGE EXTRAPYRAMIDAL UNIQUE', 106, 434, 1392, { size: 19, fill: PURP, weight: 800 });
+  medFitBoxText(riskG, '• Myocardite (surtout 1er mois) : douleur thoracique, dyspnée, tachycardie → Troponine + CRP + ECG, CESSER clozapine', 114, 480, 1376, { size: 16, fill: CRIM, weight: 700, anchor: 'start' });
+  medFitBoxText(riskG, '• Constipation / Iléus : cause de décès reconnue → dépister et traiter activement !  ·  Hypotension (J1–J2) · Convulsions (haute dose) · Hypersialorrhée', 114, 526, 1376, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(riskG, '★ EFFET LE MOINS FRÉQUENT sous clozapine : Symptômes extrapyramidaux (EPS) & dyskinésie tardive ≈ placebo !', 114, 578, 1376, { size: 17, fill: GREEN, weight: 800, anchor: 'start' });
   tw(riskG, { o: 1, y: 0 }, m('risks'), 0.55, out);
+  spotlight([{ el: ancG, active: false }, { el: tabG, active: false }, { el: riskG, active: true }], m('risks'));
 }],
 
 ['sim_clozapine', 'Simulateur · Clozapine, CYP1A2, NAN & Sécurité de délivrance', (m, D) => {
@@ -597,6 +632,7 @@ const BEATS = [
   const sim = S.clozSim = {
     scen: 'tabac',
     act: 'none',
+    liveEl: null,
     render() {
       const sc = SCENARIOS[this.scen];
       scenTitle.textContent = sc.name;
@@ -671,18 +707,22 @@ const BEATS = [
         statusLbl.setText('Sélectionnez la conduite pharmaceutique appropriée', GOLD);
         alertRibbon.setText('Testez les actions ci-dessous pour sécuriser la délivrance de la clozapine', GOLD);
       }
+      if (this.liveEl) this.liveEl.textContent = `${sc.name} — NAN ${ancValT.textContent}, exposition ${lvlValT.textContent}. ${alertRibbon.textContent || ''}`;
     },
     setScen(sc) { this.scen = sc; this.act = 'none'; this.render(); },
     setAct(a)   { this.act = (this.act === a ? 'none' : a); this.render(); },
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 472, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-76-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Un patient sous clozapine 300 mg/j cesse de fumer : quelle conduite adopter'), ' ?'],
       build(body, api) {
         const sim = S.clozSim;
+        const live = h('div', 'sr-only');
+        live.setAttribute('aria-live', 'polite');
+        sim.liveEl = live;
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['tabac', 'Arrêt du tabac'],
@@ -694,9 +734,14 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.scen === k ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              const on = sim.scen === kk;
+              bb.className = 'sim-btn' + (on ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
             syncActs();
           };
           sBtns.push([k, b]);
@@ -713,17 +758,21 @@ const BEATS = [
         ];
         const aBtns = [];
         const syncActs = () => aBtns.forEach(([kk, bb]) => {
-          bb.className = 'sim-btn' + (sim.act === kk ? (kk === 'keep' ? ' on warn' : ' on safe') : '');
+          const on = sim.act === kk;
+          bb.className = 'sim-btn' + (on ? (kk === 'keep' ? ' on warn' : ' on safe') : '');
+          bb.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
         actList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn', lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.act === k ? 'true' : 'false');
           b.onclick = () => { sim.setAct(k); syncActs(); };
           aBtns.push([k, b]);
           row2.appendChild(b);
         });
 
-        body.append(row1, row2);
+        body.append(live, row1, row2);
+        sim.render();
         const qBox = h('div', '');
         body.appendChild(qBox);
         return choice(
@@ -769,14 +818,19 @@ const BEATS = [
     ['4. Clozapine (après 2 échecs)', 'NAN hebdo 26 sem (Pas de sang = pas de médicament) · Arrêt tabac → ↓ dose (CYP1A2) · Oubli ≥ 2 j → reprise 12,5 mg · Myocardite & iléus · Peu d’EPS', GREEN],
   ];
 
-  pillars.forEach(([hd, body, col], i) => {
+  const pEls = pillars.map(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 112, y + 38, 1376, { size: 22, fill: col, weight: 800, anchor: 'start' });
-    medFitBoxText(g, body, 112, y + 76, 1376, { size: 19, fill: MED.chalk, weight: 600, anchor: 'start' });
+    v3Card(g, 95, y, 1410, 102, col, { rx: 18, strip: 'left' });
+    medFitBoxText(g, hd, 118, y + 38, 1368, { size: 22, fill: col, weight: 800, anchor: 'start' });
+    medFitBoxText(g, body, 118, y + 76, 1368, { size: 19, fill: MED.chalk, weight: 600, anchor: 'start' });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    return g;
   });
+  pEls.forEach((_, idx) => {
+    if (idx > 0) spotlight(pEls.map((el, j) => ({ el, active: j === idx })), m('recap', idx * 0.5));
+  });
+  spotlight(pEls.map((el) => ({ el, active: true })), m('end'));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

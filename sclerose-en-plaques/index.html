@@ -23,6 +23,7 @@
 'use strict';
 
 MED.accent = '#b08af5';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const PURP  = '#b08af5';
 const CRIM  = '#f06565';
 const ROSE  = '#e86b7a';
@@ -46,6 +47,19 @@ const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
 function glowDot(p, r, fill, o = 1) {
   return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+function v3Card(parent, x, y, w, h, col, { rx = 18, strip = 'top' } = {}) {
+  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.2 }, parent);
+  if (strip === 'left') {
+    mk('rect', { x: x + 1, y: y + 12, width: 5, height: Math.max(8, h - 24), rx: 2.5, fill: col }, parent);
+  } else {
+    mk('rect', { x: x + 16, y: y + 1, width: Math.max(16, w - 32), height: 4, rx: 2, fill: col }, parent);
+  }
+}
+
+function spotlight(items, atTime) {
+  items.forEach(({ el, active }) => tw(el, { o: active ? 1 : 0.36 }, atTime, 0.45, out));
 }
 
 /* ---------- Reusable vector primitive: Myelinated Axon & 4 MS Forms Stage ---------- */
@@ -125,7 +139,7 @@ const BEATS = [
   });
   mk('rect', { x: 815, y: 516, width: 120, height: 58, rx: 14, fill: 'rgba(240,101,101,0.20)', stroke: CRIM, 'stroke-width': 2.5, 'stroke-dasharray': '6 5' }, w);
   const apDots = Array.from({ length: 6 }, (_, i) => ({ el: glowDot(w, 9, GOLD, 0.95), phase: i / 6 }));
-  clockRun((t) => {
+  const placeApDots = (t) => {
     for (const d of apDots) {
       const u = (d.phase + t * 0.22) % 1;
       const x = 200 + u * 1200;
@@ -133,7 +147,9 @@ const BEATS = [
       put(d.el, { x, y: 545 + (inGap ? Math.sin(t * 22) * 6 : 0) });
       d.el.setAttribute('fill', inGap ? CRIM : GOLD);
     }
-  }, D);
+  };
+  placeApDots(0);
+  if (!REDUCED_MOTION) clockRun(placeApDots, D);
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'NEUROLOGIE · CHAPITRE 72 · McDONALD 2024 & CTC', {
@@ -174,7 +190,8 @@ const BEATS = [
   hide(cap2, m('mcdonald', -0.1), 0.25);
   show(cap3, m('mcdonald', 0.15));
 
-  clockRun((t) => {
+  stage.g.tick(0, { demyel: 0 });
+  if (!REDUCED_MOTION) clockRun((t) => {
     stage.g.tick(t, { demyel: ramp(t, m('axon'), m('axon', 1.4)) });
   }, D);
 }],
@@ -186,9 +203,9 @@ const BEATS = [
 
   // Top banner: Acute Relapse (x=85..1515, y=132..256)
   const relG = G(p, { o: 0, y: -14 });
-  mk('rect', { x: 85, y: 132, width: 1430, height: 124, rx: 20, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, relG);
-  medFitBoxText(relG, 'POUSSÉE AIGUË : CORTICOSTÉROÏDES À FORTE DOSE (RACCOURCIT LA POUSSÉE, NE MODIFIE PAS LA PROGRESSION)', 105, 168, 1390, { size: 18, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(relG, 'Méthylprednisolone 1 g IV × 3–5 j  OU  Prednisone 1000 mg PO × 5 j (même efficacité, intolérance GI)  ·  AUCUN sevrage oral requis !', 105, 218, 1390, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
+  v3Card(relG, 85, 132, 1430, 124, CRIM, { rx: 20, strip: 'left' });
+  medFitBoxText(relG, 'POUSSÉE AIGUË : CORTICOSTÉROÏDES À FORTE DOSE (RACCOURCIT LA POUSSÉE, NE MODIFIE PAS LA PROGRESSION)', 110, 168, 1384, { size: 18, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(relG, 'Méthylprednisolone 1 g IV × 3–5 j  OU  Prednisone 1000 mg PO × 5 j (même efficacité, intolérance GI)  ·  AUCUN sevrage oral requis !', 110, 218, 1384, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
   tw(relG, { o: 1, y: 0 }, m('relapse'), 0.5, out);
 
   // 4 First-Line DMT Cards (2x2 grid, y=280..595)
@@ -198,13 +215,16 @@ const BEATS = [
     ['3. Diméthylfumarate (PO)', 'Voie Nrf2 · 120 mg BID × 7 j puis 240 mg BID · Bouffées vasomotrices + GI · FSC avant puis q 6–12 mois (lymphocytes, ALT)', GOLD, 85, 444],
     ['4. Tériflunomide (PO)', 'Inhibe DHODH (pyrimidines) · Profil favorable MAIS TÉRATOGÈNE ! Élimination accélérée par CHOLESTYRAMINE si grossesse', PURP, 815, 444],
   ];
-  cards.forEach(([hd, desc, col, rx, ry], i) => {
+  const cardEls = cards.map(([hd, desc, col, rx, ry], i) => {
     const cg = G(p, { o: 0, y: 14 });
-    mk('rect', { x: rx, y: ry, width: 700, height: 144, rx: 18, fill: 'rgba(18,24,28,0.88)', stroke: col, 'stroke-width': 2.5 }, cg);
-    medFitBoxText(cg, hd, rx + 16, ry + 38, 668, { size: 19, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(cg, desc, rx + 16, ry + 86, 668, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    v3Card(cg, rx, ry, 700, 144, col, { rx: 18, strip: 'left' });
+    medFitBoxText(cg, hd, rx + 20, ry + 38, 662, { size: 19, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+    medFitBoxText(cg, desc, rx + 20, ry + 86, 662, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
     tw(cg, { o: 1, y: 0 }, m('tmm1', i * 0.35), 0.5, out);
+    return cg;
   });
+  spotlight([{ el: relG, active: false }, ...cardEls.map((el) => ({ el, active: true }))], m('tmm1'));
+  spotlight([{ el: relG, active: false }, ...cardEls.map((el, j) => ({ el, active: j === 1 }))], m('coldchain'));
 
   show(medLabel(p, '★ CHAÎNE DU FROID BEPC : Glatiramère & IFN-β1a au réfrigérateur 2–8 °C (ne pas congeler) · Réchauffer brièvement avant injection', {
     x: 800, y: 690, size: 19, fill: TEAL, o: 0, stroke: TEAL,
@@ -227,7 +247,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité SEP', { x: 800, y: 312, size: 19, weight: 700, fill: PURP, anchor: 'middle' });
   medLabel(p, 'Réduction poussées · Fenêtre TMM · IFN-β1b reconstitué · Vaccins vivants', { x: 800, y: 440, size: 21, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -261,7 +281,7 @@ const BEATS = [
 
   // Left: High-efficacy DMTs (x=85..820, y=135..605)
   const lG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 85, y: 135, width: 735, height: 470, rx: 22, fill: 'rgba(110,194,247,0.07)', stroke: BLUE, 'stroke-width': 3 }, lG);
+  v3Card(lG, 85, 135, 735, 470, BLUE, { rx: 22, strip: 'top' });
   medFitBoxText(lG, 'TMM DE 2e INTENTION (ESCALADE OU MALADIE TRÈS ACTIVE)', 101, 174, 703, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
 
   const agents = [
@@ -272,31 +292,33 @@ const BEATS = [
   ];
   agents.forEach(([hd, desc, col], i) => {
     const ry = 202 + i * 96;
-    mk('rect', { x: 108, y: ry, width: 689, height: 82, rx: 14, fill: 'rgba(18,24,28,0.88)', stroke: col, 'stroke-width': 2 }, lG);
-    medFitBoxText(lG, hd, 122, ry + 27, 661, { size: 16, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(lG, desc, 122, ry + 58, 661, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    v3Card(lG, 108, ry, 689, 82, col, { rx: 14, strip: 'left' });
+    medFitBoxText(lG, hd, 126, ry + 27, 655, { size: 16, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+    medFitBoxText(lG, desc, 126, ry + 58, 655, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
   });
   tw(lG, { o: 1, x: 0 }, m('nataliz'), 0.55, out);
 
   // Right: PML Risk & Rebound Box (x=850..1515, y=135..605)
   const rG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 850, y: 135, width: 665, height: 470, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, rG);
+  v3Card(rG, 850, 135, 665, 470, CRIM, { rx: 22, strip: 'top' });
   medFitBoxText(rG, '🚨 STRATIFICATION LEMP (VIRUS JC) & REBOND', 866, 174, 633, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
 
-  mk('rect', { x: 876, y: 204, width: 613, height: 122, rx: 14, fill: 'rgba(18,24,28,0.9)', stroke: GOLD, 'stroke-width': 2 }, rG);
-  medFitBoxText(rG, 'Index anti-VJC + Durée > 24 mois + Immunosuppresseur antérieur', 890, 236, 585, { size: 15, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(rG, '• Index ≤ 0,9 (sans IS antérieur) : < 1 / 1000  |  Index > 1,5 : hausse majeure !', 890, 274, 585, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(rG, '• Doser anti-VJC à l’amorce puis q 6 mois si négatif / index faible', 890, 308, 585, { size: 15, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  v3Card(rG, 876, 204, 613, 122, GOLD, { rx: 14, strip: 'left' });
+  medFitBoxText(rG, 'Index anti-VJC + Durée > 24 mois + Immunosuppresseur antérieur', 894, 236, 579, { size: 15, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(rG, '• Index ≤ 0,9 (sans IS antérieur) : < 1 / 1000  |  Index > 1,5 : hausse majeure !', 894, 274, 579, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(rG, '• Doser anti-VJC à l’amorce puis q 6 mois si négatif / index faible', 894, 308, 579, { size: 15, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
 
-  mk('rect', { x: 876, y: 344, width: 613, height: 114, rx: 14, fill: 'rgba(18,24,28,0.9)', stroke: PURP, 'stroke-width': 2 }, rG);
-  medFitBoxText(rG, 'ÉCHELLE LEMP PAR AGENT', 890, 374, 585, { size: 15, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(rG, '• Élevé : Natalizumab · Cas isolés : DMF, fingolimod, ocrélizumab, ofatumumab', 890, 408, 585, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(rG, '• Aucun cas : IFN-β, glatiramère, tériflunomide, cladribine · Inconnu : S1P récents', 890, 438, 585, { size: 14, fill: MED.dim, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
+  v3Card(rG, 876, 344, 613, 114, PURP, { rx: 14, strip: 'left' });
+  medFitBoxText(rG, 'ÉCHELLE LEMP PAR AGENT', 894, 374, 579, { size: 15, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(rG, '• Élevé : Natalizumab · Cas isolés : DMF, fingolimod, ocrélizumab, ofatumumab', 894, 408, 579, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(rG, '• Aucun cas : IFN-β, glatiramère, tériflunomide, cladribine · Inconnu : S1P récents', 894, 438, 579, { size: 14, fill: MED.dim, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
 
-  mk('rect', { x: 876, y: 476, width: 613, height: 108, rx: 14, fill: 'rgba(240,101,101,0.16)', stroke: CRIM, 'stroke-width': 2.5 }, rG);
+  mk('rect', { x: 876, y: 476, width: 613, height: 108, rx: 14, fill: 'rgba(240,101,101,0.16)', stroke: CRIM, 'stroke-width': 2 }, rG);
   medFitBoxText(rG, '⚠ ARRÊT BRUTAL NATALIZUMAB OU FINGOLIMOD = REBOND SÉVÈRE !', 890, 514, 585, { size: 16, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(rG, 'Rupture d’approvisionnement → intervenir le jour même · Éviter si grossesse non planifiée', 890, 554, 585, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
   tw(rG, { o: 1, x: 0 }, m('lemp'), 0.55, out);
+  spotlight([{ el: lG, active: false }, { el: rG, active: true }], m('lemp'));
+  spotlight([{ el: lG, active: true }, { el: rG, active: false }], m('s1p_cd20'));
 
   show(medLabel(p, 'Immunosuppression la plus élevée : Alemtuzumab, cladribine, ocrélizumab, ofatumumab, mitoxantrone', {
     x: 800, y: 690, size: 20, fill: GOLD, o: 0, stroke: GOLD,
@@ -356,6 +378,7 @@ const BEATS = [
   const sim = S.sepSim = {
     scen: 'vjc',
     drug: 'ocrel',
+    liveEl: null,
     render() {
       const sc = SCENARIOS[this.scen];
       scenTitle.textContent = sc.name;
@@ -430,18 +453,22 @@ const BEATS = [
 
       statusLbl.setText(sTxt, sCol);
       alertRibbon.setText(rTxt, rCol);
+      if (this.liveEl) this.liveEl.textContent = `${sc.name} — Adéquation ${ind} %, risque ${riskMax} %. ${rTxt}`;
     },
     setScen(sc) { this.scen = sc; this.render(); },
     setDrug(dr) { this.drug = dr; this.render(); },
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 472, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-72-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quel TMM est l’unique option approuvée au Canada dans la SEP primaire progressive (SEP-PP)'), ' ?'],
       build(body, api) {
         const sim = S.sepSim;
+        const live = h('div', 'sr-only');
+        live.setAttribute('aria-live', 'polite');
+        sim.liveEl = live;
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['vjc',  'SEP-RR + VJC 1,8'],
@@ -453,9 +480,14 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.scen === k ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              const on = sim.scen === kk;
+              bb.className = 'sim-btn' + (on ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
           };
           sBtns.push([k, b]);
           row1.appendChild(b);
@@ -473,15 +505,21 @@ const BEATS = [
         drugList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.drug === k ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.drug === k ? 'true' : 'false');
           b.onclick = () => {
             sim.setDrug(k);
-            dBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.drug === kk ? ' on safe' : ''));
+            dBtns.forEach(([kk, bb]) => {
+              const on = sim.drug === kk;
+              bb.className = 'sim-btn' + (on ? ' on safe' : '');
+              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
           };
           dBtns.push([k, b]);
           row2.appendChild(b);
         });
 
-        body.append(row1, row2);
+        body.append(live, row1, row2);
+        sim.render();
         const qBox = h('div', '');
         body.appendChild(qBox);
         return choice(
@@ -538,11 +576,11 @@ const BEATS = [
 
   // Left: Baclofen & Tizanidine (x=85..775, y=140..605)
   const bG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 85, y: 140, width: 690, height: 465, rx: 22, fill: 'rgba(176,138,245,0.09)', stroke: PURP, 'stroke-width': 3 }, bG);
+  v3Card(bG, 85, 140, 690, 465, PURP, { rx: 22, strip: 'top' });
   medFitBoxText(bG, '1. SPASTICITÉ : BACLOFÈNE & TIZANIDINE (1re INT.)', 101, 182, 658, { size: 20, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
   medPill(bG, { x: 430, y: 242, label: 'EI #1 du baclofène : SOMNOLENCE / SÉDATION', color: GOLD, size: 17 });
   medFitBoxText(bG, '• Étiquette obligatoire : peut causer somnolence ou étourdissements (prudence conduite)', 108, 308, 644, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 112, y: 374, width: 636, height: 126, rx: 16, fill: 'rgba(240,101,101,0.14)', stroke: CRIM, 'stroke-width': 2.5 }, bG);
+  mk('rect', { x: 112, y: 374, width: 636, height: 126, rx: 16, fill: 'rgba(240,101,101,0.14)', stroke: CRIM, 'stroke-width': 2 }, bG);
   medFitBoxText(bG, '🚨 NE JAMAIS ARRÊTER LE BACLOFÈNE BRUSQUEMENT !', 124, 412, 612, { size: 18, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(bG, 'Sevrage brutal → hallucinations, convulsions & spasticité de rebond sévère', 124, 460, 612, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
   medFitBoxText(bG, 'Si spasticité réfractaire / intolérance orale : pompe intrathécale de baclofène', 108, 552, 644, { size: 15, fill: TEAL, weight: 700, minSize: 11, maxLines: 1 });
@@ -550,20 +588,22 @@ const BEATS = [
 
   // Right-top: Fampridine (x=815..1515, y=140..385)
   const fG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 140, width: 700, height: 245, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, fG);
-  medFitBoxText(fG, '2. MARCHE : FAMPRIDINE (4-AMINOPYRIDINE)', 831, 180, 668, { size: 20, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(fG, '• Bloque sélectivement des canaux POTASSIQUES voltage-dépendants', 835, 232, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(fG, '• Permet au potentiel d’action de franchir les zones démyélinisées', 835, 274, 660, { size: 16, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(fG, '• Amélioration soutenue de la vitesse de marche : 35 % vs 8 % placebo (2 ans)', 835, 322, 660, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  v3Card(fG, 815, 140, 700, 245, GREEN, { rx: 22, strip: 'left' });
+  medFitBoxText(fG, '2. MARCHE : FAMPRIDINE (4-AMINOPYRIDINE)', 836, 180, 662, { size: 20, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(fG, '• Bloque sélectivement des canaux POTASSIQUES voltage-dépendants', 840, 232, 654, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(fG, '• Permet au potentiel d’action de franchir les zones démyélinisées', 840, 274, 654, { size: 16, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(fG, '• Amélioration soutenue de la vitesse de marche : 35 % vs 8 % placebo (2 ans)', 840, 322, 654, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   tw(fG, { o: 1, x: 0 }, m('fampridine'), 0.55, out);
+  spotlight([{ el: bG, active: false }, { el: fG, active: true }], m('fampridine'));
 
   // Right-bottom: Cannabinoids & Mitoxantrone (x=815..1515, y=410..605)
   const oG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 410, width: 700, height: 195, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.5 }, oG);
-  medFitBoxText(oG, '3. LIMITES & DERNIER RECOURS', 831, 448, 668, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(oG, '• Cannabinoïdes médicaux : PEU EFFICACES (spasticité, vessie, douleur)', 835, 498, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(oG, '• Mitoxantrone : non recommandée (dernier recours) → cardiotoxicité & leucémie', 835, 548, 660, { size: 16, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  v3Card(oG, 815, 410, 700, 195, GOLD, { rx: 22, strip: 'left' });
+  medFitBoxText(oG, '3. LIMITES & DERNIER RECOURS', 836, 448, 662, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(oG, '• Cannabinoïdes médicaux : PEU EFFICACES (spasticité, vessie, douleur)', 840, 498, 654, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(oG, '• Mitoxantrone : non recommandée (dernier recours) → cardiotoxicité & leucémie', 840, 548, 654, { size: 16, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
   tw(oG, { o: 1, x: 0 }, m('other'), 0.55, out);
+  spotlight([{ el: fG, active: false }, { el: oG, active: true }], m('other'));
 }],
 
 ['q_part3', 'Questions BEPC · Baclofène (Somnolence & Étiquette de sécurité)', () => { panel(0); }, {
@@ -584,7 +624,7 @@ const BEATS = [
 
   // Left: Vaccination Rules (x=85..775, y=135..605)
   const vG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 85, y: 135, width: 690, height: 470, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, vG);
+  v3Card(vG, 85, 135, 690, 470, BLUE, { rx: 22, strip: 'top' });
   medFitBoxText(vG, '1. VACCINATION & IMMUNOSUPPRESSION', 101, 174, 658, { size: 20, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
 
   const vRows = [
@@ -596,33 +636,35 @@ const BEATS = [
   ];
   vRows.forEach(([hd, desc, col], i) => {
     const ry = 202 + i * 76;
-    mk('rect', { x: 108, y: ry, width: 644, height: 64, rx: 13, fill: 'rgba(18,24,28,0.88)', stroke: col, 'stroke-width': 2 }, vG);
-    medFitBoxText(vG, hd, 122, ry + 25, 616, { size: 15, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(vG, desc, 122, ry + 49, 616, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
+    v3Card(vG, 108, ry, 644, 64, col, { rx: 13, strip: 'left' });
+    medFitBoxText(vG, hd, 126, ry + 25, 610, { size: 15, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+    medFitBoxText(vG, desc, 126, ry + 49, 610, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
   });
   tw(vG, { o: 1, x: 0 }, m('vaccin'), 0.55, out);
 
   // Right: Pregnancy & Lactation (x=815..1515, y=135..605)
   const prG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 470, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 3 }, prG);
+  v3Card(prG, 815, 135, 700, 470, TEAL, { rx: 22, strip: 'top' });
   medFitBoxText(prG, '2. GROSSESSE & ALLAITEMENT', 831, 174, 668, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
 
-  mk('rect', { x: 840, y: 204, width: 650, height: 84, rx: 14, fill: 'rgba(18,24,28,0.88)', stroke: GREEN, 'stroke-width': 2 }, prG);
-  medFitBoxText(prG, 'Activité ↓ pendant la grossesse · Risque de poussée ↑ en post-partum', 854, 236, 622, { size: 15, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(prG, 'Plus sûrs : IFN-β & Glatiramère · Corticoïdes si poussée sévère (prudence 1er trim.)', 854, 268, 622, { size: 13.5, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 1 });
+  v3Card(prG, 840, 204, 650, 84, GREEN, { rx: 14, strip: 'left' });
+  medFitBoxText(prG, 'Activité ↓ pendant la grossesse · Risque de poussée ↑ en post-partum', 858, 236, 616, { size: 15, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(prG, 'Plus sûrs : IFN-β & Glatiramère · Corticoïdes si poussée sévère (prudence 1er trim.)', 858, 268, 616, { size: 13.5, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 1 });
 
-  mk('rect', { x: 840, y: 304, width: 650, height: 98, rx: 14, fill: 'rgba(240,101,101,0.14)', stroke: CRIM, 'stroke-width': 2.5 }, prG);
+  mk('rect', { x: 840, y: 304, width: 650, height: 98, rx: 14, fill: 'rgba(240,101,101,0.14)', stroke: CRIM, 'stroke-width': 2 }, prG);
   medFitBoxText(prG, '✗ TÉRATOGÈNES (CONTRE-INDIQUÉS) : Tériflunomide · Cladribine · S1P', 854, 338, 622, { size: 16, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(prG, 'Contraception fiable requise · Grossesse sous tériflunomide → CHOLESTYRAMINE (élimination accélérée)', 854, 376, 622, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 840, y: 418, width: 650, height: 78, rx: 14, fill: 'rgba(18,24,28,0.88)', stroke: GOLD, 'stroke-width': 2 }, prG);
-  medFitBoxText(prG, 'Anti-CD20 (ocrélizumab/ofatumumab) in utero', 854, 448, 622, { size: 15, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(prG, 'Reporter les vaccins vivants chez le nourrisson jusqu’à rétablissement des CD19+', 854, 478, 622, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
+  v3Card(prG, 840, 418, 650, 78, GOLD, { rx: 14, strip: 'left' });
+  medFitBoxText(prG, 'Anti-CD20 (ocrélizumab/ofatumumab) in utero', 858, 448, 616, { size: 15, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(prG, 'Reporter les vaccins vivants chez le nourrisson jusqu’à rétablissement des CD19+', 858, 478, 616, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
 
-  mk('rect', { x: 840, y: 512, width: 650, height: 74, rx: 14, fill: 'rgba(18,24,28,0.88)', stroke: PURP, 'stroke-width': 2 }, prG);
-  medFitBoxText(prG, 'Allaitement (effet protecteur possible)', 854, 540, 622, { size: 15, fill: PURP, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(prG, 'Individualiser : IFN-β, glatiramère ou ocrélizumab (quelques jours post-partum) possibles', 854, 568, 622, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
+  v3Card(prG, 840, 512, 650, 74, PURP, { rx: 14, strip: 'left' });
+  medFitBoxText(prG, 'Allaitement (effet protecteur possible)', 858, 540, 616, { size: 15, fill: PURP, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(prG, 'Individualiser : IFN-β, glatiramère ou ocrélizumab (quelques jours post-partum) possibles', 858, 568, 616, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
   tw(prG, { o: 1, x: 0 }, m('preg'), 0.55, out);
+  spotlight([{ el: vG, active: false }, { el: prG, active: true }], m('preg'));
+  spotlight([{ el: vG, active: true }, { el: prG, active: true }], m('postpartum'));
 
   show(medLabel(p, '★ Planification préconceptionnelle pour TOUS les genres · Sans directive précise : arrêt 2–6 mois avant conception', {
     x: 800, y: 690, size: 19, fill: GOLD, o: 0, stroke: GOLD,
@@ -640,14 +682,19 @@ const BEATS = [
     ['4. Vaccination & Grossesse', 'Non vivants ≥ 14 j et vivants ≥ 4 sem. avant TMM IS · Vivants CI sous IS · Aucun vaccin en poussée · 2 doses zona · Tériflunomide/cladribine/S1P tératogènes (cholestyramine pour tériflunomide) · IFN-β & glatiramère les plus sûrs', GREEN],
   ];
 
-  pillars.forEach(([hd, body, col], i) => {
+  const pEls = pillars.map(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 112, y + 36, 1376, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(g, body, 112, y + 74, 1376, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    v3Card(g, 95, y, 1410, 102, col, { rx: 18, strip: 'left' });
+    medFitBoxText(g, hd, 118, y + 36, 1368, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+    medFitBoxText(g, body, 118, y + 74, 1368, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    return g;
   });
+  pEls.forEach((_, idx) => {
+    if (idx > 0) spotlight(pEls.map((el, j) => ({ el, active: j === idx })), m('recap', idx * 0.5));
+  });
+  spotlight(pEls.map((el) => ({ el, active: true })), m('end'));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

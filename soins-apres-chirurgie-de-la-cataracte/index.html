@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" data-system="resp">
+<html lang="fr" data-system="ent">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,8 +22,9 @@
 <script>
 'use strict';
 
-MED.accent = '#5fb4f5';
-const SKY   = '#5fb4f5';
+MED.accent = '#67e8f9';
+const SKY   = '#67e8f9';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const TEAL  = '#4ec9b0';
 const GOLD  = '#f2b84b';
 const CRIM  = '#f06565';
@@ -40,8 +41,26 @@ const CHAPTER = {
 };
 
 const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const SIM_Q  = { x: 80, y: 545, w: 1440, cls: 'band sim-band', maxH: 418 };
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+function v3Card(parent, { x, y, w, h, color, r = 18, strip = 'left', stripW = 5 }) {
+  mk('rect', { x, y, width: w, height: h, rx: r, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, parent);
+  if (strip === 'top') {
+    mk('rect', { x: x + 16, y, width: Math.max(0, w - 32), height: stripW, rx: stripW / 2, fill: color }, parent);
+  } else {
+    mk('rect', { x, y: y + 16, width: stripW, height: Math.max(0, h - 32), rx: stripW / 2, fill: color }, parent);
+  }
+}
+
+function spotlight(items) {
+  for (let i = 0; i < items.length - 1; i++) {
+    if (items[i + 1].t > items[i].t + 0.05) {
+      tw(items[i].g, { o: 0.36 }, items[i + 1].t, 0.35, out);
+    }
+  }
+}
 
 /* ---------- Reusable vector primitives for Chapter 104 ---------- */
 
@@ -126,20 +145,25 @@ const BEATS = [
   const lensG = G(w, { x: 800, y: 565 });
   mk('ellipse', { cx: 0, cy: 0, rx: 310, ry: 92, fill: 'rgba(95,180,245,0.06)', stroke: SKY, 'stroke-width': 3 }, lensG);
   mk('ellipse', { cx: 0, cy: 0, rx: 46, ry: 72, fill: 'rgba(78,201,176,0.18)', stroke: TEAL, 'stroke-width': 3 }, lensG);
-  path(lensG, 'M-260 -24 L0 -18 L260 0 M-260 24 L0 18 L260 0', { stroke: GOLD, 'stroke-width': 2.5, opacity: 0.65, fill: 'none' });
+  const rayTop = path(lensG, 'M-260 -24 L0 -18 L260 0', { stroke: GOLD, 'stroke-width': 2.5, opacity: 0.65, fill: 'none' });
+  const rayBot = path(lensG, 'M-260 24 L0 18 L260 0', { stroke: GOLD, 'stroke-width': 2.5, opacity: 0.65, fill: 'none' });
   const photons = Array.from({ length: 8 }, (_, i) => ({
     el: glowDot(lensG, 5.5, GOLD, 0.9),
     phase: i / 8,
-    sign: i % 2 === 0 ? -1 : 1,
+    ray: i % 2 === 0 ? rayTop : rayBot,
   }));
-  clockRun((t) => {
-    for (const ph of photons) {
-      const u = (ph.phase + t * 0.32) % 1;
-      const x = -260 + u * 520;
-      const y = x < 0 ? ph.sign * (24 - 6 * ((x + 260) / 260)) : ph.sign * 18 * (1 - x / 260);
-      put(ph.el, { x, y });
-    }
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      for (const ph of photons) {
+        const len = ph.ray.getTotalLength();
+        if (len > 0) {
+          const u = (ph.phase + t * 0.32) % 1;
+          const pt = ph.ray.getPointAtLength(u * len);
+          put(ph.el, { x: pt.x, y: pt.y });
+        }
+      }
+    }, D);
+  }
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'OPHTALMOLOGIE · CHAPITRE 104 · BEPC PARTIE 1', {
@@ -186,9 +210,11 @@ const BEATS = [
   hide(cap2, m('benign', -0.1), 0.25);
   show(cap3, m('benign', 0.15));
 
-  clockRun((t) => {
-    stage.g.tick(t, { endoFocus: ramp(t, m('endo'), m('endo', 1.2)) });
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      stage.g.tick(t, { endoFocus: ramp(t, m('endo'), m('endo', 1.2)) });
+    }, D);
+  }
 }],
 
 ['blanks_reperes', 'Rappel éclair · 4 repères chiffrés post-cataracte', (m, D) => {
@@ -198,7 +224,9 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 274, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 308, size: 19, weight: 700, fill: SKY, anchor: 'middle' });
   medLabel(p, 'Inflammation · Endophtalmie · Espacement gouttes · Péremption après ouverture', { x: 800, y: 438, size: 21, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => put(ring, { r: t * 14 }), D);
+  }
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -232,7 +260,7 @@ const BEATS = [
 
   // 2x2 grid of the 4 categories (left x=85..775, right x=815..1515, top y=135..360, bot y=385..610)
   const c1 = G(p, { o: 0, x: -16 });
-  mk('rect', { x: 85, y: 135, width: 690, height: 225, rx: 20, fill: 'rgba(95,180,245,0.08)', stroke: SKY, 'stroke-width': 2.8 }, c1);
+  v3Card(c1, { x: 85, y: 135, w: 690, h: 225, color: SKY, r: 20, strip: 'top', stripW: 5 });
   medFitBoxText(c1, '1. ANTIBACTÉRIENS (7–10 j · Prévenir endophtalmie)', 97, 174, 666, { size: 19, fill: SKY, weight: 800, maxLines: 1 });
   medFitBoxText(c1, '• FQ 4e gén. : moxifloxacine, gatifloxacine, bésifloxacine (ou cipro/tobra)', 106, 222, 648, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(c1, '• Rupture capsule postérieure → Ciprofloxacine 500 mg PO Q12H × 7–10 j', 106, 268, 648, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
@@ -240,7 +268,7 @@ const BEATS = [
   tw(c1, { o: 1, x: 0 }, m('abx'), 0.5, out);
 
   const c2 = G(p, { o: 0, x: 16 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 225, rx: 20, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 2.8 }, c2);
+  v3Card(c2, { x: 815, y: 135, w: 700, h: 225, color: GREEN, r: 20, strip: 'top', stripW: 5 });
   medFitBoxText(c2, '2. ANTI-INFLAMMATOIRES (AINS + CORTICOÏDE · Semaines)', 827, 174, 676, { size: 19, fill: GREEN, weight: 800, maxLines: 1 });
   medFitBoxText(c2, '• Synergie (NON une duplication !) : contrôle inflammation + prévient OMC', 836, 222, 658, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
   medFitBoxText(c2, '• AINS topiques (kétorolac, népafénac, diclofénac) : douleur ↓ & OMC ↓', 836, 268, 658, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
@@ -248,7 +276,7 @@ const BEATS = [
   tw(c2, { o: 1, x: 0 }, m('trio'), 0.5, out);
 
   const c3 = G(p, { o: 0, x: -16 });
-  mk('rect', { x: 85, y: 385, width: 690, height: 215, rx: 20, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.5 }, c3);
+  v3Card(c3, { x: 85, y: 385, w: 690, h: 215, color: GOLD, r: 20, strip: 'top', stripW: 5 });
   medFitBoxText(c3, '3. ANTIGLAUCOMATEUX (Pic transitoire de PIO)', 97, 424, 666, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
   medFitBoxText(c3, '• Poursuivre les gouttes antiglaucomateuses déjà en place !', 106, 474, 648, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
   medFitBoxText(c3, '• Pic post-op dure quelques jours : agent non inflammatoire (α, β, IAC)', 106, 520, 648, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
@@ -256,12 +284,13 @@ const BEATS = [
   tw(c3, { o: 1, x: 0 }, m('steroid'), 0.5, out);
 
   const c4 = G(p, { o: 0, x: 16 });
-  mk('rect', { x: 815, y: 385, width: 700, height: 215, rx: 20, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 2.5 }, c4);
+  v3Card(c4, { x: 815, y: 385, w: 700, h: 215, color: PURP, r: 20, strip: 'top', stripW: 5 });
   medFitBoxText(c4, '4. MYDRIATIQUES / CYCLOPLÉGIQUES & ANALGÉSIE', 827, 424, 676, { size: 19, fill: PURP, weight: 800, maxLines: 1 });
   medFitBoxText(c4, '• Tiennent l’iris à distance de l’implant & réduisent le spasme ciliaire', 836, 474, 658, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(c4, '• Pupille non réactive = effet attendu du mydriatique (vérifier la liste !)', 836, 520, 658, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
   medFitBoxText(c4, '• Analgésie : acétaminophène 500 mg q4–6 h · Plus fort = signal d’alarme !', 836, 566, 658, { size: 16, fill: CRIM, weight: 700, anchor: 'start' });
   tw(c4, { o: 1, x: 0 }, m('steroid', 0.4), 0.5, out);
+  spotlight([{ g: c1, t: m('abx') }, { g: c2, t: m('trio') }, { g: c3, t: m('steroid') }, { g: c4, t: m('steroid', 0.4) }]);
 
   show(medLabel(p, '★ Ordonnance standard (FQ + Stéroïde + AINS TID–QID) = SERVIR TEL QUEL · Toute duplication suspectée → appeler le chirurgien !', {
     x: 800, y: 692, size: 20, fill: SKY, o: 0, stroke: SKY,
@@ -333,6 +362,7 @@ const BEATS = [
   const sim = S.catSim = {
     scen: 'j5_endo',
     acts: { refer: 0, reassure: 0, newBottles: 0, keepAc: 0, holdDm: 0 },
+    liveEl: null,
     render() {
       const a = this.acts;
       scenTitle.textContent = SCENARIOS[this.scen].name;
@@ -411,6 +441,9 @@ const BEATS = [
         mRow.st.textContent = txt;
         mRow.st.setAttribute('fill', col);
       });
+      if (this.liveEl) {
+        this.liveEl.textContent = `${SCENARIOS[this.scen].name}. Risque ${riskValT.textContent}. Sécurité ${safeValT.textContent}.`;
+      }
     },
     setScen(sc) {
       this.scen = sc;
@@ -424,12 +457,15 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz(SIM_Q, [
     {
       id: 'c-104-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quelle est la conduite correcte le matin d’une chirurgie de la cataracte par incision cornéenne claire'), ' ?'],
       build(body, api) {
         const sim = S.catSim;
+        const live = h('div', 'sr-only', '');
+        live.setAttribute('aria-live', 'polite');
+        sim.liveEl = live;
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['j5_endo', 'J5 : Douleur + vision ↓'],
@@ -438,12 +474,17 @@ const BEATS = [
           ['jour_j', 'Matin chirurgie'],
         ];
         const sBtns = [];
+        const syncScens = () => sBtns.forEach(([kk, bb]) => {
+          const on = sim.scen === kk;
+          bb.className = 'sim-btn' + (on ? ' on warn' : '');
+          bb.setAttribute('aria-pressed', String(on));
+        });
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            syncScens();
             syncActs();
           };
           sBtns.push([k, b]);
@@ -460,7 +501,9 @@ const BEATS = [
         ];
         const aBtns = [];
         const syncActs = () => aBtns.forEach(([kk, bb]) => {
-          bb.className = 'sim-btn' + (sim.acts[kk] ? ' on safe' : '');
+          const on = Boolean(sim.acts[kk]);
+          bb.className = 'sim-btn' + (on ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', String(on));
         });
         actList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.acts[k] ? ' on safe' : ''), lbl);
@@ -469,8 +512,11 @@ const BEATS = [
           aBtns.push([k, b]);
           row2.appendChild(b);
         });
+        syncScens();
+        syncActs();
+        sim.render();
 
-        body.append(row1, row2);
+        body.append(row1, row2, live);
         const qBox = h('div', '');
         body.appendChild(qBox);
         return choice(
@@ -527,7 +573,7 @@ const BEATS = [
 
   // 3 columns (x=90, 577, 1065, width=445, y=140..610)
   const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(95,180,245,0.08)', stroke: SKY, 'stroke-width': 3 }, c1);
+  v3Card(c1, { x: 90, y: 140, w: 445, h: 470, color: SKY, r: 22, strip: 'top', stripW: 5 });
   medFitBoxText(c1, '1. AGITER LES SUSPENSIONS', 102, 184, 421, { size: 20, fill: SKY, weight: 800, maxLines: 1 });
   medPill(c1, { x: 312, y: 244, label: 'Solutions ≠ Suspensions', color: SKY, size: 18 });
   medFitBoxText(c1, '• Agiter vigoureusement SEULEMENT les suspensions avant chaque dose :', 110, 306, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
@@ -537,7 +583,7 @@ const BEATS = [
   tw(c1, { o: 1, y: 0 }, m('shake'), 0.55, out);
 
   const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 577, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 3 }, c2);
+  v3Card(c2, { x: 577, y: 140, w: 445, h: 470, color: TEAL, r: 22, strip: 'top', stripW: 5 });
   medFitBoxText(c2, '2. ESPACEMENT & OCCLUSION', 589, 184, 421, { size: 20, fill: TEAL, weight: 800, maxLines: 1 });
   medPill(c2, { x: 800, y: 244, label: '1 goutte (~30 µL) · 5 min d’écart', color: TEAL, size: 17 });
   medFitBoxText(c2, '• Espacer ≥ 5 minutes entre 2 gouttes différentes (sinon lessivage !)', 597, 306, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
@@ -546,7 +592,7 @@ const BEATS = [
   tw(c2, { o: 1, y: 0 }, m('space'), 0.55, out);
 
   const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1065, y: 140, width: 445, height: 470, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, c3);
+  v3Card(c3, { x: 1065, y: 140, w: 445, h: 470, color: CRIM, r: 22, strip: 'top', stripW: 5 });
   medFitBoxText(c3, '3. STÉRILITÉ DU 2e ŒIL (28 J)', 1077, 184, 421, { size: 20, fill: CRIM, weight: 800, maxLines: 1 });
   medPill(c3, { x: 1287, y: 244, label: 'CHAQUE CHIRURGIE = GOUTTES NEUVES', color: CRIM, size: 16 });
   medFitBoxText(c3, '• Règle des 28 jours (4 sem.) après ouverture pour TOUS les flacons !', 1085, 306, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
@@ -554,6 +600,7 @@ const BEATS = [
   medFitBoxText(c3, '• ✗ Le réfrigérateur NE maintient PAS la stérilité · Rapporter en pharmacie', 1085, 482, 405, { size: 16, fill: CRIM, weight: 700, anchor: 'start' });
   medFitBoxText(c3, '• Ne jamais toucher cils/paupières avec l’embout', 1085, 554, 405, { size: 16, fill: MED.dim, weight: 600, anchor: 'start' });
   tw(c3, { o: 1, y: 0 }, m('eye2'), 0.55, out);
+  spotlight([{ g: c1, t: m('shake') }, { g: c2, t: m('space') }, { g: c3, t: m('eye2') }]);
 }],
 
 ['q_part2', 'Questions BEPC · Technique d’instillation & Occlusion', () => { panel(0); }, {
@@ -575,7 +622,7 @@ const BEATS = [
 
   // Left: Day-of-surgery medications (x=85..775, y=135..595)
   const djG = G(p, { o: 0, x: -18 });
-  mk('rect', { x: 85, y: 135, width: 690, height: 460, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, djG);
+  v3Card(djG, { x: 85, y: 135, w: 690, h: 460, color: GREEN, r: 22, strip: 'top', stripW: 5 });
   medFitBoxText(djG, 'MÉDICAMENTS LE JOUR DE LA CHIRURGIE', 97, 176, 666, { size: 20, fill: GREEN, weight: 800, maxLines: 1 });
 
   mk('rect', { x: 112, y: 212, width: 636, height: 145, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GREEN, 'stroke-width': 2.5 }, djG);
@@ -591,7 +638,7 @@ const BEATS = [
 
   // Right: Targeted exam & adherence counseling (x=815..1515, y=135..595)
   const exG = G(p, { o: 0, x: 18 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 460, rx: 22, fill: 'rgba(95,180,245,0.08)', stroke: SKY, 'stroke-width': 3 }, exG);
+  v3Card(exG, { x: 815, y: 135, w: 700, h: 460, color: SKY, r: 22, strip: 'top', stripW: 5 });
   medFitBoxText(exG, 'EXAMEN CIBLÉ & OBSERVANCE EN OFFICINE', 827, 176, 676, { size: 20, fill: SKY, weight: 800, maxLines: 1 });
 
   const cues = [
@@ -606,6 +653,7 @@ const BEATS = [
     medFitBoxText(exG, `${hd} : ${desc}`, 856, y + 43, 618, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   });
   tw(exG, { o: 1, x: 0 }, m('exam'), 0.55, out);
+  spotlight([{ g: djG, t: m('dayj') }, { g: exG, t: m('exam') }]);
 }],
 
 ['q_part3', 'Questions BEPC · Stérilité des flacons & 2e chirurgie', () => { panel(0); }, {
@@ -627,14 +675,17 @@ const BEATS = [
     ['4. Jour J & Counseling', 'Poursuivre anticoagulants et antiplaquettaires · Ajuster/suspendre insuline, sécrétagogues et metformine · Test du sténopé · Impliquer un proche et confirmer le suivi chirurgien', GREEN],
   ];
 
-  pillars.forEach(([hd, body, col], i) => {
+  const sumItems = pillars.map(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 112, y + 38, 1376, { size: 21, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(g, body, 112, y + 76, 1376, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start' });
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    v3Card(g, { x: 95, y, w: 1410, h: 102, color: col, r: 18, strip: 'left', stripW: 6 });
+    medFitBoxText(g, hd, 118, y + 38, 1364, { size: 21, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, body, 118, y + 76, 1364, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start' });
+    const t = m('recap', i * 0.5);
+    tw(g, { o: 1, x: 0 }, t, 0.5, out);
+    return { g, t };
   });
+  spotlight(sumItems);
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

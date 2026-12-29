@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" data-system="uro">
+<html lang="fr" data-system="law">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,7 +22,8 @@
 <script>
 'use strict';
 
-MED.accent = '#4ec9b0';
+MED.accent = '#94a3b8';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const TEAL  = '#4ec9b0';
 const BLUE  = '#6ec2f7';
 const GREEN = '#6fd38a';
@@ -46,6 +47,19 @@ const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
 function glowDot(p, r, fill, o = 1) {
   return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
+}
+
+function v3Card(parent, x, y, w, h, col, { rx = 18, strip = 'top' } = {}) {
+  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.2 }, parent);
+  if (strip === 'left') {
+    mk('rect', { x: x + 1, y: y + 12, width: 5, height: Math.max(8, h - 24), rx: 2.5, fill: col }, parent);
+  } else {
+    mk('rect', { x: x + 16, y: y + 1, width: Math.max(16, w - 32), height: 4, rx: 2, fill: col }, parent);
+  }
+}
+
+function spotlight(items, atTime) {
+  items.forEach(({ el, active }) => tw(el, { o: active ? 1 : 0.36 }, atTime, 0.45, out));
 }
 
 /* ---------- BEATS ---------- */
@@ -73,7 +87,10 @@ const BEATS = [
   medFitBoxText(w, '3. CORRIGER LE SYSTÈME', 1154, 514, 322, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(w, 'RCA · AMDE (≥ 8) · Culture ACQ', 1154, 558, 322, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
 
-  path(w, 'M464 535 H620 M979 535 H1135', { stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '10 8' });
+  const conn1 = path(w, 'M464 535 H620', { stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '10 8' });
+  const conn2 = path(w, 'M979 535 H1135', { stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '10 8' });
+  const conn1Len = conn1.getTotalLength();
+  const conn2Len = conn2.getTotalLength();
 
   const flowDots = Array.from({ length: 10 }, (_, i) => ({
     el: glowDot(w, 6, i % 2 ? TEAL : GOLD, 0.9),
@@ -81,13 +98,17 @@ const BEATS = [
     lane: i < 5 ? 0 : 1,
   }));
 
-  clockRun((t) => {
+  const placeFlow = (t) => {
     for (const d of flowDots) {
       const u = (d.phase + t * 0.35) % 1;
-      const x = d.lane === 0 ? 470 + u * 146 : 985 + u * 146;
-      put(d.el, { x, y: 535 + Math.sin(u * 12) * 5 });
+      const pt = d.lane === 0
+        ? conn1.getPointAtLength(u * conn1Len)
+        : conn2.getPointAtLength(u * conn2Len);
+      put(d.el, { x: pt.x, y: pt.y });
     }
-  }, D);
+  };
+  placeFlow(0);
+  if (!REDUCED_MOTION) clockRun(placeFlow, D);
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'FONCTIONNEMENT DE LA PHARMACIE · CHAPITRE 127 · BEPC', {
@@ -113,38 +134,39 @@ const BEATS = [
 
   // Left card: Omission vs Commission, Modes & Workload (x=75..765, y=130..625)
   const leftG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 75, y: 130, width: 690, height: 495, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: TEAL, 'stroke-width': 2.5 }, leftG);
+  v3Card(leftG, 75, 130, 690, 495, TEAL, { rx: 22, strip: 'top' });
   medFitBoxText(leftG, 'NATURE DES ERREURS & FACTEURS HUMAINS', 89, 170, 662, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 100, y: 198, width: 640, height: 120, rx: 14, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2 }, leftG);
-  medFitBoxText(leftG, 'OMISSION vs COMMISSION', 114, 230, 612, { size: 18, fill: BLUE, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(leftG, 'Omission = médicament nécessaire NON pris · Commission = mauvais médicament OU bon pris incorrectement', 114, 274, 612, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+  v3Card(leftG, 100, 198, 640, 120, BLUE, { rx: 14, strip: 'left' });
+  medFitBoxText(leftG, 'OMISSION vs COMMISSION', 120, 230, 606, { size: 18, fill: BLUE, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(leftG, 'Omission = médicament nécessaire NON pris · Commission = mauvais médicament OU bon pris incorrectement', 120, 274, 606, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 100, y: 334, width: 640, height: 126, rx: 14, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2 }, leftG);
-  medFitBoxText(leftG, 'MODE AUTOMATIQUE vs RÉSOLUTION DE PROBLÈMES', 114, 366, 612, { size: 18, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(leftG, 'Automatique = majorité des erreurs (inattention → changer le système) · Résolution = manque de connaissances', 114, 412, 612, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+  v3Card(leftG, 100, 334, 640, 126, GOLD, { rx: 14, strip: 'left' });
+  medFitBoxText(leftG, 'MODE AUTOMATIQUE vs RÉSOLUTION DE PROBLÈMES', 120, 366, 606, { size: 18, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(leftG, 'Automatique = majorité des erreurs (inattention → changer le système) · Résolution = manque de connaissances', 120, 412, 606, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 100, y: 476, width: 640, height: 126, rx: 14, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 2 }, leftG);
-  medFitBoxText(leftG, 'CHARGE DE TRAVAIL = CAUSE #1 (TRIAGE CLINIQUE)', 114, 508, 612, { size: 18, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(leftG, 'Gérée par le triage, jamais par la vitesse : thrombolyse AVC aigu > épilepsie > renouvellement routine', 114, 554, 612, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+  v3Card(leftG, 100, 476, 640, 126, CRIM, { rx: 14, strip: 'left' });
+  medFitBoxText(leftG, 'CHARGE DE TRAVAIL = CAUSE #1 (TRIAGE CLINIQUE)', 120, 508, 606, { size: 18, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(leftG, 'Gérée par le triage, jamais par la vitesse : thrombolyse AVC aigu > épilepsie > renouvellement routine', 120, 554, 606, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
   tw(leftG, { o: 1, x: 0 }, m('causes'), 0.55, out);
 
   // Right card: Dangerous Abbreviations & Tall Man (x=800..1525, y=130..625)
   const rightG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 800, y: 130, width: 725, height: 495, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: PURP, 'stroke-width': 2.5 }, rightG);
+  v3Card(rightG, 800, 130, 725, 495, PURP, { rx: 22, strip: 'top' });
   medFitBoxText(rightG, 'ABRÉVIATIONS ISMP & LETTRAGE TALL MAN', 814, 170, 697, { size: 20, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 825, y: 198, width: 675, height: 174, rx: 14, fill: 'rgba(240,101,101,0.08)', stroke: ROSE, 'stroke-width': 2 }, rightG);
-  medFitBoxText(rightG, '✗ À PROSCRIRE (risque ×10 ou confusion)', 839, 230, 647, { size: 18, fill: ROSE, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(rightG, '.5 mg (décimale nue → 5 mg !) · 5.0 mg (zéro final → 50 mg !)', 839, 272, 647, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(rightG, 'QD / QOD / OD · U / UI (4U → 44) · > < · MSO4 / MTX · ✓ TID, mL, mcg permis', 839, 322, 647, { size: 15, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  v3Card(rightG, 825, 198, 675, 174, ROSE, { rx: 14, strip: 'left' });
+  medFitBoxText(rightG, '✗ À PROSCRIRE (risque ×10 ou confusion)', 845, 230, 641, { size: 18, fill: ROSE, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(rightG, '.5 mg (décimale nue → 5 mg !) · 5.0 mg (zéro final → 50 mg !)', 845, 272, 641, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(rightG, 'QD / QOD / OD · U / UI (4U → 44) · > < · MSO4 / MTX · ✓ TID, mL, mcg permis', 845, 322, 641, { size: 15, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 825, y: 390, width: 675, height: 212, rx: 14, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 2 }, rightG);
-  medFitBoxText(rightG, 'LETTRAGE TALL MAN : majuscules sur les lettres qui DIFFÈRENT', 839, 422, 647, { size: 17, fill: TEAL, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(rightG, '✓ DOPamine / DOBUTamine · predniSONE / prednisoLONE', 839, 466, 647, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(rightG, '✓ hydrALAZINE / hydrOXYzine · vinCRIStine / vinBLAStine', 839, 512, 647, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(rightG, '✓ HYDROmorphone / morphine · ✗ HYDRalazine (préfixe commun !)', 839, 558, 647, { size: 15, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  v3Card(rightG, 825, 390, 675, 212, TEAL, { rx: 14, strip: 'left' });
+  medFitBoxText(rightG, 'LETTRAGE TALL MAN : majuscules sur les lettres qui DIFFÈRENT', 845, 422, 641, { size: 17, fill: TEAL, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(rightG, '✓ DOPamine / DOBUTamine · predniSONE / prednisoLONE', 845, 466, 641, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(rightG, '✓ hydrALAZINE / hydrOXYzine · vinCRIStine / vinBLAStine', 845, 512, 641, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(rightG, '✓ HYDROmorphone / morphine · ✗ HYDRalazine (préfixe commun !)', 845, 558, 641, { size: 15, fill: GOLD, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   tw(rightG, { o: 1, x: 0 }, m('abrev'), 0.55, out);
+  spotlight([{ el: leftG, active: false }, { el: rightG, active: true }], m('abrev'));
 
   show(medLabel(p, 'Piège BEPC : Le DIN diffère même quand deux fioles paraissent identiques !', {
     x: 800, y: 695, size: 21, fill: GOLD, o: 0, stroke: GOLD,
@@ -172,7 +194,7 @@ const BEATS = [
 
   // Left: Hierarchy of Effectiveness animated bars (x=75..765, y=130..625)
   const hG = G(p, { o: 0, x: -18 });
-  mk('rect', { x: 75, y: 130, width: 690, height: 495, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: TEAL, 'stroke-width': 2.5 }, hG);
+  v3Card(hG, 75, 130, 690, 495, TEAL, { rx: 22, strip: 'top' });
   medFitBoxText(hG, 'ÉCHELLE D’EFFICACITÉ DES MESURES (ISMP)', 89, 168, 662, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
 
   const levels = [
@@ -192,10 +214,14 @@ const BEATS = [
   });
   tw(hG, { o: 1, x: 0 }, m('hierarchie'), 0.55, out);
 
-  clockRun((t) => {
-    const q = ramp(t, m('hierarchie'), m('hierarchie', 1.6));
-    barEls.forEach((it) => it.b.setAttribute('width', (24 + q * (it.pct * 6.16)).toFixed(1)));
-  }, D);
+  if (REDUCED_MOTION) {
+    barEls.forEach((it) => it.b.setAttribute('width', (24 + it.pct * 6.16).toFixed(1)));
+  } else {
+    clockRun((t) => {
+      const q = ramp(t, m('hierarchie'), m('hierarchie', 1.6));
+      barEls.forEach((it) => it.b.setAttribute('width', (24 + q * (it.pct * 6.16)).toFixed(1)));
+    }, D);
+  }
 
   // Right: 4 Clinical Traps (x=800..1525, y=130..625)
   const traps = [
@@ -204,13 +230,18 @@ const BEATS = [
     { y: 382, col: GOLD, hd: 'LASSITUDE DEVANT LES ALERTES (POP-UPS)', txt: 'Trop d’alertes → personnel les ignore · Solution : filtrer aux interactions cliniquement significatives pour le pharmacien', t: m('alertes') },
     { y: 508, col: ROSE, hd: 'CASCADE MÉDICAMENTEUSE (PRESCRIBING CASCADE)', txt: 'Effet indésirable pris pour une nouvelle maladie : Méloxicam → douleurs abdominales → IPP · Toltérodine → confusion → rispéridone', t: m('alertes', 0.9) },
   ];
-  traps.forEach((tr) => {
+  const trapEls = traps.map((tr) => {
     const g = G(p, { o: 0, x: 20 });
-    mk('rect', { x: 800, y: tr.y, width: 725, height: 112, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: tr.col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, tr.hd, 818, tr.y + 36, 689, { size: 17, fill: tr.col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-    medFitBoxText(g, tr.txt, 818, tr.y + 78, 689, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    v3Card(g, 800, tr.y, 725, 112, tr.col, { rx: 18, strip: 'left' });
+    medFitBoxText(g, tr.hd, 822, tr.y + 36, 685, { size: 17, fill: tr.col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+    medFitBoxText(g, tr.txt, 822, tr.y + 78, 685, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
     tw(g, { o: 1, x: 0 }, tr.t, 0.5, out);
+    return g;
   });
+  spotlight([{ el: hG, active: false }, { el: trapEls[0], active: true }], m('biais'));
+  spotlight([{ el: trapEls[0], active: false }, { el: trapEls[1], active: true }], m('biais', 0.9));
+  spotlight([{ el: trapEls[1], active: false }, { el: trapEls[2], active: true }], m('alertes'));
+  spotlight([{ el: trapEls[2], active: false }, { el: trapEls[3], active: true }], m('alertes', 0.9));
 
   show(medLabel(p, 'Au comptoir : ouvrir la fiole avec le patient et valider l’indication (« Celexa ou Celebrex ? »)', {
     x: 800, y: 695, size: 20, fill: TEAL, o: 0, stroke: TEAL,
@@ -224,7 +255,7 @@ const BEATS = [
   T(p, '4 seuils', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: TEAL, anchor: 'middle' });
   medLabel(p, 'AMDE · KCl concentré · Hydromorphone · Identifiants patient', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -286,15 +317,19 @@ const BEATS = [
       t: m('sonde') },
   ];
 
-  cards.forEach((c) => {
+  const cardEls = cards.map((c) => {
     const g = G(p, { o: 0, y: 16 });
-    mk('rect', { x: c.x, y: c.y, width: 710, height: 235, rx: 20, fill: 'rgba(255,255,255,0.035)', stroke: c.col, 'stroke-width': 2.5 }, g);
+    v3Card(g, c.x, c.y, 710, 235, c.col, { rx: 20, strip: 'top' });
     medFitBoxText(g, c.hd, c.x + 14, c.y + 38, 682, { size: 19, fill: c.col, weight: 800, minSize: 11, maxLines: 2 });
-    mk('rect', { x: c.x + 20, y: c.y + 66, width: 670, height: 68, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: c.col, 'stroke-width': 1.5 }, g);
-    medFitBoxText(g, c.l1, c.x + 34, c.y + 104, 642, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-    mk('rect', { x: c.x + 20, y: c.y + 148, width: 670, height: 68, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: MED.dim, 'stroke-width': 1.5 }, g);
+    v3Card(g, c.x + 20, c.y + 66, 670, 68, c.col, { rx: 12, strip: 'left' });
+    medFitBoxText(g, c.l1, c.x + 38, c.y + 104, 636, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+    mk('rect', { x: c.x + 20, y: c.y + 148, width: 670, height: 68, rx: 12, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.2 }, g);
     medFitBoxText(g, c.l2, c.x + 34, c.y + 186, 642, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
     tw(g, { o: 1, y: 0 }, c.t, 0.5, out);
+    return { g, t: c.t };
+  });
+  cardEls.forEach((it, idx) => {
+    if (idx > 0) spotlight(cardEls.map((x, j) => ({ el: x.g, active: j === idx })), it.t);
   });
 
   show(medLabel(p, 'Hors liste alerte élevée ISMP : AAS 81 mg, multivitamines et œstrogènes · En officine : MTX oral & sulfonylurées', {
@@ -378,6 +413,7 @@ const BEATS = [
   const sim = S.secuSim = {
     scen: 'hosp',
     act: 'stop',
+    liveEl: null,
     render() {
       const sc = SCENARIOS[this.scen];
       const match = this.act === sc.right;
@@ -400,18 +436,22 @@ const BEATS = [
         mRow.st.setAttribute('fill', col);
       });
       alertRibbon.setText(match ? sc.okMsg : sc.badMsg, match ? GREEN : CRIM);
+      if (this.liveEl) this.liveEl.textContent = `${sc.title} — ${match ? sc.okMsg : sc.badMsg}`;
     },
     setScen(s) { this.scen = s; this.render(); },
     setAct(a) { this.act = a; this.render(); },
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 472, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-127-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quelle est la toute première étape dès qu’une erreur de délivrance est découverte'), ' ?'],
       build(body, api) {
         const sim = S.secuSim;
+        const live = h('div', 'sr-only');
+        live.setAttribute('aria-live', 'polite');
+        sim.liveEl = live;
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['hosp', 'Erreur à l’hôpital'],
@@ -423,9 +463,14 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.scen === k ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              const on = sim.scen === kk;
+              bb.className = 'sim-btn' + (on ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
           };
           sBtns.push([k, b]);
           row1.appendChild(b);
@@ -442,15 +487,21 @@ const BEATS = [
         actList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.act === k ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.act === k ? 'true' : 'false');
           b.onclick = () => {
             sim.setAct(k);
-            aBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.act === kk ? ' on safe' : ''));
+            aBtns.forEach(([kk, bb]) => {
+              const on = sim.act === kk;
+              bb.className = 'sim-btn' + (on ? ' on safe' : '');
+              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
           };
           aBtns.push([k, b]);
           row2.appendChild(b);
         });
 
-        body.append(row1, row2);
+        body.append(live, row1, row2);
+        sim.render();
         const qBox = h('div', '');
         body.appendChild(qBox);
         return choice(
@@ -494,34 +545,36 @@ const BEATS = [
 
   // 3 living columns (x=75, 567, 1060, w=465, y=135..620)
   const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 75, y: 135, width: 465, height: 485, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, c1);
+  v3Card(c1, 75, 135, 465, 485, CRIM, { rx: 22, strip: 'top' });
   medFitBoxText(c1, 'DIVULGATION & 4 ISSUES', 89, 176, 437, { size: 21, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
   medPill(c1, { x: 307, y: 236, label: '1. Arrêter le médicament', color: CRIM, size: 17 });
   medFitBoxText(c1, 'Divulguer rapidement, s’excuser et assumer · NE JAMAIS nommer l’individu ayant commis l’erreur', 92, 304, 430, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
-  mk('rect', { x: 98, y: 400, width: 419, height: 190, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 2 }, c1);
-  medFitBoxText(c1, 'QUAND SERVIR LE BON ?', 112, 438, 391, { size: 18, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(c1, 'UNIQUEMENT si aucun risque ni surveillance · Sinon : Urgences ou Médecin d’abord !', 112, 502, 391, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
+  v3Card(c1, 98, 400, 419, 190, GOLD, { rx: 16, strip: 'left' });
+  medFitBoxText(c1, 'QUAND SERVIR LE BON ?', 118, 438, 385, { size: 18, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(c1, 'UNIQUEMENT si aucun risque ni surveillance · Sinon : Urgences ou Médecin d’abord !', 118, 502, 385, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
   tw(c1, { o: 1, y: 0 }, m('divulg'), 0.55, out);
 
   const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 567, y: 135, width: 465, height: 485, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, c2);
+  v3Card(c2, 567, 135, 465, 485, BLUE, { rx: 22, strip: 'top' });
   medFitBoxText(c2, 'RAPPELS · AMDE vs RCA', 581, 176, 437, { size: 21, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
   medPill(c2, { x: 800, y: 236, label: 'AMDE = Prospectif · RCA = Rétrospectif', color: BLUE, size: 15 });
   medFitBoxText(c2, 'Rappel (Santé Canada, Types I–III) : isoler tout lot visé · Joindre patients par DIN/lot (affiche ≠ substitut) · Discontinué = servable', 584, 304, 430, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
-  mk('rect', { x: 590, y: 400, width: 419, height: 190, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: TEAL, 'stroke-width': 2 }, c2);
-  medFitBoxText(c2, 'INDICE AMDE & APPROCHE ACQ', 604, 438, 391, { size: 18, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(c2, 'AMDE : Prob × Grav ≥ 8 = priorité · RCA : systémique (jamais blâmer ni ajouter un simple contrôle)', 604, 502, 391, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
+  v3Card(c2, 590, 400, 419, 190, TEAL, { rx: 16, strip: 'left' });
+  medFitBoxText(c2, 'INDICE AMDE & APPROCHE ACQ', 610, 438, 385, { size: 18, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(c2, 'AMDE : Prob × Grav ≥ 8 = priorité · RCA : systémique (jamais blâmer ni ajouter un simple contrôle)', 610, 502, 385, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
   tw(c2, { o: 1, y: 0 }, m('amde_rca'), 0.55, out);
+  spotlight([{ el: c1, active: false }, { el: c2, active: true }], m('amde_rca'));
 
   const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1060, y: 135, width: 465, height: 485, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, c3);
+  v3Card(c3, 1060, 135, 465, 485, GREEN, { rx: 22, strip: 'top' });
   medFitBoxText(c3, 'VOIES DE DÉCLARATION', 1074, 176, 437, { size: 21, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
   medPill(c3, { x: 1292, y: 236, label: 'Incident ≠ Effet indésirable', color: GREEN, size: 16 });
   medFitBoxText(c3, 'Erreurs & quasi-incidents → ISMP Canada / SNDI (volontaire, anonyme, sans délai) + programmes provinciaux (AIMS, Safety IQ)', 1076, 304, 430, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
-  mk('rect', { x: 1083, y: 400, width: 419, height: 190, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: PURP, 'stroke-width': 2 }, c3);
-  medFitBoxText(c3, 'CANADA VIGILANCE (MEDEFFET)', 1097, 438, 391, { size: 18, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(c3, 'Effets indésirables présumés (médicaments, PSN, biologiques) · Exclut pénuries & essais cliniques', 1097, 502, 391, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
+  v3Card(c3, 1083, 400, 419, 190, PURP, { rx: 16, strip: 'left' });
+  medFitBoxText(c3, 'CANADA VIGILANCE (MEDEFFET)', 1103, 438, 385, { size: 18, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(c3, 'Effets indésirables présumés (médicaments, PSN, biologiques) · Exclut pénuries & essais cliniques', 1103, 502, 385, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
   tw(c3, { o: 1, y: 0 }, m('decl'), 0.55, out);
+  spotlight([{ el: c1, active: false }, { el: c2, active: false }, { el: c3, active: true }], m('decl'));
 
   show(medLabel(p, 'Principal obstacle à la déclaration : NE PAS SAVOIR COMMENT DÉCLARER · Quasi-incident = leçon gratuite !', {
     x: 800, y: 695, size: 20, fill: GOLD, o: 0, stroke: GOLD,
@@ -575,14 +628,19 @@ const BEATS = [
     ['4. Réponse, Rappels & Déclaration', 'Arrêter l’exposition EN PREMIER · Divulguer sans nommer l’employé · Rappel Type III isolé tout de suite · AMDE prospectif (≥ 8) vs RCA rétrospectif (POURQUOI) · Incident → ISMP/SNDI · Effet indésirable → Canada Vigilance', GREEN],
   ];
 
-  pillars.forEach(([hd, body, col], i) => {
+  const pEls = pillars.map(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 104, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 110, y + 36, 1380, { size: 20, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-    medFitBoxText(g, body, 110, y + 74, 1380, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    v3Card(g, 95, y, 1410, 104, col, { rx: 18, strip: 'left' });
+    medFitBoxText(g, hd, 118, y + 36, 1368, { size: 20, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+    medFitBoxText(g, body, 118, y + 74, 1368, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    return g;
   });
+  pEls.forEach((_, idx) => {
+    if (idx > 0) spotlight(pEls.map((el, j) => ({ el, active: j === idx })), m('recap', idx * 0.5));
+  });
+  spotlight(pEls.map((el) => ({ el, active: true })), m('end'));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
