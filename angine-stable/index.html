@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#0f1613">
+<meta name="theme-color" content="#0b1110">
 <title>Chapitre 3 : L'angine stable chronique — Cardiovasculaire (BEPC)</title>
 <link rel="stylesheet" href="../lib/engine.css">
 <link rel="stylesheet" href="../lib/book.css">
@@ -22,14 +22,17 @@
 <script>
 'use strict';
 
-MED.accent = '#f06565';
-const CRIM  = '#f06565';
-const ROSE  = '#e86b7a';
-const GOLD  = '#f2b84b';
-const BLUE  = '#6ec2f7';
-const GREEN = '#6fd38a';
-const PURP  = '#b08af5';
-const TEAL  = '#4ec9b0';
+MED.accent = '#f07167';
+const ACCENT = '#f07167';
+const CRIM   = '#f26d6d';
+const ROSE   = '#e86b7a';
+const GOLD   = '#f2b84b';
+const BLUE   = '#6ec2f7';
+const GREEN  = '#6fd38a';
+const PURP   = '#b08af5';
+const TEAL   = '#4ec9b0';
+
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const CHAPTER = {
   number: 3,
@@ -50,66 +53,92 @@ function glowDot(p, r, fill, o = 1) {
   return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
 }
 
+function glassCard(parent, x, y, w, h, accentCol, rx = 22) {
+  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 2 }, parent);
+  mk('rect', { x: x + 22, y: y + 2, width: Math.max(40, w - 44), height: 4, rx: 2, fill: accentCol }, parent);
+}
+
+function spotlightCards(cards, marks, D) {
+  const sorted = [...marks].sort((a, b) => a.t - b.t);
+  clockRun((t) => {
+    if (!sorted.length || t < sorted[0].t) {
+      cards.forEach((c) => c.setAttribute('opacity', '1'));
+      return;
+    }
+    let active = sorted[0].idx;
+    for (let i = 0; i < sorted.length; i++) {
+      if (t >= sorted[i].t) active = sorted[i].idx;
+    }
+    const activeSet = Array.isArray(active) ? active : [active];
+    cards.forEach((c, i) => {
+      c.setAttribute('opacity', activeSet.includes(i) ? '1' : '0.36');
+    });
+  }, D);
+}
+
 // Reusable Coronary Plaque + Myocardial O2 Balance Stage
 function anginaCoronaryStage(w) {
   const g = G(w);
 
   // 1. Coronary artery with fixed atheromatous plaque (top-left, x=90..860, y=165..385)
-  mk('rect', { x: 90, y: 165, width: 770, height: 220, rx: 28, fill: 'rgba(240,101,101,0.07)', stroke: CRIM, 'stroke-width': 3 }, g);
-  medFitBoxText(g, 'ARTÈRE CORONAIRE · STÉNOSE FIXE (PLAQUE)', 90, 202, 770, { size: 19, fill: CRIM, weight: 800 });
+  const cPlaque = G(g);
+  glassCard(cPlaque, 90, 165, 770, 220, GOLD, 28);
+  medFitBoxText(cPlaque, 'ARTÈRE CORONAIRE · STÉNOSE FIXE (PLAQUE)', 90, 202, 770, { size: 19, fill: GOLD, weight: 800 });
 
   // Vessel walls + plaque narrowing
-  path(g, 'M130 232 H820', { stroke: ROSE, 'stroke-width': 8, fill: 'none', 'stroke-linecap': 'round' });
-  path(g, 'M130 342 H820', { stroke: ROSE, 'stroke-width': 8, fill: 'none', 'stroke-linecap': 'round' });
+  path(cPlaque, 'M130 232 H820', { stroke: ROSE, 'stroke-width': 8, fill: 'none', 'stroke-linecap': 'round' });
+  path(cPlaque, 'M130 342 H820', { stroke: ROSE, 'stroke-width': 8, fill: 'none', 'stroke-linecap': 'round' });
   // Fixed yellow fibrous plaque protruding into lumen
-  path(g, 'M370 236 Q475 292 580 236 Z', { fill: 'rgba(242,184,75,0.42)', stroke: GOLD, 'stroke-width': 3 });
-  path(g, 'M390 338 Q475 304 560 338 Z', { fill: 'rgba(242,184,75,0.35)', stroke: GOLD, 'stroke-width': 3 });
-  medFitBoxText(g, 'Plaque fixe (apport O₂ plafonné)', 335, 368, 280, { size: 15, fill: GOLD, weight: 700, maxLines: 1 });
+  path(cPlaque, 'M370 236 Q475 292 580 236 Z', { fill: 'rgba(242,184,75,0.42)', stroke: GOLD, 'stroke-width': 3 });
+  path(cPlaque, 'M390 338 Q475 304 560 338 Z', { fill: 'rgba(242,184,75,0.35)', stroke: GOLD, 'stroke-width': 3 });
+  medFitBoxText(cPlaque, 'Plaque fixe (apport O₂ plafonné)', 335, 368, 280, { size: 15, fill: GOLD, weight: 700, maxLines: 1 });
 
   const rbcs = Array.from({ length: 12 }, (_, i) => ({
-    el: glowDot(g, 8, CRIM, 0.92),
+    el: glowDot(cPlaque, 8, ACCENT, 0.92),
     phase: i / 12,
     lane: (i % 3) - 1,
   }));
 
   // 2. Myocardial O2 Demand vs Supply Scale (right, x=900..1510, y=165..610)
-  mk('rect', { x: 900, y: 165, width: 610, height: 445, rx: 28, fill: 'rgba(110,194,247,0.07)', stroke: BLUE, 'stroke-width': 3 }, g);
-  medFitBoxText(g, 'BALANCE MYOCARDIQUE EN O₂', 900, 206, 610, { size: 21, fill: BLUE, weight: 800 });
+  const cBalance = G(g);
+  glassCard(cBalance, 900, 165, 610, 445, BLUE, 28);
+  medFitBoxText(cBalance, 'BALANCE MYOCARDIQUE EN O₂', 900, 206, 610, { size: 21, fill: BLUE, weight: 800 });
 
   // Supply bar
-  T(g, 'APPORT O₂ (débit coronaire)', { x: 935, y: 262, size: 17, weight: 800, fill: TEAL });
-  mk('rect', { x: 935, y: 278, width: 540, height: 28, rx: 14, fill: 'rgba(255,255,255,0.08)' }, g);
-  const supBar = mk('rect', { x: 935, y: 278, width: 280, height: 28, rx: 14, fill: TEAL }, g);
+  T(cBalance, 'APPORT O₂ (débit coronaire)', { x: 935, y: 262, size: 17, weight: 800, fill: TEAL });
+  mk('rect', { x: 935, y: 278, width: 540, height: 28, rx: 14, fill: 'rgba(255,255,255,0.08)' }, cBalance);
+  const supBar = mk('rect', { x: 935, y: 278, width: 280, height: 28, rx: 14, fill: TEAL }, cBalance);
 
   // Demand bar
-  T(g, 'DEMANDE O₂ (FC × contractilité × précharge)', { x: 935, y: 356, size: 17, weight: 800, fill: CRIM });
-  mk('rect', { x: 935, y: 372, width: 540, height: 28, rx: 14, fill: 'rgba(255,255,255,0.08)' }, g);
-  const demBar = mk('rect', { x: 935, y: 372, width: 220, height: 28, rx: 14, fill: CRIM }, g);
+  T(cBalance, 'DEMANDE O₂ (FC × contractilité × précharge)', { x: 935, y: 356, size: 17, weight: 800, fill: ACCENT });
+  mk('rect', { x: 935, y: 372, width: 540, height: 28, rx: 14, fill: 'rgba(255,255,255,0.08)' }, cBalance);
+  const demBar = mk('rect', { x: 935, y: 372, width: 220, height: 28, rx: 14, fill: ACCENT }, cBalance);
 
-  const ischLbl = medLabel(g, 'Repos : équilibre O₂ respecté', { x: 1205, y: 465, size: 20, fill: GREEN, stroke: GREEN });
+  const ischLbl = medLabel(cBalance, 'Repos : équilibre O₂ respecté', { x: 1205, y: 465, size: 20, fill: GREEN, stroke: GREEN });
 
   // Heart beat icon
-  const heart = G(g, { x: 1205, y: 550 });
+  const heart = G(cBalance, { x: 1205, y: 550 });
   path(heart, 'M0 24 C-26 6, -34 -18, -14 -24 C-4 -27, 0 -18, 0 -14 C0 -18, 4 -27, 14 -24 C34 -18, 26 6, 0 24 Z', {
-    fill: 'rgba(240,101,101,0.32)', stroke: CRIM, 'stroke-width': 3.5,
+    fill: 'rgba(240,113,103,0.32)', stroke: ACCENT, 'stroke-width': 3.5,
   });
 
   // 3. Bottom-left: Two Distinct Objectives Cards (x=90..860, y=420..610)
-  mk('rect', { x: 90, y: 420, width: 370, height: 190, rx: 22, fill: 'rgba(242,184,75,0.09)', stroke: GOLD, 'stroke-width': 2.5 }, g);
-  medFitBoxText(g, '1. ANTIANGINEUX (Symptômes)', 90, 460, 370, { size: 19, fill: GOLD, weight: 800 });
-  medFitBoxText(g, 'BB · BCC · Nitrates · Ranolazine', 90, 504, 370, { size: 17, fill: MED.chalk, weight: 700 });
-  medFitBoxText(g, 'Nitrates = 0 effet sur la survie !', 90, 558, 370, { size: 17, fill: CRIM, weight: 800 });
+  const cSplit = G(g);
+  glassCard(cSplit, 90, 420, 370, 190, GOLD, 22);
+  medFitBoxText(cSplit, '1. ANTIANGINEUX (Symptômes)', 90, 460, 370, { size: 19, fill: GOLD, weight: 800 });
+  medFitBoxText(cSplit, 'BB · BCC · Nitrates · Ranolazine', 90, 504, 370, { size: 17, fill: MED.chalk, weight: 700 });
+  medFitBoxText(cSplit, 'Nitrates = 0 effet sur la survie !', 90, 558, 370, { size: 17, fill: CRIM, weight: 800 });
 
-  mk('rect', { x: 490, y: 420, width: 370, height: 190, rx: 22, fill: 'rgba(111,211,138,0.09)', stroke: GREEN, 'stroke-width': 2.5 }, g);
-  medFitBoxText(g, '2. PRONOSTIQUES (Survie)', 490, 460, 370, { size: 19, fill: GREEN, weight: 800 });
-  medFitBoxText(g, 'Statine · AAS (ou Clopidogrel)', 490, 504, 370, { size: 17, fill: MED.chalk, weight: 700 });
-  medFitBoxText(g, 'IECA/ARA · Stabilisent la plaque !', 490, 558, 370, { size: 17, fill: TEAL, weight: 800 });
+  glassCard(cSplit, 490, 420, 370, 190, GREEN, 22);
+  medFitBoxText(cSplit, '2. PRONOSTIQUES (Survie)', 490, 460, 370, { size: 19, fill: GREEN, weight: 800 });
+  medFitBoxText(cSplit, 'Statine · AAS (ou Clopidogrel)', 490, 504, 370, { size: 17, fill: MED.chalk, weight: 700 });
+  medFitBoxText(cSplit, 'IECA/ARA · Stabilisent la plaque !', 490, 558, 370, { size: 17, fill: TEAL, weight: 800 });
 
   let lastSt = -1;
   g.tick = (t, { exertion = 0, treated = 0 } = {}) => {
     const speed = 0.24 + 0.16 * exertion;
     for (const r of rbcs) {
-      const u = (r.phase + t * speed) % 1;
+      const u = REDUCED_MOTION ? r.phase : (r.phase + t * speed) % 1;
       const x = 145 + u * 660;
       const squeeze = Math.exp(-Math.pow((x - 475) / 95, 2));
       const y = 287 + r.lane * 26 * (1 - 0.72 * squeeze);
@@ -123,7 +152,7 @@ function anginaCoronaryStage(w) {
     demBar.setAttribute('fill', isch ? CRIM : GREEN);
 
     const hrFreq = 3.2 + 3.2 * exertion - 2.0 * treated;
-    put(heart, { s: 1 + 0.11 * Math.abs(Math.sin(t * hrFreq)) });
+    put(heart, { s: REDUCED_MOTION ? 1 : 1 + 0.11 * Math.abs(Math.sin(t * hrFreq)) });
 
     const st = treated > 0.5 ? 2 : isch ? 1 : 0;
     if (st !== lastSt) {
@@ -134,7 +163,7 @@ function anginaCoronaryStage(w) {
     }
   };
 
-  return { g };
+  return { g, cards: [cPlaque, cBalance, cSplit] };
 }
 
 /* ---------- BEATS ---------- */
@@ -152,14 +181,15 @@ const BEATS = [
   const vessel = medVessel(w, { x: 240, y: 555, w: 1120, h: 108, rbcCount: 14, o: 0.85 });
   // Fixed atheromatous plaque bump inside intro vessel
   path(w, 'M690 505 Q800 545 910 505 Z', { fill: 'rgba(242,184,75,0.45)', stroke: GOLD, 'stroke-width': 3 });
-  clockRun((t) => vessel.tick(t, 0.25), D);
+  vessel.tick(0, 0.25);
+  if (!REDUCED_MOTION) clockRun((t) => vessel.tick(t, 0.25), D);
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'CARDIOVASCULAIRE · CHAPITRE 3 · LIGNES DIRECTRICES SCC 2025', {
     x: 800, y: 122, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
   });
   T(titleG, "L'angine stable chronique", { x: 800, y: 220, size: 72, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'Antiangineux, pronostic, nitrates & sécurité PDE-5', { x: 800, y: 292, size: 40, weight: 800, fill: CRIM, anchor: 'middle' });
+  T(titleG, 'Antiangineux, pronostic, nitrates & sécurité PDE-5', { x: 800, y: 292, size: 40, weight: 800, fill: ACCENT, anchor: 'middle' });
   tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
 
   show(medLabel(p, 'Soulagement (Nitrates · BB · BCC) ≠ Pronostic (Statine · AAS · IECA)', {
@@ -167,7 +197,7 @@ const BEATS = [
   }), m('rule1'));
 
   show(medLabel(p, 'Repères BEPC : FC 50–60 · 10–12 h sans nitrate · PDE-5 : 24 h (sildénafil) / 48 h (tadalafil)', {
-    x: 800, y: 710, size: 22, fill: MED.chalk, o: 0, stroke: CRIM,
+    x: 800, y: 710, size: 22, fill: MED.chalk, o: 0, stroke: ACCENT,
   }), m('rule2'));
 }],
 
@@ -199,6 +229,11 @@ const BEATS = [
       treated: ramp(t, m('split', 0.6), m('split', 1.8)),
     });
   }, D);
+  spotlightCards(stage.cards, [
+    { t: m('plaque'), idx: 0 },
+    { t: m('demand'), idx: 1 },
+    { t: m('split'), idx: 2 },
+  ], D);
 }],
 
 ['ccs_redflags', 'Classification CCS, diagnostic différentiel & signaux d’alarme', (m, D) => {
@@ -207,8 +242,9 @@ const BEATS = [
   medBadge(p, 'exam', m('alarm'));
 
   // Left: CCS I-IV Effort Ladder (x=85..775, y=135..595)
-  mk('rect', { x: 85, y: 135, width: 690, height: 460, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: GOLD, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'CLASSIFICATION CCS : TOLÉRANCE À L’EFFORT', 85, 174, 690, { size: 20, fill: GOLD, weight: 800 });
+  const sCcs = G(p);
+  glassCard(sCcs, 85, 135, 690, 460, GOLD, 22);
+  medFitBoxText(sCcs, 'CLASSIFICATION CCS : TOLÉRANCE À L’EFFORT', 85, 174, 690, { size: 20, fill: GOLD, weight: 800 });
 
   const ccsRows = [
     ['Classe I', 'Activité ordinaire normale · Angine à l’effort intense/prolongé', GREEN],
@@ -218,14 +254,15 @@ const BEATS = [
   ];
   ccsRows.forEach(([cls, desc, col], i) => {
     const y = 204 + i * 86;
-    mk('rect', { x: 112, y, width: 636, height: 70, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2.5 }, p);
-    medFitBoxText(p, `${cls} : ${desc}`, 124, y + 40, 612, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+    mk('rect', { x: 112, y, width: 636, height: 70, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2.5 }, sCcs);
+    medFitBoxText(sCcs, `${cls} : ${desc}`, 124, y + 40, 612, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
   });
-  medFitBoxText(p, '★ C’est le CHANGEMENT de classe qui signale l’instabilité !', 85, 576, 690, { size: 17, fill: GOLD, weight: 800 });
+  medFitBoxText(sCcs, '★ C’est le CHANGEMENT de classe qui signale l’instabilité !', 85, 576, 690, { size: 17, fill: GOLD, weight: 800 });
 
   // Right-top: Typical vs GERD Differential (x=815..1515, y=135..350)
-  const diffG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 215, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, diffG);
+  const sDiff = G(p);
+  const diffG = G(sDiff, { o: 0, x: 20 });
+  glassCard(diffG, 815, 135, 700, 215, BLUE, 20);
   medFitBoxText(diffG, 'ANGINE TYPIQUE vs DIAGNOSTIC DIFFÉRENTIEL (RGO)', 815, 174, 700, { size: 19, fill: BLUE, weight: 800 });
   medFitBoxText(diffG, '3 critères typiques : Pression rétrosternale + Effort/stress + Soulagée repos/NTG', 815, 224, 700, { size: 17, fill: MED.chalk, weight: 700 });
   medFitBoxText(diffG, 'Grand imitateur : RGO (brûlure post-prandiale, toux, douleur abdominale)', 815, 276, 700, { size: 17, fill: GOLD, weight: 700 });
@@ -233,8 +270,9 @@ const BEATS = [
   tw(diffG, { o: 1, x: 0 }, m('diff'), 0.55, out);
 
   // Right-bottom: Red Flags -> 911 (x=815..1515, y=375..595)
-  const alG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 375, width: 700, height: 220, rx: 20, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, alG);
+  const sAl = G(p);
+  const alG = G(sAl, { o: 0, x: 20 });
+  glassCard(alG, 815, 375, 700, 220, CRIM, 20);
   const alDot = mk('circle', { cx: 850, cy: 410, r: 9, fill: CRIM }, alG);
   medFitBoxText(alG, '🚨 SIGNAUX D’ALARME = SCA → APPELER LE 911', 815, 416, 700, { size: 20, fill: CRIM, weight: 800 });
   medFitBoxText(alG, '• Douleur AU REPOS, nocturne, à effort moindre ou plus longue', 835, 466, 660, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
@@ -246,9 +284,16 @@ const BEATS = [
     x: 800, y: 690, size: 20, fill: MED.chalk, o: 0, stroke: CRIM,
   }), m('alarm', 1.4));
 
-  clockRun((t) => {
-    alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
+    }, D);
+  }
+  spotlightCards([sCcs, sDiff, sAl], [
+    { t: 0, idx: 0 },
+    { t: m('diff'), idx: 1 },
+    { t: m('alarm'), idx: 2 },
+  ], D);
 }],
 
 ['q_part1', 'Questions BEPC · CCS, RGO & Pronostic (Statine / AAS)', () => { panel(0); }, {
@@ -264,11 +309,11 @@ const BEATS = [
 ['blanks_reperes', 'Rappel éclair · 4 repères chiffrés de l’angine stable', (m, D) => {
   const p = panel(0);
   medSectionTag(p, 'Vérification active · Repères numériques BEPC');
-  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
+  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(240,113,103,0.08)', stroke: ACCENT, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: CRIM, anchor: 'middle' });
+  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: ACCENT, anchor: 'middle' });
   medLabel(p, 'FC repos · Intervalle sans nitrate · Sildénafil · Tadalafil', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -301,22 +346,24 @@ const BEATS = [
   medBadge(p, 'exam', m('asi'));
 
   // Left: Beta-blockers card (x=85..775, y=135..585)
-  mk('rect', { x: 85, y: 135, width: 690, height: 450, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, p);
-  medFitBoxText(p, '1. BÊTABLOQUANTS (1re INTENTION)', 85, 178, 690, { size: 21, fill: BLUE, weight: 800 });
-  medPill(p, { x: 430, y: 238, label: 'Bisoprolol · Métoprolol (cible FC 50–60 bpm)', color: BLUE, size: 19 });
-  medFitBoxText(p, '↓ FC + ↓ contractilité + ↓ postcharge → ↓ demande O₂', 85, 304, 690, { size: 18, fill: MED.chalk, weight: 700 });
-  medFitBoxText(p, '★ Pronostiques après un infarctus ou si FEVG réduite !', 85, 348, 690, { size: 18, fill: GREEN, weight: 800 });
+  const sBb = G(p);
+  glassCard(sBb, 85, 135, 690, 450, BLUE, 22);
+  medFitBoxText(sBb, '1. BÊTABLOQUANTS (1re INTENTION)', 85, 178, 690, { size: 21, fill: BLUE, weight: 800 });
+  medPill(sBb, { x: 430, y: 238, label: 'Bisoprolol · Métoprolol (cible FC 50–60 bpm)', color: BLUE, size: 19 });
+  medFitBoxText(sBb, '↓ FC + ↓ contractilité + ↓ postcharge → ↓ demande O₂', 85, 304, 690, { size: 18, fill: MED.chalk, weight: 700 });
+  medFitBoxText(sBb, '★ Pronostiques après un infarctus ou si FEVG réduite !', 85, 348, 690, { size: 18, fill: GREEN, weight: 800 });
 
-  const asiBox = G(p, { o: 0, y: 14 });
-  mk('rect', { x: 115, y: 392, width: 630, height: 162, rx: 16, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2.5 }, asiBox);
+  const asiBox = G(sBb, { o: 0, y: 14 });
+  mk('rect', { x: 115, y: 392, width: 630, height: 162, rx: 16, fill: 'rgba(242,109,109,0.12)', stroke: CRIM, 'stroke-width': 2.5 }, asiBox);
   medFitBoxText(asiBox, '⚠ PIÈGE BEPC : ÉVITER LES BB AVEC ASI', 115, 432, 630, { size: 20, fill: CRIM, weight: 800 });
   medFitBoxText(asiBox, 'Acébutolol · Pindolol (activité sympathomimétique intrinsèque)', 115, 474, 630, { size: 18, fill: GOLD, weight: 700 });
   medFitBoxText(asiBox, 'Agonisme partiel → empêche la FC de baisser au repos = moins bon antiangineux', 115, 518, 630, { size: 16, fill: MED.chalk, weight: 600 });
   tw(asiBox, { o: 1, y: 0 }, m('asi'), 0.55, out);
 
   // Right: CCB card (x=815..1515, y=135..585)
-  const ccbG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 450, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 3 }, ccbG);
+  const sCcb = G(p);
+  const ccbG = G(sCcb, { o: 0, x: 20 });
+  glassCard(ccbG, 815, 135, 700, 450, TEAL, 22);
   medFitBoxText(ccbG, '2. BLOQUEURS DES CANAUX CALCIQUES (BCC)', 815, 178, 700, { size: 21, fill: TEAL, weight: 800 });
 
   mk('rect', { x: 845, y: 212, width: 640, height: 118, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 2 }, ccbG);
@@ -327,13 +374,20 @@ const BEATS = [
   medFitBoxText(ccbG, 'DHP : Amlodipine · Nifédipine LA (ajout #1 au BB)', 845, 384, 640, { size: 18, fill: GREEN, weight: 800 });
   medFitBoxText(ccbG, 'Vasodilatation périphérique · Traite angine + HTA · EI : œdème chevilles', 845, 430, 640, { size: 16, fill: MED.chalk, weight: 600 });
 
-  mk('rect', { x: 845, y: 484, width: 640, height: 74, rx: 14, fill: 'rgba(240,101,101,0.14)', stroke: CRIM, 'stroke-width': 2.5 }, ccbG);
+  mk('rect', { x: 845, y: 484, width: 640, height: 74, rx: 14, fill: 'rgba(242,109,109,0.14)', stroke: CRIM, 'stroke-width': 2.5 }, ccbG);
   medFitBoxText(ccbG, '✗ JAMAIS BB + Diltiazem/Vérapamil (bradycardie sévère & bloc AV)', 845, 526, 640, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
   tw(ccbG, { o: 1, x: 0 }, m('ccb'), 0.55, out);
 
   show(medLabel(p, '✓ Association reine : Bisoprolol + Amlodipine (angine persistante OU HTA non maîtrisée + FC déjà à 60)', {
     x: 800, y: 685, size: 21, fill: GREEN, o: 0, stroke: GREEN,
   }), m('combo'));
+
+  spotlightCards([sBb, sCcb], [
+    { t: 0, idx: 0 },
+    { t: m('asi'), idx: 0 },
+    { t: m('ccb'), idx: 1 },
+    { t: m('combo'), idx: [0, 1] },
+  ], D);
 }],
 
 ['prinzmetal_asthma', 'Exceptions : Prinzmetal, Asthme & Sevrage BB', (m, D) => {
@@ -342,18 +396,20 @@ const BEATS = [
   medBadge(p, 'exam', m('asthma'));
 
   // 3 columns (x=90, 577, 1065, width=445, y=145..615)
-  const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 145, width: 445, height: 470, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, c1);
+  const s1 = G(p);
+  const c1 = G(s1, { o: 0, y: 18 });
+  glassCard(c1, 90, 145, 445, 470, PURP, 22);
   medFitBoxText(c1, 'ANGINE DE PRINZMETAL', 90, 190, 445, { size: 22, fill: PURP, weight: 800 });
   medPill(c1, { x: 312, y: 248, label: 'Spasme coronarien (au repos / nuit)', color: PURP, size: 17 });
   medFitBoxText(c1, '✓ Traitement : BCC + Nitrates', 90, 326, 445, { size: 20, fill: GREEN, weight: 800 });
-  mk('rect', { x: 115, y: 382, width: 395, height: 190, rx: 16, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2.5 }, c1);
+  mk('rect', { x: 115, y: 382, width: 395, height: 190, rx: 16, fill: 'rgba(242,109,109,0.12)', stroke: CRIM, 'stroke-width': 2.5 }, c1);
   medFitBoxText(c1, '✗ BÊTABLOQUANTS CI !', 115, 428, 395, { size: 21, fill: CRIM, weight: 800 });
   medFitBoxText(c1, 'Bloquer β₂ laisse la vasoconstriction α sans opposition → aggrave le spasme', 115, 496, 395, { size: 17, fill: MED.chalk, weight: 600 });
   tw(c1, { o: 1, y: 0 }, m('prinz'), 0.55, out);
 
-  const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 577, y: 145, width: 445, height: 470, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, c2);
+  const s2 = G(p);
+  const c2 = G(s2, { o: 0, y: 18 });
+  glassCard(c2, 577, 145, 445, 470, GOLD, 22);
   medFitBoxText(c2, 'ASTHME & ANGINE STABLE', 577, 190, 445, { size: 22, fill: GOLD, weight: 800 });
   medPill(c2, { x: 800, y: 248, label: 'Sélectivité β₁ = RELATIVE', color: GOLD, size: 18 });
   medFitBoxText(c2, 'Dose ↑ de BB → bronchospasme / sifflement', 577, 320, 445, { size: 18, fill: CRIM, weight: 700 });
@@ -363,8 +419,9 @@ const BEATS = [
   medFitBoxText(c2, '(Ne pas majorer le BB chez l’asthmatique sévère)', 602, 536, 395, { size: 16, fill: MED.chalk, weight: 600 });
   tw(c2, { o: 1, y: 0 }, m('asthma'), 0.55, out);
 
-  const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1065, y: 145, width: 445, height: 470, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, c3);
+  const s3 = G(p);
+  const c3 = G(s3, { o: 0, y: 18 });
+  glassCard(c3, 1065, 145, 445, 470, CRIM, 22);
   medFitBoxText(c3, 'ARRÊT BRUTAL DE BB', 1065, 190, 445, { size: 22, fill: CRIM, weight: 800 });
   medPill(c3, { x: 1287, y: 248, label: 'Tachycardie de rebond !', color: CRIM, size: 18 });
   medFitBoxText(c3, 'Hyper-sensibilité des récepteurs β → aggravation angine / infarctus', 1065, 328, 445, { size: 18, fill: MED.chalk, weight: 700 });
@@ -372,6 +429,12 @@ const BEATS = [
   medFitBoxText(c3, '✓ SEVRAGE PROGRESSIF', 1090, 464, 395, { size: 20, fill: TEAL, weight: 800 });
   medFitBoxText(c3, 'Réduire la dose sur 10 à 14 jours', 1090, 518, 395, { size: 21, fill: MED.chalk, weight: 800 });
   tw(c3, { o: 1, y: 0 }, m('rebound'), 0.55, out);
+
+  spotlightCards([s1, s2, s3], [
+    { t: m('prinz'), idx: 0 },
+    { t: m('asthma'), idx: 1 },
+    { t: m('rebound'), idx: 2 },
+  ], D);
 }],
 
 ['q_part2', 'Questions BEPC · BB, ASI, Diltiazem & 1re intention', () => { panel(0); }, {
@@ -390,8 +453,8 @@ const BEATS = [
   medSectionTag(p, 'Simulateur interactif · Antianginal & Nitrate/PDE5i Safety Builder');
 
   // Top-left: Live HR & BP Meters (compact y=96..392)
-  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  const scenTitle = medFitBoxText(p, 'Scénario : Angine stable + HTA (FC 60 · PA 169/100)', 80, 128, 700, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
+  glassCard(p, 80, 96, 700, 296, ACCENT, 20);
+  const scenTitle = medFitBoxText(p, 'Scénario : Angine stable + HTA (FC 60 · PA 169/100)', 80, 128, 700, { size: 18, fill: ACCENT, weight: 800, maxLines: 1 });
 
   // HR bar (scale 35..105 bpm, target 50-60)
   T(p, 'Fréquence cardiaque (bpm)', { x: 112, y: 174, size: 17, weight: 800, fill: MED.chalk });
@@ -415,7 +478,7 @@ const BEATS = [
   const statusLbl = medLabel(p, 'FC déjà à 60 · PA élevée → Ajouter DHP !', { x: 430, y: 372, size: 17, fill: GOLD, stroke: GOLD });
 
   // Top-right: 4 Safety & Efficacy Meters (compact y=96..392)
-  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  glassCard(p, 810, 96, 710, 296, BLUE, 20);
   medFitBoxText(p, 'CONTRÔLE ANGINEUX & SÉCURITÉ CLINIQUE', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
 
   const meters = [
@@ -498,34 +561,48 @@ const BEATS = [
         mRow.st.setAttribute('fill', col);
       });
 
+      let ribTxt = '';
+      let ribCol = GOLD;
       if (sc.pde5 && (d.ntgFree || d.ntg24)) {
         statusLbl.setText('🚨 HYPOTENSION FATALE : NTG + Tadalafil < 48 h !', CRIM);
-        alertRibbon.setText('🚨 CONTRE-INDICATION ABSOLUE : Tadalafil < 48 h → JAMAIS de nitrate · Appeler le 911 !', CRIM);
+        ribTxt = '🚨 CONTRE-INDICATION ABSOLUE : Tadalafil < 48 h → JAMAIS de nitrate · Appeler le 911 !';
+        ribCol = CRIM;
       } else if (d.bb && d.dilt) {
         statusLbl.setText('⚠ BRADYCARDIE SÉVÈRE & BLOC AV !', CRIM);
-        alertRibbon.setText('⚠ JAMAIS Bêtabloquant + Diltiazem/Vérapamil → Remplacer par Amlodipine (DHP) !', CRIM);
+        ribTxt = '⚠ JAMAIS Bêtabloquant + Diltiazem/Vérapamil → Remplacer par Amlodipine (DHP) !';
+        ribCol = CRIM;
       } else if (sc.asthma && d.bb) {
         statusLbl.setText('⚠ RISQUE DE BRONCHOSPASME (ASTHME SÉVÈRE)', CRIM);
-        alertRibbon.setText('⚠ ASTHME SÉVÈRE : éviter d’ajouter/monter un BB → Ajouter Amlodipine !', CRIM);
+        ribTxt = '⚠ ASTHME SÉVÈRE : éviter d’ajouter/monter un BB → Ajouter Amlodipine !';
+        ribCol = CRIM;
       } else if (d.ntg24) {
         statusLbl.setText('⚠ TOLÉRANCE AUX NITRATES (TIMBRE 24 h/24)', GOLD);
-        alertRibbon.setText('⚠ TIMBRE EN CONTINU 24 h = TOLÉRANCE ! Retirer 10–12 h/nuit pour restaurer l’efficacité.', CRIM);
+        ribTxt = '⚠ TIMBRE EN CONTINU 24 h = TOLÉRANCE ! Retirer 10–12 h/nuit pour restaurer l’efficacité.';
+        ribCol = CRIM;
       } else if (this.scen === 'pde5' && !d.ntgFree && !d.ntg24) {
         statusLbl.setText('✓ Zéro nitrate administré · Orienté 911', GREEN);
-        alertRibbon.setText('✓ RÉFLEXE VITAL : Tadalafil pris il y a 18 h (< 48 h) → Zéro nitrate, appeler le 911 !', GREEN);
+        ribTxt = '✓ RÉFLEXE VITAL : Tadalafil pris il y a 18 h (< 48 h) → Zéro nitrate, appeler le 911 !';
+        ribCol = GREEN;
       } else if (this.scen === 'hta' && d.bb && d.amlo && !d.dilt) {
         statusLbl.setText('✓ FC 60 · PA contrôlée · Angine soulagée !', GREEN);
-        alertRibbon.setText('✓ PARFAIT : Bisoprolol + Amlodipine contrôle à la fois l’angine et la PA sans baisser la FC !', GREEN);
+        ribTxt = '✓ PARFAIT : Bisoprolol + Amlodipine contrôle à la fois l’angine et la PA sans baisser la FC !';
+        ribCol = GREEN;
       } else if (this.scen === 'asthma' && !d.bb && d.amlo) {
         statusLbl.setText('✓ Amlodipine ajoutée · Bronches protégées', GREEN);
-        alertRibbon.setText('✓ SÛR EN ASTHME SÉVÈRE : Amlodipine améliore l’angine sans bronchoconstriction !', GREEN);
+        ribTxt = '✓ SÛR EN ASTHME SÉVÈRE : Amlodipine améliore l’angine sans bronchoconstriction !';
+        ribCol = GREEN;
       } else if (this.scen === 'patch' && d.ntgFree && !d.ntg24) {
         statusLbl.setText('✓ Intervalle sans nitrate 10–12 h rétabli !', GREEN);
-        alertRibbon.setText('✓ TOLÉRANCE LEVÉE : Retrait nocturne 10–12 h restaure la réponse antiangineuse !', GREEN);
+        ribTxt = '✓ TOLÉRANCE LEVÉE : Retrait nocturne 10–12 h restaure la réponse antiangineuse !';
+        ribCol = GREEN;
       } else {
         statusLbl.setText('Ajustez les agents pour optimiser sans alerte', GOLD);
-        alertRibbon.setText('Testez les combinaisons ci-dessous (BB, Amlodipine, Diltiazem, Nitrates)', GOLD);
+        ribTxt = 'Testez les combinaisons ci-dessous (BB, Amlodipine, Diltiazem, Nitrates)';
+        ribCol = GOLD;
       }
+      alertRibbon.setText(ribTxt, ribCol);
+      const simLive = document.getElementById('simLive');
+      if (simLive) simLive.textContent = `${sc.name} — FC ${hr} bpm, PAS ${bp} mmHg. ${ribTxt}`;
     },
     setScen(sc) {
       this.scen = sc;
@@ -543,12 +620,24 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 462, w: 1440, maxH: 418, cls: 'band sim-band' }, [
     {
       id: 'c-03-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quel ajout sécuritaire chez un patient sous bisoprolol (FC 60, PA 169/100)'), ' ?'],
       build(body, api) {
         const sim = S.angineSim;
+        const gridWrap = h('div', 'sim-grid');
+        const ctrlPanel = h('div', 'sim-panel');
+        const qBox = h('div', 'sim-panel sim-q-wrap');
+
+        let liveEl = document.getElementById('simLive');
+        if (!liveEl) {
+          liveEl = h('div', 'sr-only');
+          liveEl.id = 'simLive';
+          liveEl.setAttribute('aria-live', 'polite');
+          ctrlPanel.appendChild(liveEl);
+        }
+
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['hta', 'BB + HTA (FC 60)'],
@@ -558,11 +647,17 @@ const BEATS = [
         ];
         const sBtns = [];
         scenList.forEach(([k, lbl]) => {
-          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          const active = sim.scen === k;
+          const b = h('button', 'sim-btn' + (active ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              const on = sim.scen === kk;
+              bb.className = 'sim-btn' + (on ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
             syncDrugs();
           };
           sBtns.push([k, b]);
@@ -579,19 +674,24 @@ const BEATS = [
         ];
         const dBtns = [];
         const syncDrugs = () => dBtns.forEach(([kk, bb]) => {
-          bb.className = 'sim-btn' + (sim.drugs[kk] ? ' on safe' : '');
+          const on = !!sim.drugs[kk];
+          bb.className = 'sim-btn' + (on ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
         drugList.forEach(([k, lbl]) => {
-          const b = h('button', 'sim-btn' + (sim.drugs[k] ? ' on safe' : ''), lbl);
+          const active = !!sim.drugs[k];
+          const b = h('button', 'sim-btn' + (active ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
           b.onclick = () => { sim.toggle(k); syncDrugs(); };
           dBtns.push([k, b]);
           row2.appendChild(b);
         });
 
-        body.append(row1, row2);
-        const qBox = h('div', '');
-        body.appendChild(qBox);
+        ctrlPanel.append(row1, row2);
+        gridWrap.append(ctrlPanel, qBox);
+        body.appendChild(gridWrap);
+        sim.render();
         return choice(
           [
             ['Ajouter l’amlodipine (BCC dihydropyridine)'],
@@ -646,14 +746,15 @@ const BEATS = [
   medBadge(p, 'exam', m('pde5'));
 
   // Left: Venous Preload Reduction Diagram (x=90..775, y=140..585)
-  mk('rect', { x: 90, y: 140, width: 685, height: 445, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, p);
-  medFitBoxText(p, 'MÉCANISME PRINCIPAL : VEINODILATATION', 90, 182, 685, { size: 20, fill: BLUE, weight: 800 });
+  const sPre = G(p);
+  glassCard(sPre, 90, 140, 685, 445, BLUE, 22);
+  medFitBoxText(sPre, 'MÉCANISME PRINCIPAL : VEINODILATATION', 90, 182, 685, { size: 20, fill: BLUE, weight: 800 });
 
-  medPill(p, { x: 432, y: 244, label: 'NO → ↑ GMPc → Relaxation veineuse systémique', color: TEAL, size: 18 });
-  medFitBoxText(p, '↓ Retour veineux → ↓ Précharge → ↓ Tension pariétale → ↓ Demande O₂', 90, 314, 685, { size: 17, fill: MED.chalk, weight: 700 });
+  medPill(sPre, { x: 432, y: 244, label: 'NO → ↑ GMPc → Relaxation veineuse systémique', color: TEAL, size: 18 });
+  medFitBoxText(sPre, '↓ Retour veineux → ↓ Précharge → ↓ Tension pariétale → ↓ Demande O₂', 90, 314, 685, { size: 17, fill: MED.chalk, weight: 700 });
 
   // Animated 24h Nitrate-Free Interval Clock Bar
-  const tolG = G(p, { o: 0, y: 14 });
+  const tolG = G(sPre, { o: 0, y: 14 });
   mk('rect', { x: 120, y: 365, width: 625, height: 190, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2.5 }, tolG);
   medFitBoxText(tolG, 'CYCLE 24 H OBLIGATOIRE (PRÉVENIR LA TOLÉRANCE)', 120, 400, 625, { size: 17, fill: GOLD, weight: 800 });
   mk('rect', { x: 150, y: 424, width: 320, height: 32, rx: 8, fill: 'rgba(78,201,176,0.35)', stroke: TEAL, 'stroke-width': 2 }, tolG);
@@ -661,12 +762,14 @@ const BEATS = [
   medFitBoxText(tolG, '12–14 h ON (jour)', 150, 446, 320, { size: 15, fill: MED.chalk, weight: 800, maxLines: 1 });
   medFitBoxText(tolG, '10–12 h OFF (nuit)', 478, 446, 237, { size: 15, fill: GOLD, weight: 800, maxLines: 1 });
   const clkDot = glowDot(tolG, 9, '#fff', 1);
+  put(clkDot, { x: 280, y: 440 });
   medFitBoxText(tolG, '✗ Timbre 24 h/24 = épuisement thiols → TOLÉRANCE (échec !)', 120, 514, 625, { size: 17, fill: CRIM, weight: 800 });
   tw(tolG, { o: 1, y: 0 }, m('tol'), 0.55, out);
 
   // Right: Fatal PDE5i Interaction Box (x=815..1510, y=140..585)
-  const pdeG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 140, width: 695, height: 445, rx: 22, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, pdeG);
+  const sPde = G(p);
+  const pdeG = G(sPde, { o: 0, x: 20 });
+  glassCard(pdeG, 815, 140, 695, 445, CRIM, 22);
   medFitBoxText(pdeG, '🚨 CONTRE-INDICATION ABSOLUE : INHIBITEURS PDE-5', 815, 184, 695, { size: 20, fill: CRIM, weight: 800 });
   medFitBoxText(pdeG, 'Nitrate (↑↑ GMPc) + PDE-5i (bloque dégradation GMPc) = HYPOTENSION FATALE', 815, 240, 695, { size: 17, fill: MED.chalk, weight: 700 });
 
@@ -681,10 +784,17 @@ const BEATS = [
   medFitBoxText(pdeG, '★ Toujours poser la question directement au patient !', 815, 548, 695, { size: 18, fill: ROSE, weight: 800 });
   tw(pdeG, { o: 1, x: 0 }, m('pde5'), 0.55, out);
 
-  clockRun((t) => {
-    const u = (t * 0.22) % 1;
-    put(clkDot, { x: 162 + u * 540, y: 440 });
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      const u = (t * 0.22) % 1;
+      put(clkDot, { x: 162 + u * 540, y: 440 });
+    }, D);
+  }
+  spotlightCards([sPre, sPde], [
+    { t: 0, idx: 0 },
+    { t: m('tol'), idx: 0 },
+    { t: m('pde5'), idx: 1 },
+  ], D);
 }],
 
 ['nitrates_counsel', 'Conseils NTG : Position, Vaporisateur & Timbres', (m, D) => {
@@ -693,8 +803,9 @@ const BEATS = [
   medBadge(p, 'exam', m('spray'));
 
   // 3 cards (x=90, 577, 1065, width=445, y=145..605)
-  const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 145, width: 445, height: 460, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, c1);
+  const s1 = G(p);
+  const c1 = G(s1, { o: 0, y: 18 });
+  glassCard(c1, 90, 145, 445, 460, CRIM, 22);
   medFitBoxText(c1, '1. PROTOCOLE DE CRISE', 90, 190, 445, { size: 22, fill: CRIM, weight: 800 });
   medFitBoxText(c1, '1) S’arrêter et S’ASSEOIR (syncope !)', 90, 255, 445, { size: 19, fill: GOLD, weight: 800 });
   medFitBoxText(c1, '2) 1 vaporisation ou comprimé SOUS la langue (ne pas avaler)', 90, 322, 445, { size: 18, fill: MED.chalk, weight: 700 });
@@ -703,8 +814,9 @@ const BEATS = [
   medFitBoxText(c1, 'Céphalée fréquente → acétaminophène', 90, 548, 445, { size: 17, fill: MED.dim, weight: 600 });
   tw(c1, { o: 1, y: 0 }, m('sit'), 0.55, out);
 
-  const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 577, y: 145, width: 445, height: 460, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, c2);
+  const s2 = G(p);
+  const c2 = G(s2, { o: 0, y: 18 });
+  glassCard(c2, 577, 145, 445, 460, GOLD, 22);
   medFitBoxText(c2, '2. PIÈGES VAPORISATEUR & EI', 577, 190, 445, { size: 22, fill: GOLD, weight: 800 });
   medPill(c2, { x: 800, y: 254, label: '✗ NE PAS AGITER LA POMPE NTG !', color: CRIM, size: 17 });
   medFitBoxText(c2, 'Agiter crée des bulles d’air qui faussent la dose délivrée', 577, 326, 445, { size: 17, fill: MED.chalk, weight: 700 });
@@ -714,8 +826,9 @@ const BEATS = [
   medFitBoxText(c2, '✗ JAMAIS de BRADYCARDIE (piège BEPC !)', 602, 534, 395, { size: 18, fill: CRIM, weight: 800 });
   tw(c2, { o: 1, y: 0 }, m('spray'), 0.55, out);
 
-  const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1065, y: 145, width: 445, height: 460, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, c3);
+  const s3 = G(p);
+  const c3 = G(s3, { o: 0, y: 18 });
+  glassCard(c3, 1065, 145, 445, 460, GREEN, 22);
   medFitBoxText(c3, '3. ÉCHEC APPARENT DU TIMBRE', 1065, 190, 445, { size: 22, fill: GREEN, weight: 800 });
   medPill(c3, { x: 1287, y: 254, label: 'Vérifier technique & horaire AVANT tout !', color: GREEN, size: 16 });
   medFitBoxText(c3, '• Retire-t-il bien le timbre 10–12 h la nuit ?', 1085, 326, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
@@ -723,6 +836,12 @@ const BEATS = [
   medFitBoxText(c3, '• Retire-t-il l’ancien timbre avant d’en coller un neuf ?', 1085, 458, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(c3, '★ Un échec apparent = souvent un défaut de technique !', 1065, 542, 445, { size: 17, fill: GOLD, weight: 800 });
   tw(c3, { o: 1, y: 0 }, m('patch'), 0.55, out);
+
+  spotlightCards([s1, s2, s3], [
+    { t: m('sit'), idx: 0 },
+    { t: m('spray'), idx: 1 },
+    { t: m('patch'), idx: 2 },
+  ], D);
 }],
 
 ['q_nitrates', 'Questions BEPC · Combinaisons BB/DHP, Asthme & Mécanisme NTG', () => { panel(0); }, {
@@ -745,8 +864,9 @@ const BEATS = [
   medBadge(p, 'exam', m('statin'));
 
   // Top-left: Prognostic Pillars (x=90..775, y=135..445)
-  const prG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 90, y: 135, width: 685, height: 310, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, prG);
+  const sPr = G(p);
+  const prG = G(sPr, { o: 0, x: -20 });
+  glassCard(prG, 90, 135, 685, 310, GREEN, 22);
   medFitBoxText(prG, 'TRAITEMENT PRONOSTIQUE (SURVIE)', 90, 174, 685, { size: 20, fill: GREEN, weight: 800 });
   medFitBoxText(prG, '• Statine à vie (haute intensité) : intensifier si C-LDL ≥ 1,8 mmol/L', 112, 224, 645, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(prG, '• Antiplaquettaire : AAS 81 mg/j · Clopidogrel 75 mg si allergie AAS', 112, 272, 645, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
@@ -756,8 +876,9 @@ const BEATS = [
   tw(prG, { o: 1, x: 0 }, m('statin'), 0.55, out);
 
   // Top-right: Adjunct & Avoid (x=815..1510, y=135..445)
-  const avG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 695, height: 310, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, avG);
+  const sAv = G(p);
+  const avG = G(sAv, { o: 0, x: 20 });
+  glassCard(avG, 815, 135, 695, 310, CRIM, 22);
   medFitBoxText(avG, 'APPOINT CANADIEN & MÉDICAMENTS À ÉVITER', 815, 174, 695, { size: 20, fill: CRIM, weight: 800 });
   medFitBoxText(avG, '✓ Ranolazine (Corzyna) : appoint homologué Canada (QT, CYP3A4, P-gp)', 835, 226, 655, { size: 17, fill: BLUE, weight: 700, anchor: 'start' });
   medFitBoxText(avG, '✗ Nicorandil & Trimétazidine : NON homologués au Canada', 835, 274, 655, { size: 16, fill: MED.dim, weight: 600, anchor: 'start' });
@@ -767,12 +888,19 @@ const BEATS = [
   tw(avG, { o: 1, x: 0 }, m('avoid'), 0.55, out);
 
   // Bottom: Revascularization Banner (x=90..1510, y=475..640)
-  const revG = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 475, width: 1420, height: 165, rx: 22, fill: 'rgba(242,184,75,0.09)', stroke: GOLD, 'stroke-width': 2.5 }, revG);
+  const sRev = G(p);
+  const revG = G(sRev, { o: 0, y: 18 });
+  glassCard(revG, 90, 475, 1420, 165, GOLD, 22);
   medFitBoxText(revG, 'REVASCULARISATION (ICP / PONTAGE CORONARIEN)', 90, 516, 1420, { size: 21, fill: GOLD, weight: 800 });
   medFitBoxText(revG, 'Indiquée si : 1) Angine limitante malgré traitement médical optimal  OU  2) Anatomie à haut risque (tronc commun gauche, tritronculaire + FEVG ↓)', 90, 564, 1420, { size: 18, fill: MED.chalk, weight: 700 });
   medFitBoxText(revG, '★ Règle d’or : l’ICP ou le pontage NE REMPLACE PAS le traitement médical optimal (statine + antiplaquettaire + antiangineux poursuivis !)', 90, 610, 1420, { size: 18, fill: GREEN, weight: 800 });
   tw(revG, { o: 1, y: 0 }, m('revasc'), 0.55, out);
+
+  spotlightCards([sPr, sAv, sRev], [
+    { t: m('statin'), idx: 0 },
+    { t: m('avoid'), idx: 1 },
+    { t: m('revasc'), idx: 2 },
+  ], D);
 }],
 
 ['q_part4', 'Questions BEPC · PDE-5, Tolérance, Technique, Bradycardie & Pompe', () => { panel(0); }, {
@@ -791,25 +919,36 @@ const BEATS = [
   medSectionTag(p, 'Chapitre 3 · Synthèse finale');
 
   const pillars = [
-    ['1. Symptômes vs Pronostic', 'Antiangineux (BB · BCC · Nitrates) soulagent · Statine (intensifier si LDL ≥ 1,8) + AAS 81 (ou clopidogrel) + IECA protègent la survie', CRIM],
+    ['1. Symptômes vs Pronostic', 'Antiangineux (BB · BCC · Nitrates) soulagent · Statine (intensifier si LDL ≥ 1,8) + AAS 81 (ou clopidogrel) + IECA protègent la survie', ACCENT],
     ['2. BB, ASI & Associations', 'Cible FC 50–60 bpm · Éviter BB avec ASI (acébutolol) · Ajouter Amlodipine si besoin · JAMAIS BB + Diltiazem/Vérapamil · Sevrage 10–14 j', BLUE],
     ['3. Nitrates & Sécurité PDE-5', 'Veinodilatation (↓ précharge) · 10–12 h sans nitrate/24 h · PDE-5 CI (24 h sildénafil / 48 h tadalafil) · Ne PAS agiter pompe · Jamais bradycardie', GOLD],
     ['4. Exceptions & Alarmes', 'Prinzmetal = BCC + nitrates (BB CI) · Asthme = ajouter Amlodipine · Douleur > 5 min après 1re NTG = 911 · Éviter AINS/COX-2', GREEN],
   ];
 
+  const slots = [];
   pillars.forEach(([hd, body, col], i) => {
     const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    const slot = G(p);
+    const g = G(slot, { o: 0, x: -20 });
+    glassCard(g, 95, y, 1410, 102, col, 18);
     medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start' });
     medFitBoxText(g, body, 110, y + 76, 1380, { size: 19, fill: MED.chalk, weight: 600, anchor: 'start' });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    slots.push(slot);
   });
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: CRIM, o: 0, stroke: CRIM,
+    x: 800, y: 690, size: 24, fill: ACCENT, o: 0, stroke: ACCENT,
   }), m('end'));
+
+  spotlightCards(slots, [
+    { t: m('recap', 0), idx: 0 },
+    { t: m('recap', 0.5), idx: 1 },
+    { t: m('recap', 1.0), idx: 2 },
+    { t: m('recap', 1.5), idx: 3 },
+    { t: m('end'), idx: [0, 1, 2, 3] },
+  ], D);
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

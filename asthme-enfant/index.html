@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#141e1b">
+<meta name="theme-color" content="#0b1110">
 <title>Chapitre 17 : L'asthme chez l'enfant — Respiratoire (BEPC)</title>
 <link rel="stylesheet" href="../lib/engine.css">
 <link rel="stylesheet" href="../lib/book.css">
@@ -22,14 +22,38 @@
 <script>
 'use strict';
 
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 MED.accent = '#5fb4f5';
 const SKY   = '#5fb4f5';
 const TEAL  = '#4ec9b0';
 const GREEN = '#6fd38a';
 const GOLD  = '#f2b84b';
-const CRIM  = '#f06565';
+const CRIM  = '#f26d6d';
 const PURP  = '#b08af5';
 const ROSE  = '#e86b7a';
+
+function glassCard(p, x, y, w, h, col, rx = 22) {
+  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 2 }, p);
+  const inset = Math.max(18, rx);
+  mk('rect', { x: x + inset, y, width: w - inset * 2, height: 5, rx: 2.5, fill: col }, p);
+}
+
+function spotByMarks(items, D, extraTick) {
+  clockRun((t) => {
+    let bestT = -1;
+    for (const it of items) {
+      for (const mt of it.at) {
+        if (mt <= t && mt >= bestT) bestT = mt;
+      }
+    }
+    for (const it of items) {
+      const on = it.at.some((mt) => mt === bestT) || (it.keepFrom != null && t >= it.keepFrom);
+      it.el.setAttribute('opacity', on ? '1' : '0.36');
+    }
+    if (extraTick) extraTick(t);
+  }, D);
+}
 
 const CHAPTER = {
   number: 17,
@@ -55,7 +79,7 @@ function pedsSpacerStage(w) {
   const g = G(w);
 
   // Left: Age-Matched Device Transition Ladder (x=90..775, y=145..595)
-  mk('rect', { x: 90, y: 145, width: 685, height: 450, rx: 26, fill: 'rgba(95,180,245,0.06)', stroke: SKY, 'stroke-width': 3 }, g);
+  glassCard(g, 90, 145, 685, 450, SKY, 26);
   medFitBoxText(g, 'CHOIX DU DISPOSITIF SELON L’ÂGE', 90, 186, 685, { size: 20, fill: SKY, weight: 800 });
 
   const tiers = [
@@ -71,7 +95,7 @@ function pedsSpacerStage(w) {
   });
 
   // Right: Animated AeroChamber Chamber + 5-6 Tidal Breaths + Care (x=815..1510, y=145..595)
-  mk('rect', { x: 815, y: 145, width: 695, height: 450, rx: 26, fill: 'rgba(78,201,176,0.06)', stroke: TEAL, 'stroke-width': 3 }, g);
+  glassCard(g, 815, 145, 695, 450, TEAL, 26);
   medFitBoxText(g, 'CHAMBRE D’ESPACEMENT · 1 BOUFFÉE → 5–6 RESPIRATIONS', 815, 186, 695, { size: 18, fill: TEAL, weight: 800 });
 
   // Stylized MDI + Holding Chamber + Valve + Mask SVG
@@ -101,7 +125,10 @@ function pedsSpacerStage(w) {
   medFitBoxText(careG, '✓ MDI + chambre = aussi efficace qu’un nébuliseur (plus rapide, 0 aérosol viral)', 860, 518, 605, { size: 15, fill: GREEN, weight: 800, anchor: 'start' });
   medFitBoxText(careG, '✓ Laver eau savonneuse tiède + SÉCHER À L’AIR (jamais frotter = statique !)', 860, 554, 605, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
 
+  for (const m of mists) put(m.el, { x: 942 + m.ph * 355, y: 297 + m.lane * (1 - 0.35 * m.ph) });
+
   g.tick = (t) => {
+    if (REDUCED_MOTION) return;
     const inhale = 0.5 + 0.5 * Math.sin(t * 2.2);
     valve.setAttribute('opacity', (0.45 + 0.55 * inhale).toFixed(2));
     for (const m of mists) {
@@ -133,12 +160,15 @@ const BEATS = [
     ph: i / 14,
     lane: ((i % 5) - 2) * 14,
   }));
-  clockRun((t) => {
-    for (const d of dots) {
-      const u = (d.ph + t * 0.22) % 1;
-      put(d.el, { x: 340 + u * 920, y: 554 + d.lane + Math.sin(t * 2.5 + d.ph * 10) * 4 });
-    }
-  }, D);
+  for (const d of dots) put(d.el, { x: 340 + d.ph * 920, y: 554 + d.lane });
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      for (const d of dots) {
+        const u = (d.ph + t * 0.22) % 1;
+        put(d.el, { x: 340 + u * 920, y: 554 + d.lane + Math.sin(t * 2.5 + d.ph * 10) * 4 });
+      }
+    }, D);
+  }
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'RESPIRATOIRE · CHAPITRE 17 · LIGNES DIRECTRICES SCT / SCP 2021', {
@@ -163,21 +193,23 @@ const BEATS = [
   medBadge(p, 'exam', m('atopy'));
 
   // Left: Preschool Clinical Diagnosis (x=85..775, y=135..595)
-  mk('rect', { x: 85, y: 135, width: 690, height: 460, rx: 22, fill: 'rgba(95,180,245,0.07)', stroke: SKY, 'stroke-width': 3 }, p);
-  medFitBoxText(p, 'DIAGNOSTIC CLINIQUE AVANT ~6 ANS', 85, 174, 690, { size: 20, fill: SKY, weight: 800 });
+  const dxSpot = G(p);
+  glassCard(dxSpot, 85, 135, 690, 460, SKY);
+  medFitBoxText(dxSpot, 'DIAGNOSTIC CLINIQUE AVANT ~6 ANS', 85, 174, 690, { size: 20, fill: SKY, weight: 800 });
 
-  medPill(p, { x: 430, y: 234, label: 'Spirométrie peu fiable < 6 ans · DEP peu sensible', color: GOLD, size: 17 });
-  medFitBoxText(p, '• Sifflements récurrents (pas seulement lors des rhumes)', 112, 298, 636, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(p, '• Toux nocturne, à l’effort, au rire ou aux pleurs', 112, 348, 636, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
-  medFitBoxText(p, '• Réponse documentée au bronchodilatateur (salbutamol)', 112, 398, 636, { size: 17, fill: GREEN, weight: 800, anchor: 'start' });
+  medPill(dxSpot, { x: 430, y: 234, label: 'Spirométrie peu fiable < 6 ans · DEP peu sensible', color: GOLD, size: 17 });
+  medFitBoxText(dxSpot, '• Sifflements récurrents (pas seulement lors des rhumes)', 112, 298, 636, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(dxSpot, '• Toux nocturne, à l’effort, au rire ou aux pleurs', 112, 348, 636, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(dxSpot, '• Réponse documentée au bronchodilatateur (salbutamol)', 112, 398, 636, { size: 17, fill: GREEN, weight: 800, anchor: 'start' });
 
-  mk('rect', { x: 112, y: 446, width: 636, height: 122, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, '🚨 ABSENCE DE SOULAGEMENT SOUS BACA', 112, 484, 636, { size: 18, fill: CRIM, weight: 800 });
-  medFitBoxText(p, 'Réévaluation URGENTE de la gravité (insuffisance respiratoire) ET remettre en question le diagnostic !', 112, 534, 636, { size: 16, fill: MED.chalk, weight: 700 });
+  mk('rect', { x: 112, y: 446, width: 636, height: 122, rx: 14, fill: 'rgba(242,109,109,0.12)', stroke: CRIM, 'stroke-width': 2.5 }, dxSpot);
+  medFitBoxText(dxSpot, '🚨 ABSENCE DE SOULAGEMENT SOUS BACA', 112, 484, 636, { size: 18, fill: CRIM, weight: 800 });
+  medFitBoxText(dxSpot, 'Réévaluation URGENTE de la gravité (insuffisance respiratoire) ET remettre en question le diagnostic !', 112, 534, 636, { size: 16, fill: MED.chalk, weight: 700 });
 
   // Right-top: Atopic March Trap (x=815..1515, y=135..355)
-  const atG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 220, rx: 20, fill: 'rgba(176,138,245,0.09)', stroke: PURP, 'stroke-width': 3 }, atG);
+  const atSpot = G(p);
+  const atG = G(atSpot, { o: 0, x: 20 });
+  glassCard(atG, 815, 135, 700, 220, PURP, 20);
   medFitBoxText(atG, '★ PIÈGE BEPC : LA MARCHE ATOPIQUE', 815, 174, 700, { size: 20, fill: PURP, weight: 800 });
   medFitBoxText(atG, 'Eczéma (dermatite atopique) → Rhinite allergique → Asthme', 815, 224, 700, { size: 18, fill: GOLD, weight: 800 });
   medFitBoxText(atG, '• Enfant atopique + toux sèche persistante → RÉFÉRER AU MÉDECIN !', 835, 274, 660, { size: 17, fill: GREEN, weight: 800, anchor: 'start' });
@@ -185,13 +217,20 @@ const BEATS = [
   tw(atG, { o: 1, x: 0 }, m('atopy'), 0.55, out);
 
   // Right-bottom: Pediatric Control Criteria (x=815..1515, y=380..595)
-  const ctG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 380, width: 700, height: 215, rx: 20, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 2.5 }, ctG);
+  const ctSpot = G(p);
+  const ctG = G(ctSpot, { o: 0, x: 20 });
+  glassCard(ctG, 815, 380, 700, 215, TEAL, 20);
   medFitBoxText(ctG, 'CRITÈRES DE NON-MAÎTRISE CHEZ L’ENFANT', 815, 418, 700, { size: 19, fill: TEAL, weight: 800 });
   medFitBoxText(ctG, '• Secours BACA > 2×/semaine (doses avant l’effort INCLUSES !)', 835, 466, 660, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
   medFitBoxText(ctG, '• Réveil nocturne ≥ 1×/semaine ou grave (léger < 1/sem = acceptable)', 835, 514, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(ctG, '• Absentéisme scolaire / incapable de suivre les amis à la course', 835, 560, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   tw(ctG, { o: 1, x: 0 }, m('ctrl'), 0.55, out);
+
+  spotByMarks([
+    { el: dxSpot, at: [0] },
+    { el: atSpot, at: [m('atopy')] },
+    { el: ctSpot, at: [m('ctrl')] },
+  ], D);
 }],
 
 ['q_part1', 'Question BEPC · Marche atopique & Toux sèche persistante', () => { panel(0); }, {
@@ -208,7 +247,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'asthme pédiatrique', { x: 800, y: 312, size: 19, weight: 700, fill: SKY, anchor: 'middle' });
   medLabel(p, 'Âge spirométrie · Dépôt nourrisson · Taille adulte · Dose CSI sûre', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -260,7 +299,7 @@ const BEATS = [
   hide(cap2, m('care', -0.1), 0.25);
   show(cap3, m('care', 0.15));
 
-  clockRun((t) => stage.g.tick(t), D);
+  if (!REDUCED_MOTION) clockRun((t) => stage.g.tick(t), D);
 }],
 
 ['q_part2', 'Question BEPC · Technique AeroChamber chez l’enfant de 4 ans', () => { panel(0); }, {
@@ -303,8 +342,9 @@ const BEATS = [
   medBadge(p, 'exam', m('growth'));
 
   // Left: Health Canada Age-Stratified ICS Approvals (x=85..775, y=135..595)
-  mk('rect', { x: 85, y: 135, width: 690, height: 460, rx: 22, fill: 'rgba(95,180,245,0.06)', stroke: SKY, 'stroke-width': 3 }, p);
-  medFitBoxText(p, 'CSI HOMOLOGUÉS AU CANADA SELON L’ÂGE', 85, 174, 690, { size: 19, fill: SKY, weight: 800 });
+  const icsSpot = G(p);
+  glassCard(icsSpot, 85, 135, 690, 460, SKY);
+  medFitBoxText(icsSpot, 'CSI HOMOLOGUÉS AU CANADA SELON L’ÂGE', 85, 174, 690, { size: 19, fill: SKY, weight: 800 });
 
   const icsRows = [
     ['≥ 1 an',   'Propionate de fluticasone (MDI+chambre / DPI) · Faible 100–125 mcg', GREEN],
@@ -315,13 +355,14 @@ const BEATS = [
   ];
   icsRows.forEach(([age, desc, col], i) => {
     const y = 204 + i * 74;
-    mk('rect', { x: 110, y, width: 640, height: 60, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, `${age} : ${desc}`, 124, y + 36, 612, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+    mk('rect', { x: 110, y, width: 640, height: 60, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2 }, icsSpot);
+    medFitBoxText(icsSpot, `${age} : ${desc}`, 124, y + 36, 612, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
   });
 
   // Right-top: Growth Counseling Visual (x=815..1515, y=135..410)
-  const grG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 275, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, grG);
+  const grSpot = G(p);
+  const grG = G(grSpot, { o: 0, x: 20 });
+  glassCard(grG, 815, 135, 700, 275, GREEN);
   medFitBoxText(grG, 'CONSEILS SUR LA CROISSANCE (ABORDER D’EMBLÉE !)', 815, 174, 700, { size: 19, fill: GREEN, weight: 800 });
   medFitBoxText(grG, '• ≤ 400 mcg/j équivalent budésonide = effet systémique MINIME', 835, 224, 660, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(grG, '• Léger ralentissement surtout la 1re année → taille adulte : 1 à 2,5 cm', 835, 272, 660, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
@@ -330,12 +371,19 @@ const BEATS = [
   tw(grG, { o: 1, x: 0 }, m('growth'), 0.55, out);
 
   // Right-bottom: Never Episodically Double ICS Trap (x=815..1515, y=432..595)
-  const ndG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 432, width: 700, height: 163, rx: 20, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, ndG);
+  const ndSpot = G(p);
+  const ndG = G(ndSpot, { o: 0, x: 20 });
+  glassCard(ndG, 815, 432, 700, 163, CRIM, 20);
   medFitBoxText(ndG, '⚠ ERREUR FRÉQUENTE : NE PAS DOUBLER LE CSI EN ÉPISODE', 815, 472, 700, { size: 19, fill: CRIM, weight: 800 });
   medFitBoxText(ndG, 'Doubler le CSI aux premiers symptômes n’est PAS appuyé par la SCT !', 815, 520, 700, { size: 17, fill: GOLD, weight: 800 });
   medFitBoxText(ndG, 'La réponse = prise quotidienne régulière d’un fond adéquat (mois/saisons)', 815, 562, 700, { size: 16, fill: MED.chalk, weight: 700 });
   tw(ndG, { o: 1, x: 0 }, m('nodouble'), 0.55, out);
+
+  spotByMarks([
+    { el: icsSpot, at: [0] },
+    { el: grSpot,  at: [m('growth')] },
+    { el: ndSpot,  at: [m('nodouble')] },
+  ], D);
 }],
 
 ['stepup_montelukast', 'Interdit BALA < 6 ans, Escalade & Encadré Montélukast', (m, D) => {
@@ -344,24 +392,26 @@ const BEATS = [
   medBadge(p, 'exam', m('nolaba'));
 
   // Left: Age-Gated LABA Rule (x=85..775, y=135..605)
-  mk('rect', { x: 85, y: 135, width: 690, height: 470, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, p);
-  medFitBoxText(p, 'RÈGLE D’ÂGE CRITIQUE POUR LES BALA', 85, 176, 690, { size: 21, fill: CRIM, weight: 800 });
+  const labaSpot = G(p);
+  glassCard(labaSpot, 85, 135, 690, 470, CRIM);
+  medFitBoxText(labaSpot, 'RÈGLE D’ÂGE CRITIQUE POUR LES BALA', 85, 176, 690, { size: 21, fill: CRIM, weight: 800 });
 
-  mk('rect', { x: 112, y: 208, width: 636, height: 136, rx: 14, fill: 'rgba(240,101,101,0.14)', stroke: CRIM, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, '🚨 MOINS DE 6 ANS : NE PAS AJOUTER DE BALA !', 112, 246, 636, { size: 19, fill: CRIM, weight: 800 });
-  medFitBoxText(p, 'Rôle non établi chez le préscolaire → CSI faible dose quotidien (+ montélukast en option) ou orientation spécialiste', 112, 302, 636, { size: 16, fill: MED.chalk, weight: 700 });
+  mk('rect', { x: 112, y: 208, width: 636, height: 136, rx: 14, fill: 'rgba(242,109,109,0.14)', stroke: CRIM, 'stroke-width': 2.5 }, labaSpot);
+  medFitBoxText(labaSpot, '🚨 MOINS DE 6 ANS : NE PAS AJOUTER DE BALA !', 112, 246, 636, { size: 19, fill: CRIM, weight: 800 });
+  medFitBoxText(labaSpot, 'Rôle non établi chez le préscolaire → CSI faible dose quotidien (+ montélukast en option) ou orientation spécialiste', 112, 302, 636, { size: 16, fill: MED.chalk, weight: 700 });
 
-  mk('rect', { x: 112, y: 364, width: 636, height: 102, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: SKY, 'stroke-width': 2 }, p);
-  medFitBoxText(p, '6 à 11 ans : Ajouter BALA (combiné CSI-BALA) si déjà sous CSI modéré', 112, 402, 636, { size: 17, fill: SKY, weight: 800 });
-  medFitBoxText(p, 'Ou passer à CSI dose modérée / ajouter montélukast · JAMAIS BALA seul !', 112, 442, 636, { size: 16, fill: MED.chalk, weight: 600 });
+  mk('rect', { x: 112, y: 364, width: 636, height: 102, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: SKY, 'stroke-width': 2 }, labaSpot);
+  medFitBoxText(labaSpot, '6 à 11 ans : Ajouter BALA (combiné CSI-BALA) si déjà sous CSI modéré', 112, 402, 636, { size: 17, fill: SKY, weight: 800 });
+  medFitBoxText(labaSpot, 'Ou passer à CSI dose modérée / ajouter montélukast · JAMAIS BALA seul !', 112, 442, 636, { size: 16, fill: MED.chalk, weight: 600 });
 
-  mk('rect', { x: 112, y: 484, width: 636, height: 96, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2 }, p);
-  medFitBoxText(p, '≥ 12 ans : Budésonide / Formotérol SMART (entretien + secours)', 112, 522, 636, { size: 17, fill: TEAL, weight: 800 });
-  medFitBoxText(p, '★ Avant toute escalade : vérifier technique (dispositif en main) & adhésion !', 112, 558, 636, { size: 16, fill: GOLD, weight: 700 });
+  mk('rect', { x: 112, y: 484, width: 636, height: 96, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2 }, labaSpot);
+  medFitBoxText(labaSpot, '≥ 12 ans : Budésonide / Formotérol SMART (entretien + secours)', 112, 522, 636, { size: 17, fill: TEAL, weight: 800 });
+  medFitBoxText(labaSpot, '★ Avant toute escalade : vérifier technique (dispositif en main) & adhésion !', 112, 558, 636, { size: 16, fill: GOLD, weight: 700 });
 
   // Right: Montelukast Pros, Limits & Neuropsychiatric Box (x=815..1515, y=135..605)
-  const mG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 470, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, mG);
+  const mSpot = G(p);
+  const mG = G(mSpot, { o: 0, x: 20 });
+  glassCard(mG, 815, 135, 700, 470, GOLD);
   medFitBoxText(mG, 'MONTÉLUKAST (ARLT) EN PÉDIATRIE', 815, 176, 700, { size: 21, fill: GOLD, weight: 800 });
   medFitBoxText(mG, '✓ Alternative si les parents refusent ou ne tolèrent pas le CSI', 838, 232, 654, { size: 17, fill: GREEN, weight: 800, anchor: 'start' });
   medFitBoxText(mG, '✓ Appoint utile si rhinite allergique ou bronchospasme à l’effort', 838, 280, 654, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
@@ -369,12 +419,17 @@ const BEATS = [
   medFitBoxText(mG, '✗ N’abolit PAS le besoin de BACA · Ne renverse PAS le remodelage', 838, 376, 654, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
 
   const neuroG = G(mG, { o: 0, y: 12 });
-  mk('rect', { x: 842, y: 416, width: 646, height: 164, rx: 14, fill: 'rgba(240,101,101,0.14)', stroke: CRIM, 'stroke-width': 2.5 }, neuroG);
+  mk('rect', { x: 842, y: 416, width: 646, height: 164, rx: 14, fill: 'rgba(242,109,109,0.14)', stroke: CRIM, 'stroke-width': 2.5 }, neuroG);
   medFitBoxText(neuroG, '⚠ MISE EN GARDE NEUROPSYCHIATRIQUE OBLIGATOIRE', 842, 456, 646, { size: 18, fill: CRIM, weight: 800 });
   medFitBoxText(neuroG, 'Agitation · Troubles du sommeil · Changements d’humeur / comportement · Idées suicidaires', 842, 504, 646, { size: 16, fill: MED.chalk, weight: 700 });
   medFitBoxText(neuroG, '→ Dire EXPLICITEMENT au proche aidant de surveiller et signaler !', 842, 550, 646, { size: 16, fill: GOLD, weight: 800 });
   tw(mG, { o: 1, x: 0 }, m('ltra'), 0.55, out);
   tw(neuroG, { o: 1, y: 0 }, m('neuro'), 0.55, out);
+
+  spotByMarks([
+    { el: labaSpot, at: [0] },
+    { el: mSpot,    at: [m('ltra'), m('neuro')] },
+  ], D);
 }],
 
 ['q_part3', 'Questions BEPC · BALA < 6 ans & Montélukast pédiatrique', () => { panel(0); }, {
@@ -394,14 +449,16 @@ const BEATS = [
   medBadge(p, 'exam', m('acute'));
 
   // Top: Pulsing Red Flags Banner (x=90..1510, y=132..262)
-  mk('rect', { x: 90, y: 132, width: 1420, height: 130, rx: 20, fill: 'rgba(240,101,101,0.11)', stroke: CRIM, 'stroke-width': 3 }, p);
-  const redDot = mk('circle', { cx: 126, cy: 170, r: 9, fill: CRIM }, p);
-  medFitBoxText(p, '🚨 SIGNAUX D’ALARME PÉDIATRIQUES → URGENCES (CYANOSE = 911 !)', 90, 174, 1420, { size: 20, fill: CRIM, weight: 800 });
-  medFitBoxText(p, 'Tirage intercostal · Battement ailes du nez · Phrases / alimentation impossibles · BACA < 4 h · Somnolence · Thorax silencieux · Lèvres/ongles bleutés', 90, 228, 1420, { size: 17, fill: MED.chalk, weight: 700 });
+  const rfSpot = G(p);
+  glassCard(rfSpot, 90, 132, 1420, 130, CRIM, 20);
+  const redDot = mk('circle', { cx: 126, cy: 170, r: 9, fill: CRIM }, rfSpot);
+  medFitBoxText(rfSpot, '🚨 SIGNAUX D’ALARME PÉDIATRIQUES → URGENCES (CYANOSE = 911 !)', 90, 174, 1420, { size: 20, fill: CRIM, weight: 800 });
+  medFitBoxText(rfSpot, 'Tirage intercostal · Battement ailes du nez · Phrases / alimentation impossibles · BACA < 4 h · Somnolence · Thorax silencieux · Lèvres/ongles bleutés', 90, 228, 1420, { size: 17, fill: MED.chalk, weight: 700 });
 
   // Bottom-left: Acute Protocol (x=90..775, y=288..620)
-  const acG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 90, y: 288, width: 685, height: 332, rx: 22, fill: 'rgba(95,180,245,0.08)', stroke: SKY, 'stroke-width': 3 }, acG);
+  const acSpot = G(p);
+  const acG = G(acSpot, { o: 0, x: -20 });
+  glassCard(acG, 90, 288, 685, 332, SKY);
   medFitBoxText(acG, 'PRISE EN CHARGE DE LA CRISE AIGUË', 90, 330, 685, { size: 20, fill: SKY, weight: 800 });
   medFitBoxText(acG, '1) Salbutamol répété par MDI + chambre d’espacement (= nébuliseur)', 112, 386, 645, { size: 17, fill: MED.chalk, weight: 800, anchor: 'start' });
   medFitBoxText(acG, '2) Ipratropium ajouté dans les crises sévères · Nébuliseur si crise grave', 112, 444, 645, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
@@ -410,8 +467,9 @@ const BEATS = [
   tw(acG, { o: 1, x: 0 }, m('acute'), 0.55, out);
 
   // Bottom-right: Caregiver & School Checklist (x=815..1510, y=288..620)
-  const fmG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 288, width: 695, height: 332, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, fmG);
+  const fmSpot = G(p);
+  const fmG = G(fmSpot, { o: 0, x: 20 });
+  glassCard(fmG, 815, 288, 695, 332, GREEN);
   medFitBoxText(fmG, 'CONSEILS AUX PROCHES AIDANTS & ÉCOLE', 815, 330, 695, { size: 20, fill: GREEN, weight: 800 });
   medFitBoxText(fmG, '• Faire DÉMONTRER le dispositif par l’enfant et le parent (pas décrire !)', 835, 386, 655, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(fmG, '• Distinguer les 2 inhalateurs : secours (rapide) vs fond (tous les jours)', 835, 442, 655, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
@@ -419,9 +477,13 @@ const BEATS = [
   medFitBoxText(fmG, '• Éliminer fumée secondaire (maison & auto) · Vaccins à jour', 835, 554, 655, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
   tw(fmG, { o: 1, x: 0 }, m('family'), 0.55, out);
 
-  clockRun((t) => {
-    redDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4.5))).toFixed(1));
-  }, D);
+  spotByMarks([
+    { el: rfSpot, at: [0] },
+    { el: acSpot, at: [m('acute')] },
+    { el: fmSpot, at: [m('family')] },
+  ], D, (t) => {
+    if (!REDUCED_MOTION) redDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4.5))).toFixed(1));
+  });
 }],
 
 ['sim_asthme_enfant', 'Simulateur · Dispositif, Escalade & Sécurité Pédiatrique', (m, D) => {
@@ -429,7 +491,7 @@ const BEATS = [
   medSectionTag(p, 'Simulateur interactif · Pediatric Device, Age-Safety & Crisis Builder');
 
   // Top-left: Live Lung Deposition & Control Gauges (compact y=96..392)
-  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  glassCard(p, 80, 96, 700, 296, SKY, 20);
   const scenTitle = medFitBoxText(p, 'Scénario : Enfant 3 ans · Asthme persistant, 1er CSI', 80, 128, 700, { size: 18, fill: SKY, weight: 800, maxLines: 1 });
 
   // Lung Deposition bar
@@ -447,7 +509,7 @@ const BEATS = [
   const statusLbl = medLabel(p, 'Choisissez le dispositif adapté à l’âge et le traitement sûr', { x: 430, y: 368, size: 17, fill: GOLD, stroke: GOLD });
 
   // Top-right: 4 Pediatric Safety Meters (compact y=96..392)
-  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  glassCard(p, 810, 96, 710, 296, TEAL, 20);
   medFitBoxText(p, 'SÉCURITÉ PÉDIATRIQUE & CONFORMITÉ SCT / SCP', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
 
   const meters = [
@@ -520,28 +582,37 @@ const BEATS = [
         row.st.setAttribute('fill', col);
       });
 
+      let ribbonTxt = 'Activez les options ci-dessous : Masque (< 4–5 ans), Embout (≥ 4–5 ans), CSI, BALA, Montélukast';
       if (labaBad) {
         statusLbl.setText('🚨 INTERDIT : AUCUN BALA AVANT 6 ANS !', CRIM);
-        alertRibbon.setText('🚨 PIÈGE BEPC : Les BALA sont déconseillés avant 6 ans → Réviser technique, montélukast ou spécialiste !', CRIM);
+        ribbonTxt = '🚨 PIÈGE BEPC : Les BALA sont déconseillés avant 6 ans → Réviser technique, montélukast ou spécialiste !';
+        alertRibbon.setText(ribbonTxt, CRIM);
       } else if (sc.crisis && !o.pred) {
         statusLbl.setText('🚨 TIRAGE & BACA < 4 h → URGENCE + CORTICOÏDE PO !', CRIM);
-        alertRibbon.setText('🚨 CRISE PÉDIATRIQUE : Salbutamol répété MDI+embout + Prednisolone/Dexaméthasone PO + poursuivre CSI !', CRIM);
+        ribbonTxt = '🚨 CRISE PÉDIATRIQUE : Salbutamol répété MDI+embout + Prednisolone/Dexaméthasone PO + poursuivre CSI !';
+        alertRibbon.setText(ribbonTxt, CRIM);
       } else if (sc.crisis && o.pred && o.mouth) {
         statusLbl.setText('✓ Crise sévère gérée (MDI + embout + corticoïde PO)', GREEN);
-        alertRibbon.setText('✓ PARFAIT : Salbutamol répété par MDI + embout + courte cure de corticoïde oral + poursuite CSI !', GREEN);
+        ribbonTxt = '✓ PARFAIT : Salbutamol répété par MDI + embout + courte cure de corticoïde oral + poursuite CSI !';
+        alertRibbon.setText(ribbonTxt, GREEN);
       } else if (this.scen === 'age3' && o.mask && o.ics) {
         statusLbl.setText('✓ 3 ans : MDI + Masque étanche + CSI faible dose !', GREEN);
-        alertRibbon.setText('✓ OPTIMAL (< 4–5 ans) : Masque étanche (sans sucette), 5–6 respirations calmes, laver le visage après CSI !', GREEN);
+        ribbonTxt = '✓ OPTIMAL (< 4–5 ans) : Masque étanche (sans sucette), 5–6 respirations calmes, laver le visage après CSI !';
+        alertRibbon.setText(ribbonTxt, GREEN);
       } else if (this.scen === 'refuse' && o.ltra && o.mouth) {
         statusLbl.setText('✓ Montélukast + Embout buccal (avertir neuropsy !)', GREEN);
-        alertRibbon.setText('✓ BON COMPROMIS : Montélukast contrôle les symptômes et ↓ BACA — toujours avertir du risque neuropsychiatrique !', GREEN);
+        ribbonTxt = '✓ BON COMPROMIS : Montélukast contrôle les symptômes et ↓ BACA — toujours avertir du risque neuropsychiatrique !';
+        alertRibbon.setText(ribbonTxt, GREEN);
       } else if (this.scen === 'age4' && !o.laba && o.mask && (o.ltra || o.ics)) {
         statusLbl.setText('✓ 4 ans : Zéro BALA · Masque étanche · Révision / Spécialiste', GREEN);
-        alertRibbon.setText('✓ SÛR (< 6 ans) : Pas de BALA ; vérifier la technique, envisager montélukast ou orienter en pneumologie !', GREEN);
+        ribbonTxt = '✓ SÛR (< 6 ans) : Pas de BALA ; vérifier la technique, envisager montélukast ou orienter en pneumologie !';
+        alertRibbon.setText(ribbonTxt, GREEN);
       } else {
         statusLbl.setText('Sélectionnez dispositif + traitement adaptés à l’âge', GOLD);
-        alertRibbon.setText('Activez les options ci-dessous : Masque (< 4–5 ans), Embout (≥ 4–5 ans), CSI, BALA, Montélukast', GOLD);
+        alertRibbon.setText(ribbonTxt, GOLD);
       }
+      const simLive = document.getElementById('simLive');
+      if (simLive) simLive.textContent = `${sc.name} — ${ribbonTxt}`;
     },
     setScen(sc) {
       this.scen = sc;
@@ -557,12 +628,14 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 462, w: 1440, maxH: 418, cls: 'band sim-band' }, [
     {
       id: 'c-17-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quelle conduite est formellement déconseillée chez un enfant de 4 ans sous CSI'), ' ?'],
       build(body, api) {
         const sim = S.asthmeEnfantSim;
+        const simGrid = h('div', 'sim-grid');
+        const ctrlPanel = h('div', 'sim-panel');
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['age3',   '3 ans · 1er CSI'],
@@ -574,9 +647,14 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.scen === k ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              const on = sim.scen === kk;
+              bb.className = 'sim-btn' + (on ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
             syncOpts();
           };
           sBtns.push([k, b]);
@@ -594,19 +672,24 @@ const BEATS = [
         ];
         const oBtns = [];
         const syncOpts = () => oBtns.forEach(([kk, bb]) => {
-          bb.className = 'sim-btn' + (sim.opts[kk] ? ' on safe' : '');
+          const on = !!sim.opts[kk];
+          bb.className = 'sim-btn' + (on ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
         optList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.opts[k] ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.opts[k] ? 'true' : 'false');
           b.onclick = () => { sim.toggle(k); syncOpts(); };
           oBtns.push([k, b]);
           row2.appendChild(b);
         });
 
-        body.append(row1, row2);
-        const qBox = h('div', '');
-        body.appendChild(qBox);
+        ctrlPanel.append(row1, row2);
+        const qBox = h('div', 'sim-panel sim-q-wrap');
+        simGrid.append(ctrlPanel, qBox);
+        body.appendChild(simGrid);
+        sim.render();
         return choice(
           [
             ['Ajouter un bêta-2-agoniste à longue durée d’action (BALA) avant l’âge de 6 ans'],
@@ -638,14 +721,18 @@ const BEATS = [
     ['4. Crises aiguës & École', 'Tirage / phrases impossibles / BACA < 4 h / thorax silencieux / cyanose (911) · Salbutamol MDI+chambre + corticoïde PO + poursuivre CSI · Plan écrit + BACA à l’école', CRIM],
   ];
 
+  const spotItems = [];
   pillars.forEach(([hd, body, col], i) => {
     const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    const spot = G(p);
+    const g = G(spot, { o: 0, x: -20 });
+    glassCard(g, 95, y, 1410, 102, col, 18);
     medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start' });
     medFitBoxText(g, body, 110, y + 76, 1380, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start' });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    spotItems.push({ el: spot, at: [i === 0 ? 0 : m('recap', i * 0.5)], keepFrom: m('end') });
   });
+  spotByMarks(spotItems, D);
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

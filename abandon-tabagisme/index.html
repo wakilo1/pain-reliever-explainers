@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#0f1613">
+<meta name="theme-color" content="#0b1110">
 <title>Chapitre 114 : Dépendance au tabac et abandon du tabagisme — Santé publique (BEPC)</title>
 <link rel="stylesheet" href="../lib/engine.css">
 <link rel="stylesheet" href="../lib/book.css">
@@ -23,8 +23,9 @@
 'use strict';
 
 MED.accent = '#5fb4f5';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const BLUE  = '#5fb4f5';
-const CRIM  = '#f06565';
+const CRIM  = '#f26d6d';
 const ROSE  = '#e86b7a';
 const GOLD  = '#f2b84b';
 const GREEN = '#6fd38a';
@@ -44,6 +45,33 @@ const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 function glowDot(p, r, fill, o = 1) { return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p); }
+function glassCard(p, x, y, width, height, col, rx = 22) {
+  mk('rect', { x, y, width, height, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, p);
+  mk('rect', { x: x + 18, y: y + 1, width: width - 36, height: 4, rx: 2, fill: col }, p);
+}
+function spotCards(D, items, allAt = Infinity) {
+  items.forEach(({ el }) => { if (!REDUCED_MOTION) el.style.transition = 'opacity 0.35s ease'; });
+  let lastIdx = -99;
+  clockRun((t) => {
+    if (t >= allAt) {
+      if (lastIdx !== -2) {
+        lastIdx = -2;
+        items.forEach(({ el }) => { el.style.opacity = '1'; });
+      }
+      return;
+    }
+    let active = -1;
+    for (let i = 0; i < items.length; i++) {
+      if (t >= items[i].t && (active === -1 || items[i].t >= items[active].t)) active = i;
+    }
+    if (active !== lastIdx) {
+      lastIdx = active;
+      items.forEach(({ el }, i) => {
+        el.style.opacity = (active === -1 || i === active) ? '1' : '0.36';
+      });
+    }
+  }, D);
+}
 
 const BEATS = [
 
@@ -57,9 +85,9 @@ const BEATS = [
   const w = cam.world;
 
   // Living dopamine / nicotine receptor curve settling from spiky to calm
-  const spiky = path(w, '', { stroke: CRIM, 'stroke-width': 3.5, fill: 'none', opacity: 0.45 });
+  const spiky = path(w, '', { stroke: GOLD, 'stroke-width': 3.5, fill: 'none', opacity: 0.45 });
   const calm  = path(w, '', { stroke: BLUE, 'stroke-width': 4.5, fill: 'none', opacity: 0.65 });
-  clockRun((t) => {
+  const drawWaves = (t) => {
     let d1 = '', d2 = '';
     for (let i = 0; i <= 60; i++) {
       const x = 140 + (i / 60) * 1320;
@@ -70,7 +98,9 @@ const BEATS = [
     }
     spiky.setAttribute('d', d1);
     calm.setAttribute('d', d2);
-  }, D);
+  };
+  drawWaves(0);
+  if (!REDUCED_MOTION) clockRun(drawWaves, D);
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'SANTÉ PUBLIQUE · CHAPITRE 114 · LIGNES DIRECTRICES CANADIENNES & SCC 2025', {
@@ -104,8 +134,9 @@ const BEATS = [
 
   // Left: 5 Stages of Change (x=95..775, y=235..615)
   const stG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 95, y: 235, width: 680, height: 380, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: TEAL, 'stroke-width': 2.5 }, stG);
-  medFitBoxText(stG, 'STADES DU CHANGEMENT (PROCHASKA)', 95, 276, 680, { size: 20, fill: TEAL, weight: 800 });
+  const stSpot = G(stG);
+  glassCard(stSpot, 95, 235, 680, 380, TEAL, 22);
+  medFitBoxText(stSpot, 'STADES DU CHANGEMENT (PROCHASKA)', 95, 276, 680, { size: 20, fill: TEAL, weight: 800 });
   const stages = [
     ['Précontemplation', 'Ne songe pas à arrêter → matériel de motivation', MED.dim],
     ['Contemplation', 'Songe d’ici 6–12 mois mais ambivalent (ex. crainte poids)', GOLD],
@@ -114,27 +145,35 @@ const BEATS = [
   ];
   stages.forEach(([t1, t2, col], i) => {
     const y = 304 + i * 74;
-    mk('rect', { x: 120, y, width: 630, height: 60, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, stG);
-    medFitBoxText(stG, `${t1} : ${t2}`, 130, y + 36, 610, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+    mk('rect', { x: 120, y, width: 630, height: 60, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, stSpot);
+    medFitBoxText(stSpot, `${t1} : ${t2}`, 130, y + 36, 610, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   });
   tw(stG, { o: 1, x: 0 }, m('stages'), 0.55, out);
 
   // Right: Dependence & Withdrawal vs Nicotine Excess Trap (x=815..1510, y=235..615)
   const wG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 235, width: 695, height: 380, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 2.5 }, wG);
-  medFitBoxText(wG, 'DÉPENDANCE, SEVRAGE & PIÈGE DE L’EXCÈS', 815, 276, 695, { size: 20, fill: CRIM, weight: 800 });
+  const wSpot = G(wG);
+  glassCard(wSpot, 815, 235, 695, 380, CRIM, 22);
+  medFitBoxText(wSpot, 'DÉPENDANCE, SEVRAGE & PIÈGE DE L’EXCÈS', 815, 276, 695, { size: 20, fill: CRIM, weight: 800 });
 
-  medPill(wG, { x: 1162, y: 332, label: '1re cigarette ≤ 30 min du réveil = forte dépendance !', color: GOLD, size: 18 });
-  medFitBoxText(wG, 'Sevrage : pic à 24–72 h, s’atténue en ~2 semaines', 815, 392, 695, { size: 18, fill: MED.chalk, weight: 700 });
-  medFitBoxText(wG, 'Irritabilité · Anxiété · Agitation · Concentration ↓ · Appétit ↑ · Insomnie', 815, 434, 695, { size: 16, fill: MED.dim, weight: 600 });
+  medPill(wSpot, { x: 1162, y: 332, label: '1re cigarette ≤ 30 min du réveil = forte dépendance !', color: GOLD, size: 18 });
+  medFitBoxText(wSpot, 'Sevrage : pic à 24–72 h, s’atténue en ~2 semaines', 815, 392, 695, { size: 18, fill: MED.chalk, weight: 700 });
+  medFitBoxText(wSpot, 'Irritabilité · Anxiété · Agitation · Concentration ↓ · Appétit ↑ · Insomnie', 815, 434, 695, { size: 16, fill: MED.dim, weight: 600 });
 
-  mk('rect', { x: 845, y: 468, width: 635, height: 122, rx: 16, fill: 'rgba(18,28,24,0.92)', stroke: CRIM, 'stroke-width': 2.5 }, wG);
-  medFitBoxText(wG, '⚠ PIÈGE BEPC : NAUSÉES / VOMISSEMENTS ≠ SEVRAGE !', 845, 506, 635, { size: 18, fill: CRIM, weight: 800 });
-  medFitBoxText(wG, 'Troubles GI sévères + sueurs + palpitations = EXCÈS DE NICOTINE (ou varénicline)', 845, 554, 635, { size: 16, fill: GOLD, weight: 700 });
+  mk('rect', { x: 845, y: 468, width: 635, height: 122, rx: 16, fill: 'rgba(18,28,24,0.92)', stroke: CRIM, 'stroke-width': 2.5 }, wSpot);
+  medFitBoxText(wSpot, '⚠ PIÈGE BEPC : NAUSÉES / VOMISSEMENTS ≠ SEVRAGE !', 845, 506, 635, { size: 18, fill: CRIM, weight: 800 });
+  medFitBoxText(wSpot, 'Troubles GI sévères + sueurs + palpitations = EXCÈS DE NICOTINE (ou varénicline)', 845, 554, 635, { size: 16, fill: GOLD, weight: 700 });
   tw(wG, { o: 1, x: 0 }, m('withdraw'), 0.55, out);
 
-  const dot = glowDot(p, 8, BLUE, 0.9);
-  clockRun((t) => put(dot, { x: 95 + ((t * 0.28) % 1) * 1415, y: 130 }), D);
+  spotCards(D, [
+    { el: stSpot, t: m('stages') },
+    { el: wSpot, t: m('withdraw') },
+  ]);
+
+  if (!REDUCED_MOTION) {
+    const dot = glowDot(p, 8, BLUE, 0.9);
+    clockRun((t) => put(dot, { x: 95 + ((t * 0.28) % 1) * 1415, y: 130 }), D);
+  }
 }],
 
 ['q_part1', 'Questions BEPC · Stades du changement & Sevrage vs Excès', () => { panel(0); }, {
@@ -156,36 +195,45 @@ const BEATS = [
   medBadge(p, 'exam', m('combo'));
 
   // Left: Animated PK Curve (Patch steady baseline vs Fast-acting rescue spikes) (x=90..785, y=135..575)
-  mk('rect', { x: 90, y: 135, width: 695, height: 440, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: BLUE, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'CINÉTIQUE TRN : FOND CONTINU + SECOURS RAPIDE', 90, 176, 695, { size: 20, fill: BLUE, weight: 800 });
+  const leftSpot = G(p);
+  glassCard(leftSpot, 90, 135, 695, 440, BLUE, 22);
+  medFitBoxText(leftSpot, 'CINÉTIQUE TRN : FOND CONTINU + SECOURS RAPIDE', 90, 176, 695, { size: 20, fill: BLUE, weight: 800 });
 
   const X0 = 140, CW = 595, YB = 450, MH = 210;
-  path(p, `M${X0} ${YB} H${X0 + CW} M${X0} ${YB} V${YB - MH}`, { stroke: MED.dim, 'stroke-width': 2.5 });
-  T(p, 'Temps', { x: X0 + CW, y: YB + 24, size: 15, fill: MED.dim, anchor: 'end' });
-  T(p, '[Nicotine]', { x: X0 + 6, y: YB - MH - 8, size: 15, fill: MED.dim, anchor: 'start' });
+  path(leftSpot, `M${X0} ${YB} H${X0 + CW} M${X0} ${YB} V${YB - MH}`, { stroke: MED.dim, 'stroke-width': 2.5 });
+  T(leftSpot, 'Temps', { x: X0 + CW, y: YB + 24, size: 15, fill: MED.dim, anchor: 'end' });
+  T(leftSpot, '[Nicotine]', { x: X0 + 6, y: YB - MH - 8, size: 15, fill: MED.dim, anchor: 'start' });
 
-  const patchCurve = path(p, '', { stroke: BLUE, 'stroke-width': 5, fill: 'none' });
-  const fastCurve  = path(p, '', { stroke: GOLD, 'stroke-width': 4.5, fill: 'none', 'stroke-dasharray': '10 6' });
+  const patchCurve = path(leftSpot, '', { stroke: BLUE, 'stroke-width': 5, fill: 'none' });
+  const fastCurve  = path(leftSpot, '', { stroke: GOLD, 'stroke-width': 4.5, fill: 'none', 'stroke-dasharray': '10 6' });
 
-  medLabel(p, 'Timbre (2–6 h) : fond', { x: 265, y: 515, size: 17, fill: BLUE, stroke: BLUE });
-  medLabel(p, 'Action rapide (15–60 min)', { x: 590, y: 515, size: 17, fill: GOLD, stroke: GOLD });
+  medLabel(leftSpot, 'Timbre (2–6 h) : fond', { x: 265, y: 515, size: 17, fill: BLUE, stroke: BLUE });
+  medLabel(leftSpot, 'Action rapide (15–60 min)', { x: 590, y: 515, size: 17, fill: GOLD, stroke: GOLD });
 
   // Right: Dosing & Chew-and-Park Rules (x=820..1510, y=135..575)
   const dG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 820, y: 135, width: 690, height: 220, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 2.5 }, dG);
-  medFitBoxText(dG, 'POSOLOGIE INITIALE DU TIMBRE & GOMME', 820, 176, 690, { size: 20, fill: GREEN, weight: 800 });
-  medFitBoxText(dG, '> 10 cig/j → Timbre 21 mg (6 sem) → 14 mg → 7 mg  |  ≤ 10 cig/j → 14 mg', 820, 228, 690, { size: 17, fill: MED.chalk, weight: 700 });
-  medFitBoxText(dG, '> 1 timbre ou > 30 mg/j (ex. ≥40 cig/j) → supervision MD/pharmacien', 820, 276, 690, { size: 17, fill: GOLD, weight: 700 });
-  medFitBoxText(dG, 'Gomme/Pastille : 4 mg si ≤30 min au réveil (sinon 2 mg) · Max 20 morceaux/j', 820, 324, 690, { size: 17, fill: BLUE, weight: 700 });
+  const dSpot = G(dG);
+  glassCard(dSpot, 820, 135, 690, 220, GREEN, 22);
+  medFitBoxText(dSpot, 'POSOLOGIE INITIALE DU TIMBRE & GOMME', 820, 176, 690, { size: 20, fill: GREEN, weight: 800 });
+  medFitBoxText(dSpot, '> 10 cig/j → Timbre 21 mg (6 sem) → 14 mg → 7 mg  |  ≤ 10 cig/j → 14 mg', 820, 228, 690, { size: 17, fill: MED.chalk, weight: 700 });
+  medFitBoxText(dSpot, '> 1 timbre ou > 30 mg/j (ex. ≥40 cig/j) → supervision MD/pharmacien', 820, 276, 690, { size: 17, fill: GOLD, weight: 700 });
+  medFitBoxText(dSpot, 'Gomme/Pastille : 4 mg si ≤30 min au réveil (sinon 2 mg) · Max 20 morceaux/j', 820, 324, 690, { size: 17, fill: BLUE, weight: 700 });
   tw(dG, { o: 1, x: 0 }, m('dose'), 0.55, out);
 
   const tG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 820, y: 375, width: 690, height: 200, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.5 }, tG);
-  medFitBoxText(tG, 'TECHNIQUE « MÂCHER & STATIONNER » (CHEW & PARK)', 820, 415, 690, { size: 20, fill: GOLD, weight: 800 });
-  medFitBoxText(tG, '1. Mâcher lentement jusqu’au goût poivré → placer joue/gencive (sinon hoquet/dyspepsie)', 820, 466, 690, { size: 16, fill: MED.chalk, weight: 700 });
-  medFitBoxText(tG, '2. ✗ ZÉRO boisson acide (café, jus, soda) 15 min AVANT et PENDANT !', 820, 514, 690, { size: 17, fill: CRIM, weight: 800 });
-  medFitBoxText(tG, '3. Sachets de nicotine (≥18 ans) : derrière le comptoir · Retirer timbre si rêves vifs', 820, 554, 690, { size: 15, fill: TEAL, weight: 700 });
+  const tSpot = G(tG);
+  glassCard(tSpot, 820, 375, 690, 200, GOLD, 22);
+  medFitBoxText(tSpot, 'TECHNIQUE « MÂCHER & STATIONNER » (CHEW & PARK)', 820, 415, 690, { size: 20, fill: GOLD, weight: 800 });
+  medFitBoxText(tSpot, '1. Mâcher lentement jusqu’au goût poivré → placer joue/gencive (sinon hoquet/dyspepsie)', 820, 466, 690, { size: 16, fill: MED.chalk, weight: 700 });
+  medFitBoxText(tSpot, '2. ✗ ZÉRO boisson acide (café, jus, soda) 15 min AVANT et PENDANT !', 820, 514, 690, { size: 17, fill: CRIM, weight: 800 });
+  medFitBoxText(tSpot, '3. Sachets de nicotine (≥18 ans) : derrière le comptoir · Retirer timbre si rêves vifs', 820, 554, 690, { size: 15, fill: TEAL, weight: 700 });
   tw(tG, { o: 1, x: 0 }, m('tech'), 0.55, out);
+
+  spotCards(D, [
+    { el: leftSpot, t: m('combo') },
+    { el: dSpot, t: m('dose') },
+    { el: tSpot, t: m('tech') },
+  ]);
 
   show(medLabel(p, '★ La TRN combinée (timbre + action rapide) est nettement plus efficace qu’une forme seule (+50–70 % abstinence)', {
     x: 800, y: 675, size: 20, fill: GREEN, o: 0, stroke: GREEN,
@@ -226,7 +274,7 @@ const BEATS = [
   T(p, '4 chiffres', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: BLUE, anchor: 'middle' });
   medLabel(p, '1re cigarette · Boisson acide · Supervision TRN · Max gommes/j', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -264,22 +312,28 @@ const BEATS = [
     { x: 1065, w: 445, col: TEAL, title: 'CYTISINE & VAPOTAGE', pill: 'Mise à jour Canada 2025', l1: 'Cytisine : agoniste partiel végétal, produit de santé naturel SANS ordonnance', l2: 'Reconnue efficace par le GECSSP 2025 (suivre l’étiquette de diminution)', l3: 'Cigarette électronique / vapotage : DÉCONSEILLÉE en 1re intention', foot: 'Décision partagée si échec des options validées', tm: m('cyti') },
   ];
 
+  const spotItems = [];
   cols.forEach((c) => {
     const g = G(p, { o: 0, y: 18 });
-    mk('rect', { x: c.x, y: 145, width: c.w, height: 485, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: c.col, 'stroke-width': 3 }, g);
-    medFitBoxText(g, c.title, c.x, 188, c.w, { size: 22, fill: c.col, weight: 800 });
-    medPill(g, { x: c.x + c.w / 2, y: 242, label: c.pill, color: c.col, size: 17 });
+    const spotG = G(g);
+    glassCard(spotG, c.x, 145, c.w, 485, c.col, 22);
+    medFitBoxText(spotG, c.title, c.x, 188, c.w, { size: 22, fill: c.col, weight: 800 });
+    medPill(spotG, { x: c.x + c.w / 2, y: 242, label: c.pill, color: c.col, size: 17 });
     [c.l1, c.l2, c.l3].forEach((tx, idx) => {
-      mk('rect', { x: c.x + 20, y: 280 + idx * 84, width: c.w - 40, height: 70, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: c.col, 'stroke-width': 1.6 }, g);
-      medFitBoxText(g, tx, c.x + 20, 320 + idx * 84, c.w - 40, { size: 15, fill: MED.chalk, weight: 700 });
+      mk('rect', { x: c.x + 20, y: 280 + idx * 84, width: c.w - 40, height: 70, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: c.col, 'stroke-width': 1.6 }, spotG);
+      medFitBoxText(spotG, tx, c.x + 20, 320 + idx * 84, c.w - 40, { size: 15, fill: MED.chalk, weight: 700 });
     });
-    mk('rect', { x: c.x + 20, y: 540, width: c.w - 40, height: 68, rx: 14, fill: 'rgba(20,30,27,0.95)', stroke: c.col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, c.foot, c.x + 20, 578, c.w - 40, { size: 16, fill: c.col, weight: 800 });
+    mk('rect', { x: c.x + 20, y: 540, width: c.w - 40, height: 68, rx: 14, fill: 'rgba(20,30,27,0.95)', stroke: c.col, 'stroke-width': 2.5 }, spotG);
+    medFitBoxText(spotG, c.foot, c.x + 20, 578, c.w - 40, { size: 16, fill: c.col, weight: 800 });
     tw(g, { o: 1, y: 0 }, c.tm, 0.55, out);
+    spotItems.push({ el: spotG, t: c.tm });
   });
+  spotCards(D, spotItems);
 
-  const dot = glowDot(p, 8, BLUE, 0.9);
-  clockRun((t) => put(dot, { x: 90 + ((t * 0.35) % 1) * 445, y: 145 }), D);
+  if (!REDUCED_MOTION) {
+    const dot = glowDot(p, 8, BLUE, 0.9);
+    clockRun((t) => put(dot, { x: 90 + ((t * 0.35) % 1) * 445, y: 145 }), D);
+  }
 }],
 
 ['q_part3', 'Questions BEPC · Varénicline & Bupropion', () => { panel(0); }, {
@@ -298,7 +352,7 @@ const BEATS = [
   const p = panel(0);
   medSectionTag(p, 'Simulateur interactif · Smoking Cessation & CYP1A2 Builder');
 
-  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  glassCard(p, 80, 96, 700, 296, BLUE, 20);
   const scenTitle = medFitBoxText(p, 'Scénario : Fumeur 25 cig/j · 1re cigarette < 30 min', 80, 128, 700, { size: 18, fill: BLUE, weight: 800 });
 
   const rows = [
@@ -315,7 +369,7 @@ const BEATS = [
     return { ...r, bar, st };
   });
 
-  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  glassCard(p, 810, 96, 710, 296, MED.dim, 20);
   medFitBoxText(p, 'RECOMMANDATION PHARMACIEN EN DIRECT', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800 });
   const l1 = medFitBoxText(p, 'Forte dépendance : viser bithérapie TRN ou Varénicline.', 810, 215, 710, { size: 20, fill: MED.chalk, weight: 700 });
   const l2 = medFitBoxText(p, 'Ajoutez toujours un soutien comportemental.', 810, 285, 710, { size: 18, fill: GOLD, weight: 600 });
@@ -374,44 +428,73 @@ const BEATS = [
       });
       l1.textContent = t1; l2.textContent = t2;
       alertRibbon.setText(msg, col);
+      const simLive = document.getElementById('simLive');
+      if (simLive) simLive.textContent = `${SCENS[this.scen].name}. ${msg}`;
     },
     setScen(s) { this.scen = s; this.act = { combo: 0, varen: 0, buprop: 0, gum: 0, cypfix: 0 }; this.render(); },
     toggle(k) { this.act[k] = this.act[k] ? 0 : 1; this.render(); },
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 462, w: 1440, maxH: 418, cls: 'band sim-band' }, [
     {
       id: 'c-114-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Qu’est-ce qui induit le CYP1A2 chez le fumeur'), ' ?'],
       build(body, api) {
         const sim = S.tabacSim;
+        const gridWrap = h('div', 'sim-grid');
+        const ctrlPanel = h('div', 'sim-panel');
+        const qPanel = h('div', 'sim-panel sim-q-wrap');
+        if (!document.getElementById('simLive')) {
+          const live = h('div', '');
+          live.id = 'simLive';
+          live.setAttribute('aria-live', 'polite');
+          live.style.cssText = 'position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;';
+          body.appendChild(live);
+        }
         const r1 = h('div', 'sim-controls');
         const sBtns = [];
         [['heavy', '25 cig/j (<30 min)'], ['preg', 'Grossesse'], ['cloz', 'Clozapine + Café'], ['ssri', 'Sous Citalopram']].forEach(([k, lbl]) => {
-          const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
+          const active = sim.scen === k;
+          const b = h('button', 'sim-btn' + (active ? ' on warn' : ''), lbl);
           b.type = 'button';
-          b.onclick = () => { sim.setScen(k); sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : '')); syncA(); };
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
+          b.onclick = () => {
+            sim.setScen(k);
+            sBtns.forEach(([kk, bb]) => {
+              const on = sim.scen === kk;
+              bb.className = 'sim-btn' + (on ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+            syncA();
+          };
           sBtns.push([k, b]); r1.appendChild(b);
         });
         const r2 = h('div', 'sim-controls');
         const aBtns = [];
-        const syncA = () => aBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.act[kk] ? ' on safe' : ''));
+        const syncA = () => aBtns.forEach(([kk, bb]) => {
+          const on = !!sim.act[kk];
+          bb.className = 'sim-btn' + (on ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
         [['combo', 'Timbre 21 + Gomme'], ['varen', 'Varénicline'], ['buprop', 'Bupropion'], ['gum', 'Gomme PRN seule'], ['cypfix', '↓ Clozapine / Café −50 %']].forEach(([k, lbl]) => {
-          const b = h('button', 'sim-btn' + (sim.act[k] ? ' on safe' : ''), lbl);
+          const on = !!sim.act[k];
+          const b = h('button', 'sim-btn' + (on ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
           b.onclick = () => { sim.toggle(k); syncA(); };
           aBtns.push([k, b]); r2.appendChild(b);
         });
-        body.append(r1, r2);
-        const qBox = h('div', ''); body.appendChild(qBox);
+        ctrlPanel.append(r1, r2);
+        gridWrap.append(ctrlPanel, qPanel);
+        body.appendChild(gridWrap);
         return choice(
           [['Les hydrocarbures de la fumée de tabac (PAS la nicotine)'], ['La nicotine présente dans la cigarette et les timbres'], ['La varénicline']],
           0,
           'Exact ! Ce sont les hydrocarbures aromatiques polycycliques de la fumée qui induisent le CYP1A2 — donc l’interaction survient à l’arrêt du tabac même si le patient utilise une TRN.',
           [null, 'La nicotine n’induit pas le CYP1A2 : un timbre de nicotine ne maintient pas l’induction !', 'La varénicline n’affecte pas le CYP450.'],
           () => floatText('Fumée = CYP1A2 (pas la nicotine) ✓', 800, 400, GREEN)
-        )(qBox, api);
+        )(qPanel, api);
       },
     },
   ], done, 'Simulateur · Tabagisme'),
@@ -450,18 +533,19 @@ const BEATS = [
   medBadge(p, 'exam', m('cyp'));
 
   // Left: Animated CYP1A2 Smoke-Induction Reversal Reactor (x=90..775, y=135..575)
-  mk('rect', { x: 90, y: 135, width: 685, height: 440, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'ARRÊT DU TABAC = INTERACTION CYP1A2 MAJEURE', 90, 178, 685, { size: 20, fill: CRIM, weight: 800 });
+  const leftSpot = G(p);
+  glassCard(leftSpot, 90, 135, 685, 440, CRIM, 22);
+  medFitBoxText(leftSpot, 'ARRÊT DU TABAC = INTERACTION CYP1A2 MAJEURE', 90, 178, 685, { size: 20, fill: CRIM, weight: 800 });
 
-  const gear = G(p, { x: 432, y: 315 });
+  const gear = G(leftSpot, { x: 432, y: 315 });
   mk('circle', { cx: 0, cy: 0, r: 58, fill: 'rgba(20,30,27,0.92)', stroke: GOLD, 'stroke-width': 6, 'stroke-dasharray': '14 10' }, gear);
-  T(p, 'CYP1A2', { x: 432, y: 323, size: 22, weight: 800, fill: GOLD, anchor: 'middle' });
+  T(leftSpot, 'CYP1A2', { x: 432, y: 323, size: 22, weight: 800, fill: GOLD, anchor: 'middle' });
 
-  const cypState = medLabel(p, 'Fumeur : fumée (HAP) accélère CYP1A2', { x: 432, y: 416, size: 18, fill: GOLD, stroke: GOLD });
+  const cypState = medLabel(leftSpot, 'Fumeur : fumée (HAP) accélère CYP1A2', { x: 432, y: 416, size: 18, fill: GOLD, stroke: GOLD });
 
-  mk('rect', { x: 120, y: 458, width: 625, height: 96, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2 }, p);
-  medFitBoxText(p, '↑ Clozapine · ↑ Olanzapine · ↑ Théophylline · ↑ Warfarine (RNI) · ↑ Caféine', 120, 494, 625, { size: 17, fill: CRIM, weight: 800 });
-  medFitBoxText(p, 'Action : ↓ Clozapine/Olanzapine + suivi · Contrôler RNI · Caféine ÷ 2 !', 120, 532, 625, { size: 16, fill: GREEN, weight: 700 });
+  mk('rect', { x: 120, y: 458, width: 625, height: 96, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2 }, leftSpot);
+  medFitBoxText(leftSpot, '↑ Clozapine · ↑ Olanzapine · ↑ Théophylline · ↑ Warfarine (RNI) · ↑ Caféine', 120, 494, 625, { size: 17, fill: CRIM, weight: 800 });
+  medFitBoxText(leftSpot, 'Action : ↓ Clozapine/Olanzapine + suivi · Contrôler RNI · Caféine ÷ 2 !', 120, 532, 625, { size: 16, fill: GREEN, weight: 700 });
 
   // Right: Special Populations (x=815..1510, y=135..575)
   const pops = [
@@ -469,14 +553,19 @@ const BEATS = [
     ['MALADIE CARDIOVASCULAIRE / POST-IM', 'Fumer >> TRN · Timbre stable en MCV · TRN, Varénicline et Bupropion sûrs post-IM', BLUE, m('pop', 0.8)],
     ['MALADIE PSYCHIATRIQUE & ADOLESCENTS', 'Arrêt réalisable (surveiller humeur & CYP1A2) · Ados : soutien comportemental', TEAL, m('pop', 1.6)],
   ];
+  const popSpots = [];
   pops.forEach(([hd, bd, col, tm], i) => {
     const y = 135 + i * 152;
     const g = G(p, { o: 0, x: 20 });
-    mk('rect', { x: 815, y, width: 695, height: 134, rx: 18, fill: 'rgba(255,255,255,0.035)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 815, y + 40, 695, { size: 19, fill: col, weight: 800 });
-    medFitBoxText(g, bd, 815, y + 92, 695, { size: 17, fill: MED.chalk, weight: 600 });
+    const spotG = G(g);
+    glassCard(spotG, 815, y, 695, 134, col, 18);
+    medFitBoxText(spotG, hd, 815, y + 40, 695, { size: 19, fill: col, weight: 800 });
+    medFitBoxText(spotG, bd, 815, y + 92, 695, { size: 17, fill: MED.chalk, weight: 600 });
     tw(g, { o: 1, x: 0 }, tm, 0.5, out);
+    popSpots.push({ el: spotG, t: tm });
   });
+
+  spotCards(D, [{ el: leftSpot, t: m('cyp') }, ...popSpots]);
 
   show(medLabel(p, 'C’est la FUMÉE (HAP), pas la nicotine, qui induit CYP1A2 — l’interaction survient aussi sous TRN !', {
     x: 800, y: 675, size: 20, fill: GOLD, o: 0, stroke: GOLD,
@@ -486,7 +575,7 @@ const BEATS = [
   let slowed = false;
   clockRun((t) => {
     const q = ramp(t, tC + 0.4, tC + 1.5);
-    put(gear, { r: t * (72 - 58 * q) });
+    if (!REDUCED_MOTION) put(gear, { r: t * (72 - 58 * q) });
     if (q > 0.5 && !slowed) { slowed = true; cypState.setText('⚠ Arrêt tabac : CYP1A2 ralentit → TOXICITÉ !', CRIM); }
     else if (q <= 0.5 && slowed) { slowed = false; cypState.setText('Fumeur : fumée (HAP) accélère CYP1A2', GOLD); }
   }, D);
@@ -513,14 +602,18 @@ const BEATS = [
     ['4. Populations & CYP1A2', 'Grossesse : comportemental puis gomme TRN · Arrêt fumée (HAP) → ↑ Clozapine, Olanzapine, Théophylline, Warfarine (RNI), Caféine (÷2 !)', CRIM],
   ];
 
+  const pSpots = [];
   pillars.forEach(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start' });
-    medFitBoxText(g, body, 110, y + 76, 1380, { size: 19, fill: MED.chalk, weight: 600, anchor: 'start' });
+    const spotG = G(g);
+    glassCard(spotG, 95, y, 1410, 102, col, 18);
+    medFitBoxText(spotG, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start' });
+    medFitBoxText(spotG, body, 110, y + 76, 1380, { size: 19, fill: MED.chalk, weight: 600, anchor: 'start' });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    pSpots.push({ el: spotG, t: m('recap', i * 0.5) });
   });
+  spotCards(D, pSpots, m('end'));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

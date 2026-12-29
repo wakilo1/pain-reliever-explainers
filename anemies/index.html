@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#0f1613">
+<meta name="theme-color" content="#0b1110">
 <title>Chapitre 110 : Anémies (fer, B12 et folate) — Hématologie (BEPC)</title>
 <link rel="stylesheet" href="../lib/engine.css">
 <link rel="stylesheet" href="../lib/book.css">
@@ -22,8 +22,38 @@
 <script>
 'use strict';
 
-MED.accent = '#e86b7a';
-const RED = '#f06565';
+MED.accent = '#e87992';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const RED = '#f26d6d';
+
+function glassCard(p, x, y, width, height, col, rx = 20) {
+  mk('rect', { x, y, width, height, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, p);
+  mk('rect', { x: x + 18, y: y + 1, width: width - 36, height: 4, rx: 2, fill: col }, p);
+}
+
+function spotCards(D, items, allAt = Infinity) {
+  items.forEach(({ el }) => { if (!REDUCED_MOTION) el.style.transition = 'opacity 0.35s ease'; });
+  let lastIdx = -99;
+  clockRun((t) => {
+    if (t >= allAt) {
+      if (lastIdx !== -2) {
+        lastIdx = -2;
+        items.forEach(({ el }) => { el.style.opacity = '1'; });
+      }
+      return;
+    }
+    let active = -1;
+    for (let i = 0; i < items.length; i++) {
+      if (t >= items[i].t && (active === -1 || items[i].t >= items[active].t)) active = i;
+    }
+    if (active !== lastIdx) {
+      lastIdx = active;
+      items.forEach(({ el }, i) => {
+        el.style.opacity = (active === -1 || i === active) ? '1' : '0.36';
+      });
+    }
+  }, D);
+}
 
 const CHAPTER = {
   number: 110,
@@ -46,7 +76,8 @@ const BEATS = [
   const w = cam.world;
 
   const vessel = medVessel(w, { x: 240, y: 500, w: 1120, h: 92, rbcCount: 14 });
-  clockRun((t) => vessel.tick(t, 0.24), D);
+  vessel.tick(0, 0.24);
+  if (!REDUCED_MOTION) clockRun((t) => vessel.tick(t, 0.24), D);
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'HÉMATOLOGIE · CHAPITRE 110 · OMS 2024 · SOGC 2026 · KDIGO 2026', {
@@ -77,16 +108,21 @@ const BEATS = [
     { x: 1320, r: 58, title: 'MACROCYTAIRE', sub: 'VGM > 100 fL', body: 'B12 · Folate (neutro. hypersegmentés)', note: 'Alcool · Foie · Myélodysplasie', col: MED.gold, t: m('macro') },
   ];
 
+  const vgmSpots = [];
   bands.forEach((b) => {
     const g = G(p, { o: 0, y: 18 });
-    mk('circle', { cx: b.x, cy: 235, r: b.r, fill: 'rgba(232,107,122,0.28)', stroke: b.col, 'stroke-width': 4 }, g);
-    mk('circle', { cx: b.x, cy: 235, r: b.r * 0.42, fill: MED.board }, g);
-    T(g, b.title, { x: b.x, y: 345, size: 26, weight: 800, fill: b.col, anchor: 'middle' });
-    T(g, b.sub, { x: b.x, y: 382, size: 22, weight: 700, fill: MED.chalk, anchor: 'middle' });
-    medLabel(g, b.body, { x: b.x, y: 455, size: 19, fill: MED.chalk });
-    medLabel(g, b.note, { x: b.x, y: 525, size: 19, fill: b.col, stroke: b.col });
+    const spotG = G(g);
+    glassCard(spotG, b.x - 225, 145, 450, 440, b.col, 22);
+    mk('circle', { cx: b.x, cy: 235, r: b.r, fill: 'rgba(232,121,146,0.28)', stroke: b.col, 'stroke-width': 4 }, spotG);
+    mk('circle', { cx: b.x, cy: 235, r: b.r * 0.42, fill: MED.board }, spotG);
+    T(spotG, b.title, { x: b.x, y: 345, size: 26, weight: 800, fill: b.col, anchor: 'middle' });
+    T(spotG, b.sub, { x: b.x, y: 382, size: 22, weight: 700, fill: MED.chalk, anchor: 'middle' });
+    medLabel(spotG, b.body, { x: b.x, y: 455, size: 19, fill: MED.chalk });
+    medLabel(spotG, b.note, { x: b.x, y: 525, size: 19, fill: b.col, stroke: b.col });
     tw(g, { o: 1, y: 0 }, b.t, 0.55, out);
+    vgmSpots.push({ el: spotG, t: b.t });
   });
+  spotCards(D, vgmSpots);
 
   show(medLabel(p, '⚠ Hémolyse aiguë sous sulfamide (TMP-SMX, dapsone, primaquine) → Déficit en G6PD (corps de Heinz)', {
     x: 800, y: 665, size: 22, fill: RED, o: 0, stroke: RED,
@@ -108,11 +144,12 @@ const BEATS = [
   ];
   const tileEls = tiles.map((t) => {
     const g = G(p, { x: t.x, y: 295 });
-    const box = mk('rect', { x: -115, y: -95, width: 230, height: 190, rx: 16, fill: 'rgba(255,255,255,0.04)', stroke: MED.dim, 'stroke-width': 3 }, g);
+    const box = mk('rect', { x: -115, y: -95, width: 230, height: 190, rx: 16, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 2.5 }, g);
+    const topBar = mk('rect', { x: -97, y: -94, width: 194, height: 4, rx: 2, fill: MED.dim }, g);
     T(g, t.name, { x: 0, y: -48, size: 22, weight: 700, fill: MED.dim, anchor: 'middle' });
     const val = T(g, 'Normale', { x: 0, y: 20, size: 28, weight: 800, fill: MED.chalk, anchor: 'middle' });
     const sub = T(g, '', { x: 0, y: 66, size: 17, weight: 600, fill: MED.dim, anchor: 'middle' });
-    return { box, val, sub };
+    return { box, topBar, val, sub };
   });
   const banner = medLabel(p, 'Carence en fer pure', { x: 800, y: 135, size: 28, fill: MED.accent, stroke: MED.accent });
 
@@ -164,7 +201,10 @@ const BEATS = [
         tileEls[i].val.setAttribute('fill', c);
         tileEls[i].sub.textContent = s;
         tileEls[i].box.setAttribute('stroke', c);
+        tileEls[i].topBar.setAttribute('fill', c);
       });
+      const simLive = document.getElementById('simLive');
+      if (simLive) simLive.textContent = `${title}. Ferritine ${data[1][0]} ${data[1][1]}.`;
     },
     set(next) { Object.assign(this.v, next); this.render(); },
   };
@@ -172,22 +212,42 @@ const BEATS = [
 
   prog((q) => { if (q > 0.5) sim.set({ def: 0, inf: 1 }); }, m('inf'), 0.2, lin);
 }, {
-  ask: (done) => quiz(BAND_Q, [
+  ask: (done) => quiz({ x: 80, y: 462, w: 1440, maxH: 418, cls: 'band sim-band' }, [
     {
       id: 'c-fer-sim',
       prompt: ['Testez les 2 états ci-dessus, puis : ', h('b', '', 'quel seuil de ferritine définit la carence en inflammation chronique'), ' ?'],
       build(body, api) {
         const sim = S.ferSim;
+        const gridWrap = h('div', 'sim-grid');
+        const ctrlPanel = h('div', 'sim-panel');
+        const qPanel = h('div', 'sim-panel sim-q-wrap');
+        if (!document.getElementById('simLive')) {
+          const live = h('div', '');
+          live.id = 'simLive';
+          live.setAttribute('aria-live', 'polite');
+          live.style.cssText = 'position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;';
+          body.appendChild(live);
+        }
         const bar = h('div', 'sim-controls');
         const b1 = h('button', 'sim-btn' + (sim.v.def ? ' on' : ''), 'Carence en fer');
         const b2 = h('button', 'sim-btn' + (sim.v.inf ? ' on warn' : ''), 'Inflammation chronique (IL-6)');
         b1.type = b2.type = 'button';
-        b1.onclick = () => { sim.set({ def: sim.v.def ? 0 : 1 }); b1.className = 'sim-btn' + (sim.v.def ? ' on' : ''); };
-        b2.onclick = () => { sim.set({ inf: sim.v.inf ? 0 : 1 }); b2.className = 'sim-btn' + (sim.v.inf ? ' on warn' : ''); };
+        b1.setAttribute('aria-pressed', sim.v.def ? 'true' : 'false');
+        b2.setAttribute('aria-pressed', sim.v.inf ? 'true' : 'false');
+        b1.onclick = () => {
+          sim.set({ def: sim.v.def ? 0 : 1 });
+          b1.className = 'sim-btn' + (sim.v.def ? ' on' : '');
+          b1.setAttribute('aria-pressed', sim.v.def ? 'true' : 'false');
+        };
+        b2.onclick = () => {
+          sim.set({ inf: sim.v.inf ? 0 : 1 });
+          b2.className = 'sim-btn' + (sim.v.inf ? ' on warn' : '');
+          b2.setAttribute('aria-pressed', sim.v.inf ? 'true' : 'false');
+        };
         bar.append(b1, b2);
-        body.appendChild(bar);
-        const qBox = h('div', '');
-        body.appendChild(qBox);
+        ctrlPanel.appendChild(bar);
+        gridWrap.append(ctrlPanel, qPanel);
+        body.appendChild(gridWrap);
         return choice(
           [
             ['Ferritine < 100 mcg/L'],
@@ -202,7 +262,7 @@ const BEATS = [
             'Une ferritine très élevée traduit une inflammation sévère ou une surcharge, pas une carence.',
           ],
           () => floatText('Ferritine < 100 mcg/L !', 800, 425, MED.green)
-        )(qBox, api);
+        )(qPanel, api);
       },
     },
   ], done, 'Simulateur interactif'),
@@ -340,32 +400,41 @@ const BEATS = [
 
   // Left: B12
   const gL = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 90, y: 150, width: 675, height: 365, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: MED.blue, 'stroke-width': 3 }, gL);
-  T(gL, 'VITAMINE B12 (COBALAMINE)', { x: 427, y: 205, size: 26, weight: 800, fill: MED.blue, anchor: 'middle' });
-  medLabel(gL, 'Facteur intrinsèque + absorption iléon terminal', { x: 427, y: 278, size: 21, fill: MED.chalk });
-  medLabel(gL, 'Causes : Biermer · Gastrectomie · Végétalien strict', { x: 427, y: 348, size: 21, fill: MED.dim });
-  medLabel(gL, '✓ 1000 mcg PO efficace (même en pénurie IM !)', { x: 427, y: 428, size: 22, fill: MED.green, stroke: MED.green });
+  const lSpot = G(gL);
+  glassCard(lSpot, 90, 150, 675, 365, MED.blue, 18);
+  T(lSpot, 'VITAMINE B12 (COBALAMINE)', { x: 427, y: 205, size: 26, weight: 800, fill: MED.blue, anchor: 'middle' });
+  medLabel(lSpot, 'Facteur intrinsèque + absorption iléon terminal', { x: 427, y: 278, size: 21, fill: MED.chalk });
+  medLabel(lSpot, 'Causes : Biermer · Gastrectomie · Végétalien strict', { x: 427, y: 348, size: 21, fill: MED.dim });
+  medLabel(lSpot, '✓ 1000 mcg PO efficace (même en pénurie IM !)', { x: 427, y: 428, size: 22, fill: MED.green, stroke: MED.green });
   tw(gL, { o: 1, x: 0 }, m('b12'), 0.55, out);
 
   // Right: Folate
   const gR = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 835, y: 150, width: 675, height: 365, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: MED.gold, 'stroke-width': 3 }, gR);
-  T(gR, 'ACIDE FOLIQUE (FOLATE)', { x: 1172, y: 205, size: 26, weight: 800, fill: MED.gold, anchor: 'middle' });
-  medLabel(gR, 'Folate érythrocytaire > folate sérique', { x: 1172, y: 278, size: 22, fill: MED.chalk });
-  medLabel(gR, 'Grossesse : débuter 2 – 3 mois AVANT conception', { x: 1172, y: 348, size: 21, fill: MED.green, stroke: MED.green });
-  medLabel(gR, 'Méthotrexate : ≥ 5 mg / semaine', { x: 1172, y: 428, size: 22, fill: MED.gold });
+  const rSpot = G(gR);
+  glassCard(rSpot, 835, 150, 675, 365, MED.gold, 18);
+  T(rSpot, 'ACIDE FOLIQUE (FOLATE)', { x: 1172, y: 205, size: 26, weight: 800, fill: MED.gold, anchor: 'middle' });
+  medLabel(rSpot, 'Folate érythrocytaire > folate sérique', { x: 1172, y: 278, size: 22, fill: MED.chalk });
+  medLabel(rSpot, 'Grossesse : débuter 2 – 3 mois AVANT conception', { x: 1172, y: 348, size: 21, fill: MED.green, stroke: MED.green });
+  medLabel(rSpot, 'Méthotrexate : ≥ 5 mg / semaine', { x: 1172, y: 428, size: 22, fill: MED.gold });
   tw(gR, { o: 1, x: 0 }, m('fol'), 0.55, out);
 
   // Giant red warning banner
   const warnG = G(p, { o: 0 });
-  mk('rect', { x: 90, y: 555, width: 1420, height: 145, rx: 18, fill: 'rgba(240,101,101,0.16)', stroke: RED, 'stroke-width': 4 }, warnG);
-  T(warnG, '⚠ JAMAIS D’ACIDE FOLIQUE SEUL EN CARENCE B12 : masque l’anémie, séquelles neurologiques permanentes !', {
+  const warnSpot = G(warnG);
+  mk('rect', { x: 90, y: 555, width: 1420, height: 145, rx: 18, fill: 'rgba(242,109,109,0.16)', stroke: RED, 'stroke-width': 4 }, warnSpot);
+  T(warnSpot, '⚠ JAMAIS D’ACIDE FOLIQUE SEUL EN CARENCE B12 : masque l’anémie, séquelles neurologiques permanentes !', {
     x: 800, y: 612, size: 23, weight: 800, fill: RED, anchor: 'middle',
   });
-  T(warnG, 'Surveiller une HYPOKALIÉMIE profonde (↓ K+) dans les premiers jours de substitution B12 / folate', {
+  T(warnSpot, 'Surveiller une HYPOKALIÉMIE profonde (↓ K+) dans les premiers jours de substitution B12 / folate', {
     x: 800, y: 668, size: 22, weight: 700, fill: MED.gold, anchor: 'middle',
   });
   show(warnG, m('trap'));
+
+  spotCards(D, [
+    { el: lSpot, t: m('b12') },
+    { el: rSpot, t: m('fol') },
+    { el: warnSpot, t: m('trap') },
+  ]);
 }],
 
 ['q_b12_folate', 'Questions BEPC · B12 et folate', () => { panel(0); }, {
@@ -384,20 +453,27 @@ const BEATS = [
   medBadge(p, '2025', m('safe'));
 
   const g1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 110, y: 165, width: 650, height: 330, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: MED.blue, 'stroke-width': 3 }, g1);
-  T(g1, 'ADMINISTRATION', { x: 435, y: 222, size: 26, weight: 800, fill: MED.blue, anchor: 'middle' });
-  medLabel(g1, 'Époétine alfa (3×/sem) · Darbépoétine (espacée)', { x: 435, y: 300, size: 21, fill: MED.chalk });
-  medLabel(g1, 'IRC : amorcer si Hb 90 – 100 g/L (dialyse)', { x: 435, y: 370, size: 22, fill: MED.gold });
-  medLabel(g1, '⚠ NE PAS AGITER la seringue (dénature la protéine)', { x: 435, y: 440, size: 20, fill: RED, stroke: RED });
+  const s1 = G(g1);
+  glassCard(s1, 110, 165, 650, 330, MED.blue, 18);
+  T(s1, 'ADMINISTRATION', { x: 435, y: 222, size: 26, weight: 800, fill: MED.blue, anchor: 'middle' });
+  medLabel(s1, 'Époétine alfa (3×/sem) · Darbépoétine (espacée)', { x: 435, y: 300, size: 21, fill: MED.chalk });
+  medLabel(s1, 'IRC : amorcer si Hb 90 – 100 g/L (dialyse)', { x: 435, y: 370, size: 22, fill: MED.gold });
+  medLabel(s1, '⚠ NE PAS AGITER la seringue (dénature la protéine)', { x: 435, y: 440, size: 20, fill: RED, stroke: RED });
   tw(g1, { o: 1, y: 0 }, m('use'), 0.55, out);
 
   const g2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 840, y: 165, width: 650, height: 330, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: MED.accent, 'stroke-width': 3 }, g2);
-  T(g2, 'CIBLES & SÉCURITÉ (KDIGO 2026)', { x: 1165, y: 222, size: 26, weight: 800, fill: MED.accent, anchor: 'middle' });
-  medLabel(g2, 'Maintenir Hb < 115 g/L en IRC (éviter thrombose / CV)', { x: 1165, y: 300, size: 21, fill: RED, stroke: RED });
-  medLabel(g2, 'Assurer des réserves de FER adéquates en parallèle', { x: 1165, y: 370, size: 21, fill: MED.green });
-  medLabel(g2, 'Surveiller la TA 3×/semaine au départ', { x: 1165, y: 440, size: 22, fill: MED.gold });
+  const s2 = G(g2);
+  glassCard(s2, 840, 165, 650, 330, MED.accent, 18);
+  T(s2, 'CIBLES & SÉCURITÉ (KDIGO 2026)', { x: 1165, y: 222, size: 26, weight: 800, fill: MED.accent, anchor: 'middle' });
+  medLabel(s2, 'Maintenir Hb < 115 g/L en IRC (éviter thrombose / CV)', { x: 1165, y: 300, size: 21, fill: RED, stroke: RED });
+  medLabel(s2, 'Assurer des réserves de FER adéquates en parallèle', { x: 1165, y: 370, size: 21, fill: MED.green });
+  medLabel(s2, 'Surveiller la TA 3×/semaine au départ', { x: 1165, y: 440, size: 22, fill: MED.gold });
   tw(g2, { o: 1, y: 0 }, m('safe'), 0.55, out);
+
+  spotCards(D, [
+    { el: s1, t: m('use') },
+    { el: s2, t: m('safe') },
+  ]);
 
   show(medLabel(p, 'Anémie réfractaire sous ASE → penser à une ÉRYTHROBLASTOPÉNIE (anticorps anti-EPO)', {
     x: 800, y: 610, size: 24, fill: MED.gold, o: 0, stroke: MED.gold,
@@ -420,13 +496,19 @@ const BEATS = [
     ['Jamais folate seul en carence B12, surveiller K+ au début, ASE en IRC → Hb < 115 g/L.', 'w3', RED],
   ];
 
+  const wSpots = [];
   points.forEach(([txt, mark, col], i) => {
-    const g = G(p, { x: -20, y: 235 + i * 130, o: 0 });
-    mk('rect', { x: 115, y: -36, width: 48, height: 48, rx: 10, fill: col }, g);
-    T(g, String(i + 1), { x: 139, y: -1, size: 28, weight: 800, fill: MED.board, anchor: 'middle' });
-    T(g, txt, { x: 188, y: -2, size: 25, weight: 700, fill: MED.chalk, anchor: 'start' });
+    const y = 175 + i * 130;
+    const g = G(p, { x: -20, y: 0, o: 0 });
+    const spotG = G(g);
+    glassCard(spotG, 95, y, 1410, 102, col, 18);
+    mk('rect', { x: 118, y: y + 27, width: 48, height: 48, rx: 10, fill: col }, spotG);
+    T(spotG, String(i + 1), { x: 142, y: y + 61, size: 28, weight: 800, fill: MED.board, anchor: 'middle' });
+    T(spotG, txt, { x: 188, y: y + 60, size: 24, weight: 700, fill: MED.chalk, anchor: 'start' });
     tw(g, { o: 1, x: 0 }, m(mark), 0.6, out);
+    wSpots.push({ el: spotG, t: m(mark) });
   });
+  spotCards(D, wSpots, m('end'));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

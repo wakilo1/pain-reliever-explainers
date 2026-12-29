@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#141e1b">
+<meta name="theme-color" content="#0b1110">
 <title>Chapitre 16 : L'asthme chez l'adulte et l'adolescent — Respiratoire (BEPC)</title>
 <link rel="stylesheet" href="../lib/engine.css">
 <link rel="stylesheet" href="../lib/book.css">
@@ -22,14 +22,38 @@
 <script>
 'use strict';
 
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 MED.accent = '#5fb4f5';
 const SKY   = '#5fb4f5';
 const TEAL  = '#4ec9b0';
 const GREEN = '#6fd38a';
 const GOLD  = '#f2b84b';
-const CRIM  = '#f06565';
+const CRIM  = '#f26d6d';
 const PURP  = '#b08af5';
 const ROSE  = '#e86b7a';
+
+function glassCard(p, x, y, w, h, col, rx = 22) {
+  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 2 }, p);
+  const inset = Math.max(18, rx);
+  mk('rect', { x: x + inset, y, width: w - inset * 2, height: 5, rx: 2.5, fill: col }, p);
+}
+
+function spotByMarks(items, D, extraTick) {
+  clockRun((t) => {
+    let bestT = -1;
+    for (const it of items) {
+      for (const mt of it.at) {
+        if (mt <= t && mt >= bestT) bestT = mt;
+      }
+    }
+    for (const it of items) {
+      const on = it.at.some((mt) => mt === bestT) || (it.keepFrom != null && t >= it.keepFrom);
+      it.el.setAttribute('opacity', on ? '1' : '0.36');
+    }
+    if (extraTick) extraTick(t);
+  }, D);
+}
 
 const CHAPTER = {
   number: 16,
@@ -55,7 +79,7 @@ function asthmaAirwayStage(w) {
   const g = G(w);
 
   // Left: Living Bronchiole Cross-Section (x=90..760, y=155..595)
-  mk('rect', { x: 90, y: 155, width: 670, height: 440, rx: 28, fill: 'rgba(95,180,245,0.06)', stroke: SKY, 'stroke-width': 3 }, g);
+  glassCard(g, 90, 155, 670, 440, SKY, 28);
   medFitBoxText(g, 'BRONCHIOLE : INFLAMMATION & BRONCHOSPASME', 90, 196, 670, { size: 19, fill: SKY, weight: 800 });
 
   const cx = 425, cy = 372;
@@ -75,7 +99,7 @@ function asthmaAirwayStage(w) {
   const lumenLbl = medLabel(g, 'Obstruction variable · Œdème + Spasme', { x: 425, y: 545, size: 19, fill: CRIM, stroke: CRIM });
 
   // Right: Spirometry Reversibility Curve & Secondary Tests (x=800..1510, y=155..595)
-  mk('rect', { x: 800, y: 155, width: 710, height: 440, rx: 28, fill: 'rgba(78,201,176,0.06)', stroke: TEAL, 'stroke-width': 3 }, g);
+  glassCard(g, 800, 155, 710, 440, TEAL, 28);
   medFitBoxText(g, 'SPIROMÉTRIE : ÉPREUVE DIAGNOSTIQUE #1', 800, 196, 710, { size: 20, fill: TEAL, weight: 800 });
 
   // Axes for Flow-Volume / FEV1 bar comparison
@@ -108,17 +132,17 @@ function asthmaAirwayStage(w) {
 
   let lastSt = -1;
   g.tick = (t, { dilate = 0 } = {}) => {
-    const breath = Math.sin(t * 2.4) * 3.5;
+    const breath = REDUCED_MOTION ? 0 : Math.sin(t * 2.4) * 3.5;
     const rLum = 40 + 46 * dilate + breath;
     const rMuc = 96 - 10 * dilate + breath * 0.5;
     lumen.setAttribute('r', rLum.toFixed(1));
     mucosa.setAttribute('r', rMuc.toFixed(1));
     lumen.setAttribute('stroke', dilate > 0.5 ? GREEN : CRIM);
     muscle.setAttribute('stroke', dilate > 0.5 ? TEAL : CRIM);
-    put(muscle, { r: t * (dilate > 0.5 ? 5 : 18) });
+    if (!REDUCED_MOTION) put(muscle, { r: t * (dilate > 0.5 ? 5 : 18) });
 
     for (const d of flowDots) {
-      const a = d.ang + t * (0.9 + 1.4 * dilate);
+      const a = d.ang + (REDUCED_MOTION ? 0 : t * (0.9 + 1.4 * dilate));
       const rr = Math.min(rLum - 7, d.rad * (0.65 + 0.85 * dilate));
       put(d.el, { x: cx + Math.cos(a) * rr, y: cy + Math.sin(a) * rr });
     }
@@ -153,12 +177,15 @@ const BEATS = [
     phase: i / 16,
     lane: ((i % 5) - 2) * 14,
   }));
-  clockRun((t) => {
-    for (const pt of particles) {
-      const u = (pt.phase + t * 0.28) % 1;
-      put(pt.el, { x: 280 + u * 1040, y: 553 + pt.lane + Math.sin(t * 3 + pt.phase * 12) * 4 });
-    }
-  }, D);
+  for (const pt of particles) put(pt.el, { x: 280 + pt.phase * 1040, y: 553 + pt.lane });
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      for (const pt of particles) {
+        const u = (pt.phase + t * 0.28) % 1;
+        put(pt.el, { x: 280 + u * 1040, y: 553 + pt.lane + Math.sin(t * 3 + pt.phase * 12) * 4 });
+      }
+    }, D);
+  }
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'RESPIRATOIRE · CHAPITRE 16 · LIGNES DIRECTRICES SCT / GINA', {
@@ -213,8 +240,9 @@ const BEATS = [
   medBadge(p, 'exam', m('canister'));
 
   // Left: 4 CTS Control Criteria (x=85..775, y=135..590)
-  mk('rect', { x: 85, y: 135, width: 690, height: 455, rx: 22, fill: 'rgba(95,180,245,0.06)', stroke: SKY, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'CRITÈRES SCT · ASTHME BIEN MAÎTRISÉ (4 SEMAINES)', 85, 174, 690, { size: 19, fill: SKY, weight: 800 });
+  const critSpot = G(p);
+  glassCard(critSpot, 85, 135, 690, 455, SKY);
+  medFitBoxText(critSpot, 'CRITÈRES SCT · ASTHME BIEN MAÎTRISÉ (4 SEMAINES)', 85, 174, 690, { size: 19, fill: SKY, weight: 800 });
 
   const rows = [
     ['Symptômes diurnes', '≤ 2 jours / semaine', GREEN],
@@ -224,14 +252,15 @@ const BEATS = [
   ];
   rows.forEach(([k, v, col], i) => {
     const y = 208 + i * 86;
-    mk('rect', { x: 112, y, width: 636, height: 68, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2.5 }, p);
-    medFitBoxText(p, `${k} : ${v}`, 126, y + 40, 608, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+    mk('rect', { x: 112, y, width: 636, height: 68, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2.5 }, critSpot);
+    medFitBoxText(critSpot, `${k} : ${v}`, 126, y + 40, 608, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
   });
-  medFitBoxText(p, '★ Objectif #1 : prévenir décès & exacerbations avant tout !', 85, 572, 690, { size: 17, fill: GOLD, weight: 800 });
+  medFitBoxText(critSpot, '★ Objectif #1 : prévenir décès & exacerbations avant tout !', 85, 572, 690, { size: 17, fill: GOLD, weight: 800 });
 
   // Right-top: SABA Canister Danger Gauge (x=815..1515, y=135..355)
-  const canG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 220, rx: 20, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, canG);
+  const canSpot = G(p);
+  const canG = G(canSpot, { o: 0, x: 20 });
+  glassCard(canG, 815, 135, 700, 220, CRIM, 20);
   const pulse = mk('circle', { cx: 850, cy: 172, r: 9, fill: CRIM }, canG);
   medFitBoxText(canG, 'SIGNE VITAL : CARTOUCHES DE BACA / ANNÉE', 815, 178, 700, { size: 19, fill: CRIM, weight: 800 });
   medFitBoxText(canG, '> 2 cartouches BACA / an = DANGER (exacerbation sévère & décès)', 815, 228, 700, { size: 17, fill: GOLD, weight: 800 });
@@ -240,16 +269,21 @@ const BEATS = [
   tw(canG, { o: 1, x: 0 }, m('canister'), 0.55, out);
 
   // Right-bottom: Legacy Severity Vocabulary Trap (x=815..1515, y=380..590)
-  const legG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 380, width: 700, height: 210, rx: 20, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.5 }, legG);
+  const legSpot = G(p);
+  const legG = G(legSpot, { o: 0, x: 20 });
+  glassCard(legG, 815, 380, 700, 210, GOLD, 20);
   medFitBoxText(legG, 'PIÈGE ANNALES : ANCIEN VOCABULAIRE DE GRAVITÉ', 815, 418, 700, { size: 19, fill: GOLD, weight: 800 });
   medFitBoxText(legG, '« Persistant modéré » = symptômes quotidiens + BACA quotidien + ≥ 1 réveil/sem', 815, 474, 700, { size: 17, fill: MED.chalk, weight: 700 });
   medFitBoxText(legG, '★ SCT/GINA utilisent la MAÎTRISE (et non la gravité) pour ajuster !', 815, 536, 700, { size: 17, fill: SKY, weight: 800 });
   tw(legG, { o: 1, x: 0 }, m('legacy'), 0.55, out);
 
-  clockRun((t) => {
-    pulse.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4.2))).toFixed(1));
-  }, D);
+  spotByMarks([
+    { el: critSpot, at: [0] },
+    { el: canSpot,  at: [m('canister')] },
+    { el: legSpot,  at: [m('legacy')] },
+  ], D, (t) => {
+    if (!REDUCED_MOTION) pulse.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4.2))).toFixed(1));
+  });
 }],
 
 ['q_part1', 'Questions BEPC · Diagnostic, Maîtrise & Signe vital BACA', () => { panel(0); }, {
@@ -270,7 +304,7 @@ const BEATS = [
   T(p, '4 seuils', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: SKY, anchor: 'middle' });
   medLabel(p, 'Secours/sem · Cartouches/an · VEMS crise sévère · Prednisone PO', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -303,34 +337,38 @@ const BEATS = [
   medBadge(p, 'exam', m('smart'));
 
   // Left: Paradigm Shift & SMART Card (x=85..775, y=135..605)
-  mk('rect', { x: 85, y: 135, width: 690, height: 470, rx: 22, fill: 'rgba(95,180,245,0.07)', stroke: SKY, 'stroke-width': 3 }, p);
-  medFitBoxText(p, 'LE CHANGEMENT DE PARADIGME (SCT / GINA)', 85, 174, 690, { size: 20, fill: SKY, weight: 800 });
+  const leftSpot = G(p);
+  glassCard(leftSpot, 85, 135, 690, 470, SKY);
+  medFitBoxText(leftSpot, 'LE CHANGEMENT DE PARADIGME (SCT / GINA)', 85, 174, 690, { size: 20, fill: SKY, weight: 800 });
 
-  mk('rect', { x: 112, y: 202, width: 636, height: 108, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, p);
-  medFitBoxText(p, 'BACA seul = UNIQUEMENT asthme très léger à faible risque', 112, 236, 636, { size: 17, fill: GOLD, weight: 800 });
-  medFitBoxText(p, 'Non-fumeur · ≤ 2 cartouches/an · 0 crise sévère · sinon CSI obligatoire !', 112, 278, 636, { size: 16, fill: MED.chalk, weight: 600 });
+  mk('rect', { x: 112, y: 202, width: 636, height: 108, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, leftSpot);
+  medFitBoxText(leftSpot, 'BACA seul = UNIQUEMENT asthme très léger à faible risque', 112, 236, 636, { size: 17, fill: GOLD, weight: 800 });
+  medFitBoxText(leftSpot, 'Non-fumeur · ≤ 2 cartouches/an · 0 crise sévère · sinon CSI obligatoire !', 112, 278, 636, { size: 16, fill: MED.chalk, weight: 600 });
 
-  const smG = G(p, { o: 0, y: 14 });
+  const smG = G(leftSpot, { o: 0, y: 14 });
   mk('rect', { x: 112, y: 328, width: 636, height: 146, rx: 14, fill: 'rgba(78,201,176,0.12)', stroke: TEAL, 'stroke-width': 2.5 }, smG);
   medFitBoxText(smG, '★ STRATÉGIE SMART (≥ 12 ans) : Budésonide / Formotérol', 112, 364, 636, { size: 18, fill: TEAL, weight: 800 });
   medFitBoxText(smG, 'Formotérol = début RAPIDE → 1 seul inhalateur (entretien + secours, max 8/j)', 112, 404, 636, { size: 16, fill: MED.chalk, weight: 700 });
   medFitBoxText(smG, '✓ Cesser le salbutamol sous SMART · ✗ Salmétérol = LENT (jamais secours !)', 112, 446, 636, { size: 16, fill: GOLD, weight: 800 });
   tw(smG, { o: 1, y: 0 }, m('smart'), 0.55, out);
 
-  const noLaba = G(p, { o: 0, y: 14 });
-  mk('rect', { x: 112, y: 492, width: 636, height: 88, rx: 14, fill: 'rgba(240,101,101,0.14)', stroke: CRIM, 'stroke-width': 2.5 }, noLaba);
+  const noLabaSpot = G(p);
+  const noLaba = G(noLabaSpot, { o: 0, y: 14 });
+  mk('rect', { x: 112, y: 492, width: 636, height: 88, rx: 14, fill: 'rgba(242,109,109,0.14)', stroke: CRIM, 'stroke-width': 2.5 }, noLaba);
   medFitBoxText(noLaba, '🚨 JAMAIS DE BALA EN MONOTHÉRAPIE DANS L’ASTHME !', 112, 526, 636, { size: 18, fill: CRIM, weight: 800 });
   medFitBoxText(noLaba, 'Augmente la mortalité asthmatique → toujours combiné à un CSI', 112, 560, 636, { size: 16, fill: MED.chalk, weight: 700 });
   tw(noLaba, { o: 1, y: 0 }, m('ladder'), 0.55, out);
 
   // Right: Gatekeeper Check + Visual Step Ladder (x=815..1515, y=135..605)
-  const chkG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 132, rx: 18, fill: 'rgba(242,184,75,0.10)', stroke: GOLD, 'stroke-width': 2.5 }, chkG);
+  const chkSpot = G(p);
+  const chkG = G(chkSpot, { o: 0, x: 20 });
+  glassCard(chkG, 815, 135, 700, 132, GOLD, 18);
   medFitBoxText(chkG, '⚠ AVANT TOUTE ESCALADE : VÉRIFIER 3 POINTS', 815, 174, 700, { size: 19, fill: GOLD, weight: 800 });
   medFitBoxText(chkG, '1) Technique d’inhalation   2) Observance   3) Déclencheurs & Comorbidités', 815, 224, 700, { size: 17, fill: MED.chalk, weight: 800 });
   tw(chkG, { o: 1, x: 0 }, m('check'), 0.55, out);
 
-  const ladG = G(p, { o: 0, x: 20 });
+  const ladSpot = G(p);
+  const ladG = G(ladSpot, { o: 0, x: 20 });
   const steps = [
     ['Palier 1–2', 'CSI faible dose/j + BACA PRN  OU  Budésonide/Formotérol PRN', GREEN],
     ['Palier 3',   'CSI-BALA faible dose (mieux que doubler CSI) · ou SMART régulier', SKY],
@@ -339,10 +377,17 @@ const BEATS = [
   ];
   steps.forEach(([st, desc, col], i) => {
     const y = 286 + i * 80;
-    mk('rect', { x: 815, y, width: 700, height: 66, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2.5 }, ladG);
+    mk('rect', { x: 815, y, width: 700, height: 66, rx: 14, fill: 'rgba(15,24,21,0.92)', stroke: col, 'stroke-width': 2.5 }, ladG);
     medFitBoxText(ladG, `${st} : ${desc}`, 832, y + 39, 666, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   });
   tw(ladG, { o: 1, x: 0 }, m('ladder'), 0.55, out);
+
+  spotByMarks([
+    { el: leftSpot,   at: [0, m('smart')] },
+    { el: chkSpot,    at: [m('check')] },
+    { el: ladSpot,    at: [m('ladder')] },
+    { el: noLabaSpot, at: [m('ladder')] },
+  ], D);
 }],
 
 ['adjuncts_pheno', 'Montélukast, Tiotropium, ACO, Azithromycine & Biologiques', (m, D) => {
@@ -351,19 +396,21 @@ const BEATS = [
   medBadge(p, 'exam', m('ltra'));
 
   // 3 columns (x=90, 577, 1065, width=445, y=140..615)
-  const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 140, width: 445, height: 475, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, c1);
+  const c1Spot = G(p);
+  const c1 = G(c1Spot, { o: 0, y: 18 });
+  glassCard(c1, 90, 140, 445, 475, GOLD);
   medFitBoxText(c1, '1. MONTÉLUKAST (ARLT)', 90, 184, 445, { size: 21, fill: GOLD, weight: 800 });
   medPill(c1, { x: 312, y: 240, label: '10 mg PO die le soir (fond uniquement)', color: GOLD, size: 16 });
   medFitBoxText(c1, '✓ Utile : rhinite allergique, effort (BIE), MREA (aspirine), épargne CSI (ostéoporose)', 106, 312, 413, { size: 16, fill: MED.chalk, weight: 700 });
   medFitBoxText(c1, '✗ AUCUN rôle en crise aiguë !', 90, 384, 445, { size: 18, fill: CRIM, weight: 800 });
-  mk('rect', { x: 112, y: 422, width: 401, height: 165, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2.5 }, c1);
+  mk('rect', { x: 112, y: 422, width: 401, height: 165, rx: 14, fill: 'rgba(242,109,109,0.12)', stroke: CRIM, 'stroke-width': 2.5 }, c1);
   medFitBoxText(c1, '⚠ ENCADRÉ NEUROPSYCHIATRIQUE', 112, 462, 401, { size: 17, fill: CRIM, weight: 800 });
   medFitBoxText(c1, 'Agitation, dépression, troubles du sommeil, idées suicidaires → aviser patient / proche !', 112, 526, 401, { size: 16, fill: MED.chalk, weight: 600 });
   tw(c1, { o: 1, y: 0 }, m('ltra'), 0.55, out);
 
-  const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 577, y: 140, width: 445, height: 475, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 3 }, c2);
+  const c2Spot = G(p);
+  const c2 = G(c2Spot, { o: 0, y: 18 });
+  glassCard(c2, 577, 140, 445, 475, TEAL);
   medFitBoxText(c2, '2. TIOTROPIUM & ACO', 577, 184, 445, { size: 21, fill: TEAL, weight: 800 });
   medPill(c2, { x: 800, y: 240, label: 'AMLA ajouté au CSI-BALA', color: TEAL, size: 17 });
   medFitBoxText(c2, '↓ Exacerbations & ↑ VEMS · EI : bouche sèche (prudence glaucome / prostate)', 592, 312, 415, { size: 16, fill: MED.chalk, weight: 700 });
@@ -373,8 +420,9 @@ const BEATS = [
   medFitBoxText(c2, '✗ JAMAIS AMLA seul ni BALA seul !', 600, 544, 400, { size: 17, fill: CRIM, weight: 800 });
   tw(c2, { o: 1, y: 0 }, m('lama'), 0.55, out);
 
-  const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1065, y: 140, width: 445, height: 475, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, c3);
+  const c3Spot = G(p);
+  const c3 = G(c3Spot, { o: 0, y: 18 });
+  glassCard(c3, 1065, 140, 445, 475, PURP);
   medFitBoxText(c3, '3. AZITHROMYCINE & BIO', 1065, 184, 445, { size: 21, fill: PURP, weight: 800 });
   mk('rect', { x: 1088, y: 216, width: 399, height: 136, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, c3);
   medFitBoxText(c3, 'Azithromycine 3×/sem (spécialiste)', 1088, 250, 399, { size: 17, fill: GOLD, weight: 800 });
@@ -386,6 +434,12 @@ const BEATS = [
   medFitBoxText(c3, '• Mépo / Resli / Benra / Dépémo (anti-IL-5)', 1102, 492, 372, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(c3, '• Dupilumab (IL-4Rα) · Tézépélumab (TSLP)', 1102, 532, 372, { size: 15, fill: TEAL, weight: 700, anchor: 'start' });
   tw(c3, { o: 1, y: 0 }, m('bio'), 0.55, out);
+
+  spotByMarks([
+    { el: c1Spot, at: [0, m('ltra')] },
+    { el: c2Spot, at: [m('lama')] },
+    { el: c3Spot, at: [m('bio')] },
+  ], D);
 }],
 
 ['q_part2', 'Questions BEPC · Step-up, SMART, Montélukast & ACO', () => { panel(0); }, {
@@ -432,8 +486,9 @@ const BEATS = [
   medBadge(p, 'exam', m('antichol'));
 
   // Top-left: BB + NSAIDs (x=90..775, y=135..445)
-  const d1 = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 90, y: 135, width: 685, height: 310, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, d1);
+  const d1Spot = G(p);
+  const d1 = G(d1Spot, { o: 0, x: -20 });
+  glassCard(d1, 90, 135, 685, 310, CRIM);
   medFitBoxText(d1, 'MÉDICAMENTS DÉCLENCHEURS MAJEURS', 90, 174, 685, { size: 20, fill: CRIM, weight: 800 });
   medFitBoxText(d1, '• Bêtabloquants (incl. TIMOLOL collyre !) → bloquent β₂ bronchiques', 112, 224, 645, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(d1, '  ✓ Asthme + angine qui siffle sous BB → remplacer par AMLODIPINE', 112, 266, 645, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
@@ -443,8 +498,9 @@ const BEATS = [
   tw(d1, { o: 1, x: 0 }, m('bb_nsaid'), 0.55, out);
 
   // Top-right: 3 Classic Exam Traps (x=815..1510, y=135..445)
-  const d2 = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 695, height: 310, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, d2);
+  const d2Spot = G(p);
+  const d2 = G(d2Spot, { o: 0, x: 20 });
+  glassCard(d2, 815, 135, 695, 310, GOLD);
   medFitBoxText(d2, '3 PIÈGES CLASSIQUES DES ANNALES BEPC', 815, 174, 695, { size: 20, fill: GOLD, weight: 800 });
   medFitBoxText(d2, '1) Dimenhydrinate (Gravol) : fort effet ANTICHOLINERGIQUE → épaissit mucus (bouchons fatals !)', 835, 232, 655, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(d2, '2) Sirop antitussif (DM / codéine) : CI si sifflements → empêche clairance sécrétions !', 835, 304, 655, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
@@ -452,12 +508,19 @@ const BEATS = [
   tw(d2, { o: 1, x: 0 }, m('antichol'), 0.55, out);
 
   // Bottom: Environment & Vaccines Banner (x=90..1510, y=475..645)
-  const envG = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 475, width: 1420, height: 170, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 2.5 }, envG);
+  const envSpot = G(p);
+  const envG = G(envSpot, { o: 0, y: 18 });
+  glassCard(envG, 90, 475, 1420, 170, TEAL);
   medFitBoxText(envG, 'ENVIRONNEMENT, COMORBIDITÉS & VACCINATION', 90, 514, 1420, { size: 20, fill: TEAL, weight: 800 });
   medFitBoxText(envG, '• Sous-sol humide (moisissures & acariens) + Tabac (1er facteur modifiable) + Métier → corriger AVANT d’escalader', 90, 562, 1420, { size: 17, fill: MED.chalk, weight: 700 });
   medFitBoxText(envG, '• Vaccins grippe / COVID / VRS / pneumocoque à jour · ✗ Vaccin antigrippal VIVANT ATTÉNUÉ CI en asthme sévère !', 90, 610, 1420, { size: 17, fill: GOLD, weight: 800 });
   tw(envG, { o: 1, y: 0 }, m('env'), 0.55, out);
+
+  spotByMarks([
+    { el: d1Spot,  at: [0, m('bb_nsaid')] },
+    { el: d2Spot,  at: [m('antichol')] },
+    { el: envSpot, at: [m('env')] },
+  ], D);
 }],
 
 ['devices_mastery', 'Technique d’inhalation : MDI + AeroChamber vs Poudre sèche (DPI)', (m, D) => {
@@ -466,18 +529,20 @@ const BEATS = [
   medBadge(p, 'exam', m('dpi'));
 
   // Left: MDI + AeroChamber (SLOW flow animation) (x=90..775, y=135..605)
-  mk('rect', { x: 90, y: 135, width: 685, height: 470, rx: 22, fill: 'rgba(95,180,245,0.07)', stroke: SKY, 'stroke-width': 3 }, p);
-  medFitBoxText(p, 'AÉROSOL-DOSEUR (MDI) + AEROCHAMBER', 90, 176, 685, { size: 20, fill: SKY, weight: 800 });
+  const mdiSpot = G(p);
+  glassCard(mdiSpot, 90, 135, 685, 470, SKY);
+  medFitBoxText(mdiSpot, 'AÉROSOL-DOSEUR (MDI) + AEROCHAMBER', 90, 176, 685, { size: 20, fill: SKY, weight: 800 });
 
   // Animated slow laminar airflow bar
-  mk('rect', { x: 120, y: 204, width: 625, height: 52, rx: 26, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2 }, p);
-  T(p, 'Débit LENT & PROFOND (3–5 s) · Apnée 10 s', { x: 432, y: 236, size: 16, weight: 800, fill: TEAL, anchor: 'middle' });
-  const slowDots = Array.from({ length: 6 }, (_, i) => ({ el: airDot(p, 5, SKY, 0.9), ph: i / 6 }));
+  mk('rect', { x: 120, y: 204, width: 625, height: 52, rx: 26, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2 }, mdiSpot);
+  T(mdiSpot, 'Débit LENT & PROFOND (3–5 s) · Apnée 10 s', { x: 432, y: 236, size: 16, weight: 800, fill: TEAL, anchor: 'middle' });
+  const slowDots = Array.from({ length: 6 }, (_, i) => ({ el: airDot(mdiSpot, 5, SKY, 0.9), ph: i / 6 }));
+  for (const d of slowDots) put(d.el, { x: 140 + d.ph * 585, y: 215 });
 
-  medFitBoxText(p, '• AGITER avant chaque bouffée : Ventolin (salbutamol), Flovent (suspensions)', 115, 294, 635, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
-  medFitBoxText(p, '• Ciclésonide (Alvesco) = solution promédicament → moins de candidose', 115, 338, 635, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
+  medFitBoxText(mdiSpot, '• AGITER avant chaque bouffée : Ventolin (salbutamol), Flovent (suspensions)', 115, 294, 635, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(mdiSpot, '• Ciclésonide (Alvesco) = solution promédicament → moins de candidose', 115, 338, 635, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
 
-  const spG = G(p, { o: 0, y: 12 });
+  const spG = G(mdiSpot, { o: 0, y: 12 });
   mk('rect', { x: 115, y: 372, width: 635, height: 208, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GREEN, 'stroke-width': 2.5 }, spG);
   medFitBoxText(spG, 'RÈGLES D’OR AEROCHAMBER (MDI UNIQUEMENT !)', 115, 408, 635, { size: 17, fill: GREEN, weight: 800 });
   medFitBoxText(spG, '• 1 seule bouffée à la fois · Sifflement = inspiration TROP RAPIDE !', 132, 452, 600, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
@@ -486,13 +551,15 @@ const BEATS = [
   tw(spG, { o: 1, y: 0 }, m('spacer'), 0.55, out);
 
   // Right: DPI (Turbuhaler / Diskus / Diskhaler) (FAST flow animation) (x=815..1510, y=135..605)
-  const dpG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 135, width: 695, height: 470, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, dpG);
+  const dpSpot = G(p);
+  const dpG = G(dpSpot, { o: 0, x: 20 });
+  glassCard(dpG, 815, 135, 695, 470, PURP);
   medFitBoxText(dpG, 'POUDRE SÈCHE (DPI : Turbuhaler · Diskus · Diskhaler)', 815, 176, 695, { size: 19, fill: PURP, weight: 800 });
 
   mk('rect', { x: 845, y: 204, width: 635, height: 52, rx: 26, fill: 'rgba(18,28,24,0.9)', stroke: PURP, 'stroke-width': 2 }, dpG);
   T(dpG, 'Débit RAPIDE, FORT & PROFOND (désagrège la poudre !)', { x: 1162, y: 236, size: 16, weight: 800, fill: PURP, anchor: 'middle' });
   const fastDots = Array.from({ length: 8 }, (_, i) => ({ el: airDot(dpG, 5, GOLD, 0.92), ph: i / 8 }));
+  for (const d of fastDots) put(d.el, { x: 865 + d.ph * 595, y: 215 });
 
   medFitBoxText(dpG, '• ✗ NE PAS AGITER le Turbuhaler ni le Diskus', 840, 294, 645, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
   medFitBoxText(dpG, '• ✗ JAMAIS de chambre d’espacement avec un DPI !', 840, 340, 645, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
@@ -504,10 +571,15 @@ const BEATS = [
   medFitBoxText(dpG, '• DÉMONTRER avec un inhalateur PLACEBO + observer le patient = Gold Standard !', 862, 548, 600, { size: 16, fill: TEAL, weight: 800, anchor: 'start' });
   tw(dpG, { o: 1, x: 0 }, m('dpi'), 0.55, out);
 
-  clockRun((t) => {
-    for (const d of slowDots) put(d.el, { x: 140 + ((d.ph + t * 0.16) % 1) * 585, y: 215 });
-    for (const d of fastDots) put(d.el, { x: 865 + ((d.ph + t * 0.55) % 1) * 595, y: 215 });
-  }, D);
+  spotByMarks([
+    { el: mdiSpot, at: [0, m('spacer')] },
+    { el: dpSpot,  at: [m('dpi')] },
+  ], D, (t) => {
+    if (!REDUCED_MOTION) {
+      for (const d of slowDots) put(d.el, { x: 140 + ((d.ph + t * 0.16) % 1) * 585, y: 215 });
+      for (const d of fastDots) put(d.el, { x: 865 + ((d.ph + t * 0.55) % 1) * 595, y: 215 });
+    }
+  });
 }],
 
 ['q_part3', 'Questions BEPC · BB, AINS, Gravol, Antitussifs & Cholinergiques', () => { panel(0); }, {
@@ -530,39 +602,48 @@ const BEATS = [
   medBadge(p, 'exam', m('steroid'));
 
   // Top: Red Flags Banner (x=90..1510, y=132..255)
-  mk('rect', { x: 90, y: 132, width: 1420, height: 122, rx: 20, fill: 'rgba(240,101,101,0.11)', stroke: CRIM, 'stroke-width': 3 }, p);
-  const redDot = mk('circle', { cx: 126, cy: 170, r: 9, fill: CRIM }, p);
-  medFitBoxText(p, '🚨 EXACERBATION SÉVÈRE (VEMS ou DEP < 40 % prédit) & URGENCE VITALE', 90, 174, 1420, { size: 20, fill: CRIM, weight: 800 });
-  medFitBoxText(p, 'Silence auscultatoire (aucun sifflement = danger extrême !) · Phrases impossibles · Somnolence/épuisement · Secours < 4 h', 90, 224, 1420, { size: 17, fill: MED.chalk, weight: 700 });
+  const rfSpot = G(p);
+  glassCard(rfSpot, 90, 132, 1420, 122, CRIM, 20);
+  const redDot = mk('circle', { cx: 126, cy: 170, r: 9, fill: CRIM }, rfSpot);
+  medFitBoxText(rfSpot, '🚨 EXACERBATION SÉVÈRE (VEMS ou DEP < 40 % prédit) & URGENCE VITALE', 90, 174, 1420, { size: 20, fill: CRIM, weight: 800 });
+  medFitBoxText(rfSpot, 'Silence auscultatoire (aucun sifflement = danger extrême !) · Phrases impossibles · Somnolence/épuisement · Secours < 4 h', 90, 224, 1420, { size: 17, fill: MED.chalk, weight: 700 });
 
   // Bottom: 3 Sequenced Acute Protocol Cards (x=90, 577, 1065, y=282..620)
-  const s1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 90, y: 282, width: 445, height: 338, rx: 22, fill: 'rgba(95,180,245,0.08)', stroke: SKY, 'stroke-width': 3 }, s1);
+  const s1Spot = G(p);
+  const s1 = G(s1Spot, { o: 0, y: 18 });
+  glassCard(s1, 90, 282, 445, 338, SKY);
   medFitBoxText(s1, '1. BRONCHODILATATEUR #1', 90, 326, 445, { size: 20, fill: SKY, weight: 800 });
   medFitBoxText(s1, '• Salbutamol répété EN PREMIER (MDI + chambre = nébuliseur)', 110, 384, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(s1, '• Crise sévère : ajouter IPRATROPIUM inhalé (✗ jamais spray nasal !)', 110, 456, 405, { size: 17, fill: GOLD, weight: 700, anchor: 'start' });
   medFitBoxText(s1, '• Oxygène : cibler SpO₂ 92–95 % (inutile de pousser à 100 %)', 110, 534, 405, { size: 17, fill: TEAL, weight: 800, anchor: 'start' });
   tw(s1, { o: 1, y: 0 }, m('first'), 0.55, out);
 
-  const s2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 577, y: 282, width: 445, height: 338, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, s2);
+  const s2Spot = G(p);
+  const s2 = G(s2Spot, { o: 0, y: 18 });
+  glassCard(s2, 577, 282, 445, 338, GOLD);
   medFitBoxText(s2, '2. CORTICOÏDE SYSTÉMIQUE', 577, 326, 445, { size: 20, fill: GOLD, weight: 800 });
   medFitBoxText(s2, '• Prednisone 30–50 mg PO × ≥ 5 j dans l’heure (SANS sevrage !)', 597, 384, 405, { size: 17, fill: MED.chalk, weight: 800, anchor: 'start' });
   medFitBoxText(s2, '• Méthylprednisolone IV si vomissements ou USI', 597, 456, 405, { size: 17, fill: SKY, weight: 700, anchor: 'start' });
   medFitBoxText(s2, '★ Rôle : ↓ inflammation & œdème (ne bronchodilate PAS !)', 597, 534, 405, { size: 17, fill: CRIM, weight: 800, anchor: 'start' });
   tw(s2, { o: 1, y: 0 }, m('steroid'), 0.55, out);
 
-  const s3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1065, y: 282, width: 445, height: 338, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, s3);
+  const s3Spot = G(p);
+  const s3 = G(s3Spot, { o: 0, y: 18 });
+  glassCard(s3, 1065, 282, 445, 338, GREEN);
   medFitBoxText(s3, '3. CONGÉ & À ÉVITER', 1065, 326, 445, { size: 20, fill: GREEN, weight: 800 });
   medFitBoxText(s3, '✓ Poursuivre ou amorcer CSI + plan d’action écrit au congé', 1085, 384, 405, { size: 17, fill: GREEN, weight: 800, anchor: 'start' });
   medFitBoxText(s3, '• MgSO₄ IV 2 g/20 min seulement si VEMS < 25–35 % / hypoxémie', 1085, 456, 405, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(s3, '✗ PAS d’antibiotiques de routine (viral) · ✗ PAS d’aminophylline IV', 1085, 534, 405, { size: 16, fill: CRIM, weight: 800, anchor: 'start' });
   tw(s3, { o: 1, y: 0 }, m('steroid', 0.4), 0.55, out);
 
-  clockRun((t) => {
-    redDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4.5))).toFixed(1));
-  }, D);
+  spotByMarks([
+    { el: rfSpot, at: [0] },
+    { el: s1Spot, at: [m('first')] },
+    { el: s2Spot, at: [m('steroid')] },
+    { el: s3Spot, at: [m('steroid')] },
+  ], D, (t) => {
+    if (!REDUCED_MOTION) redDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4.5))).toFixed(1));
+  });
 }],
 
 ['sim_asthme_adulte', 'Simulateur · Décision & Sécurité Asthme Adulte', (m, D) => {
@@ -570,7 +651,7 @@ const BEATS = [
   medSectionTag(p, 'Simulateur interactif · Asthma Control, SMART & Safety Builder');
 
   // Top-left: Live FEV1 & Airway Inflammation Gauges (compact y=96..392)
-  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  glassCard(p, 80, 96, 700, 296, SKY, 20);
   const scenTitle = medFitBoxText(p, 'Scénario : BACA 4×/j sous timbre nicotine (sans CSI)', 80, 128, 700, { size: 18, fill: SKY, weight: 800, maxLines: 1 });
 
   // FEV1 % bar
@@ -591,7 +672,7 @@ const BEATS = [
   const statusLbl = medLabel(p, 'BACA seul > 2/sem → Inflammation non traitée !', { x: 430, y: 368, size: 17, fill: GOLD, stroke: GOLD });
 
   // Top-right: 4 Clinical Safety & Efficacy Meters (compact y=96..392)
-  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  glassCard(p, 810, 96, 710, 296, TEAL, 20);
   medFitBoxText(p, 'MAÎTRISE CLINIQUE & SÉCURITÉ PHARMACOLOGIQUE', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
 
   const meters = [
@@ -670,31 +751,41 @@ const BEATS = [
         row.st.setAttribute('fill', col);
       });
 
+      let ribbonTxt = 'Activez les options ci-dessous pour comparer CSI, SMART, BALA seul et Prednisone';
       if (labaBad) {
         statusLbl.setText('🚨 DANGER : BALA SEUL AUGMENTE LA MORTALITÉ !', CRIM);
-        alertRibbon.setText('🚨 CONTRE-INDICATION : Ne JAMAIS prescrire un BALA seul dans l’asthme — toujours combiné à un CSI !', CRIM);
+        ribbonTxt = '🚨 CONTRE-INDICATION : Ne JAMAIS prescrire un BALA seul dans l’asthme — toujours combiné à un CSI !';
+        alertRibbon.setText(ribbonTxt, CRIM);
       } else if (sc.crisis && !o.pred) {
         statusLbl.setText('⚠ VEMS 35 % = CRISE SÉVÈRE → Prednisone PO requise !', CRIM);
-        alertRibbon.setText('⚠ CRISE SÉVÈRE : Salbutamol répété + O₂ 92–95 % + Prednisone 30–50 mg PO × ≥ 5 j + CSI au congé !', CRIM);
+        ribbonTxt = '⚠ CRISE SÉVÈRE : Salbutamol répété + O₂ 92–95 % + Prednisone 30–50 mg PO × ≥ 5 j + CSI au congé !';
+        alertRibbon.setText(ribbonTxt, CRIM);
       } else if (sc.crisis && o.pred && (o.ics || o.smart)) {
         statusLbl.setText('✓ Crise sévère traitée + CSI poursuivi au congé !', GREEN);
-        alertRibbon.setText('✓ PARFAIT : BACA d’abord + Prednisone 5 j (sans sevrage) + poursuite du CSI au congé !', GREEN);
+        ribbonTxt = '✓ PARFAIT : BACA d’abord + Prednisone 5 j (sans sevrage) + poursuite du CSI au congé !';
+        alertRibbon.setText(ribbonTxt, GREEN);
       } else if (sc.trig && !o.removeTrig) {
         statusLbl.setText('⚠ Déclencheur BB toujours présent !', GOLD);
-        alertRibbon.setText('⚠ PIÈGE BEPC : Retirer le bêtabloquant (remplacer par amlodipine) avant toute escalade !', CRIM);
+        ribbonTxt = '⚠ PIÈGE BEPC : Retirer le bêtabloquant (remplacer par amlodipine) avant toute escalade !';
+        alertRibbon.setText(ribbonTxt, CRIM);
       } else if (sc.trig && o.removeTrig) {
         statusLbl.setText('✓ Bêtabloquant remplacé par amlodipine · Bronches libres', GREEN);
-        alertRibbon.setText('✓ RÉFLEXE VITAL : Écarter le déclencheur médicamenteux résout le bronchospasme !', GREEN);
+        ribbonTxt = '✓ RÉFLEXE VITAL : Écarter le déclencheur médicamenteux résout le bronchospasme !';
+        alertRibbon.setText(ribbonTxt, GREEN);
       } else if (this.scen === 'smart' && o.smart) {
         statusLbl.setText('✓ Passage en SMART régulier + secours (cesser BACA)', GREEN);
-        alertRibbon.setText('✓ PARFAIT : Budésonide/Formotérol régulier + PRN (SMART) réduit les exacerbations !', GREEN);
+        ribbonTxt = '✓ PARFAIT : Budésonide/Formotérol régulier + PRN (SMART) réduit les exacerbations !';
+        alertRibbon.setText(ribbonTxt, GREEN);
       } else if (this.scen === 'saba' && (o.ics || o.smart)) {
         statusLbl.setText('✓ Traitement de fond par CSI instauré !', GREEN);
-        alertRibbon.setText('✓ EXCELLENT : Le BACA 4×/j révélait l’absence de CSI (pas une interaction avec la nicotine) !', GREEN);
+        ribbonTxt = '✓ EXCELLENT : Le BACA 4×/j révélait l’absence de CSI (pas une interaction avec la nicotine) !';
+        alertRibbon.setText(ribbonTxt, GREEN);
       } else {
         statusLbl.setText('Ajustez les interventions pour maîtriser l’asthme', GOLD);
-        alertRibbon.setText('Activez les options ci-dessous pour comparer CSI, SMART, BALA seul et Prednisone', GOLD);
+        alertRibbon.setText(ribbonTxt, GOLD);
       }
+      const simLive = document.getElementById('simLive');
+      if (simLive) simLive.textContent = `${sc.name} — ${ribbonTxt}`;
     },
     setScen(sc) {
       this.scen = sc;
@@ -708,12 +799,14 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 462, w: 1440, maxH: 418, cls: 'band sim-band' }, [
     {
       id: 'c-16-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quelle erreur est formellement proscrite chez un patient asthmatique non maîtrisé'), ' ?'],
       build(body, api) {
         const sim = S.asthmeAdulteSim;
+        const simGrid = h('div', 'sim-grid');
+        const ctrlPanel = h('div', 'sim-panel');
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['saba',  'BACA 4×/j (sans CSI)'],
@@ -725,9 +818,14 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.scen === k ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              const on = sim.scen === kk;
+              bb.className = 'sim-btn' + (on ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
             syncOpts();
           };
           sBtns.push([k, b]);
@@ -744,19 +842,24 @@ const BEATS = [
         ];
         const oBtns = [];
         const syncOpts = () => oBtns.forEach(([kk, bb]) => {
-          bb.className = 'sim-btn' + (sim.opts[kk] ? ' on safe' : '');
+          const on = !!sim.opts[kk];
+          bb.className = 'sim-btn' + (on ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
         optList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.opts[k] ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.opts[k] ? 'true' : 'false');
           b.onclick = () => { sim.toggle(k); syncOpts(); };
           oBtns.push([k, b]);
           row2.appendChild(b);
         });
 
-        body.append(row1, row2);
-        const qBox = h('div', '');
-        body.appendChild(qBox);
+        ctrlPanel.append(row1, row2);
+        const qBox = h('div', 'sim-panel sim-q-wrap');
+        simGrid.append(ctrlPanel, qBox);
+        body.appendChild(simGrid);
+        sim.render();
         return choice(
           [
             ['Prescrire un BALA seul (salmétérol) sans corticostéroïde inhalé'],
@@ -799,14 +902,18 @@ const BEATS = [
     ['4. Crise aiguë & Urgences', 'VEMS < 40 % = sévère · Silence auscultatoire = urgence · BACA répété d’abord (+ ipratropium inhalé) + O₂ 92–95 % + Prednisone 30–50 mg × ≥ 5 j + poursuivre CSI', CRIM],
   ];
 
+  const spotItems = [];
   pillars.forEach(([hd, body, col], i) => {
     const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
+    const spot = G(p);
+    const g = G(spot, { o: 0, x: -20 });
+    glassCard(g, 95, y, 1410, 102, col, 18);
     medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start' });
     medFitBoxText(g, body, 110, y + 76, 1380, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start' });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    spotItems.push({ el: spot, at: [i === 0 ? 0 : m('recap', i * 0.5)], keepFrom: m('end') });
   });
+  spotByMarks(spotItems, D);
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
