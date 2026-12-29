@@ -23,37 +23,11 @@
 'use strict';
 
 MED.accent = '#94a3b8';
-const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-function glassCard(parent, x, y, w, h, accentCol, rx = 22) {
-  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 2 }, parent);
-  mk('rect', { x: x + 22, y: y + 2, width: Math.max(40, w - 44), height: 4, rx: 2, fill: accentCol }, parent);
-}
-
-function spotlightCards(cards, marks, D) {
-  const sorted = [...marks].sort((a, b) => a.t - b.t);
-  clockRun((t) => {
-    if (!sorted.length || t < sorted[0].t) {
-      cards.forEach((c) => c.setAttribute('opacity', '1'));
-      return;
-    }
-    let active = sorted[0].idx;
-    for (let i = 0; i < sorted.length; i++) {
-      if (t >= sorted[i].t) active = sorted[i].idx;
-    }
-    const activeSet = Array.isArray(active) ? active : [active];
-    cards.forEach((c, i) => {
-      c.setAttribute('opacity', activeSet.includes(i) ? '1' : '0.36');
-    });
-  }, D);
-}
 const TEAL  = '#4ec9b0';
 const BLUE  = '#6ec2f7';
 const GREEN = '#6fd38a';
 const GOLD  = '#f2b84b';
 const CRIM  = '#f06565';
-const ROSE  = '#e86b7a';
-const PURP  = '#b08af5';
 
 const CHAPTER = {
   number: 124,
@@ -65,12 +39,6 @@ const CHAPTER = {
 };
 
 const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
-const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
-
-function glowDot(p, r, fill, o = 1) {
-  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
-}
 
 /* ---------- BEATS ---------- */
 const BEATS = [
@@ -80,110 +48,61 @@ const BEATS = [
 // ============================================================================
 ['intro', 'Chapitre 124 : Éthique et jugement professionnel', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.90 });
-  cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.0);
-  const w = cam.world;
-
-  // Living 4-pillar ethics bar (y=465..595)
-  const cards = [
-    [95,  'BIENFAISANCE',    'Procurer un bien · Altruisme', TEAL],
-    [455, 'NON-MALFAISANCE', 'Prévenir un préjudice', CRIM],
-    [815, 'RESPECT & JUSTICE', 'Autonomie · Secret · Équité', BLUE],
-    [1175,'FIDÉLITÉ',        'Intérêt patient · Véracité', GOLD],
-  ];
-  cards.forEach(([x, hd, sub, col]) => {
-    glassCard(w, x, 465, 330, 130, col, 20);
-    medFitBoxText(w, hd, x + 14, 508, 302, { size: 19, fill: col, weight: 800, minSize: 11, maxLines: 2 });
-    medFitBoxText(w, sub, x + 14, 554, 302, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  AT.intro(p, D, {
+    tag: 'PRATIQUE PROFESSIONNELLE · CHAPITRE 124 · BEPC',
+    title: 'Éthique et jugement professionnel',
+    subtitle: 'Principes du Code, autonomie, conflits, objection de conscience & AMM',
+    rule1: 'Le Code guide sans hiérarchiser · Éthique (partagée) ≠ Morale (personnelle)',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['4 principes', 'Sans hiérarchie'],
+      ['3 conditions', 'Autonomie'],
+      ['Objectif', 'Test clé BEPC'],
+    ],
+    rule2Mark: m('rule2'),
   });
-
-  const orbitGuide = path(w, 'M110 452 Q340 442 570 452 T1030 452 T1490 452', {
-    stroke: 'rgba(148,163,184,0.22)', 'stroke-width': 2, fill: 'none',
-  });
-  const orbitLen = orbitGuide.getTotalLength();
-  const orbitDots = Array.from({ length: 8 }, (_, i) => ({
-    el: glowDot(w, 5.5, i % 2 ? TEAL : GOLD, 0.9),
-    phase: i / 8,
-  }));
-  const updateOrbit = (t) => {
-    for (const d of orbitDots) {
-      const u = (d.phase + t * 0.22) % 1;
-      const pt = orbitGuide.getPointAtLength(u * orbitLen);
-      put(d.el, { x: pt.x, y: pt.y });
-    }
-  };
-  updateOrbit(0);
-  if (!REDUCED_MOTION) clockRun(updateOrbit, D);
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'PRATIQUE PROFESSIONNELLE · CHAPITRE 124 · BEPC', {
-    x: 800, y: 112, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
-  });
-  T(titleG, 'Éthique et jugement professionnel', { x: 800, y: 202, size: 62, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'Principes du Code, autonomie, conflits, objection de conscience & AMM', { x: 800, y: 270, size: 30, weight: 800, fill: TEAL, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, 'Le Code guide sans hiérarchiser · Éthique (partagée) ≠ Morale (personnelle)', {
-    x: 800, y: 374, size: 23, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Règle d’or BEPC : Demandez toujours quel était l’OBJECTIF de l’action du pharmacien !', {
-    x: 800, y: 695, size: 22, fill: MED.chalk, o: 0, stroke: TEAL,
-  }), m('rule2'));
 }],
 
 ['principes_test', 'Bienfaisance vs Non-malfaisance, Véracité & Fidélité', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 1 · Nommer le principe sans confusion');
+  AT.header(p, 'Les 4 principes fondamentaux', 'Partie 1 · Nommer le principe selon l’objectif de l’action');
   medBadge(p, 'exam', m('distinction'));
 
-  // Left: Bienfaisance (x=80..770, y=130..430)
-  const sB = G(p);
-  const bG = G(sB, { o: 0, x: -20 });
-  glassCard(bG, 80, 130, 690, 300, TEAL, 20);
-  medFitBoxText(bG, 'BIENFAISANCE = PROCURER UN BÉNÉFICE MANQUANT', 94, 168, 662, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(bG, '• Altruisme : subordonner son intérêt personnel au bien-être du patient', 94, 240, 662, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  medFitBoxText(bG, '• Conseiller dispositif / ajouter CSI (terbutaline) · Patients complexes', 94, 306, 662, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  tw(bG, { o: 1, x: 0 }, m('distinction'), 0.55, out);
+  AT.twoCol(p, {
+    y: 136,
+    leftMark: m('distinction'),
+    splitMark: m('veracite'),
+    left: {
+      header: { icon: 'heart', title: 'Bienfaisance vs Non-malfaisance', cls: 'at-accent' },
+      rows: [
+        { icon: 'check', title: 'Bienfaisance = procurer un bénéfice manquant', desc: 'Altruisme · Conseiller un dispositif ou ajouter CSI (terbutaline)' },
+        { icon: 'shield', title: 'Non-malfaisance = prévenir un préjudice', desc: 'Refuser un médicament sans preuves d’innocuité · Vérifier doses' },
+        { icon: 'scale', title: 'Formation & dépistage', desc: 'Former stagiaires/techniciens · Dépister saignement GI' },
+      ],
+    },
+    right: {
+      header: { icon: 'scale', title: 'Véracité & Fidélité', cls: 'at-good' },
+      rows: [
+        { icon: 'check', title: 'Véracité (dire la vérité)', desc: 'Admettre honnêtement une erreur de dispensation · Ne jamais laisser une fausse croyance' },
+        { icon: 'shield', title: 'Fidélité & responsabilité', desc: 'Obligation fiduciaire : intérêt patient > profit, commodité ou peur du conflit' },
+        { icon: 'scale', title: 'Actes cliniques ET commerciaux', desc: 'S’applique aussi aux prix et aux stocks rappelés' },
+      ],
+      callout: {
+        tone: 'warn',
+        icon: 'alert',
+        title: 'Piège BEPC : le Code',
+        lines: ['Non exhaustif et ne hiérarchise JAMAIS les principes entre eux.'],
+        mark: m('code'),
+      },
+    },
+  });
 
-  // Right: Non-malfaisance (x=800..1520, y=130..430)
-  const sNm = G(p);
-  const nmG = G(sNm, { o: 0, x: 20 });
-  glassCard(nmG, 800, 130, 720, 300, CRIM, 20);
-  medFitBoxText(nmG, 'NON-MALFAISANCE = PRÉVENIR UN PRÉJUDICE', 814, 168, 692, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(nmG, '• Refuser un médicament au formulaire sans preuves d’innocuité', 814, 240, 692, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  medFitBoxText(nmG, '• Former stagiaires/techniciens · Vérifier dose · Dépister saignement GI', 814, 306, 692, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  tw(nmG, { o: 1, x: 0 }, m('distinction', 0.6), 0.55, out);
-
-  // Bottom: Véracité & Fidélité (y=455..625)
-  const sVf = G(p);
-  const vfG = G(sVf, { o: 0, y: 18 });
-  glassCard(vfG, 80, 455, 690, 170, BLUE, 18);
-  medFitBoxText(vfG, 'VÉRACITÉ (DIRE LA VÉRITÉ)', 94, 492, 662, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(vfG, 'Admettre honnêtement au patient qu’une erreur de dispensation s’est produite · Ne jamais mentir ni laisser subsister une fausse croyance', 94, 554, 662, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
-
-  glassCard(vfG, 800, 455, 720, 170, GOLD, 18);
-  medFitBoxText(vfG, 'FIDÉLITÉ & RESPONSABILITÉ', 814, 492, 692, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(vfG, 'Obligation fiduciaire : intérêt du patient > profit, commodité ou peur du conflit · S’applique aux actes cliniques ET commerciaux (prix, stocks rappelés)', 814, 554, 692, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
-  tw(vfG, { o: 1, y: 0 }, m('veracite'), 0.55, out);
-
-  show(medLabel(p, 'Piège BEPC : Le Code de déontologie n’est PAS exhaustif et NE hiérarchise JAMAIS les principes entre eux !', {
-    x: 800, y: 698, size: 20, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('code'));
-
-  const pulse = glowDot(p, 7, TEAL, 0.9);
-  put(pulse, { x: 785, y: 280 });
-  if (!REDUCED_MOTION) {
-    clockRun((t) => {
-      put(pulse, { x: 785, y: 150 + ((t * 55) % 260) });
-    }, D);
-  }
-  spotlightCards([sB, sNm, sVf], [
-    { t: m('distinction'), idx: 0 },
-    { t: m('distinction', 0.6), idx: 1 },
-    { t: m('veracite'), idx: 2 },
-    { t: m('code'), idx: [0, 1, 2] },
-  ], D);
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Principes du Code'],
+    [m('distinction'), 'action', 'Bienfaisance vs Non-malfaisance'],
+    [m('veracite'), 'nuance', 'Véracité & Fidélité'],
+    [m('code'), 'alert', 'Aucune hiérarchie fixe'],
+  ], { lead: false });
 }],
 
 ['q_part1', 'Questions BEPC · Bienfaisance, Non-malfaisance & Véracité', () => { panel(0); }, {
@@ -202,66 +121,54 @@ const BEATS = [
 // ============================================================================
 ['autonomie_aptitude', 'Autonomie, Paternalisme, Aptitude & Mineur mature', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Autonomie du patient, Aptitude & Paternalisme');
+  AT.header(p, 'Autonomie, paternalisme & aptitude', 'Partie 2 · Conditions, limites, démence précoce et mineur mature');
   medBadge(p, 'exam', m('auto'));
 
-  // Left: 3 conditions + 5 limites + Paternalisme (x=80..770, y=130..615)
-  const sL = G(p);
-  const lG = G(sL, { o: 0, x: -20 });
-  glassCard(lG, 80, 130, 690, 485, TEAL, 22);
-  medFitBoxText(lG, 'AUTONOMIE : 3 CONDITIONS & 5 LIMITES', 94, 170, 662, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
+  AT.twoCol(p, {
+    y: 136,
+    leftMark: m('auto'),
+    splitMark: m('aptitude'),
+    left: {
+      header: { icon: 'shield', title: 'Autonomie : 3 conditions & 5 limites', cls: 'at-accent' },
+      rows: [
+        { icon: 'check', title: 'Éclairée · Apte · Volontaire', desc: 'Expliquer risques & bénéfices de façon neutre · Taire un EI viole l’autonomie' },
+        { icon: 'ban', title: 'Paternalisme = imposer son jugement', desc: 'Décider et agir sans l’accord d’un patient apte « pour son bien »' },
+        { icon: 'scale', title: '5 limites & test du retrait', desc: 'Cliniques, légales, éthiques, ressources, interdépendance · Sans changement → confidentialité' },
+      ],
+    },
+    right: {
+      header: { icon: 'brain', title: 'Aptitude, mineur mature & prescripteur', cls: 'at-good' },
+      rows: [
+        { icon: 'brain', title: 'Démence précoce : ne jamais exclure', desc: 'Aptitude évaluée par décision · Suggérer d’impliquer un proche aidant' },
+        { icon: 'clock', title: 'Mineur mature & test génétique prédictif', desc: 'Repère pratique 16 ans (aucun âge légal) · Ado 13 ans : reporter pour qu’elle décide' },
+        { icon: 'shield', title: 'Autonomie du prescripteur', desc: 'Pouvoir de prescription indépendant · Restreinte par l’autorisation préalable' },
+      ],
+      callout: {
+        tone: 'warn',
+        icon: 'alert',
+        title: 'Refus & fin de relation',
+        lines: ['Un refus ne termine jamais le counseling · Fin de relation = avis écrit + continuité des soins.'],
+        mark: m('aptitude', 1.2),
+      },
+    },
+  });
 
-  mk('rect', { x: 106, y: 202, width: 638, height: 114, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: TEAL, 'stroke-width': 2 }, lG);
-  medFitBoxText(lG, '3 conditions : ÉCLAIRÉE · APTE · VOLONTAIRE', 120, 238, 610, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(lG, 'Expliquer risques & bénéfices de façon neutre puis laisser décider · Taire un EI viole l’autonomie !', 120, 284, 610, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-
-  mk('rect', { x: 106, y: 334, width: 638, height: 118, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: CRIM, 'stroke-width': 2 }, lG);
-  medFitBoxText(lG, 'PATERNALISME = IMPOSER SON JUGEMENT', 120, 370, 610, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(lG, 'Décider et exécuter un acte sans demander l’opinion ni le consentement d’un patient apte « pour son bien »', 120, 418, 610, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-
-  mk('rect', { x: 106, y: 470, width: 638, height: 120, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: BLUE, 'stroke-width': 2 }, lG);
-  medFitBoxText(lG, '5 LIMITES & TEST DU RETRAIT', 120, 506, 610, { size: 17, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(lG, 'Limites : cliniques, légales, éthiques, ressources, interdépendance · Test du retrait : pas de changement → confidentialité', 120, 554, 610, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  tw(lG, { o: 1, x: 0 }, m('auto'), 0.55, out);
-
-  // Right: Aptitude, Démence, Mineur mature & Prescripteur (x=800..1520, y=130..615)
-  const sR = G(p);
-  const rG = G(sR, { o: 0, x: 20 });
-  glassCard(rG, 800, 130, 720, 485, PURP, 22);
-  medFitBoxText(rG, 'APTITUDE, MINEUR MATURE & PRESCRIPTEUR', 814, 170, 692, { size: 19, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
-
-  mk('rect', { x: 826, y: 202, width: 668, height: 118, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: PURP, 'stroke-width': 2 }, rG);
-  medFitBoxText(rG, 'DÉMENCE PRÉCOCE : NE JAMAIS EXCLURE !', 840, 238, 640, { size: 17, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(rG, 'L’aptitude s’évalue pour chaque décision · Suggérer respectueusement d’impliquer un proche aidant dans la discussion', 840, 286, 640, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-
-  mk('rect', { x: 826, y: 338, width: 668, height: 118, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 2 }, rG);
-  medFitBoxText(rG, 'MINEUR MATURE & TEST GÉNÉTIQUE PRÉDICTIF', 840, 374, 640, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(rG, 'Aucun âge légal (repère 16 ans) · Test génétique prédictif (cancer sein, fille 13 ans) : reporter pour qu’elle décide elle-même !', 840, 422, 640, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-
-  mk('rect', { x: 826, y: 474, width: 668, height: 116, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: GREEN, 'stroke-width': 2 }, rG);
-  medFitBoxText(rG, 'AUTONOMIE DU PRESCRIPTEUR', 840, 510, 640, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(rG, 'Préservée par le POUVOIR DE PRESCRIPTION indépendant · Restreinte par l’autorisation préalable des assureurs', 840, 556, 640, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  tw(rG, { o: 1, x: 0 }, m('aptitude'), 0.55, out);
-
-  show(medLabel(p, 'Un refus du patient ne met jamais fin au counseling · Mettre fin à la relation exige un avis écrit + continuité des soins', {
-    x: 800, y: 695, size: 19, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('aptitude', 1.2));
-
-  spotlightCards([sL, sR], [
-    { t: m('auto'), idx: 0 },
-    { t: m('aptitude'), idx: 1 },
-    { t: m('aptitude', 1.2), idx: [0, 1] },
-  ], D);
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Autonomie'],
+    [m('auto'), 'action', '3 conditions & paternalisme'],
+    [m('aptitude'), 'nuance', 'Démence & mineur mature'],
+    [m('aptitude', 1.2), 'alert', 'Continuité des soins'],
+  ], { lead: false });
 }],
 
 ['blanks_eth', 'Rappel éclair · 4 repères clés de l’éthique BEPC', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Repères chiffrés');
-  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: TEAL, anchor: 'middle' });
-  medLabel(p, 'Principes du Code · Conditions autonomie · Limites · Mineur mature', { x: 800, y: 440, size: 22, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Vérification active · Repères chiffrés',
+    subtitle: 'Principes du Code · Conditions autonomie · Limites · Mineur mature',
+    bigLabel: '4 repères',
+    subLabel: 'haute rentabilité BEPC',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -301,93 +208,69 @@ const BEATS = [
 // ============================================================================
 ['justice_conflits', 'Justice, Conflits d’intérêts & Quand deux principes s’opposent', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 3 · Justice, Conflit d’intérêts & Conflits de principes');
+  AT.header(p, 'Justice, conflits d’intérêts & arbitrages', 'Partie 3 · Quand deux principes s’opposent au comptoir');
   medBadge(p, 'exam', m('conflit'));
 
-  const cols = [
-    { x: 75,  w: 465, col: BLUE, title: 'JUSTICE (RÉPARTITION ÉQUITABLE)',
-      b1: '✗ Réserver un stock en pénurie à un membre de sa famille ou ami = violation directe de la justice !',
-      b2: '✓ Pénurie : avis simultané + paliers d’urgence clinique · Un seul honoraire pour assurés et non-assurés',
-      t: m('justice') },
-    { x: 567, w: 465, col: GOLD, title: 'CONFLIT D’INTÉRÊTS (PERCEPTION)',
-      b1: '✗ Quotas de MedsCheck pour revenus = conflit d’intérêts · Refuser que le fabricant paie VOS frais personnels',
-      b2: '✓ Formation financée par compagnie : exiger examen indépendant et données objectives fondées sur les preuves',
-      t: m('conflit') },
-    { x: 1060, w: 465, col: CRIM, title: 'QUAND 2 PRINCIPES S’OPPOSENT',
-      b1: '✓ Pensées suicidaires avec plan précis : confidentialité cède devant non-malfaisance → agir IMMÉDIATEMENT !',
-      b2: '✓ Informer le patient et contacter médecin/urgences · Aîné battu en SLD = signalement obligatoire (domicile = permis)',
-      t: m('suicide') },
-  ];
-
-  const colSlots = cols.map((c) => {
-    const slot = G(p);
-    const g = G(slot, { o: 0, y: 18 });
-    glassCard(g, c.x, 130, c.w, 325, c.col, 20);
-    medFitBoxText(g, c.title, c.x + 14, 168, c.w - 28, { size: 18, fill: c.col, weight: 800, minSize: 11, maxLines: 2 });
-    mk('rect', { x: c.x + 18, y: 204, width: c.w - 36, height: 108, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: c.col, 'stroke-width': 1.5 }, g);
-    medFitBoxText(g, c.b1, c.x + 32, 248, c.w - 64, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
-    mk('rect', { x: c.x + 18, y: 326, width: c.w - 36, height: 110, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: MED.dim, 'stroke-width': 1.5 }, g);
-    medFitBoxText(g, c.b2, c.x + 32, 370, c.w - 64, { size: 15, fill: MED.dim, weight: 600, minSize: 11, maxLines: 3 });
-    tw(g, { o: 1, y: 0 }, c.t, 0.5, out);
-    return slot;
+  AT.table(p, {
+    y: 148,
+    headers: ['Situation', 'Conduite éthique attendue', 'Piège / violation BEPC'],
+    colWidths: [340, 620, 480],
+    rows: [
+      ['Justice (répartition)', 'Pénurie : avis simultané + paliers d’urgence clinique · Un seul honoraire', 'Réserver un stock à sa famille ou ami'],
+      ["Conflit d'intérêts", 'Formation financée : exiger examen indépendant et preuves objectives', 'Quotas de MedsCheck · Frais payés par fabricant'],
+      ['Conflit de principes', 'Plan suicidaire précis : agir IMMÉDIATEMENT (médecin/urgences) · Aîné battu en SLD = signaler', 'Taire un risque vital par secret professionnel'],
+    ],
+    marks: [m('justice'), m('conflit'), m('suicide')],
   });
 
-  // Bottom strip: Additional classic PEBC conflict pairs (y=480..625)
-  const sBot = G(p);
-  const bG = G(sBot, { o: 0, y: 16 });
-  glassCard(bG, 75, 480, 1450, 145, TEAL, 18);
-  medFitBoxText(bG, 'PAIRES CLASSIQUES BEPC (NOMMER LES DEUX PRINCIPES !)', 89, 514, 1422, { size: 18, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(bG, '• Refus de chimio par adulte apte (parents insistent) : Autonomie vs Bienfaisance · • Conjointe demandant si mari prend ARV VIH : Confidentialité vs Non-malfaisance\n• Renouvellement anticipé lorazépam / pilote : Bienfaisance vs Non-malfaisance (aborder directement, jamais appeler l’employeur !)', 89, 574, 1422, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
-  tw(bG, { o: 1, y: 0 }, m('suicide', 0.8), 0.5, out);
+  const foot1 = AT.caption(p, 'Paires BEPC : Refus chimio = Autonomie vs Bienfaisance · VIH conjointe = Confidentialité vs Non-malfaisance · Pilote/lorazépam = Bienfaisance vs Non-malfaisance', 'at-warn');
+  foot1.setAttribute('opacity', '0');
+  show(foot1, m('suicide', 0.8));
 
-  show(medLabel(p, 'Patient sans moyens : Alternative moins chère / aide fabricant / échantillon MD — Jamais l’assurance d’autrui !', {
-    x: 800, y: 700, size: 18, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('justice', 1.2));
+  const foot2 = AT.caption(p, 'Patient sans moyens : alternative moins chère, aide fabricant ou échantillon MD — jamais l’assurance d’autrui', 'at-good');
+  foot2.setAttribute('opacity', '0');
+  show(foot2, m('justice', 1.2));
+  hide(foot2, m('suicide', 0.7), 0.25);
 
-  spotlightCards([...colSlots, sBot], [
-    { t: m('justice'), idx: 0 },
-    { t: m('conflit'), idx: 1 },
-    { t: m('suicide'), idx: 2 },
-    { t: m('suicide', 0.8), idx: [2, 3] },
-  ], D);
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Justice & conflits'],
+    [m('justice'), 'nuance', 'Répartition équitable'],
+    [m('conflit'), 'alert', "Conflit d'intérêts"],
+    [m('suicide'), 'alert', 'Risque vital immédiat'],
+  ], { lead: false });
 }],
 
 ['sim_ethique', 'Simulateur · Dilemmes éthiques & Jugement professionnel', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Ethical Dilemma & Principle Triage');
+  AT.header(p, 'Simulateur · Dilemmes éthiques', 'Sélectionnez un cas et appliquez le principe ou réflexe BEPC exact');
 
-  // Top-left: Scenario card (y=96..392)
-  glassCard(p, 80, 96, 700, 296, MED.accent, 20);
-  const scenTitle = medFitBoxText(p, 'Cas : Formulaire hospitalier refuse un nouveau médicament', 94, 132, 672, { size: 18, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  const scenDesc  = medFitBoxText(p, 'Absence d’études cliniques rigoureuses démontrant son innocuité', 94, 178, 672, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  // Top-left panel
+  mk('rect', { x: 80, y: 112, width: 700, height: 280, rx: 14, class: 'at-surface' }, p);
+  const scenTitle = medFitBoxText(p, 'Cas : Formulaire hospitalier refuse un nouveau médicament', 104, 148, 652, { size: 17, fill: TEAL, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  const scenDesc  = medFitBoxText(p, 'Absence d’études cliniques rigoureuses démontrant son innocuité', 104, 198, 652, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+  const necT      = medFitBoxText(p, 'Objectif de l’action : Empêcher un préjudice non encore survenu', 104, 266, 652, { size: 15, fill: BLUE, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  const statusLbl = T(p, 'Choisissez le principe ou la conduite exacte ci-dessous', { x: 430, y: 356, size: 16, weight: 700, anchor: 'middle', fill: GOLD });
 
-  mk('rect', { x: 110, y: 218, width: 640, height: 74, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: BLUE, 'stroke-width': 2 }, p);
-  const necT = medFitBoxText(p, 'Objectif de l’action : Empêcher un préjudice non encore survenu', 124, 258, 612, { size: 14, fill: BLUE, weight: 700, minSize: 11, maxLines: 2 });
-
-  const statusLbl = medLabel(p, 'Choisissez le principe ou la conduite exacte ci-dessous', { x: 430, y: 350, size: 17, fill: GOLD, stroke: GOLD });
-
-  // Top-right: 4 Live Ethical Alignment Meters (y=96..392)
-  glassCard(p, 810, 96, 710, 296, MED.dim, 20);
-  medFitBoxText(p, 'ANALYSE DÉONTOLOGIQUE EN DIRECT', 824, 128, 682, { size: 18, fill: MED.dim, weight: 800, minSize: 11, maxLines: 2 });
+  // Top-right panel
+  mk('rect', { x: 810, y: 112, width: 710, height: 280, rx: 14, class: 'at-surface' }, p);
+  T(p, 'ANALYSE DÉONTOLOGIQUE EN DIRECT', { x: 834, y: 144, size: 16, weight: 800, anchor: 'start', class: 'at-accent' });
 
   const meters = [
-    { key: 'pat',  name: 'Intérêt du patient',   y: 174, col: TEAL },
-    { key: 'acc',  name: 'Autonomie & Accès',    y: 228, col: BLUE },
-    { key: 'int',  name: 'Intégrité / Fidélité', y: 282, col: GREEN },
-    { key: 'harm', name: 'Risque de préjudice',  y: 336, col: CRIM },
+    { key: 'pat',  name: 'Intérêt du patient',   y: 188, col: TEAL },
+    { key: 'acc',  name: 'Autonomie & Accès',    y: 240, col: BLUE },
+    { key: 'int',  name: 'Intégrité / Fidélité', y: 292, col: GREEN },
+    { key: 'harm', name: 'Risque de préjudice',  y: 344, col: CRIM },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 850, mt.y + 6, 207, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
+    medFitBoxText(p, mt.name, 834, mt.y + 6, 230, { size: 14, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1, minSize: 11 });
     mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
     const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
     const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
     return { ...mt, bar, st };
   });
 
-  // Alert ribbon at y=424
-  const alertRibbon = medLabel(p, 'Sélectionnez un dilemme et appliquez le bon principe ou réflexe BEPC', {
-    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
+  const alertRibbon = T(p, 'Sélectionnez un dilemme et appliquez le bon principe ou réflexe BEPC', {
+    x: 800, y: 428, size: 18, weight: 700, anchor: 'middle', fill: GOLD,
   });
 
   const SCENARIOS = {
@@ -396,32 +279,32 @@ const BEATS = [
       desc: 'Absence d’études cliniques rigoureuses démontrant son innocuité',
       nec: 'Objectif de l’action : Empêcher un préjudice non encore survenu',
       right: 'nm',
-      okMsg: '✓ NON-MALFAISANCE : Écarter un médicament sans preuves d’innocuité vise à prévenir un préjudice !',
-      badMsg: '⚠ ERREUR : Demandez l’objectif de l’action : prévenir un préjudice qui ne s’est pas produit = non-malfaisance !',
+      okMsg: 'NON-MALFAISANCE : Écarter un médicament sans preuves d’innocuité vise à prévenir un préjudice.',
+      badMsg: 'ERREUR : Demandez l’objectif de l’action : prévenir un préjudice non survenu = non-malfaisance.',
     },
     penurie: {
       title: 'Cas : Stock en pénurie réservé à un membre de sa famille',
       desc: 'Un pharmacien dissimule le dernier stock d’un médicament essentiel pour sa mère',
       nec: 'Répartition accordée pour un motif autre que le besoin clinique',
       right: 'just',
-      okMsg: '✓ VIOLATION DE LA JUSTICE : En pénurie, avis simultané et paliers d’urgence clinique — jamais favoritisme !',
-      badMsg: '⚠ ERREUR : Accorder une ressource rare selon un lien personnel plutôt que le besoin clinique viole la JUSTICE !',
+      okMsg: 'VIOLATION DE LA JUSTICE : En pénurie, avis simultané et paliers d’urgence clinique — jamais favoritisme.',
+      badMsg: 'ERREUR : Accorder une ressource rare selon un lien personnel plutôt que le besoin clinique viole la JUSTICE.',
     },
     suicide: {
       title: 'Cas : Patient confiant un plan suicidaire précis',
       desc: 'Demande au pharmacien de garder le secret lors d’un renouvellement d’antidépresseur',
       nec: 'Conflit : Confidentialité vs Non-malfaisance (risque imminent pour la vie)',
       right: 'vie',
-      okMsg: '✓ AGIR IMMÉDIATEMENT : Le risque pour la vie prime sur le secret → informer le patient et appeler médecin/urgences !',
-      badMsg: '⚠ DANGER VITAL : La confidentialité cède devant un risque imminent pour la vie — intervenez sans délai !',
+      okMsg: 'AGIR IMMÉDIATEMENT : Le risque pour la vie prime sur le secret → informer et appeler médecin/urgences.',
+      badMsg: 'DANGER VITAL : La confidentialité cède devant un risque imminent pour la vie — intervenez sans délai.',
     },
     planb: {
       title: 'Cas : Objection de conscience sur Plan B (dimanche matin)',
       desc: 'Le pharmacien s’oppose personnellement à la contraception d’urgence',
       nec: '2 conditions : constante sur le service + ne JAMAIS bloquer l’accès aux soins',
       right: 'obj',
-      okMsg: '✓ ORIENTATION PROACTIVE : Sans exposer ses convictions, orienter immédiatement vers un fournisseur accessible !',
-      badMsg: '⚠ ERREUR : Une objection ne doit jamais bloquer l’accès (et si vous êtes seul fournisseur, vous devez servir) !',
+      okMsg: 'ORIENTATION PROACTIVE : Sans exposer ses convictions, orienter immédiatement vers un fournisseur accessible.',
+      badMsg: 'ERREUR : Une objection ne doit jamais bloquer l’accès (seul fournisseur = devoir servir).',
     },
   };
 
@@ -435,13 +318,14 @@ const BEATS = [
       scenDesc.textContent  = sc.desc;
       necT.textContent      = sc.nec;
 
-      statusLbl.setText(match ? '✓ Analyse déontologique exacte — réflexe BEPC validé' : '✗ Principe ou conduite inadapté — réessayez', match ? GREEN : CRIM);
+      statusLbl.textContent = match ? 'Analyse déontologique exacte — réflexe BEPC validé' : 'Principe ou conduite inadapté — réessayez';
+      statusLbl.setAttribute('fill', match ? GREEN : CRIM);
 
       const vals = {
         pat:  [match ? 96 : 28, match ? 'PROTÉGÉ' : 'EXPOSÉ', match ? TEAL : CRIM],
         acc:  [match ? 92 : 34, match ? 'PRÉSERVÉ' : 'ENTRAVÉ', match ? BLUE : GOLD],
         int:  [match ? 95 : 22, match ? 'INTÈGRE' : 'COMPROMIS', match ? GREEN : CRIM],
-        harm: [match ? 10 : 88, match ? 'FAIBLE' : 'ÉLEVÉ !', match ? GREEN : CRIM],
+        harm: [match ? 10 : 88, match ? 'FAIBLE' : 'ÉLEVÉ', match ? GREEN : CRIM],
       };
       mUI.forEach((mRow) => {
         const [pct, txt, col] = vals[mRow.key];
@@ -452,7 +336,9 @@ const BEATS = [
       });
 
       const ribTxt = match ? sc.okMsg : sc.badMsg;
-      alertRibbon.setText(ribTxt, match ? GREEN : CRIM);
+      alertRibbon.textContent = ribTxt;
+      alertRibbon.setAttribute('fill', match ? GREEN : CRIM);
+      AT.mood(match ? 'action' : 'alert', match ? 'Conduite validée' : 'À corriger');
       const simLive = document.getElementById('simLive');
       if (simLive) simLive.textContent = `${sc.title} — ${ribTxt}`;
     },
@@ -568,56 +454,31 @@ const BEATS = [
 // ============================================================================
 ['objection_jugement', 'Objection de conscience, Agression, AMM & Jugement au comptoir', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 4 · Objection de conscience, AMM & Cas pratiques BEPC');
+  AT.header(p, 'Objection, AMM & jugement au comptoir', 'Partie 4 · Situations sensibles et cas pratiques BEPC');
   medBadge(p, 'exam', m('obj'));
 
-  // Col 1: Objection de conscience & Agression sexuelle (x=75..540, y=130..620)
-  const s1 = G(p);
-  const c1 = G(s1, { o: 0, y: 18 });
-  glassCard(c1, 75, 130, 465, 490, TEAL, 22);
-  medFitBoxText(c1, 'OBJECTION DE CONSCIENCE', 89, 172, 437, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(c1, '1. Constante sur le SERVICE (jamais sur un patient)', 95, 240, 425, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(c1, '2. Ne jamais bloquer l’accès : orienter (jamais refuser l’info !)', 95, 310, 425, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  mk('rect', { x: 98, y: 404, width: 419, height: 188, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: ROSE, 'stroke-width': 2 }, c1);
-  medFitBoxText(c1, 'AGRESSION SEXUELLE + PLAN B', 112, 440, 391, { size: 18, fill: ROSE, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(c1, 'Servir sans délai et sans préalable (ni police ni médecin) + offrir liste de ressources / centres d’aide si elle le souhaite', 112, 506, 391, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
-  tw(c1, { o: 1, y: 0 }, m('obj'), 0.55, out);
+  AT.table(p, {
+    y: 148,
+    headers: ['Situation', 'Exigences & rôle du pharmacien', 'Point critique / limite'],
+    colWidths: [340, 620, 480],
+    rows: [
+      ['Objection & agression', 'Constante sur le SERVICE · Orienter sans bloquer · Agression + Plan B : servir sans délai + ressources', 'Jamais refuser l’information ni exiger police/MD'],
+      ['AMM (aide médicale)', 'Adulte apte · Grave & irrémédiable · Vérifier confirmation 2 médecins & servir sur ordonnance', 'Maladie mentale seule exclue (17 mars 2027) · Jamais accord famille'],
+      ['Hors indication & vrac', 'Hors indication licite · Décalage Rx (finastéride) → MD · Boissons énerg. ≥18 ans · Animal → vétérinaire', 'Pseudoéphédrine vrac : douanes ≠ rôle pharmacien'],
+    ],
+    marks: [m('obj'), m('amm'), m('comptoir')],
+  });
 
-  // Col 2: Aide médicale à mourir (AMM) (x=567..1032, y=130..620)
-  const s2 = G(p);
-  const c2 = G(s2, { o: 0, y: 18 });
-  glassCard(c2, 567, 130, 465, 490, PURP, 22);
-  medFitBoxText(c2, 'AIDE MÉDICALE À MOURIR (AMM)', 581, 172, 437, { size: 20, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(c2, '• Adulte apte · Grave & irrémédiable · Demande volontaire', 587, 240, 425, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  medFitBoxText(c2, '• Maladie mentale seule exclue (17 mars 2027) · Info fin visée', 587, 310, 425, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  mk('rect', { x: 590, y: 404, width: 419, height: 188, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: BLUE, 'stroke-width': 2 }, c2);
-  medFitBoxText(c2, 'RÔLE DU PHARMACIEN (AMM)', 604, 440, 391, { size: 18, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(c2, 'Vérifier confirmation 2 médecins & servir sur ordonnance', 604, 492, 391, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(c2, 'Jamais demander l’accord famille ni ajuster la dose', 604, 542, 391, { size: 14, fill: BLUE, weight: 700, minSize: 11, maxLines: 2 });
-  tw(c2, { o: 1, y: 0 }, m('amm'), 0.55, out);
+  const foot = AT.caption(p, 'Refus de servir : documenter uniquement des FAITS OBJECTIFS · Vol dans la caisse par un pharmacien = signaler à l’Ordre', 'at-warn');
+  foot.setAttribute('opacity', '0');
+  show(foot, m('comptoir', 1.2));
 
-  // Col 3: Hors indication & Jugement comptoir (x=1060..1525, y=130..620)
-  const s3 = G(p);
-  const c3 = G(s3, { o: 0, y: 18 });
-  glassCard(c3, 1060, 130, 465, 490, GOLD, 22);
-  medFitBoxText(c3, 'HORS INDICATION & COMPTOIR', 1074, 172, 437, { size: 20, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(c3, '• Hors indication : licite · Décalage Rx (finastéride) → MD', 1080, 240, 425, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  medFitBoxText(c3, '• Boissons énergisantes ≥18 ans · Rx MD pour animal → vétérinaire', 1080, 310, 425, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  mk('rect', { x: 1083, y: 404, width: 419, height: 188, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: GREEN, 'stroke-width': 2 }, c3);
-  medFitBoxText(c3, 'PSEUDOÉPHÉDRINE EN VRAC (ÉTRANGER)', 1097, 440, 391, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(c3, '✓ Soucis : détournement/abus, sécurité CV, counseling', 1097, 492, 391, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(c3, '✗ Douanes (usage personnel) ≠ rôle du pharmacien !', 1097, 542, 391, { size: 14, fill: GREEN, weight: 700, minSize: 11, maxLines: 2 });
-  tw(c3, { o: 1, y: 0 }, m('comptoir'), 0.55, out);
-
-  show(medLabel(p, 'Refus de servir : documenter uniquement des FAITS OBJECTIFS · Vol dans la caisse par un pharmacien = faute professionnelle à signaler à l’Ordre', {
-    x: 800, y: 698, size: 18, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('comptoir', 1.2));
-
-  spotlightCards([s1, s2, s3], [
-    { t: m('obj'), idx: 0 },
-    { t: m('amm'), idx: 1 },
-    { t: m('comptoir'), idx: 2 },
-  ], D);
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Cas sensibles'],
+    [m('obj'), 'action', 'Objection & Plan B'],
+    [m('amm'), 'nuance', 'Rôle en AMM'],
+    [m('comptoir'), 'alert', 'Comptoir & signalement'],
+  ], { lead: false });
 }],
 
 ['grid_ch124', 'Triage rapide · Nommer le principe éthique', () => { panel(0); }, {
@@ -657,39 +518,19 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 124 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 124 · Synthèse finale');
-
-  const pillars = [
-    ['1. Les 4 principes & Test rapide', 'Code non exhaustif et sans hiérarchie · Bienfaisance (bénéfice manquant, altruisme, ajout CSI) vs Non-malfaisance (prévenir préjudice, refus sans preuves d’innocuité, former équipe) · Véracité = admettre erreur', TEAL],
-    ['2. Autonomie, Paternalisme & Aptitude', '3 conditions (éclairée, apte, volontaire) · 5 limites · Paternalisme = agir sans accord · Démence précoce : suggérer d’impliquer proche aidant · Test génétique prédictif ado 13 ans : reporter · Prescripteur = pouvoir indépendant', BLUE],
-    ['3. Justice, Conflit d’intérêts & Risque vital', 'Pénurie : avis simultané + paliers (jamais famille !) · Conflit = perception (quotas MedsCheck, examen indépendant formation financée) · Plan suicidaire : briser secret et agir immédiatement', GOLD],
-    ['4. Objection, Agression, AMM & Comptoir', 'Objection : constante + orienter sans bloquer l’accès · Agression Plan B : servir + ressources d’aide · AMM : vérifier admissibilité confirmée par 2 médecins · Pseudoéphédrine vrac : douanes ≠ rôle pharmacien', GREEN],
-  ];
-
-  const slots = [];
-  pillars.forEach(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const slot = G(p);
-    const g = G(slot, { o: 0, x: -20 });
-    glassCard(g, 95, y, 1410, 104, col, 18);
-    medFitBoxText(g, hd, 110, y + 36, 1380, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-    medFitBoxText(g, body, 110, y + 74, 1380, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
-    slots.push(slot);
-  });
-
   const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: MED.accent, o: 0, stroke: MED.accent,
-  }), m('end'));
-
-  spotlightCards(slots, [
-    { t: m('recap', 0), idx: 0 },
-    { t: m('recap', 0.5), idx: 1 },
-    { t: m('recap', 1.0), idx: 2 },
-    { t: m('recap', 1.5), idx: 3 },
-    { t: m('end'), idx: [0, 1, 2, 3] },
-  ], D);
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe · Chapitre 124',
+    subtitle: `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`,
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['1. Les 4 principes & test rapide', 'Bienfaisance (bénéfice manquant) vs Non-malfaisance (prévenir)', 'Véracité = admettre erreur · Code sans hiérarchie fixe'],
+      ['2. Autonomie & aptitude', 'Éclairée, apte, volontaire · 5 limites · Paternalisme interdit', 'Démence : inclure proche aidant · Test génétique ado : reporter'],
+      ['3. Justice & risque vital', 'Pénurie : avis simultané + paliers (jamais famille)', 'Plan suicidaire précis : briser secret et agir immédiatement'],
+      ['4. Objection, AMM & comptoir', 'Objection : constante + orienter · Plan B agression : servir', 'AMM : 2 médecins · Pseudoéphédrine vrac : douanes ≠ rôle'],
+    ],
+  });
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

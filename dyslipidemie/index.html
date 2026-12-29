@@ -45,16 +45,14 @@ const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
-/* ---------- Reusable vector primitives for Chapter 2 ---------- */
-
 function glowDot(p, r, fill, o = 1) {
   return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
 }
 
-function glassCard(p, { x, y, w, h, rx = 20, accent = CRIM }) {
+function atPanel(p, { x, y, w, h, rx = 16, accent = CRIM }) {
   const g = G(p);
-  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, g);
-  mk('rect', { x: x + 16, y: y + 1, width: Math.max(0, w - 32), height: 4, rx: 2, fill: accent, opacity: 0.92 }, g);
+  mk('rect', { x, y, width: w, height: h, rx, class: 'at-surface' }, g);
+  mk('rect', { x: x + 18, y: y + 1, width: Math.max(0, w - 36), height: 3, rx: 1.5, fill: accent, opacity: 0.9 }, g);
   return g;
 }
 
@@ -80,121 +78,94 @@ function runSpotlight(cards, D, extraTick, allOnAt) {
   }, D);
 }
 
-// Reusable Intestine (NPC1L1) -> Plasma LDL -> Hepatocyte (HMG-CoA / LDL-R / PCSK9 / PPAR-alpha) stage
+// Bespoke Intestine (NPC1L1) -> Plasma LDL -> Hepatocyte (HMG-CoA / LDL-R / PCSK9 / PPAR-alpha) SVG stage
 function dyslipHepaticStage(w) {
   const g = G(w);
 
-  // 1. Intestinal wall (left, x=85..385, y=205..605)
-  const cGut = glassCard(g, { x: 85, y: 205, w: 300, h: 400, rx: 28, accent: GOLD });
-  medFitBoxText(cGut, 'INTESTIN GRÊLE', 85, 248, 300, { size: 21, fill: GOLD, weight: 800 });
-  medFitBoxText(cGut, 'Absorption cholestérol & bile', 85, 278, 300, { size: 16, fill: MED.dim, weight: 600 });
+  const cGut = atPanel(g, { x: 85, y: 195, w: 300, h: 405, rx: 20, accent: GOLD });
+  medFitBoxText(cGut, 'INTESTIN GRÊLE', 85, 238, 300, { size: 20, fill: GOLD, weight: 800 });
+  medFitBoxText(cGut, 'Absorption cholestérol & bile', 85, 268, 300, { size: 15, fill: MED.dim, weight: 600 });
 
-  // NPC1L1 transporter gate on right edge of intestine (x=385, y=355)
-  const npcGate = G(cGut, { x: 385, y: 355 });
-  mk('rect', { x: -42, y: -34, width: 84, height: 68, rx: 14, fill: '#182622', stroke: GOLD, 'stroke-width': 3.5 }, npcGate);
+  const npcGate = G(cGut, { x: 385, y: 348 });
+  mk('rect', { x: -42, y: -32, width: 84, height: 64, rx: 12, fill: '#182220', stroke: GOLD, 'stroke-width': 3 }, npcGate);
   medFitBoxText(npcGate, 'NPC1L1', -42, 6, 84, { size: 14, fill: GOLD, weight: 800, padX: 10 });
 
-  // Bile acid reabsorption channel lower down (x=385, y=505)
-  const bileGate = G(cGut, { x: 385, y: 505 });
-  mk('rect', { x: -38, y: -30, width: 76, height: 60, rx: 12, fill: '#182622', stroke: TEAL, 'stroke-width': 3 }, bileGate);
+  const bileGate = G(cGut, { x: 385, y: 498 });
+  mk('rect', { x: -38, y: -28, width: 76, height: 56, rx: 12, fill: '#182220', stroke: TEAL, 'stroke-width': 2.5 }, bileGate);
   medFitBoxText(bileGate, 'Bile', -38, 6, 76, { size: 15, fill: TEAL, weight: 800, padX: 10 });
 
-  // 2. Plasma / Circulation corridor (middle, x=430..710)
-  const cPlasma = glassCard(g, { x: 430, y: 205, w: 280, h: 400, rx: 24, accent: CRIM });
-  medFitBoxText(cPlasma, 'CIRCULATION SANGUINE', 430, 246, 280, { size: 18, fill: CRIM, weight: 800 });
-  medFitBoxText(cPlasma, 'Particules C-LDL & TG', 430, 274, 280, { size: 15, fill: MED.dim, weight: 600 });
+  const cPlasma = atPanel(g, { x: 430, y: 195, w: 280, h: 405, rx: 18, accent: CRIM });
+  medFitBoxText(cPlasma, 'CIRCULATION SANGUINE', 430, 236, 280, { size: 17, fill: CRIM, weight: 800 });
+  medFitBoxText(cPlasma, 'Particules C-LDL & TG', 430, 264, 280, { size: 14, fill: MED.dim, weight: 600 });
 
-  // Flowing cholesterol dots from intestine across NPC1L1
   const gutParticles = Array.from({ length: 8 }, (_, i) => ({
-    el: glowDot(g, 7, GOLD, 0.9),
+    el: glowDot(g, 6.5, GOLD, 0.9),
     phase: i / 8,
   }));
 
-  // Floating LDL particles in blood moving toward hepatocyte LDL-R
   const ldlParticles = Array.from({ length: 12 }, (_, i) => ({
-    el: glowDot(g, 9, CRIM, 0.92),
-    halo: glowDot(g, 15, 'rgba(240,101,101,0.28)', 0.7),
+    el: glowDot(g, 8.5, CRIM, 0.92),
+    halo: glowDot(g, 14, 'rgba(240,101,101,0.24)', 0.7),
     row: i % 3,
     phase: i / 12,
   }));
 
-  // 3. Hepatocyte container (right, x=755..1515, y=165..635)
-  const cLiver = glassCard(g, { x: 755, y: 165, w: 760, h: 470, rx: 32, accent: BLUE });
-  medFitBoxText(cLiver, 'HÉPATOCYTE (FOIE)', 755, 208, 760, { size: 22, fill: BLUE, weight: 800 });
+  const cLiver = atPanel(g, { x: 755, y: 162, w: 760, h: 468, rx: 22, accent: BLUE });
+  medFitBoxText(cLiver, 'HÉPATOCYTE (FOIE)', 755, 204, 760, { size: 21, fill: BLUE, weight: 800 });
 
-  // 3 LDL-Receptor Y-cups on left membrane of hepatocyte (x=755)
-  const ldlRecs = [305, 390, 475].map((ry) => {
+  const ldlRecs = [298, 382, 466].map((ry) => {
     const rg = G(cLiver, { x: 755, y: ry });
-    path(rg, 'M-24 -22 C-6 -22, -6 22, -24 22 M-10 0 H26', { stroke: GREEN, 'stroke-width': 7, fill: 'none', 'stroke-linecap': 'round' });
+    path(rg, 'M-24 -20 C-6 -20, -6 20, -24 20 M-10 0 H26', { stroke: GREEN, 'stroke-width': 6.5, fill: 'none', 'stroke-linecap': 'round' });
     return rg;
   });
-  medLabel(cLiver, 'Récepteurs LDL-R', { x: 755, y: 545, size: 18, fill: GREEN, stroke: GREEN });
+  T(cLiver, 'Récepteurs LDL-R', { x: 755, y: 536, size: 17, weight: 800, anchor: 'middle', class: 'at-good' });
 
-  // Inside hepatocyte: HMG-CoA Reductase engine (top-center)
-  mk('rect', { x: 830, y: 245, width: 295, height: 145, rx: 20, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2.5 }, cLiver);
-  medFitBoxText(cLiver, 'HMG-CoA réductase', 830, 286, 295, { size: 20, fill: CRIM, weight: 800 });
-  medFitBoxText(cLiver, 'Synthèse cholestérol', 830, 322, 295, { size: 16, fill: MED.chalk, weight: 600 });
-  const hmgGear = G(cLiver, { x: 978, y: 360 });
-  mk('circle', { cx: 0, cy: 0, r: 20, fill: 'none', stroke: CRIM, 'stroke-width': 5, 'stroke-dasharray': '8 6' }, hmgGear);
+  mk('rect', { x: 830, y: 240, width: 295, height: 142, rx: 16, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 2 }, cLiver);
+  medFitBoxText(cLiver, 'HMG-CoA réductase', 830, 280, 295, { size: 19, fill: CRIM, weight: 800 });
+  medFitBoxText(cLiver, 'Synthèse cholestérol', 830, 314, 295, { size: 15, fill: MED.chalk, weight: 600 });
+  const hmgGear = G(cLiver, { x: 978, y: 352 });
+  mk('circle', { cx: 0, cy: 0, r: 19, fill: 'none', stroke: CRIM, 'stroke-width': 4.5, 'stroke-dasharray': '8 6' }, hmgGear);
 
-  // Inside hepatocyte: PCSK9 pathway (top-right)
-  mk('rect', { x: 1165, y: 245, width: 315, height: 145, rx: 20, fill: 'rgba(176,138,245,0.12)', stroke: PURP, 'stroke-width': 2.5 }, cLiver);
-  medFitBoxText(cLiver, 'Protéine PCSK9', 1165, 286, 315, { size: 20, fill: PURP, weight: 800 });
-  medFitBoxText(cLiver, 'Détruit les LDL-R → ↑ C-LDL', 1165, 324, 315, { size: 16, fill: MED.chalk, weight: 600 });
-  const pcskPath = path(cLiver, 'M1170 360 Q980 410 790 360', { stroke: 'rgba(176,138,245,0.28)', 'stroke-width': 2, 'stroke-dasharray': '5 5', fill: 'none' });
+  mk('rect', { x: 1165, y: 240, width: 315, height: 142, rx: 16, fill: 'rgba(176,138,245,0.10)', stroke: PURP, 'stroke-width': 2 }, cLiver);
+  medFitBoxText(cLiver, 'Protéine PCSK9', 1165, 280, 315, { size: 19, fill: PURP, weight: 800 });
+  medFitBoxText(cLiver, 'Détruit les LDL-R → ↑ C-LDL', 1165, 316, 315, { size: 15, fill: MED.chalk, weight: 600 });
+  const pcskPath = path(cLiver, 'M1170 352 Q980 400 790 352', { stroke: 'rgba(176,138,245,0.28)', 'stroke-width': 2, 'stroke-dasharray': '5 5', fill: 'none' });
   const pcskLen = pcskPath.getTotalLength();
-  const pcskDot = glowDot(cLiver, 9, PURP, 0.95);
+  const pcskDot = glowDot(cLiver, 8.5, PURP, 0.95);
 
-  // Inside hepatocyte: PPAR-alpha / TG clearance box (bottom)
-  mk('rect', { x: 830, y: 430, width: 650, height: 165, rx: 20, fill: 'rgba(78,201,176,0.09)', stroke: TEAL, 'stroke-width': 2.5 }, cLiver);
-  medFitBoxText(cLiver, 'VOIE DES TRIGLYCÉRIDES · PPAR-α (FIBRATES)', 830, 472, 650, { size: 19, fill: TEAL, weight: 800 });
-  medFitBoxText(cLiver, 'Lipoprotéine lipase (LPL) ↑ · Synthèse hépatique VLDL/TG ↓', 830, 514, 650, { size: 17, fill: MED.chalk, weight: 600 });
-  const tgPath = path(cLiver, 'M870 556 H1440', { stroke: 'rgba(78,201,176,0.22)', 'stroke-width': 2, fill: 'none' });
+  mk('rect', { x: 830, y: 422, width: 650, height: 162, rx: 16, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 2 }, cLiver);
+  medFitBoxText(cLiver, 'VOIE DES TRIGLYCÉRIDES · PPAR-α (FIBRATES)', 830, 464, 650, { size: 18, fill: TEAL, weight: 800 });
+  medFitBoxText(cLiver, 'Lipoprotéine lipase (LPL) ↑ · Synthèse hépatique VLDL/TG ↓', 830, 506, 650, { size: 16, fill: MED.chalk, weight: 600 });
+  const tgPath = path(cLiver, 'M870 548 H1440', { stroke: 'rgba(78,201,176,0.22)', 'stroke-width': 2, fill: 'none' });
   const tgLen = tgPath.getTotalLength();
   const tgDots = Array.from({ length: 8 }, (_, i) => ({
-    el: glowDot(cLiver, 7, TEAL, 0.9),
+    el: glowDot(cLiver, 6.5, TEAL, 0.9),
     phase: i / 8,
   }));
 
   g.tick = (t, { statinOn = 0, ezetOn = 0, pcsk9Blocked = 0, fibrateOn = 0 } = {}) => {
     const animT = REDUCED_MOTION ? 0 : t;
-    // HMG-CoA gear spins slower when statin blocks it
     put(hmgGear, { r: animT * (85 - 75 * statinOn) });
-
-    // LDL-R cups grow brighter & scale up when statin or PCSK9i active
     const recBoost = 1 + 0.16 * statinOn + 0.16 * pcsk9Blocked;
     ldlRecs.forEach((rg, idx) => {
-      const pulse = recBoost + (REDUCED_MOTION ? 0 : 0.04 * Math.sin(animT * 3.5 + idx));
-      put(rg, { s: pulse });
+      put(rg, { s: recBoost + (REDUCED_MOTION ? 0 : 0.04 * Math.sin(animT * 3.5 + idx)) });
     });
-
-    // Gut absorption particles across NPC1L1
     for (const p of gutParticles) {
       const u = (p.phase + animT * 0.38) % 1;
       const endX = ezetOn > 0.5 ? 350 : 465;
-      const px = 195 + u * (endX - 195);
-      const py = 355 + Math.sin(u * 8 + p.phase * 10) * 10;
-      put(p.el, { x: px, y: py, o: ezetOn > 0.5 ? (1 - u * 0.72) : 0.92 });
+      put(p.el, { x: 195 + u * (endX - 195), y: 348 + Math.sin(u * 8 + p.phase * 10) * 10, o: ezetOn > 0.5 ? (1 - u * 0.72) : 0.92 });
     }
-
-    // Plasma LDL particles pulled into hepatocyte faster as LDL-R increase
     const clearSpeed = 0.24 + 0.34 * statinOn + 0.34 * pcsk9Blocked;
     for (const p of ldlParticles) {
       const u = (p.phase + animT * clearSpeed) % 1;
-      const sy = [305, 390, 475][p.row];
-      const px = 465 + u * 278;
-      const py = sy + Math.sin(u * 9 + p.row * 2) * 10;
+      const sy = [298, 382, 466][p.row];
       const fade = (statinOn > 0.5 || pcsk9Blocked > 0.5) ? (1 - u * 0.55) : 0.92;
-      put(p.el, { x: px, y: py, o: fade });
-      put(p.halo, { x: px, y: py, o: fade * 0.45 });
+      put(p.el, { x: 465 + u * 278, y: sy + Math.sin(u * 9 + p.row * 2) * 10, o: fade });
+      put(p.halo, { x: 465 + u * 278, y: sy + Math.sin(u * 9 + p.row * 2) * 10, o: fade * 0.45 });
     }
-
-    // PCSK9 particle shuttling from box toward LDL-R (stops when PCSK9i docked)
     const pu = (animT * 0.45) % 1;
     const pPt = pcskPath.getPointAtLength(pu * (pcsk9Blocked > 0.5 ? 0.12 : 1) * pcskLen);
     put(pcskDot, { x: pPt.x, y: pPt.y, o: 1 - 0.8 * pcsk9Blocked });
-
-    // TG clearance dots inside PPAR-alpha box
     const tgSpeed = 0.25 + 0.45 * fibrateOn;
     for (const d of tgDots) {
       const u = (d.phase + animT * tgSpeed) % 1;
@@ -203,75 +174,41 @@ function dyslipHepaticStage(w) {
     }
   };
 
-  return { g, npcGate, bileGate, ldlRecs, cGut, cPlasma, cLiver };
+  return { g, cGut, cPlasma, cLiver };
 }
 
-/* ---------- BEATS ---------- */
 const BEATS = [
-
 // ============================================================================
 // PART 1: MENTAL MODEL, MECHANISM & LIPID PANEL
 // ============================================================================
 ['intro', 'Chapitre 2 : Dyslipidémie (SCC 2021)', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.88 });
-  cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.2);
-  const w = cam.world;
-
-  // Living coronary artery in background with RBCs + golden LDL atherogenic particles
-  const vessel = medVessel(w, { x: 240, y: 555, w: 1120, h: 108, rbcCount: 14, o: 0.85 });
-  const ldlDots = Array.from({ length: 14 }, (_, i) => ({
-    el: glowDot(w, i % 2 ? 7 : 5, GOLD, 0.85),
-    phase: i / 14,
-    lane: ((i % 3) - 1) * 24,
-  }));
-
-  const drawIntro = (t) => {
-    vessel.tick(t, 0.24);
-    for (const d of ldlDots) {
-      const u = (d.phase + t * 0.20) % 1;
-      const x = 270 + u * 1060;
-      const y = 555 + d.lane + Math.sin(u * 12 + t * 2) * 8;
-      put(d.el, { x, y });
-    }
-  };
-  drawIntro(0);
-  if (!REDUCED_MOTION) clockRun(drawIntro, D);
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'CARDIOVASCULAIRE · CHAPITRE 2 · LIGNES DIRECTRICES SCC 2021', {
-    x: 800, y: 122, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  AT.intro(p, D, {
+    tag: 'CARDIOVASCULAIRE · CHAPITRE 2 · LIGNES DIRECTRICES SCC 2021',
+    title: 'Dyslipidémie',
+    subtitle: 'Statines, seuils SCC, interactions et sécurité',
+    rule1: 'Les statines préviennent les événements CV — elles ne normalisent pas un chiffre',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['≥ 5,0 mmol/L', 'Statine sans score'],
+      ['≥ 1,8 mmol/L', 'Intensifier MCVA'],
+      ['TG > 10', 'Fibrate (pancréatite)'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  T(titleG, 'Dyslipidémie', { x: 800, y: 220, size: 78, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'Statines, seuils SCC, interactions & sécurité', { x: 800, y: 292, size: 42, weight: 800, fill: CRIM, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, 'Les statines préviennent les événements CV — elles ne normalisent pas un chiffre', {
-    x: 800, y: 405, size: 25, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Ordre BEPC : 1. Affection indiquant une statine d’abord  →  2. Calculateur Framingham ensuite', {
-    x: 800, y: 710, size: 22, fill: MED.chalk, o: 0, stroke: CRIM,
-  }), m('rule2'));
 }],
 
 ['pathway', 'Biologie hépatique : NPC1L1, HMG-CoA & PCSK9', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 430, z: 0.95 });
-  const stage = dyslipHepaticStage(cam.world);
-
-  medSectionTag(p, 'Partie 1 · Circuit lipidique & cibles moléculaires');
+  AT.header(p, 'Circuit lipidique & cibles moléculaires', 'Partie 1 · NPC1L1 intestinal, HMG-CoA hépatique, PCSK9 et PPAR-α');
   medBadge(p, 'exam', m('pcsk9'));
 
-  // Camera choreography across intestine -> hepatocyte HMG-CoA -> PCSK9 -> overview
-  cam.to({ x: 340, y: 400, z: 1.24 }, m('gut', 0.2), 1.3);
-  cam.to({ x: 930, y: 365, z: 1.20 }, m('liver', 0.2), 1.3);
-  cam.to({ x: 1180, y: 365, z: 1.22 }, m('pcsk9', 0.2), 1.3);
-  cam.to({ x: 800, y: 425, z: 0.95 }, m('tg', 0.1), 1.2);
+  const stage = dyslipHepaticStage(p);
 
-  const cap1 = medLabel(p, 'Intestin : NPC1L1 absorbe le cholestérol alimentaire et biliaire', { x: 800, y: 740, size: 23, fill: GOLD, o: 0, stroke: GOLD });
-  const cap2 = medLabel(p, 'Foie : HMG-CoA réductase ↓ → ↑ récepteurs LDL-R en surface → ↓ C-LDL sanguin', { x: 800, y: 740, size: 22, fill: BLUE, o: 0, stroke: BLUE });
-  const cap3 = medLabel(p, 'PCSK9 détruit les LDL-R · PPAR-α (Fibrates) accélère la clairance des triglycérides', { x: 800, y: 740, size: 22, fill: PURP, o: 0, stroke: PURP });
+  const cap1 = AT.caption(p, 'Intestin : NPC1L1 absorbe le cholestérol alimentaire et biliaire', 'at-warn');
+  const cap2 = AT.caption(p, 'Foie : HMG-CoA réductase ↓ → ↑ récepteurs LDL-R en surface → ↓ C-LDL sanguin', 'at-accent');
+  const cap3 = AT.caption(p, 'PCSK9 détruit les LDL-R · PPAR-α (fibrates) accélère la clairance des triglycérides', 'at-good');
+  [cap1, cap2, cap3].forEach((c) => c.setAttribute('opacity', '0'));
 
   show(cap1, m('gut', 0.3));
   hide(cap1, m('liver', -0.1), 0.25);
@@ -285,40 +222,35 @@ const BEATS = [
     (t) => stage.g.tick(t, { statinOn: 0, ezetOn: 0, pcsk9Blocked: 0, fibrateOn: ramp(t, m('tg'), m('tg', 1.2)) }),
     m('tg')
   );
+
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Circuit lipidique'],
+    [m('gut'), 'nuance', 'NPC1L1 intestinal'],
+    [m('liver'), 'action', 'HMG-CoA & LDL-R'],
+    [m('pcsk9'), 'alert', 'PCSK9 & PPAR-α'],
+  ], { lead: false });
 }],
 
 ['docking', 'Amarrage des 5 classes hypolipémiantes', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 425, z: 0.95 });
-  const stage = dyslipHepaticStage(cam.world);
-  const w = cam.world;
+  AT.header(p, 'Amarrage des 5 classes hypolipémiantes', 'Partie 1 · Statines, ézétimibe, PCSK9i, fibrates et chélateurs');
 
-  medSectionTag(p, 'Partie 1 · Mécanismes d’action par classe');
-
-  const dStatin = medPill(w, { x: 940, y: 92, label: 'Statines (HMG-CoA · ≥50 %)', color: CRIM, size: 17, o: 0 });
-  const dEzet   = medPill(w, { x: 385, y: 92, label: 'Ézétimibe (NPC1L1 · −14–25 %)', color: GOLD, size: 17, o: 0 });
-  const dPcsk9  = medPill(w, { x: 1350, y: 92, label: 'PCSK9i (Évolo/Aliro · −60 %)', color: PURP, size: 17, o: 0 });
-  const dFib    = medPill(w, { x: 1155, y: 705, label: 'Fibrates (PPAR-α · TG −20–50 %)', color: TEAL, size: 18, o: 0 });
-  const dBas    = medPill(w, { x: 385, y: 705, label: 'Chélateurs (Bile · non absorbés)', color: BLUE, size: 18, o: 0 });
+  const stage = dyslipHepaticStage(p);
+  const dStatin = medPill(p, { x: 940, y: 120, label: 'Statines (HMG-CoA · ≥50 %)', color: CRIM, size: 16, o: 0 });
+  const dEzet   = medPill(p, { x: 385, y: 120, label: 'Ézétimibe (NPC1L1 · −14–25 %)', color: GOLD, size: 16, o: 0 });
+  const dPcsk9  = medPill(p, { x: 1350, y: 120, label: 'PCSK9i (Évolo/Aliro · −60 %)', color: PURP, size: 16, o: 0 });
+  const dFib    = medPill(p, { x: 1155, y: 676, label: 'Fibrates (PPAR-α · TG −20–50 %)', color: TEAL, size: 17, o: 0 });
+  const dBas    = medPill(p, { x: 385, y: 676, label: 'Chélateurs (Bile · non absorbés)', color: BLUE, size: 17, o: 0 });
 
   show(dStatin, m('statin'), 0.35);
-  tw(dStatin, { y: 128 }, m('statin', 0.25), 0.9, io);
-
   show(dEzet, m('ezet'), 0.35);
-  tw(dEzet, { y: 156 }, m('ezet', 0.25), 0.9, io);
-
   show(dPcsk9, m('pcsk9'), 0.35);
-  tw(dPcsk9, { y: 128 }, m('pcsk9', 0.25), 0.9, io);
-
   show(dFib, m('other'), 0.35);
-  tw(dFib, { y: 668 }, m('other', 0.25), 0.9, io);
-
   show(dBas, m('other', 0.5), 0.35);
-  tw(dBas, { y: 652 }, m('other', 0.7), 0.9, io);
 
-  show(medLabel(p, 'Ordre habituel : Statine max tolérée → Ézétimibe → Inhibiteur PCSK9', {
-    x: 800, y: 760, size: 22, fill: MED.chalk, o: 0, stroke: CRIM,
-  }), m('other', 1.4));
+  const cap = AT.caption(p, 'Ordre habituel : Statine max tolérée → Ézétimibe → Inhibiteur PCSK9', 'at-accent');
+  cap.setAttribute('opacity', '0');
+  show(cap, m('other', 1.4));
 
   clockRun((t) => {
     stage.g.tick(t, {
@@ -328,75 +260,78 @@ const BEATS = [
       fibrateOn: ramp(t, m('other', 0.8), m('other', 1.5)),
     });
   }, D);
+
+  AT.moodTrack(D, [
+    [0, 'neutral', '5 classes'],
+    [m('statin'), 'action', 'Statines (HMG-CoA)'],
+    [m('ezet'), 'nuance', 'Ézétimibe (NPC1L1)'],
+    [m('pcsk9'), 'alert', 'PCSK9i (-60 %)'],
+  ], { lead: false });
 }],
 
 ['lipid_panel', 'Bilan lipidique, Friedewald & Causes secondaires', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 1 · Dépistage, Friedewald & Causes secondaires');
+  AT.header(p, 'Bilan lipidique, Friedewald & causes secondaires', 'Partie 1 · Dépistage SCC 2021 et seuils TG');
   medBadge(p, 'exam', m('friedewald'));
 
-  // Left: Animated Friedewald TG Threshold Analyzer (x=85..770, y=135..565)
-  const cFried = glassCard(p, { x: 85, y: 135, w: 685, h: 430, rx: 22, accent: GOLD });
-  medFitBoxText(cFried, 'PIÈGE DE FRIEDEWALD : QUAND LE C-LDL ÉCHOUE', 85, 178, 685, { size: 20, fill: GOLD, weight: 800 });
+  // Animated Friedewald TG Threshold Analyzer inside clean AT surface
+  const cFried = atPanel(p, { x: 90, y: 138, w: 1420, h: 152, rx: 16, accent: GOLD });
+  medFitBoxText(cFried, 'PIÈGE DE FRIEDEWALD : C-non-HDL ou Apo B dès TG > 1,5 mmol/L · À jeun requis si TG > 4,5 mmol/L', 122, 174, 1356, { size: 17, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  mk('rect', { x: 122, y: 196, width: 1356, height: 28, rx: 14, fill: 'rgba(255,255,255,0.08)' }, cFried);
+  const tgBar = mk('rect', { x: 122, y: 196, width: 220, height: 28, rx: 14, fill: GREEN }, cFried);
+  const x15 = 122 + (1.5 / 6.0) * 1356;
+  const x45 = 122 + (4.5 / 6.0) * 1356;
+  path(cFried, `M${x15} 188 V232 M${x45} 188 V232`, { stroke: MED.chalk, 'stroke-width': 2.5, 'stroke-dasharray': '5 4' });
+  T(cFried, '1,5 mmol/L', { x: x15, y: 256, size: 15, weight: 700, fill: GOLD, anchor: 'middle' });
+  T(cFried, '4,5 mmol/L (à jeun)', { x: x45, y: 256, size: 15, weight: 700, fill: CRIM, anchor: 'middle' });
+  const tgValLbl = T(cFried, 'TG = 1,0 mmol/L · C-LDL calculé fiable', { x: 1478, y: 266, size: 17, weight: 800, anchor: 'end', class: 'at-good' });
 
-  // Animated TG bar
-  medFitBoxText(cFried, 'Triglycérides mesurés (mmol/L)', 115, 232, 625, { size: 18, fill: MED.chalk, anchor: 'start' });
-  mk('rect', { x: 133, y: 254, width: 580, height: 32, rx: 16, fill: 'rgba(255,255,255,0.08)' }, cFried);
-  const tgBar = mk('rect', { x: 133, y: 254, width: 100, height: 32, rx: 16, fill: GREEN }, cFried);
-  // Threshold ticks at 1.5 and 4.5 (scale 0..6.0 mmol/L)
-  const x15 = 133 + (1.5 / 6.0) * 580;
-  const x45 = 133 + (4.5 / 6.0) * 580;
-  path(cFried, `M${x15} 246 V294 M${x45} 246 V294`, { stroke: MED.chalk, 'stroke-width': 2.5, 'stroke-dasharray': '5 4' });
-  T(cFried, '1,5', { x: x15, y: 316, size: 16, weight: 700, fill: GOLD, anchor: 'middle' });
-  T(cFried, '4,5 (à jeun!)', { x: x45, y: 316, size: 16, weight: 700, fill: CRIM, anchor: 'middle' });
+  AT.twoCol(p, {
+    y: 318,
+    leftMark: m('screen'),
+    splitMark: m('sec'),
+    left: {
+      header: { icon: 'check', title: 'Qui dépister (SCC 2021)', cls: 'at-accent' },
+      rows: [
+        { title: 'Âge & populations', desc: '♂/♀ ≥ 40 ans (ou ménopause) · Plus tôt : Sud-Asiatiques, Premières Nations, ATCD fam.' },
+        { title: 'Signes physiques', desc: 'Xanthomes, xanthélasma, arc cornéen, lipémie rétinienne · Jeûne non requis (sauf TG > 4,5)' },
+      ],
+    },
+    right: {
+      header: { icon: 'alert', title: 'Causes secondaires à écarter', cls: 'at-bad' },
+      rows: [
+        { title: 'Maladies', desc: 'Hypothyroïdie · Diabète mal maîtrisé · Alcool · Syndrome néphrotique / MRC' },
+        { title: 'Médicaments', desc: 'Corticoïdes · Thiazidiques · Antipsychotiques atypiques · IP (VIH) · Rétinoïdes (↑↑ TG)' },
+      ],
+    },
+  });
 
-  const tgValLbl = medLabel(cFried, 'TG = 1,0 mmol/L · C-LDL calculé fiable ✓', { x: 428, y: 378, size: 20, fill: GREEN, stroke: GREEN });
-
-  // Replacement metrics box
-  const altBox = G(cFried, { o: 0.35 });
-  mk('rect', { x: 125, y: 425, width: 605, height: 110, rx: 16, fill: 'rgba(110,194,247,0.12)', stroke: BLUE, 'stroke-width': 2.5 }, altBox);
-  medFitBoxText(altBox, 'UTILISER C-non-HDL ou Apo B dès TG > 1,5 mmol/L', 125, 466, 605, { size: 19, fill: BLUE, weight: 800 });
-  medFitBoxText(altBox, 'Mieux corrélés aux événements CV que le C-LDL calculé !', 125, 506, 605, { size: 17, fill: MED.chalk, weight: 600 });
-
-  // Right-top: Screening rules (x=815..1515, y=135..335)
-  const scrG = G(p, { o: 0, x: 20 });
-  const cScr = glassCard(scrG, { x: 815, y: 135, w: 700, h: 200, rx: 20, accent: TEAL });
-  medFitBoxText(cScr, 'QUI DÉPISTER (SCC 2021)', 815, 174, 700, { size: 20, fill: TEAL, weight: 800 });
-  medFitBoxText(cScr, '♂ et ♀ ≥ 40 ans (ou ménopause) · Plus tôt : Sud-Asiatiques, Premières Nations, ATCD fam.', 815, 224, 700, { size: 18, fill: MED.chalk, weight: 600 });
-  medFitBoxText(cScr, 'Jeûne NON requis (sauf TG > 4,5) · Signes : xanthomes, xanthélasma, arc cornéen, lipémie rétinienne', 815, 282, 700, { size: 17, fill: GOLD, weight: 700 });
-  tw(scrG, { o: 1, x: 0 }, m('screen'), 0.55, out);
-
-  // Right-bottom: Secondary causes (x=815..1515, y=360..565)
-  const secG = G(p, { o: 0, x: 20 });
-  const cSec = glassCard(secG, { x: 815, y: 360, w: 700, h: 205, rx: 20, accent: CRIM });
-  medFitBoxText(cSec, 'ÉCARTER D’ABORD LES CAUSES SECONDAIRES', 815, 398, 700, { size: 20, fill: CRIM, weight: 800 });
-  medFitBoxText(cSec, 'Maladies : Hypothyroïdie · Diabète mal maîtrisé · Alcool · Syndrome néphrotique / MRC', 815, 452, 700, { size: 18, fill: MED.chalk, weight: 600 });
-  medFitBoxText(cSec, 'Rx : Corticoïdes · Thiazidiques · Antipsychotiques atypiques · IP (VIH) · Rétinoïdes oraux (↑↑ TG)', 815, 514, 700, { size: 17, fill: GOLD, weight: 700 });
-  tw(secG, { o: 1, x: 0 }, m('sec'), 0.55, out);
-
-  // Bottom surrogate vs clinical endpoint pearl
-  show(medLabel(p, 'BEPC : Baisse du C-LDL = critère de substitution (surrogate) · Réduction des MACE = critère clinique réel', {
-    x: 800, y: 665, size: 21, fill: MED.chalk, o: 0, stroke: CRIM,
-  }), m('sec', 1.8));
+  const cap = AT.caption(p, 'BEPC : baisse du C-LDL = critère de substitution · réduction des MACE = critère clinique réel', 'at-accent');
+  cap.setAttribute('opacity', '0');
+  show(cap, m('sec', 1.8));
 
   const tF = m('friedewald');
   let lastSt = -1;
-  runSpotlight([[cFried, tF], [cScr, m('screen')], [cSec, m('sec')]], D, (t) => {
+  clockRun((t) => {
     const q = ramp(t, tF, tF + 2.6);
-    const tg = 1.0 + q * 4.2; // 1.0 -> 5.2 mmol/L
-    const wPx = (tg / 6.0) * 580;
-    tgBar.setAttribute('width', wPx.toFixed(1));
-    const col = tg > 4.5 ? CRIM : tg > 1.5 ? GOLD : GREEN;
-    tgBar.setAttribute('fill', col);
-    put(altBox, { o: tg > 1.5 ? 1 : 0.35 });
+    const tg = 1.0 + q * 4.2;
+    tgBar.setAttribute('width', ((tg / 6.0) * 1356).toFixed(1));
+    tgBar.setAttribute('fill', tg > 4.5 ? CRIM : tg > 1.5 ? GOLD : GREEN);
     const st = tg > 4.5 ? 2 : tg > 1.5 ? 1 : 0;
     if (st !== lastSt) {
       lastSt = st;
-      if (st === 0) tgValLbl.setText('TG = 1,0 mmol/L · C-LDL calculé fiable ✓', GREEN);
-      else if (st === 1) tgValLbl.setText('TG > 1,5 mmol/L · Préférer C-non-HDL ou Apo B', GOLD);
-      else tgValLbl.setText('TG > 4,5 mmol/L · Friedewald INVALIDE (à jeun requis !)', CRIM);
+      if (st === 0) { tgValLbl.textContent = 'TG = 1,0 mmol/L · C-LDL calculé fiable'; tgValLbl.setAttribute('class', 'at-good'); }
+      else if (st === 1) { tgValLbl.textContent = 'TG > 1,5 mmol/L · Préférer C-non-HDL ou Apo B'; tgValLbl.setAttribute('class', 'at-warn'); }
+      else { tgValLbl.textContent = 'TG > 4,5 mmol/L · Friedewald INVALIDE (à jeun)'; tgValLbl.setAttribute('class', 'at-bad'); }
     }
-  });
+  }, D);
+
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Bilan lipidique'],
+    [m('friedewald'), 'alert', 'Piège de Friedewald'],
+    [m('screen'), 'action', 'Dépistage SCC'],
+    [m('sec'), 'nuance', 'Causes secondaires'],
+  ], { lead: false });
 }],
 
 ['q_part1', 'Questions BEPC · Bilan, Critère & Framingham', () => { panel(0); }, {
@@ -410,12 +345,12 @@ const BEATS = [
 
 ['blanks_seuils', 'Rappel éclair · 4 seuils lipidiques SCC 2021', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Repères chiffrés SCC');
-  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 seuils', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: CRIM, anchor: 'middle' });
-  medLabel(p, 'Statine sans score · Intensification MCVA · Pancréatite · Chélateurs CI', { x: 800, y: 440, size: 22, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Vérification active · Repères chiffrés SCC',
+    subtitle: 'Statine sans score · Intensification MCVA · Pancréatite · Chélateurs CI',
+    bigLabel: '4 seuils',
+    subLabel: 'haute rentabilité BEPC',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -444,139 +379,124 @@ const BEATS = [
 // ============================================================================
 ['risk_gauge', 'Affections d’abord, Framingham modifié ensuite', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Stratification du risque SCC 2021');
+  AT.header(p, 'Affections d’abord, Framingham ensuite', 'Partie 2 · Stratification du risque SCC 2021');
   medBadge(p, 'exam', m('sic'));
 
-  // Left: Semi-circular Framingham Risk Gauge centered at (435, 495), R=225
-  const GX = 435, GY = 495, GR = 220;
+  // Bespoke Semi-circular Framingham Risk Gauge
+  const GX = 400, GY = 465, GR = 198;
   const arcSeg = (a0, a1, col) => {
     const r0 = (a0 * Math.PI) / 180, r1 = (a1 * Math.PI) / 180;
     const x0 = GX + GR * Math.cos(r0), y0 = GY + GR * Math.sin(r0);
     const x1 = GX + GR * Math.cos(r1), y1 = GY + GR * Math.sin(r1);
     return path(p, `M${x0.toFixed(1)} ${y0.toFixed(1)} A${GR} ${GR} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`, {
-      stroke: col, 'stroke-width': 32, fill: 'none', 'stroke-linecap': 'butt',
+      stroke: col, 'stroke-width': 28, fill: 'none', 'stroke-linecap': 'butt',
     });
   };
-  arcSeg(-180, -138, TEAL);   // Faible <10%
-  arcSeg(-136, -90,  GOLD);   // Intermédiaire 10-19%
-  arcSeg(-88,  -42,  ROSE);   // Élevé >=20%
-  arcSeg(-40,  0,    CRIM);   // Affection statine (0 calcul!)
-
-  medLabel(p, '<10 % Faible', { x: 165, y: 440, size: 17, fill: TEAL });
-  medLabel(p, '10–19 % Interm.', { x: 260, y: 245, size: 17, fill: GOLD });
-  medLabel(p, '≥20 % Élevé', { x: 565, y: 245, size: 17, fill: ROSE });
-  medLabel(p, 'Affection (0 calcul)', { x: 680, y: 420, size: 17, fill: CRIM, stroke: CRIM });
+  arcSeg(-180, -138, TEAL);
+  arcSeg(-136, -90,  GOLD);
+  arcSeg(-88,  -42,  ROSE);
+  arcSeg(-40,  0,    CRIM);
+  T(p, '<10 %', { x: 155, y: 424, size: 16, weight: 700, fill: TEAL, anchor: 'middle' });
+  T(p, '10–19 %', { x: 245, y: 248, size: 16, weight: 700, fill: GOLD, anchor: 'middle' });
+  T(p, '≥20 %', { x: 525, y: 248, size: 16, weight: 700, fill: ROSE, anchor: 'middle' });
+  T(p, 'Affection', { x: 635, y: 416, size: 16, weight: 800, fill: CRIM, anchor: 'middle' });
 
   const needle = G(p, { x: GX, y: GY, r: -18 });
-  path(needle, 'M0 -10 L180 0 L0 10 Z', { fill: MED.chalk });
-  mk('circle', { cx: 0, cy: 0, r: 17, fill: CRIM, stroke: MED.chalk, 'stroke-width': 3 }, needle);
+  path(needle, 'M0 -9 L160 0 L0 9 Z', { fill: MED.chalk });
+  mk('circle', { cx: 0, cy: 0, r: 15, fill: CRIM, stroke: MED.chalk, 'stroke-width': 3 }, needle);
+  const gaugeRead = AT.caption(p, '4 AFFECTIONS : Statine d’emblée (aucun score)', 'at-bad');
+  gaugeRead.setAttribute('x', String(GX));
+  gaugeRead.setAttribute('y', '548');
 
-  const gaugeRead = medLabel(p, '4 AFFECTIONS : Statine d’emblée (aucun score !)', { x: GX, y: 575, size: 20, fill: CRIM, stroke: CRIM });
-
-  // Right: 4 Statin-Indicated Conditions + FRS Modifiers Card (x=820..1525, y=135..600)
-  const cSic = glassCard(p, { x: 820, y: 135, w: 705, h: 465, rx: 22, accent: CRIM });
-  medFitBoxText(cSic, '4 AFFECTIONS INDIQUANT UNE STATINE (SANS SCORE)', 820, 174, 705, { size: 19, fill: CRIM, weight: 800 });
-
-  const sicRows = [
-    ['1. MCVA établie', 'IM/SCA, AVC/AIT, MAP (ITB <0,9), AAA → intensifier si C-LDL ≥ 1,8', CRIM],
-    ['2. Diabète sucré', '≥ 40 ans, ou durée > 15 ans (≥ 30 ans), ou microvasculaire (seuil 2,0)', GOLD],
-    ['3. MRC (> 3 mois)', 'RAC > 3 mg/mmol ou DFGe < 60 mL/min et âge ≥ 50 ans', TEAL],
-    ['4. C-LDL ≥ 5,0', 'Ou ApoB ≥ 1,45 g/L / C-non-HDL ≥ 5,8 / HF documentée', PURP],
-  ];
-  sicRows.forEach(([t1, t2, col], i) => {
-    const y = 200 + i * 74;
-    mk('rect', { x: 845, y, width: 655, height: 62, rx: 12, fill: 'rgba(18,28,24,0.85)', stroke: col, 'stroke-width': 2 }, cSic);
-    medFitBoxText(cSic, `${t1} : ${t2}`, 855, y + 36, 635, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
+  AT.table(p, {
+    x: 720,
+    w: 790,
+    y: 165,
+    headers: ['Affection', 'Critère / Seuil', 'Action'],
+    rows: [
+      { name: '1. MCVA établie', desc: 'IM/SCA, AVC/AIT, MAP, AAA', tag: 'Intensifier ≥ 1,8', highlight: true },
+      { name: '2. Diabète', desc: '≥ 40 ans, durée > 15 ans ou microvasc.', tag: 'Seuil 2,0' },
+      { name: '3. MRC (> 3 mois)', desc: 'RAC > 3 ou DFGe < 60 et ≥ 50 ans', tag: 'Statine d’emblée' },
+      { name: '4. C-LDL ≥ 5,0', desc: 'Ou ApoB ≥ 1,45 / C-non-HDL ≥ 5,8', tag: 'HF documentée' },
+    ],
   });
 
-  // FRS formula exclusion strip inside bottom of right box
-  mk('rect', { x: 845, y: 505, width: 655, height: 78, rx: 12, fill: 'rgba(242,184,75,0.10)', stroke: GOLD, 'stroke-width': 2 }, cSic);
-  medFitBoxText(cSic, 'FRS EXCLUT : C-LDL · ATCD fam. (×2 score !) · CRP-hs (≥2) · Lp(a) ≥100', 845, 536, 655, { size: 17, fill: GOLD, weight: 800 });
-  medFitBoxText(cSic, 'FRS INCLUT : Âge · Sexe · CT · C-HDL · TAS · Tabagisme · Diabète', 845, 566, 655, { size: 16, fill: MED.chalk, weight: 600 });
-
-  // Bottom sequence rule
-  show(medLabel(p, 'Prévention primaire : 3 mois habitudes de vie possibles · Prévention secondaire : statine IMMÉDIATE !', {
-    x: 800, y: 695, size: 21, fill: GREEN, o: 0, stroke: GREEN,
-  }), m('thresh'));
+  const frsCap = AT.caption(p, 'FRS EXCLUT C-LDL, ATCD fam. (×2 score), CRP-hs (≥2) et Lp(a) ≥ 100 · Prévention II : statine immédiate', 'at-warn');
+  frsCap.setAttribute('opacity', '0');
+  show(frsCap, m('frs'));
 
   const tFrs = m('frs'), tTiers = m('tiers'), tThresh = m('thresh');
   let lastSt = -1;
   clockRun((t) => {
     let ang = -20, st = 0;
-    if (t >= tThresh) {
-      ang = -65 + 45 * ramp(t, tThresh, tThresh + 1.0);
-      st = 3;
-    } else if (t >= tTiers) {
-      ang = -158 + 93 * ramp(t, tTiers, tTiers + 1.4);
-      st = 2;
-    } else if (t >= tFrs) {
-      ang = -20 - 138 * ramp(t, tFrs, tFrs + 1.2);
-      st = 1;
-    } else {
-      ang = -20 + (REDUCED_MOTION ? 0 : Math.sin(t * 2.5) * 3);
-      st = 0;
-    }
+    if (t >= tThresh) { ang = -65 + 45 * ramp(t, tThresh, tThresh + 1.0); st = 3; }
+    else if (t >= tTiers) { ang = -158 + 93 * ramp(t, tTiers, tTiers + 1.4); st = 2; }
+    else if (t >= tFrs) { ang = -20 - 138 * ramp(t, tFrs, tFrs + 1.2); st = 1; }
+    else { ang = -20 + (REDUCED_MOTION ? 0 : Math.sin(t * 2.5) * 3); st = 0; }
     put(needle, { r: ang });
     if (st !== lastSt) {
       lastSt = st;
-      if (st === 0) gaugeRead.setText('4 AFFECTIONS : Statine d’emblée (aucun score !)', CRIM);
-      else if (st === 1) gaugeRead.setText('Sinon → Calculer Framingham modifié (×2 si ATCD fam.)', GOLD);
-      else if (st === 2) gaugeRead.setText('Intermédiaire (10–19 %) : traiter si C-LDL ≥ 3,5 (non-HDL 4,2)', GOLD);
-      else gaugeRead.setText('MCVA établie : haute intensité · intensifier dès C-LDL ≥ 1,8', CRIM);
+      if (st === 0) { gaugeRead.textContent = '4 AFFECTIONS : Statine d’emblée (aucun score)'; gaugeRead.setAttribute('class', 'at-bad'); }
+      else if (st === 1) { gaugeRead.textContent = 'Sinon → Framingham modifié (×2 si ATCD fam.)'; gaugeRead.setAttribute('class', 'at-warn'); }
+      else if (st === 2) { gaugeRead.textContent = '10–19 % : traiter si C-LDL ≥ 3,5 (non-HDL 4,2)'; gaugeRead.setAttribute('class', 'at-warn'); }
+      else { gaugeRead.textContent = 'MCVA établie : intensifier dès C-LDL ≥ 1,8'; gaugeRead.setAttribute('class', 'at-bad'); }
     }
   }, D);
+
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Stratification SCC'],
+    [m('sic'), 'alert', '4 affections d’abord'],
+    [m('frs'), 'nuance', 'Framingham modifié'],
+    [m('thresh'), 'action', 'Seuils d’intensification'],
+  ], { lead: false });
 }],
 
 ['intensity_ladder', 'L’intensité, pas les milligrammes !', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Équivalences d’intensité des statines');
+  AT.header(p, 'L’intensité, pas les milligrammes !', 'Partie 2 · Équivalences modérée (30–50 %) vs haute intensité (≥ 50 %)');
   medBadge(p, 'exam', m('high'));
 
-  // Left: Animated "8x mg spread = SAME Moderate Intensity (30-50%)" chart (x=85..895, y=140..570)
-  const cMod = glassCard(p, { x: 85, y: 140, w: 810, h: 430, rx: 22, accent: GOLD });
-  medFitBoxText(cMod, 'INTENSITÉ MODÉRÉE (30–50 % ↓ C-LDL) : UN ÉCART DE 8× EN MG', 85, 182, 810, { size: 20, fill: GOLD, weight: 800 });
-
+  const cMod = atPanel(p, { x: 90, y: 145, w: 805, h: 420, rx: 16, accent: GOLD });
+  medFitBoxText(cMod, 'INTENSITÉ MODÉRÉE (30–50 % ↓ C-LDL) : ÉCART DE 8× EN MG', 120, 186, 745, { size: 17, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
   const mods = [
     ['Rosuvastatine 5–10 mg',  75,  TEAL],
     ['Atorvastatine 10–20 mg', 150, BLUE],
     ['Simvastatine 20–40 mg',  270, GOLD],
-    ['Pravastatine 40–80 mg',  450, PURP],
-    ['Lovastatine 40–80 mg',   450, ROSE],
-    ['Fluvastatine 80 mg',     490, CRIM],
+    ['Pravastatine 40–80 mg',  440, PURP],
+    ['Lovastatine 40–80 mg',   440, ROSE],
+    ['Fluvastatine 80 mg',     480, CRIM],
   ];
   const bars = mods.map(([lbl, wTarget, col], i) => {
-    const y = 225 + i * 54;
-    medFitBoxText(cMod, lbl, 95, y + 22, 260, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
-    mk('rect', { x: 365, y, width: 500, height: 30, rx: 15, fill: 'rgba(255,255,255,0.07)' }, cMod);
-    const b = mk('rect', { x: 365, y, width: 12, height: 30, rx: 15, fill: col }, cMod);
+    const y = 228 + i * 54;
+    medFitBoxText(cMod, lbl, 120, y + 20, 240, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+    mk('rect', { x: 370, y, width: 495, height: 26, rx: 13, fill: 'rgba(255,255,255,0.07)' }, cMod);
+    const b = mk('rect', { x: 370, y, width: 14, height: 26, rx: 13, fill: col }, cMod);
     return { b, wTarget };
   });
 
-  // Right: High Intensity Spotlight (ONLY 2 REGIMENS!) (x=930..1515, y=140..570)
-  const hiG = G(p, { o: 0, x: 20 });
-  const cHigh = glassCard(hiG, { x: 930, y: 140, w: 585, h: 430, rx: 22, accent: CRIM });
-  medFitBoxText(cHigh, 'HAUTE INTENSITÉ (≥ 50 % ↓ C-LDL)', 930, 184, 585, { size: 22, fill: CRIM, weight: 800 });
-  medFitBoxText(cHigh, 'SEULEMENT 2 SCHÉMAS QUALIFIÉS :', 930, 224, 585, { size: 17, fill: MED.dim, weight: 700 });
+  const cHigh = atPanel(p, { x: 925, y: 145, w: 585, h: 420, rx: 16, accent: CRIM });
+  medFitBoxText(cHigh, 'HAUTE INTENSITÉ (≥ 50 % ↓ C-LDL)', 955, 186, 525, { size: 20, fill: CRIM, weight: 800, anchor: 'start' });
+  medPill(cHigh, { x: 1218, y: 262, label: 'Atorvastatine 40–80 mg / jour', color: CRIM, size: 20 });
+  medPill(cHigh, { x: 1218, y: 332, label: 'Rosuvastatine 20–40 mg / jour', color: GOLD, size: 20 });
+  path(cHigh, 'M955 398 H1480', { stroke: 'rgba(255,255,255,0.12)', 'stroke-width': 1.5 });
+  medFitBoxText(cHigh, 'PIÈGE : Pravastatine 40 mg = MODÉRÉE', 955, 444, 525, { size: 17, fill: GOLD, weight: 800, anchor: 'start' });
+  medFitBoxText(cHigh, 'Simvastatine 80 mg DÉCONSEILLÉE (myopathie)', 955, 494, 525, { size: 17, fill: CRIM, weight: 700, anchor: 'start' });
 
-  medPill(cHigh, { x: 1222, y: 292, label: 'Atorvastatine 40–80 mg / jour', color: CRIM, size: 22 });
-  medPill(cHigh, { x: 1222, y: 366, label: 'Rosuvastatine 20–40 mg / jour', color: GOLD, size: 22 });
+  const cap = AT.caption(p, 'Toujours ÉPUISER la statine maximale tolérée avant d’ajouter l’ézétimibe', 'at-good');
+  cap.setAttribute('opacity', '0');
+  show(cap, m('rules'));
 
-  mk('rect', { x: 960, y: 425, width: 525, height: 118, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: CRIM, 'stroke-width': 2 }, cHigh);
-  medFitBoxText(cHigh, '⚠ PIÈGE : Pravastatine 40 mg = MODÉRÉE', 960, 464, 525, { size: 19, fill: GOLD, weight: 800 });
-  medFitBoxText(cHigh, '✗ Simvastatine 80 mg DÉCONSEILLÉE (myopathie !)', 960, 508, 525, { size: 18, fill: CRIM, weight: 700 });
-  tw(hiG, { o: 1, x: 0 }, m('high'), 0.55, out);
-
-  // Bottom golden rule
-  show(medLabel(p, '★ Toujours ÉPUISER la statine maximale tolérée avant d’ajouter l’ézétimibe (ex. Rosuvastatine 10 → 20–40 mg)', {
-    x: 800, y: 670, size: 20, fill: GREEN, o: 0, stroke: GREEN,
-  }), m('rules'));
-
-  runSpotlight([[cMod, m('equiv')], [cHigh, m('high')]], D, (t) => {
+  clockRun((t) => {
     const q = ramp(t, m('equiv'), m('equiv', 1.8));
-    bars.forEach(({ b, wTarget }) => {
-      b.setAttribute('width', (14 + q * (wTarget - 14)).toFixed(1));
-    });
-  }, m('rules'));
+    bars.forEach(({ b, wTarget }) => b.setAttribute('width', (14 + q * (wTarget - 14)).toFixed(1)));
+  }, D);
+
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Intensité statine'],
+    [m('equiv'), 'nuance', 'Écart 8× en mg'],
+    [m('high'), 'alert', '2 schémas haute intensité'],
+    [m('rules'), 'action', 'Épuiser avant ézétimibe'],
+  ], { lead: false });
 }],
 
 ['q_part2', 'Questions BEPC · Indications, Diabète & Haute intensité', () => { panel(0); }, {
@@ -591,59 +511,55 @@ const BEATS = [
 
 ['sim_dyslip', 'Simulateur · Prescrire la stratégie en dyslipidémie', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Dyslipidemia Therapy Builder');
+  AT.header(p, 'Simulateur · Stratégie dyslipidémie', 'Atteignez le seuil SCC sans déclencher d’alerte');
 
-  // Top-left: Live LDL-C & TG Meters + Thresholds (compact y=96..396)
-  glassCard(p, { x: 80, y: 96, w: 700, h: 300, rx: 20, accent: CRIM });
-  const scenTitle = medFitBoxText(p, 'Scénario : Post-SCA / MCVA (C-LDL 2,2 · TG 1,7)', 80, 128, 700, { size: 18, fill: CRIM, weight: 800 });
+  atPanel(p, { x: 80, y: 120, w: 700, h: 274, rx: 16, accent: CRIM });
+  const scenTitle = medFitBoxText(p, 'Scénario : Post-SCA / MCVA (C-LDL 2,2 · TG 1,7)', 80, 152, 700, { size: 17, fill: CRIM, weight: 800 });
 
-  // LDL-C bar (scale 0..5.0 mmol/L)
-  T(p, 'C-LDL (mmol/L)', { x: 112, y: 174, size: 17, weight: 800, fill: MED.chalk });
-  const ldlValT = T(p, '2,2', { x: 745, y: 174, size: 22, weight: 800, fill: CRIM, anchor: 'end' });
-  mk('rect', { x: 112, y: 188, width: 633, height: 28, rx: 14, fill: 'rgba(255,255,255,0.08)' }, p);
-  const ldlBar = mk('rect', { x: 112, y: 188, width: 260, height: 28, rx: 14, fill: CRIM }, p);
-  const ldlThreshLine = path(p, 'M340 182 V224', { stroke: GREEN, 'stroke-width': 3, 'stroke-dasharray': '5 4' });
-  const ldlThreshT = T(p, 'Seuil 1,8', { x: 340, y: 242, size: 14, weight: 700, fill: GREEN, anchor: 'middle' });
+  T(p, 'C-LDL (mmol/L)', { x: 112, y: 194, size: 16, weight: 700, fill: MED.chalk });
+  const ldlValT = T(p, '2,2', { x: 745, y: 194, size: 20, weight: 800, fill: CRIM, anchor: 'end' });
+  mk('rect', { x: 112, y: 206, width: 633, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, p);
+  const ldlBar = mk('rect', { x: 112, y: 206, width: 260, height: 24, rx: 12, fill: CRIM }, p);
+  const ldlThreshLine = path(p, 'M340 200 V236', { stroke: GREEN, 'stroke-width': 3, 'stroke-dasharray': '5 4' });
+  const ldlThreshT = T(p, 'Seuil 1,8', { x: 340, y: 254, size: 13, weight: 700, fill: GREEN, anchor: 'middle' });
 
-  // TG bar (scale 0..15.0 mmol/L)
-  T(p, 'Triglycérides (mmol/L)', { x: 112, y: 274, size: 17, weight: 800, fill: MED.chalk });
-  const tgValT = T(p, '1,7', { x: 745, y: 274, size: 22, weight: 800, fill: TEAL, anchor: 'end' });
-  mk('rect', { x: 112, y: 286, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const tgBar = mk('rect', { x: 112, y: 286, width: 70, height: 26, rx: 13, fill: TEAL }, p);
+  T(p, 'Triglycérides (mmol/L)', { x: 112, y: 284, size: 16, weight: 700, fill: MED.chalk });
+  const tgValT = T(p, '1,7', { x: 745, y: 284, size: 20, weight: 800, fill: TEAL, anchor: 'end' });
+  mk('rect', { x: 112, y: 296, width: 633, height: 22, rx: 11, fill: 'rgba(255,255,255,0.08)' }, p);
+  const tgBar = mk('rect', { x: 112, y: 296, width: 70, height: 22, rx: 11, fill: TEAL }, p);
   const xTg10 = 112 + (10 / 15) * 633;
-  path(p, `M${xTg10.toFixed(1)} 280 V318`, { stroke: CRIM, 'stroke-width': 3, 'stroke-dasharray': '5 4' });
-  T(p, 'Pancréatite > 10', { x: xTg10, y: 336, size: 14, weight: 700, fill: CRIM, anchor: 'middle' });
+  path(p, `M${xTg10.toFixed(1)} 290 V324`, { stroke: CRIM, 'stroke-width': 3, 'stroke-dasharray': '5 4' });
+  T(p, 'Pancréatite > 10', { x: xTg10, y: 340, size: 13, weight: 700, fill: CRIM, anchor: 'middle' });
 
-  const statusLbl = medLabel(p, 'C-LDL ≥ 1,8 → Intensifier !', { x: 430, y: 374, size: 17, fill: GOLD, stroke: GOLD });
+  const statusLbl = AT.caption(p, 'C-LDL ≥ 1,8 → Intensifier !', 'at-warn');
+  statusLbl.setAttribute('x', '430');
+  statusLbl.setAttribute('y', '376');
 
-  // Top-right: Live Hepatic Receptor Recycling & Safety Panel (compact y=96..396)
-  glassCard(p, { x: 810, y: 96, w: 710, h: 300, rx: 20, accent: GREEN });
-  medFitBoxText(p, 'CLAIRANCE HÉPATIQUE & PROFIL D’INNOCUITÉ', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800 });
+  atPanel(p, { x: 810, y: 120, w: 710, h: 274, rx: 16, accent: GREEN });
+  medFitBoxText(p, 'CLAIRANCE HÉPATIQUE & PROFIL D’INNOCUITÉ', 810, 152, 710, { size: 17, fill: MED.dim, weight: 800 });
 
   const meters = [
-    { key: 'ldlr', name: 'Densité LDL-R (foie)', y: 175, col: GREEN },
-    { key: 'npc',  name: 'Blocage NPC1L1 (GI)',  y: 230, col: GOLD },
-    { key: 'tgcl', name: 'Clairance TG / EPA',   y: 285, col: TEAL },
-    { key: 'myo',  name: 'Risque musculaire',    y: 340, col: CRIM },
+    { key: 'ldlr', name: 'Densité LDL-R (foie)', y: 196, col: GREEN },
+    { key: 'npc',  name: 'Blocage NPC1L1 (GI)',  y: 248, col: GOLD },
+    { key: 'tgcl', name: 'Clairance TG / EPA',   y: 300, col: TEAL },
+    { key: 'myo',  name: 'Risque musculaire',    y: 352, col: CRIM },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 836, mt.y + 6, 235, { size: 16, fill: MED.chalk, weight: 700 });
-    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
-    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    medFitBoxText(p, mt.name, 836, mt.y + 5, 225, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+    mk('rect', { x: 1080, y: mt.y - 9, width: 270, height: 18, rx: 9, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1080, y: mt.y - 9, width: 60, height: 18, rx: 9, fill: mt.col }, p);
+    const st  = T(p, 'BASE', { x: 1430, y: mt.y + 5, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
     return { ...mt, bar, st };
   });
 
-  // Live clinical alert ribbon between top panels and BAND_Q
-  const alertRibbon = medLabel(p, 'Activez les agents ci-dessous pour atteindre la cible sans déclencher d’alerte', {
-    x: 800, y: 426, size: 19, fill: GOLD, stroke: GOLD,
-  });
+  const alertRibbon = AT.caption(p, 'Activez les agents ci-dessous pour atteindre la cible sans déclencher d’alerte', 'at-warn');
+  alertRibbon.setAttribute('x', '800');
+  alertRibbon.setAttribute('y', '428');
 
   const SCENARIOS = {
     ascvd:  { name: 'Scénario : Post-SCA / MCVA (C-LDL 3,8 base · TG 2,1)', baseLdl: 3.8, baseTg: 2.1, thresh: 1.8, myalgic: false },
     diab:   { name: 'Scénario : Diabète type 2, 52 ans (C-LDL 3,4 · TG 2,4)', baseLdl: 3.4, baseTg: 2.4, thresh: 2.0, myalgic: false },
-    hypertg:{ name: 'Scénario : HyperTG sévère (TG 13,5 · risque pancréatite !)', baseLdl: 2.6, baseTg: 13.5, thresh: 2.0, myalgic: false },
+    hypertg:{ name: 'Scénario : HyperTG sévère (TG 13,5 · risque pancréatite)', baseLdl: 2.6, baseTg: 13.5, thresh: 2.0, myalgic: false },
     sams:   { name: 'Scénario : Intolérance statine confirmée (C-LDL 3,6 · TG 1,6)', baseLdl: 3.6, baseTg: 1.6, thresh: 2.0, myalgic: true },
   };
 
@@ -655,9 +571,7 @@ const BEATS = [
       const d = this.drugs;
       scenTitle.textContent = sc.name;
 
-      // Calculate live LDL-C & TG
-      let ldl = sc.baseLdl;
-      let tg = sc.baseTg;
+      let ldl = sc.baseLdl, tg = sc.baseTg;
       if (d.statin) { ldl *= 0.48; tg *= 0.85; }
       if (d.ezet)   { ldl *= 0.80; tg *= 0.95; }
       if (d.pcsk9)  { ldl *= 0.42; tg *= 0.92; }
@@ -669,44 +583,41 @@ const BEATS = [
       ldlValT.textContent = ldlStr;
       tgValT.textContent  = tgStr;
 
-      const ldlW = Math.min(633, Math.max(24, (ldl / 5.0) * 633));
-      const tgW  = Math.min(633, Math.max(24, (tg / 15.0) * 633));
       const ldlOk = ldl < sc.thresh;
       const tgOk  = tg < 10.0;
-      ldlBar.setAttribute('width', ldlW.toFixed(1));
+      ldlBar.setAttribute('width', Math.min(633, Math.max(24, (ldl / 5.0) * 633)).toFixed(1));
       ldlBar.setAttribute('fill', ldlOk ? GREEN : CRIM);
       ldlValT.setAttribute('fill', ldlOk ? GREEN : CRIM);
-
-      tgBar.setAttribute('width', tgW.toFixed(1));
+      tgBar.setAttribute('width', Math.min(633, Math.max(24, (tg / 15.0) * 633)).toFixed(1));
       tgBar.setAttribute('fill', tg >= 10 ? CRIM : tg >= 4.5 ? GOLD : TEAL);
       tgValT.setAttribute('fill', tg >= 10 ? CRIM : tg >= 4.5 ? GOLD : TEAL);
 
       const xThr = 112 + (sc.thresh / 5.0) * 633;
-      ldlThreshLine.setAttribute('d', `M${xThr.toFixed(1)} 182 V224`);
-      put(ldlThreshT, { x: xThr, y: 242 });
+      ldlThreshLine.setAttribute('d', `M${xThr.toFixed(1)} 200 V236`);
+      put(ldlThreshT, { x: xThr, y: 254 });
       ldlThreshT.textContent = `Seuil ${sc.thresh.toFixed(1).replace('.', ',')}`;
 
-      let stTxt = '', stCol = GOLD;
+      let stTxt = '', stCls = 'at-warn';
       if (this.scen === 'hypertg') {
-        stTxt = tgOk ? 'TG < 10 mmol/L · Risque de pancréatite réduit ✓' : '⚠ TG > 10 mmol/L · URGENCE PRÉVENTION PANCRÉATITE !';
-        stCol = tgOk ? GREEN : CRIM;
+        stTxt = tgOk ? 'TG < 10 mmol/L · Risque de pancréatite réduit' : 'TG > 10 mmol/L · URGENCE PRÉVENTION PANCRÉATITE';
+        stCls = tgOk ? 'at-good' : 'at-bad';
       } else {
-        stTxt = ldlOk ? `✓ C-LDL ${ldlStr} < ${sc.thresh.toFixed(1).replace('.', ',')} mmol/L : objectif atteint` : `C-LDL ${ldlStr} ≥ ${sc.thresh.toFixed(1).replace('.', ',')} mmol/L → Intensifier !`;
-        stCol = ldlOk ? GREEN : GOLD;
+        stTxt = ldlOk ? `C-LDL ${ldlStr} < ${sc.thresh.toFixed(1).replace('.', ',')} mmol/L : objectif atteint` : `C-LDL ${ldlStr} ≥ ${sc.thresh.toFixed(1).replace('.', ',')} mmol/L → Intensifier !`;
+        stCls = ldlOk ? 'at-good' : 'at-warn';
       }
-      statusLbl.setText(stTxt, stCol);
+      statusLbl.textContent = stTxt;
+      statusLbl.setAttribute('class', stCls);
 
-      // Update 4 hepatic/safety meters
       const ldlrPct = 20 + (d.statin ? 40 : 0) + (d.pcsk9 ? 40 : 0);
       const npcPct  = d.ezet ? 95 : 12;
       const tgclPct = 15 + (d.fib ? 65 : 0) + (d.epa ? 30 : 0);
       const myoPct  = (sc.myalgic && d.statin ? 92 : 12) + (d.statin ? 22 : 0) + (d.statin && d.fib ? 34 : 0);
 
       const vals = {
-        ldlr: [ldlrPct, ldlrPct >= 60 ? 'ÉLEVÉ ✓' : 'BASE', ldlrPct >= 60 ? GREEN : MED.dim],
-        npc:  [npcPct,  d.ezet ? 'BLOQUÉ ✓' : 'ACTIF', d.ezet ? GOLD : MED.dim],
-        tgcl: [tgclPct, tgclPct >= 50 ? 'ACTIVÉ ✓' : 'BASE', tgclPct >= 50 ? TEAL : MED.dim],
-        myo:  [Math.min(100, myoPct), myoPct >= 60 ? 'ÉLEVÉ !' : myoPct >= 35 ? 'MODÉRÉ' : 'FAIBLE', myoPct >= 60 ? CRIM : myoPct >= 35 ? GOLD : GREEN],
+        ldlr: [ldlrPct, ldlrPct >= 60 ? 'ÉLEVÉ' : 'BASE', ldlrPct >= 60 ? GREEN : MED.dim],
+        npc:  [npcPct,  d.ezet ? 'BLOQUÉ' : 'ACTIF', d.ezet ? GOLD : MED.dim],
+        tgcl: [tgclPct, tgclPct >= 50 ? 'ACTIVÉ' : 'BASE', tgclPct >= 50 ? TEAL : MED.dim],
+        myo:  [Math.min(100, myoPct), myoPct >= 60 ? 'ÉLEVÉ' : myoPct >= 35 ? 'MODÉRÉ' : 'FAIBLE', myoPct >= 60 ? CRIM : myoPct >= 35 ? GOLD : GREEN],
       };
       mUI.forEach((mRow) => {
         const [pct, txt, col] = vals[mRow.key];
@@ -716,32 +627,32 @@ const BEATS = [
         mRow.st.setAttribute('fill', col);
       });
 
-      // Clinical decision & safety ribbon
-      let ribTxt = 'Ajustez les agents ci-dessous pour atteindre le seuil SCC sans déclencher d’alerte', ribCol = GOLD;
+      let ribTxt = 'Ajustez les agents ci-dessous pour atteindre le seuil SCC sans déclencher d’alerte', ribCls = 'at-warn';
+      let mood = 'neutral', moodLbl = 'Simulation dyslipidémie';
       if (sc.myalgic && d.statin) {
-        ribTxt = '⚠ INTOLÉRANCE STATINE : passer à l’Ézétimibe (± PCSK9i) plutôt que maintenir haute intensité !'; ribCol = CRIM;
+        ribTxt = 'INTOLÉRANCE STATINE : passer à l’ézétimibe (± PCSK9i) plutôt que maintenir haute intensité'; ribCls = 'at-bad'; mood = 'alert'; moodLbl = 'Intolérance statine';
       } else if (this.scen === 'hypertg' && d.epa && !d.fib) {
-        ribTxt = '⚠ HORS FENÊTRE : Icosapent éthyl = TG 1,5–5,6 mmol/L sous statine · Ici TG > 10 → FIBRATE !'; ribCol = CRIM;
+        ribTxt = 'HORS FENÊTRE : icosapent éthyl = TG 1,5–5,6 sous statine · Ici TG > 10 → FIBRATE'; ribCls = 'at-bad'; mood = 'alert'; moodLbl = 'Hors fenêtre EPA';
       } else if (this.scen === 'hypertg' && d.fib) {
-        ribTxt = '✓ FIBRATE EN 1re INTENTION (TG > 10) : priorité pancréatite aiguë · Jamais de chélateur !'; ribCol = GREEN;
+        ribTxt = 'FIBRATE EN 1re INTENTION (TG > 10) : priorité pancréatite aiguë · Jamais de chélateur'; ribCls = 'at-good'; mood = 'action'; moodLbl = 'Fibrate optimal';
       } else if (d.statin && d.fib) {
-        ribTxt = '⚠ STATINE + FIBRATE : risque de myopathie ↑ → préférer Fénofibrate, JAMAIS Gemfibrozil !'; ribCol = GOLD;
+        ribTxt = 'STATINE + FIBRATE : risque de myopathie ↑ → préférer fénofibrate, JAMAIS gemfibrozil'; ribCls = 'at-warn'; mood = 'nuance'; moodLbl = 'Risque myopathie';
       } else if (this.scen === 'ascvd' && d.statin && (d.ezet || d.pcsk9) && ldlOk) {
-        ribTxt = '✓ POST-SCA OPTIMAL : Statine haute intensité + ajout (Ézétimibe / PCSK9i) → C-LDL < 1,8 !'; ribCol = GREEN;
+        ribTxt = 'POST-SCA OPTIMAL : statine haute intensité + ajout (ézétimibe / PCSK9i) → C-LDL < 1,8'; ribCls = 'at-good'; mood = 'action'; moodLbl = 'Objectif atteint';
       } else if (this.scen === 'diab' && d.statin && ldlOk) {
-        ribTxt = '✓ DIABÈTE ≥ 40 ANS : Statine indiquée sans score Framingham → C-LDL < 2,0 atteint !'; ribCol = GREEN;
+        ribTxt = 'DIABÈTE ≥ 40 ANS : statine indiquée sans score Framingham → C-LDL < 2,0 atteint'; ribCls = 'at-good'; mood = 'action'; moodLbl = 'Objectif atteint';
       } else if (this.scen === 'sams' && !d.statin && d.ezet) {
-        ribTxt = '✓ ÉZÉTIMIBE : choix naturel après myalgie sous statine (↓ C-LDL sans risque musculaire) !'; ribCol = GREEN;
+        ribTxt = 'ÉZÉTIMIBE : choix naturel après myalgie sous statine (↓ C-LDL sans risque musculaire)'; ribCls = 'at-good'; mood = 'action'; moodLbl = 'Alternative sûre';
       }
-      alertRibbon.setText(ribTxt, ribCol);
+      alertRibbon.textContent = ribTxt;
+      alertRibbon.setAttribute('class', ribCls);
+      AT.mood(mood, moodLbl);
       const live = document.getElementById('simLive');
       if (live) live.textContent = `${sc.name}. ${stTxt}. ${ribTxt}`;
     },
     setScen(sc) {
       this.scen = sc;
-      if (sc === 'hypertg') this.drugs = { statin: 0, ezet: 0, pcsk9: 0, epa: 0, fib: 0 };
-      else if (sc === 'sams') this.drugs = { statin: 0, ezet: 0, pcsk9: 0, epa: 0, fib: 0 };
-      else this.drugs = { statin: 1, ezet: 0, pcsk9: 0, epa: 0, fib: 0 };
+      this.drugs = (sc === 'hypertg' || sc === 'sams') ? { statin: 0, ezet: 0, pcsk9: 0, epa: 0, fib: 0 } : { statin: 1, ezet: 0, pcsk9: 0, epa: 0, fib: 0 };
       this.render();
     },
     toggle(k) { this.drugs[k] = this.drugs[k] ? 0 : 1; this.render(); },
@@ -830,7 +741,7 @@ const BEATS = [
             '3,5 mmol/L est le seuil pour amorcer une statine chez un patient à risque intermédiaire (FRS 10–19 %), pas en prévention secondaire.',
             '5,0 mmol/L est le seuil d’hypercholestérolémie sévère qui indique une statine sans calcul de risque.',
           ],
-          () => floatText('MCVA établie : seuil 1,8 mmol/L ✓', 800, 400, GREEN)
+          () => floatText('MCVA établie : seuil 1,8 mmol/L !', 800, 400, GREEN)
         )(right, api);
       },
     },
@@ -867,54 +778,47 @@ const BEATS = [
 // ============================================================================
 ['cyp_interactions', 'Interactions CYP3A4 (SAL) vs Statines sûres', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 3 · Pharmacocinétique CYP3A4 & Choix sûr');
+  AT.header(p, 'Interactions CYP3A4 (SAL) vs statines sûres', 'Partie 3 · Simvastatine, atorvastatine, lovastatine vs pravastatine / rosuvastatine');
   medBadge(p, 'exam', m('inh'));
 
-  // Left: Animated Liver CYP3A4 Reactor (x=90..775, y=145..545)
-  const cCyp = glassCard(p, { x: 90, y: 145, w: 685, h: 400, rx: 24, accent: CRIM });
-  medFitBoxText(cCyp, 'VOIE CYP3A4 : STATINES « SAL » À RISQUE', 90, 188, 685, { size: 20, fill: CRIM, weight: 800 });
-
-  const gear = G(cCyp, { x: 435, y: 340 });
-  mk('circle', { cx: 0, cy: 0, r: 64, fill: 'rgba(20,30,27,0.9)', stroke: GOLD, 'stroke-width': 6, 'stroke-dasharray': '16 10' }, gear);
-  T(cCyp, 'CYP3A4', { x: 435, y: 348, size: 23, weight: 800, fill: GOLD, anchor: 'middle' });
-
-  medPill(cCyp, { x: 225, y: 340, label: 'Simva · Atorva · Lova', color: CRIM, size: 17 });
-  const inhPill = medPill(cCyp, { x: 435, y: 495, label: 'Clarithro · Pamplemousse · Amio · Cyclo', color: PURP, size: 16, o: 0 });
+  // Bespoke Liver CYP3A4 Reactor inside clean AT surface
+  const cCyp = atPanel(p, { x: 90, y: 145, w: 680, h: 390, rx: 16, accent: CRIM });
+  medFitBoxText(cCyp, 'VOIE CYP3A4 : STATINES « SAL » À RISQUE', 90, 186, 680, { size: 19, fill: CRIM, weight: 800 });
+  const gear = G(cCyp, { x: 430, y: 332 });
+  mk('circle', { cx: 0, cy: 0, r: 60, fill: 'rgba(20,30,27,0.9)', stroke: GOLD, 'stroke-width': 5.5, 'stroke-dasharray': '16 10' }, gear);
+  T(cCyp, 'CYP3A4', { x: 430, y: 340, size: 22, weight: 800, fill: GOLD, anchor: 'middle' });
+  medPill(cCyp, { x: 220, y: 332, label: 'Simva · Atorva · Lova', color: CRIM, size: 16 });
+  const inhPill = medPill(cCyp, { x: 430, y: 472, label: 'Clarithro · Pamplemousse · Amio · Cyclo', color: PURP, size: 15, o: 0 });
   show(inhPill, m('inh', 0.2));
-  tw(inhPill, { y: 460 }, m('inh', 0.35), 0.9, io);
-
-  const metabPath = path(cCyp, 'M515 340 H730', { stroke: 'rgba(242,184,75,0.22)', 'stroke-width': 2, 'stroke-dasharray': '5 5', fill: 'none' });
+  const metabPath = path(cCyp, 'M508 332 H725', { stroke: 'rgba(242,184,75,0.22)', 'stroke-width': 2, 'stroke-dasharray': '5 5', fill: 'none' });
   const metabLen = metabPath.getTotalLength();
-  const metabDots = Array.from({ length: 6 }, (_, i) => ({
-    el: glowDot(cCyp, 7, GOLD, 0.9),
-    phase: i / 6,
-  }));
-  const expLbl = medLabel(cCyp, 'Clairance normale', { x: 655, y: 292, size: 17, fill: GREEN, stroke: GREEN });
+  const metabDots = Array.from({ length: 6 }, (_, i) => ({ el: glowDot(cCyp, 6.5, GOLD, 0.9), phase: i / 6 }));
+  const expLbl = T(cCyp, 'Clairance normale', { x: 645, y: 288, size: 16, weight: 800, anchor: 'middle', class: 'at-good' });
 
-  // Right: Safe Bypass Lane (x=825..1510, y=145..545)
-  const safeG = G(p, { o: 0, x: 20 });
-  const cSafe = glassCard(safeG, { x: 825, y: 145, w: 685, h: 400, rx: 24, accent: GREEN });
-  medFitBoxText(cSafe, 'VOIE SÛRE (HORS CYP3A4)', 825, 188, 685, { size: 20, fill: GREEN, weight: 800 });
+  AT.twoCol(p, {
+    x: 810,
+    w: 700,
+    y: 145,
+    leftMark: m('safe'),
+    splitMark: m('safe'),
+    left: {
+      header: { icon: 'check', title: 'Voie sûre (hors CYP3A4)', cls: 'at-good' },
+      rows: [
+        { title: 'Pravastatine', desc: 'Aucun métabolisme CYP450' },
+        { title: 'Rosuvastatine', desc: 'Sûre + amiodarone / phénytoïne' },
+        { icon: 'alert', title: 'Warfarine (2C9)', desc: 'Rosuvastatine / fluvastatine → surveiller INR' },
+      ],
+    },
+  });
 
-  medPill(cSafe, { x: 1168, y: 256, label: 'Pravastatine (aucun CYP450 !)', color: GREEN, size: 19 });
-  medPill(cSafe, { x: 1168, y: 326, label: 'Rosuvastatine (sûre + Amiodarone / Phénytoïne)', color: TEAL, size: 18 });
-
-  mk('rect', { x: 855, y: 378, width: 625, height: 140, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 2 }, cSafe);
-  medFitBoxText(cSafe, '⚡ Inducteurs CYP3A4 (Phénytoïne) → ↓ SAL → choisir Rosuvastatine', 855, 422, 625, { size: 17, fill: GOLD, weight: 700 });
-  medFitBoxText(cSafe, '⚠ Warfarine : Rosuvastatine / Fluvastatine (2C9) → surveiller INR !', 855, 480, 625, { size: 17, fill: ROSE, weight: 700 });
-  tw(safeG, { o: 1, x: 0 }, m('safe'), 0.55, out);
-
-  // Bottom action rules
-  show(medLabel(p, 'Clarithromycine + SAL : SUSPENDRE la statine (ou choisir azithromycine / β-lactamine)', {
-    x: 800, y: 620, size: 20, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('inh', 1.4));
-  show(medLabel(p, 'Jus de pamplemousse : ÉVITER complètement (inhibition intestinale irréversible sur plusieurs jours !)', {
-    x: 800, y: 695, size: 20, fill: CRIM, o: 0, stroke: CRIM,
-  }), m('inh', 2.6));
+  const cap1 = AT.caption(p, 'Clarithromycine + SAL : suspendre la statine (ou azithromycine / β-lactamine)', 'at-warn');
+  const cap2 = AT.caption(p, 'Jus de pamplemousse : éviter complètement (inhibition intestinale irréversible)', 'at-bad');
+  [cap1, cap2].forEach((c) => c.setAttribute('opacity', '0'));
+  show(cap1, m('inh', 1.4)); hide(cap1, m('inh', 2.5), 0.2); show(cap2, m('inh', 2.6));
 
   const tInh = m('inh');
   let blockedState = false;
-  runSpotlight([[cCyp, tInh], [cSafe, m('safe')]], D, (t) => {
+  clockRun((t) => {
     const inh = ramp(t, tInh + 0.4, tInh + 1.4);
     const animT = REDUCED_MOTION ? 0 : t;
     put(gear, { r: animT * (56 - 46 * inh) });
@@ -923,14 +827,15 @@ const BEATS = [
       const pt = metabPath.getPointAtLength(u * metabLen);
       put(d.el, { x: pt.x, y: pt.y, o: 1 - 0.65 * inh });
     }
-    if (inh > 0.5 && !blockedState) {
-      blockedState = true;
-      expLbl.setText('⚠ ACCUMULATION !', CRIM);
-    } else if (inh <= 0.5 && blockedState) {
-      blockedState = false;
-      expLbl.setText('Clairance normale', GREEN);
-    }
-  });
+    if (inh > 0.5 && !blockedState) { blockedState = true; expLbl.textContent = 'ACCUMULATION !'; expLbl.setAttribute('class', 'at-bad'); }
+    else if (inh <= 0.5 && blockedState) { blockedState = false; expLbl.textContent = 'Clairance normale'; expLbl.setAttribute('class', 'at-good'); }
+  }, D);
+
+  AT.moodTrack(D, [
+    [0, 'neutral', 'CYP3A4'],
+    [m('inh'), 'alert', 'Inhibiteurs CYP3A4'],
+    [m('safe'), 'action', 'Pravastatine / rosuvastatine'],
+  ], { lead: false });
 }],
 
 ['q_cyp', 'Questions BEPC · Interactions CYP3A4 & Statines', () => { panel(0); }, {
@@ -945,59 +850,35 @@ const BEATS = [
 
 ['sams_rhabdo', 'Symptômes musculaires (SAMS), CK & Rhabdomyolyse', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 3 · Spectre musculaire, Triage & Surveillance');
+  AT.header(p, 'Symptômes musculaires (SAMS), CK & rhabdomyolyse', 'Partie 3 · Spectre de sévérité, cascade et réintroduction');
   medBadge(p, 'exam', m('triage'));
 
-  // 3 Animated Severity Escalation Cards (y=135..435)
-  const stages = [
-    { x: 90,   w: 445, col: GOLD, title: '1. MYALGIE (CK normale)', sub: 'Faiblesse symétrique & proximale (cuisses/épaules)', foot: '≠ Arthralgie (Ézétimibe) · Effet nocebo fréquent', t: m('spec') },
-    { x: 577,  w: 445, col: ROSE, title: '2. MYOSITE (CK élevée)', sub: 'Douleur + élévation de la créatine kinase (CK)', foot: 'Nouvelle myalgie haute intensité → MD en ≤ 48 h !', t: m('triage') },
-    { x: 1065, w: 445, col: CRIM, title: '3. RHABDOMYOLYSE (URGENCE)', sub: 'CK > 10× LSN + Urine foncée (thé / cola)', foot: 'ARRÊT IMMÉDIAT · Rein à risque (myoglobinurie)', t: m('triage', 1.2) },
-  ];
-
-  const pulses = [];
-  const spots = [];
-  stages.forEach((st) => {
-    const g = G(p, { o: 0, y: 18 });
-    const sp = glassCard(g, { x: st.x, y: 135, w: st.w, h: 270, rx: 20, accent: st.col });
-    const dot = mk('circle', { cx: st.x + st.w - 28, cy: 165, r: 9, fill: st.col }, sp);
-    pulses.push(dot);
-    medFitBoxText(sp, st.title, st.x, 182, st.w, { size: 21, fill: st.col, weight: 800 });
-    medFitBoxText(sp, st.sub, st.x, 248, st.w, { size: 19, fill: MED.chalk, weight: 600 });
-    mk('rect', { x: st.x + 22, y: 318, width: st.w - 44, height: 64, rx: 12, fill: 'rgba(16,24,21,0.9)', stroke: st.col, 'stroke-width': 2 }, sp);
-    medFitBoxText(sp, st.foot, st.x + 22, 355, st.w - 44, { size: 17, fill: st.col, weight: 700 });
-    tw(g, { o: 1, y: 0 }, st.t, 0.5, out);
-    spots.push([sp, st.t]);
+  AT.table(p, {
+    y: 155,
+    headers: ['Stade', 'Tableau clinique & biologie', 'Action'],
+    rows: [
+      { name: '1. Myalgie', desc: 'Faiblesse symétrique proximale · CK normale (≠ arthralgie ézétimibe)', tag: 'Écarter hypothyroïdie' },
+      { name: '2. Myosite', desc: 'Douleur musculaire + élévation de la créatine kinase (CK)', tag: 'MD en ≤ 48 h' },
+      { name: '3. Rhabdomyolyse', desc: 'CK > 10× LSN + urine foncée (thé / cola) · risque rénal', tag: 'ARRÊT IMMÉDIAT', highlight: true },
+    ],
   });
 
-  // Middle: Prescribing Cascade Warning + Monitoring Rule (y=440..615)
-  const cascG = G(p, { o: 0, y: 16 });
-  const cascSpot = glassCard(cascG, { x: 90, y: 445, w: 685, h: 155, rx: 18, accent: CRIM });
-  medFitBoxText(cascSpot, '⚠ CASCADE MÉDICAMENTEUSE (PIÈGE BEPC)', 90, 486, 685, { size: 19, fill: CRIM, weight: 800 });
-  medFitBoxText(cascSpot, 'Ne pas traiter une myalgie de statine par un AINS (ex. méloxicam) !', 90, 530, 685, { size: 18, fill: MED.chalk, weight: 700 });
-  medFitBoxText(cascSpot, 'Facteurs de risque : dose élevée · >80 ans · ♀ · IMC bas · Asiatique · hypothyroïdie · IR/IH · colchicine', 90, 574, 685, { size: 16, fill: GOLD, weight: 600 });
-  tw(cascG, { o: 1, y: 0 }, m('spec', 1.6), 0.5, out);
-  spots.push([cascSpot, m('spec', 1.6)]);
-
-  const monG = G(p, { o: 0, y: 16 });
-  const monSpot = glassCard(monG, { x: 825, y: 445, w: 685, h: 155, rx: 18, accent: GREEN });
-  medFitBoxText(monSpot, '✓ SURVEILLANCE & RÉINTRODUCTION', 825, 486, 685, { size: 19, fill: GREEN, weight: 800 });
-  medFitBoxText(monSpot, 'ALT + CK au départ → ALT 1× dans les 3 mois → CK SEULEMENT si symptômes', 825, 530, 685, { size: 18, fill: MED.chalk, weight: 700 });
-  medFitBoxText(monSpot, 'Pause 2–4 sem. → réintroduire (dose ↓, autre statine, ou 1 j/2 en prév. II) → Ézétimibe si échec', 825, 574, 685, { size: 16, fill: TEAL, weight: 700 });
-  tw(monG, { o: 1, y: 0 }, m('manage'), 0.5, out);
-  spots.push([monSpot, m('manage')]);
-
-  show(medLabel(p, 'Écarter une hypothyroïdie devant toute dyslipidémie nouvelle OU plainte musculaire sous statine !', {
-    x: 800, y: 690, size: 21, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('manage', 1.5));
-
-  runSpotlight(spots, D, (t) => {
-    if (!REDUCED_MOTION) {
-      pulses.forEach((c, i) => {
-        c.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 3.2 + i))).toFixed(1));
-      });
-    }
+  AT.steps(p, {
+    y: 448,
+    title: 'SURVEILLANCE, CASCADE & RÉINTRODUCTION',
+    items: [
+      { num: '1', title: 'Cascade à éviter', desc: 'Ne pas traiter une myalgie de statine par un AINS' },
+      { num: '2', title: 'Bilans', desc: 'ALT + CK départ → ALT 1× en 3 mois → CK si symptômes' },
+      { num: '3', title: 'Réintroduction', desc: 'Pause 2–4 sem. → dose ↓, autre statine ou 1 j/2' },
+    ],
   });
+
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Spectre musculaire'],
+    [m('spec'), 'nuance', 'Myalgie & cascade'],
+    [m('triage'), 'alert', 'Triage 48 h / rhabdo'],
+    [m('manage'), 'action', 'Pause & réintroduction'],
+  ], { lead: false });
 }],
 
 ['q_sams', 'Questions BEPC · Myopathie, CK, Triage 48 h & Cascade', () => { panel(0); }, {
@@ -1013,51 +894,29 @@ const BEATS = [
 
 ['non_statins', 'Au-delà des statines : Ézétimibe, PCSK9i & Icosapent éthyl', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 3 · Agents d’appoint & cibles spécifiques');
+  AT.header(p, 'Agents non-statines : ézétimibe, PCSK9i & EPA', 'Partie 3 · Ajouts ciblés après statine maximale tolérée');
   medBadge(p, 'exam', m('pcsk9'));
 
-  // 3 living visual columns (x=90, 577, 1065, width=445, y=145..615)
-  // Column 1: Ezetimibe
-  const c1 = G(p, { o: 0, y: 18 });
-  const c1Spot = glassCard(c1, { x: 90, y: 145, w: 445, h: 470, rx: 22, accent: GOLD });
-  medFitBoxText(c1Spot, 'ÉZÉTIMIBE (NPC1L1)', 90, 190, 445, { size: 23, fill: GOLD, weight: 800 });
-  medPill(c1Spot, { x: 312, y: 248, label: '−14 à 25 % C-LDL · 10 mg DIE', color: GOLD, size: 18 });
-  medFitBoxText(c1Spot, '1er ajout après statine max tolérée (IMPROVE-IT)', 90, 318, 445, { size: 18, fill: MED.chalk, weight: 700 });
-  medFitBoxText(c1Spot, 'Choix naturel après myalgie sous statine (0 risque musculaire)', 90, 386, 445, { size: 18, fill: GREEN, weight: 700 });
-  mk('rect', { x: 115, y: 445, width: 395, height: 140, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 2 }, c1Spot);
-  medFitBoxText(c1Spot, '★ EFFET TYPIQUE : ARTHRALGIE', 115, 488, 395, { size: 19, fill: GOLD, weight: 800 });
-  medFitBoxText(c1Spot, 'Douleur articulaire sans faiblesse · N’entrave pas les vitamines A/D/E/K', 115, 540, 395, { size: 16, fill: MED.chalk, weight: 600 });
-  tw(c1, { o: 1, y: 0 }, m('ezet'), 0.55, out);
-
-  // Column 2: PCSK9 inhibitors + animated 2-8°C fridge indicator
-  const c2 = G(p, { o: 0, y: 18 });
-  const c2Spot = glassCard(c2, { x: 577, y: 145, w: 445, h: 470, rx: 22, accent: PURP });
-  medFitBoxText(c2Spot, 'INHIBITEURS PCSK9', 577, 190, 445, { size: 23, fill: PURP, weight: 800 });
-  medPill(c2Spot, { x: 800, y: 248, label: '−60 % C-LDL en sus d’une statine', color: PURP, size: 18 });
-  medFitBoxText(c2Spot, 'Évolocumab / Alirocumab SC (q2–4 sem.) · Inclisiran siRNA (q6 mois, −50 %)', 577, 322, 445, { size: 17, fill: MED.chalk, weight: 600 });
-  medFitBoxText(c2Spot, 'Effet principal : réaction locale au site d’injection · Obstacle = coût', 577, 392, 445, { size: 17, fill: MED.dim, weight: 600 });
-  mk('rect', { x: 602, y: 445, width: 395, height: 140, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: BLUE, 'stroke-width': 2.5 }, c2Spot);
-  const fridgeDot = mk('circle', { cx: 632, cy: 484, r: 9, fill: BLUE }, c2Spot);
-  medFitBoxText(c2Spot, '❄ RÉFRIGÉRATEUR 2–8 °C', 602, 490, 395, { size: 20, fill: BLUE, weight: 800 });
-  medFitBoxText(c2Spot, 'Laisser revenir à T° ambiante avant l’injection SC !', 602, 540, 395, { size: 17, fill: MED.chalk, weight: 700 });
-  tw(c2, { o: 1, y: 0 }, m('pcsk9'), 0.55, out);
-
-  // Column 3: Icosapent ethyl + animated strict TG window (1.5 - 5.6 mmol/L)
-  const c3 = G(p, { o: 0, y: 18 });
-  const c3Spot = glassCard(c3, { x: 1065, y: 145, w: 445, h: 470, rx: 22, accent: TEAL });
-  medFitBoxText(c3Spot, 'ICOSAPENT ÉTHYL (EPA)', 1065, 190, 445, { size: 23, fill: TEAL, weight: 800 });
-  medPill(c3Spot, { x: 1287, y: 248, label: 'EPA purifié (≠ oméga-3 OTC)', color: TEAL, size: 18 });
-  medFitBoxText(c3Spot, 'Patient DÉJÀ sous statine maximale + MCVA ou Diabète + FR', 1065, 322, 445, { size: 18, fill: MED.chalk, weight: 700 });
-  mk('rect', { x: 1090, y: 382, width: 395, height: 105, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: GREEN, 'stroke-width': 2.5 }, c3Spot);
-  medFitBoxText(c3Spot, 'FENÊTRE STRICTE TG À JEUN', 1090, 418, 395, { size: 17, fill: MED.dim, weight: 800 });
-  medFitBoxText(c3Spot, '1,5 à 5,6 mmol/L', 1090, 460, 395, { size: 26, fill: GREEN, weight: 800 });
-  medFitBoxText(c3Spot, '✗ Pas pour TG à 15 ! · Oméga-3 >3 g/j = suivi MD', 1065, 540, 445, { size: 17, fill: CRIM, weight: 700 });
-  medFitBoxText(c3Spot, 'HF homozygote : Évinacumab (ANGPTL3) / Lomitapide (MTP)', 1065, 584, 445, { size: 15, fill: MED.dim, weight: 600 });
-  tw(c3, { o: 1, y: 0 }, m('epa'), 0.55, out);
-
-  runSpotlight([[c1Spot, m('ezet')], [c2Spot, m('pcsk9')], [c3Spot, m('epa')]], D, (t) => {
-    if (!REDUCED_MOTION) fridgeDot.setAttribute('opacity', (0.45 + 0.55 * Math.abs(Math.sin(t * 3))).toFixed(2));
+  AT.table(p, {
+    y: 165,
+    headers: ['Classe', 'Effet & place clinique', 'Point BEPC clé'],
+    rows: [
+      { name: 'Ézétimibe (NPC1L1)', desc: '10 mg DIE · −14–25 % C-LDL · 1er ajout après statine max / intolérance', tag: 'EI : arthralgie' },
+      { name: 'Inhibiteurs PCSK9', desc: 'Évolo/Aliro SC q2–4 sem. (−60 %) · Inclisiran siRNA q6 mois (−50 %)', tag: 'Frigo 2–8 °C', highlight: true },
+      { name: 'Icosapent éthyl (EPA)', desc: 'EPA purifié sous statine max + MCVA ou diabète + FR', tag: 'TG 1,5–5,6 mmol/L' },
+    ],
   });
+
+  const cap = AT.caption(p, 'Icosapent éthyl : fenêtre stricte TG à jeun 1,5–5,6 mmol/L (pas pour TG > 10 !)', 'at-warn');
+  cap.setAttribute('opacity', '0');
+  show(cap, m('epa'));
+
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Agents d’appoint'],
+    [m('ezet'), 'action', 'Ézétimibe (arthralgie)'],
+    [m('pcsk9'), 'nuance', 'PCSK9i (2–8 °C)'],
+    [m('epa'), 'alert', 'EPA : TG 1,5–5,6'],
+  ], { lead: false });
 }],
 
 ['q_non_statins', 'Questions BEPC · Ézétimibe & PCSK9i', () => { panel(0); }, {
@@ -1074,101 +933,90 @@ const BEATS = [
 // ============================================================================
 ['tg_fibrates', 'Triglycérides > 10 mmol/L, Fibrates & Chélateurs', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 4 · Hypertriglycéridémie, Fibrates & Résines');
+  AT.header(p, 'Triglycérides > 10 mmol/L, fibrates & chélateurs', 'Partie 4 · Prévenir la pancréatite aiguë et éviter gemfibrozil');
   medBadge(p, 'exam', m('gemfi'));
 
-  // Top: Living TG Scale bar (x=110..1490, y=145..280)
-  const cScale = glassCard(p, { x: 110, y: 145, w: 1380, h: 135, rx: 20, accent: GOLD });
-  medFitBoxText(cScale, 'ÉCHELLE DES TRIGLYCÉRIDES : QUAND LA PRIORITÉ BASCULE', 110, 178, 1380, { size: 19, fill: MED.chalk, weight: 800 });
+  // Bespoke animated TG scale inside clean AT surface
+  const cScale = atPanel(p, { x: 90, y: 138, w: 1420, h: 128, rx: 14, accent: GOLD });
+  medFitBoxText(cScale, 'ÉCHELLE DES TRIGLYCÉRIDES (mmol/L) : QUAND LA PRIORITÉ BASCULE', 122, 168, 1356, { size: 16, fill: MED.chalk, weight: 800, anchor: 'start' });
+  mk('rect', { x: 122, y: 188, width: 340, height: 26, rx: 8, fill: 'rgba(111,211,138,0.28)', stroke: GREEN, 'stroke-width': 2 }, cScale);
+  mk('rect', { x: 472, y: 188, width: 470, height: 26, rx: 8, fill: 'rgba(242,184,75,0.28)', stroke: GOLD, 'stroke-width': 2 }, cScale);
+  const pancZone = mk('rect', { x: 952, y: 188, width: 526, height: 26, rx: 8, fill: 'rgba(240,101,101,0.32)', stroke: CRIM, 'stroke-width': 2.5 }, cScale);
+  medFitBoxText(cScale, '< 3,4', 122, 240, 340, { size: 16, fill: GREEN, weight: 700 });
+  medFitBoxText(cScale, '3,4–10 (Chélateurs CI)', 472, 240, 470, { size: 16, fill: GOLD, weight: 700 });
+  medFitBoxText(cScale, '> 10 : PANCRÉATITE → FIBRATE', 952, 240, 526, { size: 16, fill: CRIM, weight: 800 });
+  const tgNeedle = glowDot(cScale, 10, '#fff', 1);
 
-  // Segmented track
-  mk('rect', { x: 150, y: 202, width: 320, height: 28, rx: 8, fill: 'rgba(111,211,138,0.28)', stroke: GREEN, 'stroke-width': 2 }, cScale);
-  mk('rect', { x: 478, y: 202, width: 460, height: 28, rx: 8, fill: 'rgba(242,184,75,0.28)', stroke: GOLD, 'stroke-width': 2 }, cScale);
-  const pancZone = mk('rect', { x: 946, y: 202, width: 504, height: 28, rx: 8, fill: 'rgba(240,101,101,0.32)', stroke: CRIM, 'stroke-width': 2.5 }, cScale);
-
-  medFitBoxText(cScale, '< 3,4 mmol/L', 150, 256, 320, { size: 17, fill: GREEN, weight: 700 });
-  medFitBoxText(cScale, '3,4 – 10 mmol/L (Chélateurs CI !)', 478, 256, 460, { size: 17, fill: GOLD, weight: 700 });
-  medFitBoxText(cScale, '> 10 mmol/L : PANCRÉATITE → FIBRATE 1re INT.', 946, 256, 504, { size: 17, fill: CRIM, weight: 800 });
-
-  const tgNeedle = glowDot(cScale, 11, '#fff', 1);
-
-  // Bottom-left: Gemfibrozil vs Fenofibrate collision (x=110..780, y=310..630)
-  const fibG = G(p, { o: 0, y: 18 });
-  const fibSpot = glassCard(fibG, { x: 110, y: 310, w: 670, h: 320, rx: 22, accent: CRIM });
-  medFitBoxText(fibSpot, 'FIBRATES : GEMFIBROZIL vs FÉNOFIBRATE', 110, 352, 670, { size: 21, fill: CRIM, weight: 800 });
-
-  mk('rect', { x: 140, y: 382, width: 610, height: 96, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2.5 }, fibSpot);
-  medFitBoxText(fibSpot, '✗ GEMFIBROZIL + STATINE = PIRE MYOPATHIE', 140, 416, 610, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(fibSpot, 'Myotoxicité inhérente + bloque l’élimination des statines → ÉVITER !', 140, 456, 610, { size: 16, fill: MED.chalk, weight: 600, maxLines: 1 });
-
-  mk('rect', { x: 140, y: 496, width: 610, height: 108, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GREEN, 'stroke-width': 2.5 }, fibSpot);
-  medFitBoxText(fibSpot, '✓ FÉNOFIBRATE = PARTENAIRE PLUS SÛR', 140, 530, 610, { size: 18, fill: GREEN, weight: 800, maxLines: 1 });
-  medFitBoxText(fibSpot, 'Suivi : créatinine dans les 3 mois (réversible) + foie + CK · Calculs biliaires', 140, 574, 610, { size: 16, fill: MED.chalk, weight: 600, maxLines: 1 });
-  tw(fibG, { o: 1, y: 0 }, m('gemfi'), 0.55, out);
-
-  // Bottom-right: Bile Acid Sequestrants (x=820..1490, y=310..630)
-  const basG = G(p, { o: 0, y: 18 });
-  const basSpot = glassCard(basG, { x: 820, y: 310, w: 670, h: 320, rx: 22, accent: BLUE });
-  medFitBoxText(basSpot, 'CHÉLATEURS DES ACIDES BILIAIRES', 820, 352, 670, { size: 21, fill: BLUE, weight: 800 });
-  medFitBoxText(basSpot, 'Cholestyramine · Colésévélam · Colestipol (−10–30 % C-LDL)', 820, 396, 670, { size: 18, fill: MED.chalk, weight: 700 });
-
-  mk('rect', { x: 850, y: 426, width: 610, height: 76, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2 }, basSpot);
-  medFitBoxText(basSpot, '⚠ ÉLÈVENT LES TG → CONTRE-INDIQUÉS SI TG > 3,4 mmol/L', 850, 470, 610, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
-
-  mk('rect', { x: 850, y: 518, width: 610, height: 88, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, basSpot);
-  medFitBoxText(basSpot, '⏱ Espacer les autres Rx : 1 h AVANT ou 4–6 h APRÈS', 850, 552, 610, { size: 17, fill: GOLD, weight: 800, maxLines: 1 });
-  medFitBoxText(basSpot, 'Constipation (>10 %) : fibres + eau · Vitamines A/D/E/K & folate', 850, 588, 610, { size: 15, fill: MED.dim, weight: 600, maxLines: 1 });
-  tw(basG, { o: 1, y: 0 }, m('bas'), 0.55, out);
-
-  runSpotlight([[cScale, m('pancreatitis')], [fibSpot, m('gemfi')], [basSpot, m('bas')]], D, (t) => {
-    const q = ramp(t, m('pancreatitis'), m('pancreatitis', 2.2));
-    put(tgNeedle, { x: 240 + q * 1040, y: 216 });
-    if (!REDUCED_MOTION) pancZone.setAttribute('stroke-width', (2.5 + 2.5 * Math.abs(Math.sin(t * 3.5))).toFixed(1));
+  AT.twoCol(p, {
+    y: 294,
+    leftMark: m('gemfi'),
+    splitMark: m('bas'),
+    left: {
+      header: { icon: 'alert', title: 'Gemfibrozil vs Fénofibrate', cls: 'at-bad' },
+      rows: [
+        { icon: 'ban', title: 'Gemfibrozil + statine', desc: 'Pire risque de myopathie — à éviter absolument' },
+        { icon: 'check', title: 'Fénofibrate', desc: 'Partenaire plus sûr · Suivi créatinine 3 mois + foie + CK' },
+      ],
+    },
+    right: {
+      header: { icon: 'clock', title: 'Chélateurs des acides biliaires', cls: 'at-accent' },
+      rows: [
+        { icon: 'ban', title: 'Élèvent les TG', desc: 'Contre-indiqués si TG > 3,4 mmol/L' },
+        { icon: 'clock', title: 'Espacement obligatoire', desc: '1 h AVANT ou 4–6 h APRÈS les autres Rx · Constipation > 10 %' },
+      ],
+    },
   });
+
+  clockRun((t) => {
+    const q = ramp(t, m('pancreatitis'), m('pancreatitis', 2.2));
+    put(tgNeedle, { x: 240 + q * 1060, y: 201 });
+    if (!REDUCED_MOTION) pancZone.setAttribute('stroke-width', (2.5 + 2.5 * Math.abs(Math.sin(t * 3.5))).toFixed(1));
+  }, D);
+
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Hypertriglycéridémie'],
+    [m('pancreatitis'), 'alert', 'TG > 10 : pancréatite'],
+    [m('gemfi'), 'alert', 'Éviter gemfibrozil'],
+    [m('bas'), 'nuance', 'Chélateurs (1 h / 4–6 h)'],
+  ], { lead: false });
 }],
 
 ['pregnancy_special', 'Grossesse, Allaitement & Signaux d’alarme', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 4 · Grossesse & Situations particulières');
+  AT.header(p, 'Grossesse, allaitement & situations spéciales', 'Partie 4 · Contre-indications statines et seule option sécuritaire');
   medBadge(p, 'exam', m('contra'));
 
-  // Top physiological reminder
-  show(medLabel(p, 'Grossesse : hausse physiologique attendue (C-LDL +50 %, TG ×2–3) → ne pas traiter en routine', {
-    x: 800, y: 140, size: 21, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('physio'));
+  const cap0 = AT.caption(p, 'Grossesse : hausse physiologique attendue (C-LDL +50 %, TG ×2–3) → ne pas traiter en routine', 'at-warn');
+  cap0.setAttribute('opacity', '0');
+  show(cap0, m('physio'));
 
-  // Left: Contraindicated Red Zone (x=100..845, y=200..595)
-  const badG = G(p, { o: 0, x: -20 });
-  const badSpot = glassCard(badG, { x: 100, y: 200, w: 745, h: 395, rx: 24, accent: CRIM });
-  medFitBoxText(badSpot, '✗ CONTRE-INDIQUÉS / À ÉVITER EN GROSSESSE', 100, 246, 745, { size: 22, fill: CRIM, weight: 800 });
-
-  medPill(badSpot, { x: 472, y: 312, label: 'TOUTES LES STATINES (Pravastatine comprise !)', color: CRIM, size: 20 });
-  medFitBoxText(badSpot, 'Cesser ≥ 1 mois avant l’arrêt de la contraception (et dès test positif)', 100, 382, 745, { size: 19, fill: MED.chalk, weight: 700 });
-  medFitBoxText(badSpot, 'Ézétimibe · Fibrates · Inhibiteurs PCSK9 : également évités (cesser ≥ 1 mois avant)', 100, 444, 745, { size: 18, fill: GOLD, weight: 700 });
-  mk('rect', { x: 135, y: 492, width: 675, height: 74, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: ROSE, 'stroke-width': 2 }, badSpot);
-  medFitBoxText(badSpot, '★ Conseil pharmacien : contraception efficace dès l’initiation d’une statine !', 135, 534, 675, { size: 18, fill: ROSE, weight: 800 });
-  tw(badG, { o: 1, x: 0 }, m('contra'), 0.55, out);
-
-  // Right: Safe Green Zone (x=885..1500, y=200..595)
-  const okG = G(p, { o: 0, x: 20 });
-  const okSpot = glassCard(okG, { x: 885, y: 200, w: 615, h: 395, rx: 24, accent: GREEN });
-  medFitBoxText(okSpot, '✓ SÉCURITAIRE EN GROSSESSE', 885, 246, 615, { size: 22, fill: GREEN, weight: 800 });
-
-  const safeShield = medPill(okSpot, { x: 1192, y: 320, label: 'Chélateurs des acides biliaires', color: GREEN, size: 21 });
-  medFitBoxText(okSpot, 'Non absorbés dans la circulation générale', 885, 392, 615, { size: 20, fill: MED.chalk, weight: 700 });
-  medFitBoxText(okSpot, 'Option de choix si baisse des lipides indispensable (et chez l’enfant)', 885, 448, 615, { size: 18, fill: MED.dim, weight: 600 });
-  mk('rect', { x: 915, y: 492, width: 555, height: 74, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2 }, okSpot);
-  medFitBoxText(okSpot, 'HyperTG sévère en grossesse → spécialiste (risque pancréatite)', 915, 534, 555, { size: 17, fill: TEAL, weight: 700 });
-  tw(okG, { o: 1, x: 0 }, m('safe'), 0.55, out);
-
-  // Bottom pediatrics / HF note
-  show(medLabel(p, 'Hypercholestérolémie familiale chez l’enfant : statine habituellement amorcée à 8–10 ans (spécialiste)', {
-    x: 800, y: 685, size: 20, fill: BLUE, o: 0, stroke: BLUE,
-  }), m('safe', 1.4));
-
-  runSpotlight([[badSpot, m('contra')], [okSpot, m('safe')]], D, (t) => {
-    if (!REDUCED_MOTION) put(safeShield, { s: 1 + 0.025 * Math.sin(t * 3) });
+  AT.twoCol(p, {
+    y: 195,
+    leftMark: m('contra'),
+    splitMark: m('safe'),
+    left: {
+      header: { icon: 'ban', title: 'Contre-indiqués en grossesse', cls: 'at-bad' },
+      rows: [
+        { icon: 'ban', title: 'Toutes les statines', desc: 'Pravastatine comprise — cesser ≥ 1 mois avant conception' },
+        { title: 'Autres à éviter', desc: 'Ézétimibe, fibrates et inhibiteurs PCSK9' },
+        { icon: 'shield', title: 'Conseil pharmacien', desc: 'Contraception efficace dès l’initiation d’une statine' },
+      ],
+    },
+    right: {
+      header: { icon: 'check', title: 'Sécuritaire en grossesse', cls: 'at-good' },
+      rows: [
+        { icon: 'check', title: 'Chélateurs des acides biliaires', desc: 'Non absorbés dans la circulation générale' },
+        { title: 'Pédiatrie / HF', desc: 'Statine habituellement amorcée à 8–10 ans (spécialiste)' },
+      ],
+    },
   });
+
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Grossesse'],
+    [m('physio'), 'nuance', 'Hausse physiologique'],
+    [m('contra'), 'alert', 'Statines CI (≥ 1 mois)'],
+    [m('safe'), 'action', 'Chélateurs sûrs'],
+  ], { lead: false });
 }],
 
 ['q_part4', 'Questions BEPC · Gemfibrozil, Pancréatite & Grossesse', () => { panel(0); }, {
@@ -1182,32 +1030,25 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 2 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 2 · Synthèse finale');
-
-  const pillars = [
-    ['1. Ordre SCC 2021 & seuils', '4 affections d’abord (MCVA · Diabète · MRC · C-LDL ≥ 5,0) puis FRS (exclut LDL/ATCD/CRP) · Intensifier : MCVA ≥ 1,8 · Prév. I ≥ 2,0', CRIM],
-    ['2. Intensité & escalade', 'Haute (≥50 %) = Atorva 40–80 ou Rosuva 20–40 · Épuiser la statine avant Ézétimibe (arthralgie) → PCSK9i (2–8 °C, −60 %)', GOLD],
-    ['3. Interactions & SAMS', 'SAL (CYP3A4) : suspendre si clarithro, éviter pamplemousse · Rosuva/Prava sûres · Myalgie → MD ≤48 h · Urine cola = rhabdo (CK)', PURP],
-    ['4. TG, Fibrates & Grossesse', 'TG > 10 = Fibrate (pancréatite) · Éviter Gemfibrozil + statine · Chélateurs CI si TG > 3,4 · Statines CI grossesse (chélateurs sûrs)', GREEN],
-  ];
-
-  const spots = [];
-  pillars.forEach(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    const sp = glassCard(g, { x: 95, y, w: 1410, h: 102, rx: 18, accent: col });
-    medFitBoxText(sp, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start' });
-    medFitBoxText(sp, body, 110, y + 76, 1380, { size: 19, fill: MED.chalk, weight: 600, anchor: 'start' });
-    const tCue = m('recap', i * 0.5);
-    tw(g, { o: 1, x: 0 }, tCue, 0.5, out);
-    spots.push([sp, tCue]);
-  });
-  runSpotlight(spots, D, null, m('end'));
-
   const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: CRIM, o: 0, stroke: CRIM,
-  }), m('end'));
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe · Chapitre 2',
+    subtitle: `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`,
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['1. Ordre SCC 2021 & seuils', '4 affections d’abord (MCVA, diabète, MRC, C-LDL ≥ 5,0)', 'Puis FRS (exclut LDL/ATCD/CRP) · Intensifier : MCVA ≥ 1,8'],
+      ['2. Intensité & escalade', 'Haute (≥50 %) = Atorva 40–80 ou Rosuva 20–40', 'Épuiser statine → Ézétimibe (arthralgie) → PCSK9i (2–8 °C)'],
+      ['3. Interactions & SAMS', 'SAL (CYP3A4) : suspendre si clarithro · éviter pamplemousse', 'Rosuva/Prava sûres · Myalgie → MD ≤48 h · Urine cola = CK'],
+      ['4. TG, fibrates & grossesse', 'TG > 10 = fibrate (pancréatite) · Éviter gemfibrozil + statine', 'Chélateurs CI si TG > 3,4 · Statines CI grossesse (chélateurs sûrs)'],
+    ],
+  });
+  AT.moodTrack(D, [
+    [m('recap', 0), 'neutral', 'Ordre SCC 2021'],
+    [m('recap', 0.5), 'action', 'Intensité & escalade'],
+    [m('recap', 1.0), 'alert', 'CYP3A4 & SAMS'],
+    [m('recap', 1.5), 'nuance', 'TG & grossesse'],
+  ]);
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

@@ -24,7 +24,6 @@
 
 MED.accent = '#818cf8';
 const ACC   = '#818cf8';
-const BLUE  = '#6ec2f7';
 const TEAL  = '#4ec9b0';
 const GREEN = '#6fd38a';
 const GOLD  = '#f2b84b';
@@ -47,38 +46,9 @@ const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
 function ionBall(p, r, fill, lbl) {
   const g = G(p);
-  mk('circle', { cx: 0, cy: 0, r, fill, opacity: 0.9, stroke: '#ffffff', 'stroke-width': 1.5 }, g);
+  mk('circle', { cx: 0, cy: 0, r, fill, opacity: 0.9, stroke: 'rgba(255,255,255,0.6)', 'stroke-width': 1.5 }, g);
   T(g, lbl, { x: 0, y: 5, size: Math.round(r * 0.72), weight: 800, fill: '#0c1412', anchor: 'middle' });
   return g;
-}
-
-function glassCard(p, { x, y, w, h, rx = 20, accent = ACC }) {
-  const g = G(p);
-  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, g);
-  mk('rect', { x: x + 16, y: y + 1, width: Math.max(0, w - 32), height: 4, rx: 2, fill: accent, opacity: 0.92 }, g);
-  return g;
-}
-
-function runSpotlight(cards, D, extraTick, allOnAt) {
-  clockRun((t) => {
-    const showAll = allOnAt !== undefined && t >= allOnAt;
-    let activeT = -Infinity;
-    if (!showAll) {
-      for (const [, st] of cards) {
-        if (st <= t && st > activeT) activeT = st;
-      }
-    }
-    for (const [el, st] of cards) {
-      if (st <= t) {
-        const o = showAll || Math.abs(st - activeT) < 0.001 ? 1 : 0.36;
-        if (el._spotO !== o) {
-          el._spotO = o;
-          put(el, { o });
-        }
-      }
-    }
-    if (extraTick) extraTick(t);
-  }, D);
 }
 
 /* ---------- BEATS ---------- */
@@ -89,170 +59,125 @@ const BEATS = [
 // ============================================================================
 ['intro', 'Chapitre 136 : Électrolytes : mEq, mmol et mOsm', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.88 });
-  cam.to({ x: 800, y: 450, z: 0.96 }, 0.15, 2.0);
-  const w = cam.world;
-
-  // Living ion-stream channel across bottom half
-  const ionPath = path(w, 'M210 540 H1390', { stroke: 'rgba(129,140,248,0.22)', 'stroke-width': 78, fill: 'none', 'stroke-linecap': 'round' });
-  const ionLen = ionPath.getTotalLength();
-  path(w, 'M180 501 H1420 M180 579 H1420', { stroke: ACC, 'stroke-width': 2.5, fill: 'none', opacity: 0.45 });
-
-  const specs = [
-    ['Na⁺', ACC], ['Cl⁻', TEAL], ['K⁺', GOLD], ['Ca²⁺', PURP], ['Mg²⁺', GREEN],
-    ['Na⁺', ACC], ['Cl⁻', TEAL], ['K⁺', GOLD], ['Ca²⁺', PURP], ['Na⁺', ACC],
-  ];
-  const ions = specs.map(([lbl, col], i) => ({
-    el: ionBall(w, lbl.includes('²') ? 21 : 17, col, lbl),
-    phase: i / specs.length,
-    lane: (i % 3) - 1,
-  }));
-  const drawIons = (t) => {
-    for (const ion of ions) {
-      const u = (ion.phase + t * 0.14) % 1;
-      const pt = ionPath.getPointAtLength(u * ionLen);
-      put(ion.el, { x: pt.x, y: pt.y + ion.lane * 18 + Math.sin(t * 2.6 + ion.phase * 12) * 5 });
-    }
-  };
-  drawIons(0);
-  if (!REDUCED_MOTION) clockRun(drawIons, D);
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'CALCULS PHARMACEUTIQUES & CLINIQUES · CHAPITRE 136', {
-    x: 800, y: 120, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  AT.intro(p, D, {
+    tag: 'CALCULS PHARMACEUTIQUES & CLINIQUES · CHAPITRE 136',
+    title: 'Électrolytes : mEq, mmol et mOsm',
+    subtitle: 'Trois façons de compter la même substance',
+    rule1: 'mmol = particules · mEq = charge (× valence) · mOsm = particules dissociées (× i)',
+    rule1Mark: m('triad'),
+    anchors: [
+      ['154 mEq/L', 'NaCl 0,9 % (308 mOsm/L)'],
+      ['278 mOsm/L', 'Dextrose 5 % (i = 1)'],
+      ['≤ 40 mmol/L', 'Plafond KCl périphérique'],
+    ],
+    rule2Mark: m('bench'),
   });
-  T(titleG, 'Électrolytes : mEq, mmol et mOsm', { x: 800, y: 214, size: 64, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'Trois façons de compter la même substance', { x: 800, y: 282, size: 36, weight: 800, fill: ACC, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.85, out);
-
-  show(medLabel(p, 'mmol = particules · mEq = charge (× valence) · mOsm = particules dissociées (× i)', {
-    x: 800, y: 392, size: 23, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('triad'));
-
-  show(medLabel(p, 'Repères BEPC : NaCl 0,9 % = 154 mEq/L = 308 mOsm/L · D5W = 278 mOsm/L · KCl max 40 mmol/L', {
-    x: 800, y: 690, size: 21, fill: MED.chalk, o: 0, stroke: ACC,
-  }), m('bench'));
 }],
 
 ['triad_units', 'Une seule substance, trois unités : mmol, mEq et mOsm', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const w = cam.world;
+  AT.header(p, 'Les trois conversions fondamentales', 'Une seule substance comptée en particules, en charge ou en espèces dissociées');
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Conversion mmol'],
+    [m('meq'), 'nuance', 'Charge · Valence'],
+    [m('mosm'), 'action', 'Dissociation · mOsm'],
+  ]);
 
-  medSectionTag(p, 'Partie 1 · Les trois conversions fondamentales');
-  medBadge(p, 'exam', m('mosm'));
+  AT.table(p, {
+    y: 196,
+    rowH: 108,
+    headers: ['Unité', 'Ce qu’elle compte', 'Formule pivot', 'Exemple BEPC'],
+    cols: [260, 320, 370, 490],
+    rows: [
+      ['1. Millimoles (mmol)', 'Particules (base universelle)', 'mmol = mg ÷ PM', 'NaCl : 9 000 mg ÷ 58,5 = 154 mmol'],
+      ['2. Milliéquivalents (mEq)', 'Charge électrique', 'mEq = mmol × valence', 'Ca²⁺ (v = 2) : mEq = 2 × mmol'],
+      ['3. Milliosmoles (mOsm)', 'Particules dissociées', 'mOsm = mmol × i', 'NaCl (i = 2) → 308 · D5W (i = 1) → 278'],
+    ],
+    at: [m('mmol'), m('meq'), m('mosm')],
+    tone: ['neutral', 'nuance', 'action'],
+  });
 
-  // 3 clean spaced-out stations with generous chalkboard breathing room
-  // Station 1: mmol (left, x=110..520, y=170..520)
-  const cMmol = glassCard(w, { x: 110, y: 170, w: 410, h: 350, rx: 24, accent: ACC });
-  medFitBoxText(cMmol, '1. MILLIMOLES (mmol)', 124, 214, 382, { size: 22, fill: ACC, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(cMmol, 'Compte les particules', 124, 254, 382, { size: 17, fill: MED.dim, weight: 700, minSize: 11, maxLines: 2 });
-  mk('rect', { x: 145, y: 290, width: 340, height: 76, rx: 14, fill: 'rgba(15,24,22,0.9)', stroke: ACC, 'stroke-width': 2 }, cMmol);
-  medFitBoxText(cMmol, 'mmol = mg ÷ PM', 159, 336, 312, { size: 24, fill: MED.chalk, weight: 800, minSize: 11, maxLines: 2 });
-  const molOrb = ionBall(cMmol, 22, ACC, '1 mol');
-  medFitBoxText(cMmol, 'Base universelle de tout calcul', 124, 486, 382, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-
-  // Station 2: mEq (center, x=595..1005, y=170..520)
-  const cMeq = glassCard(w, { x: 595, y: 170, w: 410, h: 350, rx: 24, accent: GOLD });
-  medFitBoxText(cMeq, '2. MILLIÉQUIVALENTS (mEq)', 609, 214, 382, { size: 21, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(cMeq, 'Compte la charge électrique', 609, 254, 382, { size: 17, fill: MED.dim, weight: 700, minSize: 11, maxLines: 2 });
-  mk('rect', { x: 630, y: 290, width: 340, height: 76, rx: 14, fill: 'rgba(15,24,22,0.9)', stroke: GOLD, 'stroke-width': 2 }, cMeq);
-  medFitBoxText(cMeq, 'mEq = mmol × valence', 644, 336, 312, { size: 22, fill: MED.chalk, weight: 800, minSize: 11, maxLines: 2 });
-  const caIon = ionBall(cMeq, 24, PURP, 'Ca²⁺');
-  const chg1 = ionBall(cMeq, 13, GOLD, '+');
-  const chg2 = ionBall(cMeq, 13, GOLD, '+');
-  medFitBoxText(cMeq, 'Inverse : mmol = mEq ÷ valence', 609, 486, 382, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-
-  // Station 3: mOsm (right, x=1080..1490, y=170..520)
-  const cMosm = glassCard(w, { x: 1080, y: 170, w: 410, h: 350, rx: 24, accent: TEAL });
-  medFitBoxText(cMosm, '3. MILLIOSMOLES (mOsm)', 1094, 214, 382, { size: 21, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(cMosm, 'Compte les espèces dissociées', 1094, 254, 382, { size: 17, fill: MED.dim, weight: 700, minSize: 11, maxLines: 2 });
-  mk('rect', { x: 1115, y: 290, width: 340, height: 76, rx: 14, fill: 'rgba(15,24,22,0.9)', stroke: TEAL, 'stroke-width': 2 }, cMosm);
-  medFitBoxText(cMosm, 'mOsm = mmol × particules (i)', 1129, 336, 312, { size: 20, fill: MED.chalk, weight: 800, minSize: 11, maxLines: 2 });
-  const naPart = ionBall(cMosm, 18, ACC, 'Na⁺');
-  const clPart = ionBall(cMosm, 18, TEAL, 'Cl⁻');
-  medFitBoxText(cMosm, 'NaCl → 2 part. · Dextrose → 1 part.', 1094, 486, 382, { size: 17, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-
-  // Connecting arrows
-  path(w, 'M528 345 H585', { stroke: GOLD, 'stroke-width': 4, fill: 'none', 'marker-end': 'url(#arr)' });
-  path(w, 'M1013 345 H1070', { stroke: TEAL, 'stroke-width': 4, fill: 'none', 'marker-end': 'url(#arr)' });
-
-  cam.to({ x: 315, y: 345, z: 1.26 }, m('mmol', 0.1), 1.1);
-  cam.to({ x: 800, y: 345, z: 1.26 }, m('meq', 0.1), 1.1);
-  cam.to({ x: 1285, y: 345, z: 1.26 }, m('mosm', 0.1), 1.1);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('mosm', 4.5), 1.2);
-
-  show(medLabel(p, 'Vérification de bon sens : pour un ion divalent (Ca²⁺, Mg²⁺), mEq est TOUJOURS le double des mmol !', {
-    x: 800, y: 695, size: 21, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('meq', 1.2));
+  // Clean living dissociation strip below table (no card borders)
+  const strip = G(p, { o: 0 });
+  const caIon = ionBall(strip, 24, PURP, 'Ca²⁺');
+  const chg1 = ionBall(strip, 12, GOLD, '+');
+  const chg2 = ionBall(strip, 12, GOLD, '+');
+  const naPart = ionBall(strip, 18, ACC, 'Na⁺');
+  const clPart = ionBall(strip, 18, TEAL, 'Cl⁻');
+  T(strip, 'Ion divalent (v = 2)', { x: 470, y: 632, size: 16, weight: 700, fill: MED.dim, anchor: 'middle' });
+  T(strip, 'Dissociation NaCl (i = 2)', { x: 1130, y: 632, size: 16, weight: 700, fill: MED.dim, anchor: 'middle' });
+  tw(strip, { o: 1 }, m('meq'), 0.45, out);
 
   const drawOrbs = (t) => {
-    put(molOrb, { x: 315 + Math.cos(t * 2.2) * 34, y: 420 + Math.sin(t * 2.2) * 8 });
-    put(caIon, { x: 800, y: 420 });
-    put(chg1, { x: 800 + Math.cos(t * 2.8) * 46, y: 420 + Math.sin(t * 2.8) * 18 });
-    put(chg2, { x: 800 - Math.cos(t * 2.8) * 46, y: 420 - Math.sin(t * 2.8) * 18 });
-    const sep = 22 + 34 * Math.abs(Math.sin(t * 1.4));
-    put(naPart, { x: 1285 - sep, y: 420 });
-    put(clPart, { x: 1285 + sep, y: 420 });
+    put(caIon, { x: 470, y: 582 });
+    put(chg1, { x: 470 + Math.cos(t * 2.6) * 44, y: 582 + Math.sin(t * 2.6) * 16 });
+    put(chg2, { x: 470 - Math.cos(t * 2.6) * 44, y: 582 - Math.sin(t * 2.6) * 16 });
+    const sep = 22 + 32 * Math.abs(Math.sin(t * 1.3));
+    put(naPart, { x: 1130 - sep, y: 582 });
+    put(clPart, { x: 1130 + sep, y: 582 });
   };
   drawOrbs(0);
-  runSpotlight([[cMmol, m('mmol')], [cMeq, m('meq')], [cMosm, m('mosm')]], D, (t) => {
-    if (!REDUCED_MOTION) drawOrbs(t);
-  }, m('mosm', 4.5));
+  if (!REDUCED_MOTION) clockRun(drawOrbs, D);
+
+  AT.caption(p, 'Vérification de bon sens : pour un ion divalent (Ca²⁺, Mg²⁺), les mEq sont TOUJOURS le double des mmol.', 'gold');
 }],
 
 ['valence_salts', 'Valence, poids équivalent & piège du sel entier', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const w = cam.world;
+  AT.header(p, 'Valence, sel entier & forme hydratée', 'Les deux pièges de masse molaire les plus fréquents à l’examen');
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Ions divalents'],
+    [m('divalent'), 'nuance', 'mEq = 2 × mmol'],
+    [m('hydrate'), 'alert', 'Pièges PM / H₂O'],
+  ]);
 
-  medSectionTag(p, 'Partie 1 · Ions divalents, sel entier & hydratation');
-  medBadge(p, 'exam', m('hydrate'));
+  AT.twoCol(p, {
+    y: 196,
+    h: 368,
+    left: {
+      title: 'Ions divalents (Ca²⁺, Mg²⁺ · v = 2)',
+      icon: 'scale',
+      accent: PURP,
+      items: [
+        '3 g gluconate de Ca (4,5 mEq/g) = 13,5 mEq → ÷ 2 = 6,75 mmol',
+        'Poids équivalent = PM ÷ valence',
+        'Ca²⁺ (PA 40) : 1 mEq = 40 ÷ 2 = 20 mg → 460 mg = 23 mEq',
+        'K⁺ (PA 39, v = 1) : 1 mEq = 39 mg → 60 mEq/j = 2 340 mg',
+      ],
+      at: m('divalent'),
+    },
+    right: {
+      title: 'Deux pièges classiques de PM',
+      icon: 'alert',
+      accent: CRIM,
+      items: [
+        'Sel entier : NaCl PM = 58,5 (et NON 23 pour Na⁺ seul)',
+        'KCl PM = 74,5 → 1 g KCl = 13,4 mmol = 13,4 mEq K⁺',
+        'MgSO₄ anhydre : PM = 120,4 → 2 g = 16,6 mmol = 33,2 mEq',
+        'MgSO₄·7H₂O (heptahydrate) : PM = 246,5 → résultat divisé par 2',
+      ],
+      at: m('hydrate'),
+    },
+  });
 
-  // Left: Divalent conversion visual (Ca2+ example from bank!) (x=95..765, y=150..570)
-  const cDiv = glassCard(w, { x: 95, y: 150, w: 670, h: 420, rx: 24, accent: PURP });
-  medFitBoxText(cDiv, 'IONS DIVALENTS (Ca²⁺, Mg²⁺ · valence = 2)', 110, 194, 640, { size: 20, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
+  // Clean balance bar for Ca2+ mEq vs mmol
+  const barG = G(p, { o: 0 });
+  T(barG, '13,5 mEq', { x: 112, y: 618, size: 16, weight: 800, fill: GOLD });
+  mk('rect', { x: 210, y: 602, width: 520, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, barG);
+  const meqBar = mk('rect', { x: 210, y: 602, width: 480, height: 20, rx: 10, fill: GOLD }, barG);
+  T(barG, '6,75 mmol', { x: 832, y: 618, size: 16, weight: 800, fill: ACC });
+  mk('rect', { x: 940, y: 602, width: 520, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, barG);
+  const mmolBar = mk('rect', { x: 940, y: 602, width: 240, height: 20, rx: 10, fill: ACC }, barG);
+  tw(barG, { o: 1 }, m('divalent'), 0.45, out);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      const pulse = 1 + 0.025 * Math.sin(t * 2.8);
+      meqBar.setAttribute('width', (480 * pulse).toFixed(1));
+      mmolBar.setAttribute('width', (240 * pulse).toFixed(1));
+    }, D);
+  }
 
-  // Live animated balance bar showing mEq = 2 x mmol
-  T(cDiv, '3 g gluconate de Ca (4,5 mEq/g)', { x: 130, y: 256, size: 18, weight: 700, fill: MED.chalk });
-  mk('rect', { x: 130, y: 274, width: 600, height: 34, rx: 10, fill: 'rgba(255,255,255,0.08)' }, cDiv);
-  const meqBar = mk('rect', { x: 130, y: 274, width: 520, height: 34, rx: 10, fill: GOLD }, cDiv);
-  T(cDiv, '13,5 mEq', { x: 616, y: 297, size: 17, weight: 800, fill: '#0c1412', anchor: 'end' });
-
-  mk('rect', { x: 130, y: 326, width: 600, height: 34, rx: 10, fill: 'rgba(255,255,255,0.08)' }, cDiv);
-  const mmolBar = mk('rect', { x: 130, y: 326, width: 260, height: 34, rx: 10, fill: ACC }, cDiv);
-  T(cDiv, '÷ 2 → 6,75 mmol', { x: 368, y: 349, size: 16, weight: 800, fill: '#0c1412', anchor: 'end' });
-
-  mk('rect', { x: 130, y: 396, width: 600, height: 142, rx: 16, fill: 'rgba(15,24,22,0.9)', stroke: TEAL, 'stroke-width': 2 }, cDiv);
-  medFitBoxText(cDiv, 'Poids équivalent = PM ÷ valence', 145, 434, 570, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(cDiv, 'Ca²⁺ (PA 40) : 1 mEq = 40 ÷ 2 = 20 mg → 460 mg = 23 mEq', 145, 480, 570, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(cDiv, 'K⁺ (PA 39, v = 1) : 1 mEq = 39 mg → 60 mEq/j = 2 340 mg (~4 bananes)', 145, 518, 570, { size: 16, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
-
-  // Right: Two classic salt traps (x=820..1505, y=150..570)
-  const trapG = G(w, { o: 0, x: 20 });
-  const cTraps = G(trapG);
-  glassCard(cTraps, { x: 820, y: 150, w: 685, h: 192, rx: 22, accent: GOLD });
-  medFitBoxText(cTraps, 'PIÈGE 1 : UTILISER LE PM DU SEL ENTIER', 836, 190, 653, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(cTraps, 'NaCl : PM = 58,5 (et NON 23 pour Na⁺ seul !)', 836, 240, 653, { size: 19, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(cTraps, 'KCl : PM = 74,5 → 1 g KCl = 13,4 mmol = 13,4 mEq K⁺', 836, 294, 653, { size: 18, fill: TEAL, weight: 700, minSize: 11, maxLines: 2 });
-
-  glassCard(cTraps, { x: 820, y: 374, w: 685, h: 196, rx: 22, accent: CRIM });
-  medFitBoxText(cTraps, 'PIÈGE 2 : FORME ANHYDRE vs HYDRATÉE', 836, 414, 653, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(cTraps, 'MgSO₄ anhydre : PM = 120,4 → 2 g = 16,6 mmol = 33,2 mEq', 836, 466, 653, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(cTraps, 'MgSO₄·7H₂O (heptahydrate) : PM = 246,5 → résultat divisé par 2 !', 836, 518, 653, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  tw(trapG, { o: 1, x: 0 }, m('hydrate'), 0.55, out);
-
-  cam.to({ x: 430, y: 360, z: 1.18 }, m('divalent', 0.1), 1.1);
-  cam.to({ x: 1160, y: 360, z: 1.16 }, m('hydrate', 0.1), 1.1);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('hydrate', 4.5), 1.2);
-
-  runSpotlight([[cDiv, m('divalent')], [cTraps, m('hydrate')]], D, (t) => {
-    if (!REDUCED_MOTION) {
-      const pulse = 1 + 0.025 * Math.sin(t * 3.0);
-      meqBar.setAttribute('width', (520 * pulse).toFixed(1));
-      mmolBar.setAttribute('width', (260 * pulse).toFixed(1));
-    }
-  }, m('hydrate', 4.5));
+  AT.caption(p, 'Toujours vérifier la formule exacte sur l’étiquette : forme anhydre ou hydratée (× 2 d’écart).', 'alert');
 }],
 
 ['q_part1', 'Questions BEPC · Formules mmol & mEq', () => { panel(0); }, {
@@ -265,12 +190,12 @@ const BEATS = [
 
 ['blanks_reperes', 'Rappel éclair · 4 nombres à connaître par cœur', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Repères numériques BEPC');
-  const ring = mk('circle', { cx: 800, cy: 280, r: 92, fill: 'rgba(95,180,245,0.08)', stroke: ACC, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 repères', { x: 800, y: 274, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'électrolytes BEPC', { x: 800, y: 308, size: 19, weight: 700, fill: ACC, anchor: 'middle' });
-  medLabel(p, 'NaCl 0,9 % (mEq/L & mOsm/L) · Dextrose 5 % · Plafond KCl périphérique', { x: 800, y: 438, size: 21, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Vérification active · Repères numériques BEPC',
+    subtitle: 'NaCl 0,9 % (mEq/L & mOsm/L) · Dextrose 5 % · Plafond KCl périphérique',
+    bigLabel: '4 repères',
+    subLabel: 'électrolytes BEPC',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -299,62 +224,51 @@ const BEATS = [
 // ============================================================================
 ['pct_stock_vols', 'Concentrations %, solutions mères & sécurité du KCl', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const w = cam.world;
+  AT.header(p, 'Du % p/v aux mEq/L, solutions mères & KCl', 'Conversion en 3 étapes et plafonds de dilution en sécurité IV');
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Méthode % p/v'],
+    [m('pct'), 'action', 'Pipeline mEq/L'],
+    [m('kcl'), 'alert', 'Sécurité vitale KCl'],
+  ]);
 
-  medSectionTag(p, 'Partie 2 · Du % p/v aux mEq/L, solutions mères & KCl');
-  medBadge(p, 'exam', m('kcl'));
-
-  // Left: % w/v -> mg/L -> mEq/L pipeline (x=95..765, y=150..565)
-  const cPct = glassCard(w, { x: 95, y: 150, w: 670, h: 415, rx: 24, accent: ACC });
-  medFitBoxText(cPct, 'MÉTHODE : DU % p/v AUX mEq/L', 110, 192, 640, { size: 21, fill: ACC, weight: 800, minSize: 11, maxLines: 2 });
-
-  const steps = [
-    ['1. Ramener à 1 L', '0,9 % = 9 g/L = 9 000 mg/L', ACC],
-    ['2. Diviser par PM', '9 000 ÷ 58,5 = 154 mmol/L', TEAL],
-    ['3. × valence (1)', '= 154 mEq/L Na⁺ (+ 154 Cl⁻)', GREEN],
-  ];
-  steps.forEach(([t1, t2, col], i) => {
-    const y = 232 + i * 78;
-    mk('rect', { x: 125, y, width: 610, height: 62, rx: 14, fill: 'rgba(15,24,22,0.9)', stroke: col, 'stroke-width': 2 }, cPct);
-    medFitBoxText(cPct, `${t1}  →  ${t2}`, 140, y + 37, 580, { size: 18, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  AT.steps(p, {
+    y: 190,
+    steps: [
+      ['1. Ramener à 1 L', '0,9 % = 9 g/L = 9 000 mg/L'],
+      ['2. Diviser par PM', '9 000 ÷ 58,5 = 154 mmol/L'],
+      ['3. × valence (1)', '= 154 mEq/L Na⁺ (+ 154 Cl⁻)'],
+    ],
+    at: [m('pct'), m('pct', 0.4), m('pct', 0.8)],
   });
 
-  // Shared anion note inside bottom of left card
-  mk('rect', { x: 125, y: 472, width: 610, height: 70, rx: 14, fill: 'rgba(242,184,75,0.12)', stroke: GOLD, 'stroke-width': 2 }, cPct);
-  medFitBoxText(cPct, 'Anion partagé : 20 mEq NaCl + 30 mEq KCl / 250 mL = 200 mEq/L Cl⁻', 140, 512, 580, { size: 16, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
+  AT.twoCol(p, {
+    y: 356,
+    h: 248,
+    left: {
+      title: 'Concentrés standards & anion partagé',
+      icon: 'pill',
+      accent: TEAL,
+      items: [
+        'NaCl 23,4 % (10 mL) = 2,34 g = 40 mmol = 40 mEq (4 mEq/mL)',
+        'KCl 2 mmol/mL (ampoule 10 mL) = 20 mmol · 40 mmol = 20 mL (2 amp.)',
+        'Anion partagé : 20 mEq NaCl + 30 mEq KCl / 250 mL = 200 mEq/L Cl⁻',
+      ],
+      at: m('pct', 1.1),
+    },
+    right: {
+      title: 'Sécurité vitale : KCl non dilué = mortel',
+      icon: 'alert',
+      accent: CRIM,
+      items: [
+        'Plafond périphérique : ≤ 40 mmol/L (donc 40 mmol → au moins 1 L)',
+        'Si le calcul dépasse 40 mmol/L : augmenter le volume de diluant',
+        'Jamais en injection IV directe non diluée',
+      ],
+      at: m('kcl'),
+    },
+  });
 
-  // Right: Stock Ampoules & KCl Safety (x=820..1505, y=150..565)
-  const stG = G(w, { o: 0, x: 20 });
-  const cKcl = G(stG);
-  glassCard(cKcl, { x: 820, y: 150, w: 685, h: 185, rx: 22, accent: TEAL });
-  medFitBoxText(cKcl, 'CONCENTRÉS STANDARDS EN PHARMACIE', 836, 190, 653, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(cKcl, 'NaCl 23,4 % (10 mL) = 2,34 g = 40 mmol = 40 mEq (4 mEq/mL)', 836, 240, 653, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(cKcl, 'KCl 2 mmol/mL (ampoule 10 mL) = 20 mmol · 40 mmol = 20 mL (2 amp.)', 836, 290, 653, { size: 17, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
-
-  glassCard(cKcl, { x: 820, y: 365, w: 685, h: 200, rx: 22, accent: CRIM });
-  const warnDot = mk('circle', { cx: 856, cy: 404, r: 9, fill: CRIM }, cKcl);
-  medFitBoxText(cKcl, '🚨 SÉCURITÉ VITALE : KCl NON DILUÉ = MORTEL', 836, 410, 653, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(cKcl, 'Plafond périphérique : ≤ 40 mmol/L (donc 40 mmol → au moins 1 L !)', 836, 466, 653, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(cKcl, 'Si le calcul dépasse 40 mmol/L : augmenter le volume de diluant !', 836, 518, 653, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  tw(stG, { o: 1, x: 0 }, m('kcl'), 0.55, out);
-
-  // Animated droplet flowing along vertical track
-  const dropPath = path(w, 'M792 220 V500', { stroke: 'rgba(78,201,176,0.20)', 'stroke-width': 2, 'stroke-dasharray': '4 4', fill: 'none' });
-  const dropLen = dropPath.getTotalLength();
-  const drop = mk('circle', { cx: 792, cy: 220, r: 8, fill: TEAL }, w);
-
-  cam.to({ x: 430, y: 355, z: 1.16 }, m('pct', 0.1), 1.1);
-  cam.to({ x: 1160, y: 360, z: 1.16 }, m('kcl', 0.1), 1.1);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('kcl', 4.5), 1.2);
-
-  runSpotlight([[cPct, m('pct')], [cKcl, m('kcl')]], D, (t) => {
-    if (!REDUCED_MOTION) {
-      warnDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4.2))).toFixed(1));
-      const pt = dropPath.getPointAtLength(((t * 0.32) % 1) * dropLen);
-      put(drop, { x: pt.x, y: pt.y });
-    }
-  }, m('kcl', 4.5));
+  AT.caption(p, 'Réflexe d’ordonnance : vérifier à la fois la concentration (≤ 40 mmol/L) et le débit de KCl.', 'alert');
 }],
 
 ['q_part2', 'Questions BEPC · Gluconate de calcium (mEq vs mmol)', () => { panel(0); }, {
@@ -394,49 +308,46 @@ const BEATS = [
 // ============================================================================
 ['osmolarity_tonicity', 'Osmolarité, tonicité & danger de l’eau stérile', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const w = cam.world;
+  AT.header(p, 'Tonicité cellulaire & voie d’administration', 'Effet osmotique sur les érythrocytes et seuil de la voie centrale (> 900 mOsm/L)');
+  AT.moodTrack(D, [
+    [0, 'alert', 'Hypotonique · Hémolyse'],
+    [m('water'), 'alert', 'Eau stérile 0 mOsm/L'],
+    [m('iso'), 'action', 'Isotonique · Sûr'],
+    [m('central'), 'nuance', 'Hypertonique · Central'],
+  ]);
 
-  medSectionTag(p, 'Partie 3 · Tonicité cellulaire & voie d’administration');
-  medBadge(p, 'exam', m('water'));
+  // Bespoke 3-chamber RBC SVG diagram using clean Atelier surfaces (no nested rainbow boxes)
+  const makeChamber = (x, label, sub, col, note1, note2) => {
+    const g = G(p, { o: 0 });
+    mk('rect', { x, y: 196, width: 440, height: 396, rx: 18, class: 'at-surface' }, g);
+    mk('line', { x1: x + 28, y1: 197, x2: x + 412, y2: 197, stroke: col, 'stroke-width': 3, opacity: 0.9 }, g);
+    T(g, label, { x: x + 220, y: 238, size: 20, weight: 800, fill: col, anchor: 'middle' });
+    T(g, sub, { x: x + 220, y: 270, size: 16, weight: 600, fill: MED.dim, anchor: 'middle' });
+    T(g, note1, { x: x + 220, y: 518, size: 17, weight: 800, fill: col, anchor: 'middle' });
+    T(g, note2, { x: x + 220, y: 552, size: 15, weight: 600, fill: MED.chalk, anchor: 'middle' });
+    return g;
+  };
 
-  // 3 living RBC osmotic chambers (x=100, 580, 1060, width=440, y=155..565)
-  // 1. Hypotonic: Sterile Water (0 mOsm/L) -> RBC swells & lyses!
-  const cHypo = glassCard(w, { x: 100, y: 155, w: 440, h: 410, rx: 24, accent: CRIM });
-  medFitBoxText(cHypo, 'HYPOTONIQUE : 0 mOsm/L', 114, 196, 412, { size: 20, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(cHypo, 'Eau stérile pour injection', 114, 232, 412, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  const rbcHypo = mk('circle', { cx: 320, cy: 365, r: 58, fill: 'rgba(240,101,101,0.35)', stroke: CRIM, 'stroke-width': 4, 'stroke-dasharray': '10 6' }, cHypo);
-  T(cHypo, 'H₂O →', { x: 222, y: 370, size: 16, weight: 800, fill: ACC, anchor: 'middle' });
-  T(cHypo, '← H₂O', { x: 418, y: 370, size: 16, weight: 800, fill: ACC, anchor: 'middle' });
-  medFitBoxText(cHypo, '🚨 HÉMOLYSE MASSIVE MORTELLE !', 114, 488, 412, { size: 18, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(cHypo, 'Ne jamais perfuser seule en IV directe', 114, 526, 412, { size: 16, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
+  const cHypo = makeChamber(100, 'HYPOTONIQUE · 0 mOsm/L', 'Eau stérile pour injection', CRIM, 'HÉMOLYSE MASSIVE MORTELLE', 'Ne jamais perfuser seule en IV directe');
+  const rbcHypo = mk('circle', { cx: 320, cy: 386, r: 58, fill: 'rgba(240,101,101,0.28)', stroke: CRIM, 'stroke-width': 3.5, 'stroke-dasharray': '10 6' }, cHypo);
+  T(cHypo, 'H₂O →', { x: 214, y: 392, size: 15, weight: 800, fill: ACC, anchor: 'middle' });
+  T(cHypo, '← H₂O', { x: 426, y: 392, size: 15, weight: 800, fill: ACC, anchor: 'middle' });
 
-  // 2. Isotonic: 275-308 mOsm/L -> RBC stable!
-  const cIso = glassCard(w, { x: 580, y: 155, w: 440, h: 410, rx: 24, accent: GREEN });
-  medFitBoxText(cIso, 'ISOTONIQUE : 275–308 mOsm/L', 594, 196, 412, { size: 19, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(cIso, 'Sérum : 275–295 mOsm/kg', 594, 232, 412, { size: 17, fill: MED.dim, weight: 700, minSize: 11, maxLines: 2 });
-  const rbcIso = mk('ellipse', { cx: 800, cy: 365, rx: 52, ry: 34, fill: 'rgba(111,211,138,0.32)', stroke: GREEN, 'stroke-width': 4 }, cIso);
-  mk('ellipse', { cx: 800, cy: 365, rx: 22, ry: 12, fill: 'rgba(15,24,22,0.55)' }, cIso);
-  medFitBoxText(cIso, 'D5W = 278 · NaCl 0,9 % = 308', 594, 488, 412, { size: 18, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(cIso, '✓ Voie périphérique sécuritaire', 594, 526, 412, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  const cIso = makeChamber(580, 'ISOTONIQUE · 275–308', 'Sérum : 275–295 mOsm/kg', GREEN, 'D5W = 278 · NaCl 0,9 % = 308', 'Voie périphérique sécuritaire');
+  const rbcIso = mk('ellipse', { cx: 800, cy: 386, rx: 52, ry: 34, fill: 'rgba(111,211,138,0.26)', stroke: GREEN, 'stroke-width': 3.5 }, cIso);
+  mk('ellipse', { cx: 800, cy: 386, rx: 22, ry: 12, fill: 'rgba(13,18,21,0.55)' }, cIso);
 
-  // 3. Hypertonic: > 900 mOsm/L -> RBC crenates -> Central line!
-  const cHyper = glassCard(w, { x: 1060, y: 155, w: 440, h: 410, rx: 24, accent: GOLD });
-  medFitBoxText(cHyper, 'HYPERTONIQUE : > 900 mOsm/L', 1074, 196, 412, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(cHyper, 'NaCl 3 % ≈ 1 030 · NPT > 900', 1074, 232, 412, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  const rbcHyper = mk('ellipse', { cx: 1280, cy: 365, rx: 32, ry: 22, fill: 'rgba(242,184,75,0.35)', stroke: GOLD, 'stroke-width': 4 }, cHyper);
-  T(cHyper, '← H₂O', { x: 1188, y: 370, size: 16, weight: 800, fill: ACC, anchor: 'middle' });
-  T(cHyper, 'H₂O →', { x: 1372, y: 370, size: 16, weight: 800, fill: ACC, anchor: 'middle' });
-  medFitBoxText(cHyper, '⚠ RISQUE DE PHLÉBITE / THROMBOSE', 1074, 488, 412, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(cHyper, '★ ACCÈS VEINEUX CENTRAL OBLIGATOIRE', 1074, 526, 412, { size: 16, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
+  const cHyper = makeChamber(1060, 'HYPERTONIQUE · > 900', 'NaCl 3 % ≈ 1 030 · NPT > 900', GOLD, 'RISQUE PHLÉBITE / THROMBOSE', 'Accès veineux central obligatoire');
+  const rbcHyper = mk('ellipse', { cx: 1280, cy: 386, rx: 32, ry: 22, fill: 'rgba(242,184,75,0.28)', stroke: GOLD, 'stroke-width': 3.5 }, cHyper);
+  T(cHyper, '← H₂O', { x: 1184, y: 392, size: 15, weight: 800, fill: ACC, anchor: 'middle' });
+  T(cHyper, 'H₂O →', { x: 1376, y: 392, size: 15, weight: 800, fill: ACC, anchor: 'middle' });
 
-  cam.to({ x: 320, y: 360, z: 1.24 }, m('water', 0.1), 1.1);
-  cam.to({ x: 800, y: 360, z: 1.22 }, m('iso', 0.1), 1.1);
-  cam.to({ x: 1280, y: 360, z: 1.24 }, m('central', 0.1), 1.1);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('central', 4.0), 1.2);
+  tw(cHypo, { o: 1 }, m('water'), 0.45, out);
+  tw(cIso, { o: 1 }, m('iso'), 0.45, out);
+  tw(cHyper, { o: 1 }, m('central'), 0.45, out);
 
-  runSpotlight([[cHypo, m('water')], [cIso, m('iso')], [cHyper, m('central')]], D, (t) => {
-    if (!REDUCED_MOTION) {
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
       const swell = 52 + 16 * ((t * 0.65) % 1);
       rbcHypo.setAttribute('r', swell.toFixed(1));
       rbcHypo.setAttribute('opacity', (1 - 0.45 * ((t * 0.65) % 1)).toFixed(2));
@@ -444,8 +355,10 @@ const BEATS = [
       rbcIso.setAttribute('rx', (52 * breath).toFixed(1));
       const shrink = 34 - 8 * Math.abs(Math.sin(t * 1.8));
       rbcHyper.setAttribute('rx', shrink.toFixed(1));
-    }
-  }, m('central', 4.0));
+    }, D);
+  }
+
+  AT.caption(p, 'Repère veineux : 0 mOsm/L = hémolyse absolue · 275–308 = périphérique · > 900 mOsm/L = voie centrale.', 'gold');
 }],
 
 ['q_part3', 'Questions BEPC · Calcium élémentaire & Potassium alimentaire', () => { panel(0); }, {
@@ -461,22 +374,20 @@ const BEATS = [
 // ============================================================================
 ['sim_electrolytes', 'Simulateur · Convertisseur & Contrôleur de Solutés IV', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Convertisseur mmol / mEq / mOsm & Sécurité IV');
+  AT.header(p, 'Simulateur · Solutés IV & Tonicité', 'Inspectez mmol, mEq, mOsm et la sécurité selon la voie veineuse');
 
-  // Top-left panel (x=80..780, y=96..392)
-  glassCard(p, { x: 80, y: 96, w: 700, h: 296, rx: 20, accent: ACC });
-  const solTitle = medFitBoxText(p, 'Soluté : NaCl 0,9 % (1 L · PM 58,5 · v = 1 · i = 2)', 94, 130, 672, { size: 18, fill: ACC, weight: 800, minSize: 11, maxLines: 1 });
+  // Top-left panel (x=80..780, y=148..406)
+  mk('rect', { x: 80, y: 148, width: 700, height: 258, rx: 16, class: 'at-surface' }, p);
+  const solTitle = medFitBoxText(p, 'Soluté : NaCl 0,9 % (1 L · PM 58,5 · v = 1 · i = 2)', 98, 182, 664, { size: 17, fill: ACC, weight: 800, minSize: 11, maxLines: 1 });
 
-  // Osmolarity meter bar (0 .. 1200 mOsm/L)
-  T(p, 'Osmolarité calculée (mOsm/L)', { x: 112, y: 178, size: 17, weight: 800, fill: MED.chalk });
-  const osmValT = T(p, '308 mOsm/L', { x: 748, y: 178, size: 22, weight: 800, fill: GREEN, anchor: 'end' });
-  mk('rect', { x: 112, y: 192, width: 636, height: 28, rx: 14, fill: 'rgba(255,255,255,0.08)' }, p);
-  const osmBar = mk('rect', { x: 112, y: 192, width: 163, height: 28, rx: 14, fill: GREEN }, p);
+  T(p, 'Osmolarité calculée (mOsm/L)', { x: 112, y: 222, size: 16, weight: 700, fill: MED.chalk });
+  const osmValT = T(p, '308 mOsm/L', { x: 748, y: 222, size: 21, weight: 800, fill: GREEN, anchor: 'end' });
+  mk('rect', { x: 112, y: 236, width: 636, height: 24, rx: 12, fill: 'rgba(255,255,255,0.08)' }, p);
+  const osmBar = mk('rect', { x: 112, y: 236, width: 163, height: 24, rx: 12, fill: GREEN }, p);
   const x900 = 112 + (900 / 1200) * 636;
-  path(p, `M${x900.toFixed(1)} 184 V228`, { stroke: GOLD, 'stroke-width': 2.5, 'stroke-dasharray': '5 4' });
-  T(p, 'Seuil central 900', { x: x900, y: 246, size: 14, weight: 700, fill: GOLD, anchor: 'middle' });
+  path(p, `M${x900.toFixed(1)} 230 V268`, { stroke: GOLD, 'stroke-width': 2, 'stroke-dasharray': '5 4' });
+  T(p, 'Seuil central 900', { x: x900, y: 286, size: 13, weight: 700, fill: GOLD, anchor: 'middle' });
 
-  // Live conversion readouts (3 compact pills)
   const pillDefs = [
     { key: 'mmol', x: 112, lbl: 'mmol', col: ACC },
     { key: 'meq',  x: 330, lbl: 'mEq',  col: GOLD },
@@ -484,32 +395,31 @@ const BEATS = [
   ];
   const pUI = {};
   pillDefs.forEach((pd) => {
-    mk('rect', { x: pd.x, y: 268, width: 200, height: 94, rx: 14, fill: 'rgba(15,24,22,0.88)', stroke: pd.col, 'stroke-width': 2 }, p);
-    T(p, pd.lbl, { x: pd.x + 100, y: 296, size: 15, weight: 700, fill: MED.dim, anchor: 'middle' });
-    pUI[pd.key] = T(p, '--', { x: pd.x + 100, y: 338, size: 22, weight: 800, fill: pd.col, anchor: 'middle' });
+    mk('rect', { x: pd.x, y: 306, width: 200, height: 78, rx: 12, fill: 'rgba(255,255,255,0.04)' }, p);
+    T(p, pd.lbl, { x: pd.x + 100, y: 332, size: 14, weight: 700, fill: MED.dim, anchor: 'middle' });
+    pUI[pd.key] = T(p, '--', { x: pd.x + 100, y: 368, size: 21, weight: 800, fill: pd.col, anchor: 'middle' });
   });
 
-  // Top-right panel: 4 Safety & Calculation Meters (x=810..1520, y=96..392)
-  glassCard(p, { x: 810, y: 96, w: 710, h: 296, rx: 20, accent: GREEN });
-  medFitBoxText(p, 'CONTRÔLE DE CONVERSION & SÉCURITÉ VEINEUSE', 824, 130, 682, { size: 18, fill: MED.dim, weight: 800, minSize: 11, maxLines: 1 });
+  // Top-right panel: 4 Safety & Calculation Meters (x=810..1520, y=148..406)
+  mk('rect', { x: 810, y: 148, width: 710, height: 258, rx: 16, class: 'at-surface' }, p);
+  medFitBoxText(p, 'CONTRÔLE DE CONVERSION & SÉCURITÉ VEINEUSE', 828, 182, 674, { size: 16, fill: MED.dim, weight: 800, minSize: 11, maxLines: 1 });
 
   const meters = [
-    { key: 'hem',  name: 'Risque hémolyse',     y: 176, col: CRIM },
-    { key: 'phl',  name: 'Irritation veineuse', y: 232, col: GOLD },
-    { key: 'kcl',  name: 'Sécurité potassium',  y: 288, col: PURP },
-    { key: 'ok',   name: 'Conformité BEPC',     y: 344, col: GREEN },
+    { key: 'hem',  name: 'Risque hémolyse',     y: 222, col: CRIM },
+    { key: 'phl',  name: 'Irritation veineuse', y: 270, col: GOLD },
+    { key: 'kcl',  name: 'Sécurité potassium',  y: 318, col: PURP },
+    { key: 'ok',   name: 'Conformité BEPC',     y: 366, col: GREEN },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 230, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 848, mt.y + 6, 206, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-    mk('rect', { x: 1086, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1086, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
-    const st  = T(p, 'SÛR', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    medFitBoxText(p, mt.name, 840, mt.y + 5, 220, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+    mk('rect', { x: 1086, y: mt.y - 9, width: 270, height: 18, rx: 9, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1086, y: mt.y - 9, width: 60, height: 18, rx: 9, fill: mt.col }, p);
+    const st  = T(p, 'SÛR', { x: 1435, y: mt.y + 5, size: 14, weight: 800, fill: MED.dim, anchor: 'middle' });
     return { ...mt, bar, st };
   });
 
   const alertRibbon = medLabel(p, 'Sélectionnez un soluté et une voie veineuse pour inspecter mmol, mEq, mOsm et sécurité', {
-    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
+    x: 800, y: 432, size: 18, fill: GOLD, stroke: GOLD,
   });
 
   const SOLS = {
@@ -544,10 +454,10 @@ const BEATS = [
       const ok  = (hem < 50 && phl < 50 && kcl < 50) ? 95 : 15;
 
       const vals = {
-        hem: [hem, hem > 50 ? 'MORTEL !' : 'NUL ✓', hem > 50 ? CRIM : GREEN],
-        phl: [phl, phl > 50 ? 'CENTRAL !' : 'SÛR ✓', phl > 50 ? CRIM : GREEN],
-        kcl: [kcl, kcl > 50 ? '> 40 MAX !' : 'SÛR ✓', kcl > 50 ? CRIM : GREEN],
-        ok:  [ok,  ok > 70  ? 'VALIDE ✓' : 'REFUSER !', ok > 70 ? GREEN : CRIM],
+        hem: [hem, hem > 50 ? 'MORTEL' : 'NUL', hem > 50 ? CRIM : GREEN],
+        phl: [phl, phl > 50 ? 'CENTRAL' : 'SÛR', phl > 50 ? CRIM : GREEN],
+        kcl: [kcl, kcl > 50 ? '> 40 MAX' : 'SÛR', kcl > 50 ? CRIM : GREEN],
+        ok:  [ok,  ok > 70  ? 'VALIDE' : 'REFUSER', ok > 70 ? GREEN : CRIM],
       };
       mUI.forEach((row) => {
         const [pct, txt, col] = vals[row.key];
@@ -557,15 +467,21 @@ const BEATS = [
         row.st.setAttribute('fill', col);
       });
 
-      let ribTxt = '✓ Soluté conforme et sécuritaire pour la voie sélectionnée.', ribCol = GREEN;
+      let ribTxt = 'Soluté conforme et sécuritaire pour la voie sélectionnée.', ribCol = GREEN;
       if (s.water) {
-        ribTxt = '🚨 DANGER MORTEL : Eau stérile (0 mOsm/L) = hémolyse massive, même par voie centrale !'; ribCol = CRIM;
+        ribTxt = 'DANGER MORTEL : Eau stérile (0 mOsm/L) = hémolyse massive, même par voie centrale.'; ribCol = CRIM;
+        AT.mood('alert', 'Hémolyse mortelle');
       } else if (s.osm > 900 && this.route === 'periph') {
-        ribTxt = '⚠ NaCl 3 % (~1 026 mOsm/L > 900) : basculez sur la VOIE CENTRALE !'; ribCol = CRIM;
+        ribTxt = 'NaCl 3 % (~1 026 mOsm/L > 900) : basculez sur la VOIE CENTRALE.'; ribCol = CRIM;
+        AT.mood('alert', 'Voie centrale requise');
       } else if (s.kclOver && this.route === 'periph') {
-        ribTxt = '⚠ KCl 60 mmol/L dépasse le plafond périphérique de 40 mmol/L → diluer ≥ 1,5 L ou voie centrale !'; ribCol = CRIM;
+        ribTxt = 'KCl 60 mmol/L dépasse le plafond périphérique de 40 mmol/L → diluer ≥ 1,5 L ou voie centrale.'; ribCol = CRIM;
+        AT.mood('alert', 'Plafond KCl dépassé');
       } else if (this.sol === 'cagluc') {
-        ribTxt = '✓ Gluconate Ca 3 g = 13,5 mEq ÷ 2 (valence Ca²⁺) = 6,75 mmol — calcul vérifié !'; ribCol = GREEN;
+        ribTxt = 'Gluconate Ca 3 g = 13,5 mEq ÷ 2 (valence Ca²⁺) = 6,75 mmol — calcul vérifié.'; ribCol = GREEN;
+        AT.mood('nuance', 'Conversion divalente');
+      } else {
+        AT.mood('action', 'Soluté sécuritaire');
       }
       alertRibbon.setText(ribTxt, ribCol);
       const live = document.getElementById('simLive');
@@ -672,32 +588,18 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 136 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 136 · Synthèse finale');
-
-  const pillars = [
-    ['1. Les 3 formules pivots', 'mmol = mg ÷ PM · mEq = mmol × valence (donc mmol = mEq ÷ valence) · mOsm = mmol × particules dissociées (i)', ACC],
-    ['2. Valence & pièges de PM', 'Ca²⁺ / Mg²⁺ (v = 2) : mEq est toujours 2× mmol · Utiliser le PM du sel entier (NaCl 58,5 ; KCl 74,5) et lire la forme hydratée (MgSO₄ 120,4 vs 246,5)', PURP],
-    ['3. Repères à savoir par cœur', 'NaCl 0,9 % = 154 mEq/L = 308 mOsm/L · D5W = 278 mOsm/L · NaCl 23,4 % (10 mL) = 40 mmol · KCl périphérique ≤ 40 mmol/L', GOLD],
-    ['4. Sécurité tonicité & veines', 'Eau stérile IV seule (0 mOsm/L) = hémolyse mortelle · Solutions > 900 mOsm/L (NaCl 3 % ≈ 1 030) = voie centrale obligatoire', CRIM],
-  ];
-
-  const spots = [];
-  pillars.forEach(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    const sp = glassCard(g, { x: 95, y, w: 1410, h: 102, rx: 18, accent: col });
-    medFitBoxText(sp, hd, 112, y + 36, 1376, { size: 22, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-    medFitBoxText(sp, body, 112, y + 74, 1376, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-    const tCue = m('recap', i * 0.5);
-    tw(g, { o: 1, x: 0 }, tCue, 0.5, out);
-    spots.push([sp, tCue]);
+  AT.summary2x2(p, {
+    title: 'Chapitre 136 · Synthèse finale',
+    subtitle: 'Les 4 piliers des électrolytes (mEq, mmol et mOsm)',
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['1. Les 3 formules pivots', 'mmol = mg ÷ PM · mEq = mmol × valence', 'mOsm = mmol × particules dissociées (i)'],
+      ['2. Valence & pièges de PM', 'Ca²⁺ / Mg²⁺ (v = 2) : mEq = 2 × mmol', 'PM du sel entier (NaCl 58,5) et forme hydratée (MgSO₄)'],
+      ['3. Repères par cœur', 'NaCl 0,9 % = 154 mEq/L = 308 mOsm/L', 'D5W = 278 mOsm/L · KCl périphérique ≤ 40 mmol/L'],
+      ['4. Sécurité tonicité & veines', 'Eau stérile IV (0 mOsm/L) = hémolyse mortelle', '> 900 mOsm/L (NaCl 3 % ≈ 1 030) = voie centrale'],
+    ],
   });
-  runSpotlight(spots, D, null, m('end'));
-
-  const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: ACC, o: 0, stroke: ACC,
-  }), m('end'));
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

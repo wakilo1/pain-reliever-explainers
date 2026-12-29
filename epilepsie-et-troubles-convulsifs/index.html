@@ -24,32 +24,8 @@
 
 MED.accent = '#b08af5';
 const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-function glassCard(parent, x, y, w, h, accentCol, rx = 22) {
-  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 2 }, parent);
-  mk('rect', { x: x + 22, y: y + 2, width: Math.max(40, w - 44), height: 4, rx: 2, fill: accentCol }, parent);
-}
-
-function spotlightCards(cards, marks, D) {
-  const sorted = [...marks].sort((a, b) => a.t - b.t);
-  clockRun((t) => {
-    if (!sorted.length || t < sorted[0].t) {
-      cards.forEach((c) => c.setAttribute('opacity', '1'));
-      return;
-    }
-    let active = sorted[0].idx;
-    for (let i = 0; i < sorted.length; i++) {
-      if (t >= sorted[i].t) active = sorted[i].idx;
-    }
-    const activeSet = Array.isArray(active) ? active : [active];
-    cards.forEach((c, i) => {
-      c.setAttribute('opacity', activeSet.includes(i) ? '1' : '0.36');
-    });
-  }, D);
-}
 const PURP  = '#b08af5';
 const CRIM  = '#f06565';
-const ROSE  = '#e86b7a';
 const GOLD  = '#f2b84b';
 const BLUE  = '#6ec2f7';
 const GREEN = '#6fd38a';
@@ -68,183 +44,47 @@ const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
-/* ---------- Reusable vector primitives for Chapter 68 ---------- */
-
 function glowDot(p, r, fill, o = 1) {
   return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
 }
 
-// 1. Seizure Classification (Focal vs Generalized), Provoked Causes & Status Epilepticus
-function seizureBrainStage(w) {
-  const g = G(w);
+// Bespoke animated dual-hemisphere seizure classification visual
+function miniHemispheres(p, x, y) {
+  const g = G(p);
+  mk('rect', { x, y, width: 1440, height: 84, rx: 14, class: 'at-surface' }, g);
 
-  // Top-left: Dual-hemisphere classification (x=90..850, y=148..388)
-  const cClass = G(g);
-  glassCard(cClass, 90, 148, 760, 240, PURP, 24);
-  medFitBoxText(cClass, 'CLASSIFICATION : FOCALE (1 HÉMISPHÈRE) VS GÉNÉRALISÉE (2)', 90, 184, 760, { size: 18, fill: PURP, weight: 800, minSize: 12, maxLines: 1 });
+  // Left: Focal (1 hemisphere lit)
+  mk('ellipse', { cx: x + 150, cy: y + 42, rx: 22, ry: 28, fill: 'rgba(242,184,75,0.28)', stroke: GOLD, 'stroke-width': 2 }, g);
+  mk('ellipse', { cx: x + 198, cy: y + 42, rx: 22, ry: 28, fill: 'rgba(255,255,255,0.05)', stroke: MED.dim, 'stroke-width': 1.5 }, g);
+  const focalPulse = mk('circle', { cx: x + 150, cy: y + 40, r: 8, fill: GOLD, opacity: 0.9 }, g);
+  T(g, 'FOCALE (1 hémisphère)', { x: x + 240, y: y + 36, size: 15, weight: 800, fill: GOLD });
+  T(g, 'Aura : déjà-vu, peur, épigastre', { x: x + 240, y: y + 58, size: 13, weight: 600, fill: MED.dim });
 
-  // Left mini-brain: Focal
-  mk('rect', { x: 118, y: 206, width: 336, height: 158, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 2.5 }, cClass);
-  mk('ellipse', { cx: 176, cy: 268, rx: 28, ry: 38, fill: 'rgba(242,184,75,0.28)', stroke: GOLD, 'stroke-width': 2.5 }, cClass);
-  mk('ellipse', { cx: 236, cy: 268, rx: 28, ry: 38, fill: 'rgba(255,255,255,0.05)', stroke: MED.dim, 'stroke-width': 2 }, cClass);
-  const focalPulse = mk('circle', { cx: 176, cy: 262, r: 10, fill: GOLD, opacity: 0.9 }, cClass);
-  medFitBoxText(cClass, 'FOCALE', 274, 240, 166, { size: 17, fill: GOLD, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(cClass, 'Aura : déjà-vu, peur, épigastre', 274, 276, 166, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(cClass, 'Peut devenir TC bilatérale', 118, 340, 336, { size: 14, fill: MED.dim, weight: 700, minSize: 11, maxLines: 1 });
-
-  // Right mini-brain: Generalized
-  mk('rect', { x: 486, y: 206, width: 336, height: 158, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: BLUE, 'stroke-width': 2.5 }, cClass);
-  mk('ellipse', { cx: 544, cy: 268, rx: 28, ry: 38, fill: 'rgba(110,194,247,0.24)', stroke: BLUE, 'stroke-width': 2.5 }, cClass);
-  mk('ellipse', { cx: 604, cy: 268, rx: 28, ry: 38, fill: 'rgba(110,194,247,0.24)', stroke: BLUE, 'stroke-width': 2.5 }, cClass);
-  const genPulseL = mk('circle', { cx: 544, cy: 268, r: 9, fill: BLUE, opacity: 0.9 }, cClass);
-  const genPulseR = mk('circle', { cx: 604, cy: 268, r: 9, fill: BLUE, opacity: 0.9 }, cClass);
-  medFitBoxText(cClass, 'GÉNÉRALISÉE', 640, 240, 170, { size: 17, fill: BLUE, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(cClass, '2 hémisphères d’emblée', 640, 276, 170, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(cClass, 'Anamnèse + Témoin = outil #1', 486, 340, 336, { size: 14, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
-
-  // Bottom-left: Provoked Causes & Epilepsy Criteria (x=90..850, y=408..605)
-  const cProv = G(g);
-  glassCard(cProv, 90, 408, 760, 197, GOLD, 22);
-  medFitBoxText(cProv, 'CAUSES PROVOQUÉES (≠ ÉPILEPSIE) & CRITÈRES DIAGNOSTIQUES', 90, 442, 760, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(cProv, '• Hypo-Na⁺ aiguë (urgence) : œdème cérébral → salin hypertonique puis ralentir (démyélinisation)', 110, 484, 720, { size: 15, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(cProv, '• Hypo-Mg²⁺ (lève blocage NMDA → Ca²⁺ entre) · Hypoglycémie · Sevrage alcool/BZD/barbituriques', 110, 532, 720, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(cProv, '• Épilepsie établie : ≥ 2 crises non provoquées > 24 h · OU 1 crise + risque ≥ 60 %/10 ans · OU syndrome', 110, 578, 720, { size: 14, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-
-  // Right: Status Epilepticus Protocol (x=885..1510, y=148..605)
-  const cStatus = G(g);
-  glassCard(cStatus, 885, 148, 625, 457, CRIM, 24);
-  medFitBoxText(cStatus, 'ÉTAT DE MAL ÉPILEPTIQUE (> 5 MIN)', 885, 186, 625, { size: 19, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
-
-  mk('rect', { x: 912, y: 212, width: 571, height: 96, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, cStatus);
-  medFitBoxText(cStatus, 'Phase 1 (0–5 min) · Stabilisation', 912, 244, 571, { size: 16, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(cStatus, 'ABC · Oxygène · Glycémie capillaire · Accès IV', 912, 280, 571, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-
-  mk('rect', { x: 912, y: 324, width: 571, height: 108, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2.5 }, cStatus);
-  medFitBoxText(cStatus, 'Phase 2 (5–20 min) · 1re ligne = Benzodiazépine', 912, 356, 571, { size: 16, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(cStatus, 'Lorazépam IV (1er choix) · Midazolam IM (si pas IV) · Diazépam IR', 912, 396, 571, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-
-  mk('rect', { x: 912, y: 448, width: 571, height: 134, rx: 14, fill: 'rgba(111,211,138,0.10)', stroke: GREEN, 'stroke-width': 2.5 }, cStatus);
-  medFitBoxText(cStatus, 'Phase 3 (20–40 min) · 2e ligne IV (Essai ESETT)', 912, 480, 571, { size: 16, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(cStatus, '★ LÉVÉTIRACÉTAM IV privilégié (sûr si femme / phénytoïne toxique !)', 912, 518, 571, { size: 15, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(cStatus, 'Autres : Valproate IV · Fosphénytoïne / Phénytoïne · Lacosamide', 912, 558, 571, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-
-  g.tick = (t) => {
-    const s1 = REDUCED_MOTION ? 10 : 7 + 5 * Math.abs(Math.sin(t * 3.6));
-    const s2 = REDUCED_MOTION ? 9 : 6 + 5 * Math.abs(Math.sin(t * 2.8));
-    focalPulse.setAttribute('r', s1.toFixed(1));
-    genPulseL.setAttribute('r', s2.toFixed(1));
-    genPulseR.setAttribute('r', s2.toFixed(1));
-  };
-
-  return { g, cards: [cClass, cProv, cStatus] };
-}
-
-// 2. Titration Curves, HLA-B*15:02 & Formulations Stage
-function titrationCurveStage(w) {
-  const g = G(w);
-
-  // Left: Animated Titration & Auto-Induction Graph (x=90..850, y=148..600)
-  const cTit = G(g);
-  glassCard(cTit, 90, 148, 760, 452, PURP, 24);
-  medFitBoxText(cTit, 'TITRATION LENTE (« START LOW, GO SLOW ») & RISQUE SJS', 90, 184, 760, { size: 18, fill: PURP, weight: 800, minSize: 12, maxLines: 1 });
-
-  // Chart frame (x=135..815, y=218..455)
-  mk('rect', { x: 135, y: 218, width: 680, height: 237, rx: 12, fill: 'rgba(18,28,24,0.85)', stroke: 'rgba(255,255,255,0.12)', 'stroke-width': 1.5 }, cTit);
-  // Danger zone at top
-  mk('rect', { x: 135, y: 218, width: 680, height: 68, rx: 10, fill: 'rgba(240,101,101,0.14)' }, cTit);
-  T(cTit, 'ESCALADE RAPIDE → SJS / TEN (Lamotrigine) ou Ataxie (CBZ)', { x: 475, y: 256, size: 15, weight: 800, fill: CRIM, anchor: 'middle' });
-
-  // Safe staircase curve (Lamotrigine)
-  const stepPath = path(cTit, 'M155 432 H265 V398 H385 V364 H515 V330 H655 V306 H795', { stroke: GREEN, 'stroke-width': 4, fill: 'none' });
-  const stepLen = stepPath.getTotalLength();
-  // Fast dangerous curve
-  path(cTit, 'M155 432 Q245 268 380 245', { stroke: CRIM, 'stroke-width': 3.5, fill: 'none', 'stroke-dasharray': '8 6' });
-
-  const stepDot = glowDot(cTit, 9, GREEN, 1);
-  T(cTit, 'Sem 0', { x: 165, y: 448, size: 13, weight: 700, fill: MED.dim });
-  T(cTit, 'Sem 2', { x: 325, y: 448, size: 13, weight: 700, fill: MED.dim });
-  T(cTit, 'Sem 4', { x: 485, y: 448, size: 13, weight: 700, fill: MED.dim });
-  T(cTit, 'Entretien', { x: 745, y: 448, size: 13, weight: 700, fill: GREEN, anchor: 'end' });
-
-  mk('rect', { x: 120, y: 472, width: 700, height: 110, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, cTit);
-  medFitBoxText(cTit, '• Lamotrigine : 25 mg/j → +25 mg / 2 sem (paliers ÷ 2 avec valproate !)', 136, 508, 668, { size: 15, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(cTit, '• Carbamazépine : 100–200 mg/j (auto-induction 3–4 sem) → JAMAIS dose entretien d’emblée !', 136, 550, 668, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-
-  // Right top: HLA-B*15:02 & Aromatic Cross-Reactivity (x=880..1510, y=148..366)
-  const cHla = G(g);
-  glassCard(cHla, 880, 148, 630, 218, CRIM, 22);
-  medFitBoxText(cHla, 'PHARMACOGÉNOMIQUE : HLA-B*15:02', 880, 184, 630, { size: 18, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(cHla, '• Dépistage recommandé AVANT CBZ : Chine, Thaïlande, Malaisie, Inde', 902, 224, 586, { size: 15, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(cHla, '• Réactivité croisée aromatique : CBZ · OXC · Phénytoïne · Phénob. · LTG', 902, 274, 586, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medPill(cHla, { x: 1195, y: 332, label: 'HLA-B*15:02 (+) en crise focale → LÉVÉTIRACÉTAM ✓', color: GREEN, size: 15 });
-
-  // Right bottom: Formulations & GI Tolerance (x=880..1510, y=384..600)
-  const cForms = G(g);
-  glassCard(cForms, 880, 384, 630, 216, TEAL, 22);
-  medFitBoxText(cForms, 'FORMULATIONS, TOLÉRANCE GI & VOIE IV', 880, 418, 630, { size: 18, fill: TEAL, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(cForms, '• Nausées acide valproïque → Divalproex entérique (conversion 1:1)', 902, 456, 586, { size: 15, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(cForms, '• Dyspepsie phénytoïne LP → Prendre avec de la NOURRITURE (gavage : pause 1–2 h)', 902, 496, 586, { size: 15, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(cForms, '• Ne pas mâcher LP · Dysphagie post-AVC → IV (jamais PHT IM · Fosphénytoïne 1:1)', 902, 550, 586, { size: 14, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-
-  g.tick = (t) => {
-    const u = REDUCED_MOTION ? 0.55 : (t * 0.22) % 1;
-    const pt = stepPath.getPointAtLength(u * stepLen);
-    put(stepDot, { x: pt.x, y: pt.y });
-  };
-
-  return { g, cards: [cTit, cHla, cForms] };
-}
-
-// 3. Distinctive Adverse Effects & Major CYP/PK Interactions Stage
-function pkInteractionsStage(w) {
-  const g = G(w);
-
-  // Left: Signature Adverse Effects (x=90..875, y=148..605)
-  const cSig = G(g);
-  glassCard(cSig, 90, 148, 785, 457, BLUE, 24);
-  medFitBoxText(cSig, 'L’EFFET SIGNATURE QUI DÉSIGNE CHAQUE AGENT', 90, 184, 785, { size: 18, fill: BLUE, weight: 800, minSize: 12, maxLines: 1 });
-
-  const rows = [
-    ['Carbamazépine', 'Hyponatrémie (SIADH → Na⁺) · Yeux : vision floue, nystagmus, diplopie', GOLD],
-    ['Phénytoïne', 'Hyperplasie gingivale (hygiène + plaque !) · Hirsutisme · Ostéomalacie (Vit D)', PURP],
-    ['Lévétiracétam', 'Dépression, irritabilité, comportement · Élimination rénale (ClCr)', GREEN],
-    ['Topiramate', 'PERTE DE POIDS (le SEUL !) · Ralentissement cognitif · Calculs rénaux', TEAL],
-    ['Valproate / Vigab.', 'Valp : ↑ poids, tremblement, alopécie, ↓ plaquettes, ↑ ALT · Vigab : champ visuel', ROSE],
-  ];
-  rows.forEach(([drug, eff, col], i) => {
-    const ry = 208 + i * 76;
-    mk('rect', { x: 114, y: ry, width: 737, height: 64, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, cSig);
-    medFitBoxText(cSig, drug, 118, ry + 36, 178, { size: 15, fill: col, weight: 800, minSize: 11, maxLines: 1 });
-    medFitBoxText(cSig, eff, 296, ry + 36, 548, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  // Center EEG wave
+  const eeg = path(g, `M${x + 560} ${y + 42} L${x + 600} ${y + 42} L${x + 616} ${y + 18} L${x + 632} ${y + 66} L${x + 648} ${y + 30} L${x + 678} ${y + 42} L${x + 730} ${y + 42} L${x + 746} ${y + 16} L${x + 762} ${y + 68} L${x + 778} ${y + 28} L${x + 812} ${y + 42} L${x + 880} ${y + 42}`, {
+    stroke: 'rgba(176,138,245,0.55)', 'stroke-width': 2.5, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
   });
+  const eegLen = eeg.getTotalLength();
+  const eegDot = glowDot(g, 5.5, PURP, 0.95);
 
-  // Right: Major Exam Interactions & TDM (x=900..1510, y=148..605)
-  const cInter = G(g);
-  glassCard(cInter, 900, 148, 610, 457, CRIM, 24);
-  medFitBoxText(cInter, 'INTERACTIONS MAJEURES & SUIVI (TDM)', 900, 184, 610, { size: 18, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
+  // Right: Generalized (2 hemispheres lit)
+  mk('ellipse', { cx: x + 980, cy: y + 42, rx: 22, ry: 28, fill: 'rgba(110,194,247,0.24)', stroke: BLUE, 'stroke-width': 2 }, g);
+  mk('ellipse', { cx: x + 1028, cy: y + 42, rx: 22, ry: 28, fill: 'rgba(110,194,247,0.24)', stroke: BLUE, 'stroke-width': 2 }, g);
+  const genL = mk('circle', { cx: x + 980, cy: y + 42, r: 7, fill: BLUE, opacity: 0.9 }, g);
+  const genR = mk('circle', { cx: x + 1028, cy: y + 42, r: 7, fill: BLUE, opacity: 0.9 }, g);
+  T(g, 'GÉNÉRALISÉE (2 hémisphères)', { x: x + 1070, y: y + 36, size: 15, weight: 800, fill: BLUE });
+  T(g, 'Anamnèse + témoin = outil #1', { x: x + 1070, y: y + 58, size: 13, weight: 600, fill: GREEN });
 
-  // Animated CYP flow arrow inside top box
-  mk('rect', { x: 924, y: 210, width: 562, height: 118, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2.5 }, cInter);
-  medFitBoxText(cInter, 'CBZ + Clarithromycine / Érythromycine / Azolés', 924, 240, 562, { size: 16, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(cInter, 'Inhibition CYP3A4 → Toxicité CBZ en quelques jours !', 924, 274, 562, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-  medFitBoxText(cInter, '✓ SOLUTION : Remplacer par AZITHROMYCINE', 924, 306, 562, { size: 15, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
-
-  mk('rect', { x: 924, y: 344, width: 562, height: 114, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2.5 }, cInter);
-  medFitBoxText(cInter, 'Phénytoïne + Ciprofloxacine', 924, 374, 562, { size: 16, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(cInter, '↓ Taux de phénytoïne + ↓ seuil épileptogène → CONVULSIONS !', 924, 408, 562, { size: 15, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(cInter, 'Mesurer taux tôt et après la cure · PHT/CBZ ↓ cyclosporine (rejet)', 924, 438, 562, { size: 14, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 1 });
-
-  mk('rect', { x: 924, y: 474, width: 562, height: 108, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: PURP, 'stroke-width': 2 }, cInter);
-  medFitBoxText(cInter, 'Traiter le patient, non le taux sérique !', 924, 504, 562, { size: 16, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(cInter, '• Phénytoïne : cinétique non linéaire · 90 % liée albumine → taux libre si hypoalb.', 938, 544, 534, { size: 14, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-
-  const pulseDot = glowDot(cInter, 7, CRIM, 0.9);
   g.tick = (t) => {
-    const u = REDUCED_MOTION ? 0.5 : (t * 0.45) % 1;
-    put(pulseDot, { x: 942 + u * 526, y: 210 });
+    const s1 = REDUCED_MOTION ? 8 : 6 + 4 * Math.abs(Math.sin(t * 3.6));
+    const s2 = REDUCED_MOTION ? 7 : 5 + 4 * Math.abs(Math.sin(t * 2.8));
+    focalPulse.setAttribute('r', s1.toFixed(1));
+    genL.setAttribute('r', s2.toFixed(1));
+    genR.setAttribute('r', s2.toFixed(1));
+    const pt = eeg.getPointAtLength(((REDUCED_MOTION ? 0.5 : t * 0.28) % 1) * eegLen);
+    put(eegDot, { x: pt.x, y: pt.y });
   };
-
-  return { g, cards: [cSig, cInter] };
+  return g;
 }
 
 /* ---------- BEATS ---------- */
@@ -255,125 +95,92 @@ const BEATS = [
 // ============================================================================
 ['intro', 'Chapitre 68 : Épilepsie et troubles convulsifs', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.90 });
-  cam.to({ x: 800, y: 450, z: 0.96 }, 0.15, 2.2);
-  const w = cam.world;
-
-  // Living EEG wave banner
-  mk('rect', { x: 220, y: 505, width: 1160, height: 112, rx: 56, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, w);
-  medFitBoxText(w, 'Focale (1 hém.)', 235, 567, 210, { size: 18, fill: GOLD, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(w, 'Généralisée (2)', 1155, 567, 210, { size: 18, fill: BLUE, weight: 800, minSize: 12, maxLines: 1 });
-  const eegPath = path(w, 'M460 561 L510 561 L530 525 L550 595 L570 545 L620 561 L690 561 L710 520 L730 600 L750 535 L800 561 L870 561 L890 522 L910 598 L930 540 L980 561 L1135 561', {
-    stroke: 'rgba(176,138,245,0.45)', 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+  AT.intro(p, D, {
+    tag: 'NEUROLOGIE & DOULEUR · CHAPITRE 68 · PRATIQUE CANADIENNE',
+    title: 'Épilepsie et troubles convulsifs',
+    subtitle: 'Classification, choix d’agent, interactions & grossesse',
+    rule1: 'Le type de crise dicte le choix · Un mauvais agent peut aggraver les crises',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['> 5 min', 'État de mal (BZD → LEV)'],
+      ['HLA-B*15:02', 'Avant CBZ (risque SJS)'],
+      ['1 mg / 4–5 mg', 'Acide folique (ATN/valproate)'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  const eegLen = eegPath.getTotalLength();
-  const eegDots = Array.from({ length: 10 }, (_, i) => ({ el: glowDot(w, 7, i % 2 ? PURP : GOLD, 0.92), phase: i / 10 }));
-  const updateEeg = (t) => {
-    for (const d of eegDots) {
-      const u = (d.phase + t * 0.24) % 1;
-      const pt = eegPath.getPointAtLength(u * eegLen);
-      put(d.el, { x: pt.x, y: pt.y });
-    }
-  };
-  updateEeg(0);
-  if (!REDUCED_MOTION) clockRun(updateEeg, D);
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'NEUROLOGIE & DOULEUR · CHAPITRE 68 · PRATIQUE CANADIENNE', {
-    x: 800, y: 122, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
-  });
-  T(titleG, 'Épilepsie et troubles convulsifs', { x: 800, y: 218, size: 68, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'Classification, choix d’agent, interactions & grossesse', { x: 800, y: 288, size: 36, weight: 800, fill: PURP, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, 'Le type de crise dicte le choix · Un mauvais agent peut aggraver les crises', {
-    x: 800, y: 405, size: 24, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Repères BEPC : > 5 min = État de mal · HLA-B*15:02 avant CBZ · Folate 1 mg (4–5 mg ATN/valproate) · ≥ 50 mcg EE', {
-    x: 800, y: 710, size: 20, fill: MED.chalk, o: 0, stroke: PURP,
-  }), m('rule2'));
 }],
 
 ['diag_status', 'Classification, Causes provoquées & État de mal épileptique', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const stage = seizureBrainStage(cam.world);
+  AT.header(p, 'Diagnostic, causes provoquées & état de mal', 'Focale vs généralisée, crises métaboliques et protocole d’urgence (> 5 min)');
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Classification'],
+    [m('classif'), 'nuance', 'Focale vs généralisée'],
+    [m('provoked'), 'nuance', 'Causes provoquées'],
+    [m('status'), 'alert', 'État de mal > 5 min'],
+  ]);
 
-  medSectionTag(p, 'Partie 1 · Diagnostic, Causes provoquées & État de mal');
-  medBadge(p, 'exam', m('status'));
+  const hemi = miniHemispheres(p, 80, 186);
+  hemi.tick(0);
+  if (!REDUCED_MOTION) clockRun((t) => hemi.tick(t), D);
 
-  cam.to({ x: 470, y: 270, z: 1.16 }, m('classif', 0.2), 1.2);
-  cam.to({ x: 470, y: 500, z: 1.14 }, m('provoked', 0.2), 1.2);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('status', 0.1), 1.2);
+  AT.twoCol(p, {
+    y: 288,
+    h: 320,
+    left: {
+      title: 'Causes provoquées (≠ épilepsie)',
+      icon: 'brain',
+      accent: GOLD,
+      items: [
+        'Hypo-Na⁺ aiguë : salin hypertonique puis ralentir (démyélinisation)',
+        'Hypo-Mg²⁺ (lève blocage NMDA) · Hypoglycémie',
+        'Sevrage alcool / benzodiazépines / barbituriques',
+        'Épilepsie : ≥ 2 crises > 24 h ou 1 crise + risque ≥ 60 %/10 ans',
+      ],
+      at: m('provoked'),
+    },
+    right: {
+      title: 'État de mal épileptique (> 5 min)',
+      icon: 'alert',
+      accent: CRIM,
+      items: [
+        '0–5 min : ABC · O₂ · glycémie capillaire · accès IV',
+        '5–20 min (1re ligne) : Lorazépam IV / Midazolam IM / Diazépam IR',
+        '20–40 min (ESETT) : LÉVÉTIRACÉTAM IV privilégié (sûr si ♀ / PHT toxique)',
+        'Autres 2e ligne : Valproate IV · Fosphénytoïne · Lacosamide',
+      ],
+      at: m('status'),
+    },
+  });
 
-  const cap1 = medLabel(p, 'Focale (1 hémisphère, aura) vs Généralisée (2 hémisphères) · L’anamnèse + témoin prime sur tout', { x: 800, y: 740, size: 21, fill: PURP, o: 0, stroke: PURP });
-  const cap2 = medLabel(p, 'Crise provoquée ≠ épilepsie · Hypo-Na⁺ aiguë → salin hypertonique puis ralentir · Hypo-Mg²⁺ → corriger', { x: 800, y: 740, size: 20, fill: GOLD, o: 0, stroke: GOLD });
-  const cap3 = medLabel(p, 'État de mal (> 5 min) : BZD (lorazépam IV) → 2e ligne : Lévétiracétam IV (sûr si phénytoïne toxique !)', { x: 800, y: 740, size: 21, fill: CRIM, o: 0, stroke: CRIM });
-
-  show(cap1, m('classif', 0.25));
-  hide(cap1, m('provoked', -0.1), 0.25);
-  show(cap2, m('provoked', 0.15));
-  hide(cap2, m('status', -0.1), 0.25);
-  show(cap3, m('status', 0.15));
-
-  stage.g.tick(0);
-  if (!REDUCED_MOTION) clockRun((t) => stage.g.tick(t), D);
-  spotlightCards(stage.cards, [
-    { t: m('classif'), idx: 0 },
-    { t: m('provoked'), idx: 1 },
-    { t: m('status'), idx: 2 },
-  ], D);
+  AT.caption(p, 'État de mal (> 5 min) : benzodiazépine d’abord, puis lévétiracétam IV (essai ESETT).', 'alert');
 }],
 
 ['choice_spectrum', 'Choix selon la crise, Piège d’aggravation & Régime cétogène', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 1 · Sélection par type de crise & Pharmacorésistance');
-  medBadge(p, 'exam', m('aggravate'));
+  AT.header(p, 'Sélection par type de crise & pharmacorésistance', 'Spectre thérapeutique, agents aggravants et stratégie de substitution');
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Choix par crise'],
+    [m('spectrum'), 'action', '1re ligne focale / TC'],
+    [m('aggravate'), 'alert', 'Aggravent absence'],
+    [m('mono'), 'nuance', 'Monothérapie'],
+  ]);
 
-  // 3 clean columns (x=90, 577, 1065, width=445, y=145..610)
-  const s1 = G(p);
-  const c1 = G(s1, { o: 0, y: 18 });
-  glassCard(c1, 90, 145, 445, 465, PURP, 22);
-  medFitBoxText(c1, '1. FOCALE & TC GÉNÉRALISÉE', 90, 188, 445, { size: 20, fill: PURP, weight: 800, minSize: 12, maxLines: 1 });
-  medPill(c1, { x: 312, y: 248, label: 'Focale : LTG · LEV · LCM · CBZ · OXC', color: PURP, size: 15 });
-  medFitBoxText(c1, '• TC généralisée 1re ligne : Lévétiracétam · Lamotrigine · Valproate*', 112, 318, 400, { size: 16, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c1, '• Tonique / Atonique : Valproate* en 1er choix', 112, 392, 400, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 115, y: 470, width: 395, height: 108, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2.5 }, c1);
-  medFitBoxText(c1, '✗ PHÉNYTOÏNE ≠ 1re ligne TC !', 115, 510, 395, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c1, 'Reléguée en 2e ligne (cinétique & EI)', 115, 548, 395, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 1 });
-  tw(c1, { o: 1, y: 0 }, m('spectrum'), 0.55, out);
+  AT.table(p, {
+    y: 196,
+    rowH: 108,
+    headers: ['Type de crise', '1re ligne privilégiée', 'Piège / Agent à éviter'],
+    cols: [290, 560, 590],
+    rows: [
+      ['Focale & TC généralisée', 'Focale : LTG · LEV · LCM · CBZ · OXC | TC : LEV · LTG · Valproate*', 'Phénytoïne ≠ 1re ligne TC (cinétique non linéaire & EI)'],
+      ['Absence & Myoclonique', 'Absence : ÉTHOSUXIMIDE (Ca²⁺ type T) | Myocl. : LEV · Valproate*', 'AGGRAVENT : CBZ · OXC · Phénytoïne · Gabapentine · Vigabatrine'],
+      ['Monothérapie / Réfractaire', 'Substituer avant d’associer · Échec 2 agents → Épileptologue', 'Régime cétogène (non-pharm) si réfractaire pédiatrique'],
+    ],
+    at: [m('spectrum'), m('aggravate'), m('mono')],
+    tone: ['action', 'alert', 'nuance'],
+  });
 
-  const s2 = G(p);
-  const c2 = G(s2, { o: 0, y: 18 });
-  glassCard(c2, 577, 145, 445, 465, CRIM, 22);
-  medFitBoxText(c2, '2. ABSENCE & MYOCLONIQUE', 577, 188, 445, { size: 20, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
-  medPill(c2, { x: 800, y: 248, label: 'Absence = ÉTHOSUXIMIDE (Ca²⁺ type T)', color: GREEN, size: 15 });
-  medFitBoxText(c2, '• Éthosuximide : 0 protection TC · Substituer si échec valproate en absence pure', 599, 316, 400, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c2, '• Myoclonique : Lévétiracétam · Valproate* (LTG = PRUDENCE, peut aggraver !)', 599, 388, 400, { size: 15, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 602, y: 454, width: 395, height: 124, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2.5 }, c2);
-  medFitBoxText(c2, '⚠ AGGRAVENT ABSENCE & MYOCLONIE', 602, 488, 395, { size: 15, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c2, 'CBZ · OXC · Phénytoïne · Gabapentine · Vigabatrine', 602, 524, 395, { size: 15, fill: ROSE, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c2, '(+ Phénobarbital aggrave les absences)', 602, 558, 395, { size: 14, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 1 });
-  tw(c2, { o: 1, y: 0 }, m('aggravate'), 0.55, out);
-
-  const s3 = G(p);
-  const c3 = G(s3, { o: 0, y: 18 });
-  glassCard(c3, 1065, 145, 445, 465, TEAL, 22);
-  medFitBoxText(c3, '3. MONOTHÉRAPIE & RÉFRACTAIRE', 1065, 188, 445, { size: 19, fill: TEAL, weight: 800, minSize: 12, maxLines: 1 });
-  medPill(c3, { x: 1287, y: 248, label: 'Monothérapie → Substituer avant d’associer', color: TEAL, size: 15 });
-  medFitBoxText(c3, '• Échec à dose max tolérée : ajouter 2e agent puis retirer lentement le 1er', 1087, 316, 400, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c3, '• Pharmacorésistance = échec de 2 agents bien choisis → Épileptologue / Chirurgie', 1087, 392, 400, { size: 15, fill: BLUE, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 1090, y: 470, width: 395, height: 108, rx: 14, fill: 'rgba(111,211,138,0.10)', stroke: GREEN, 'stroke-width': 2 }, c3);
-  medFitBoxText(c3, '★ RÉGIME CÉTOGÈNE (Non-pharm)', 1090, 510, 395, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c3, 'Épilepsie réfractaire (enfant) · Corps cétoniques ↑ seuil', 1090, 548, 395, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-  tw(c3, { o: 1, y: 0 }, m('mono'), 0.55, out);
-
-  spotlightCards([s1, s2, s3], [
-    { t: m('spectrum'), idx: 0 },
-    { t: m('aggravate'), idx: 1 },
-    { t: m('mono'), idx: 2 },
-  ], D);
+  AT.caption(p, 'Phénobarbital aggrave aussi les absences · Lamotrigine avec prudence dans les crises myocloniques.', 'gold');
 }],
 
 ['q_part1', 'Questions BEPC · Choix par crise, État de mal & Non-pharm', () => { panel(0); }, {
@@ -388,12 +195,12 @@ const BEATS = [
 
 ['blanks_reperes', 'Rappel éclair · 4 repères chiffrés de l’épilepsie', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Repères numériques BEPC');
-  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(176,138,245,0.09)', stroke: PURP, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: PURP, anchor: 'middle' });
-  medLabel(p, 'État de mal · Pharmacorésistance · Contraception inducteur · Acide folique', { x: 800, y: 440, size: 22, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Vérification active · Repères numériques BEPC',
+    subtitle: 'État de mal · Pharmacorésistance · Contraception inducteur · Acide folique',
+    bigLabel: '4 repères',
+    subLabel: 'haute rentabilité BEPC',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -422,33 +229,61 @@ const BEATS = [
 // ============================================================================
 ['hla_titration', 'HLA-B*15:02, Titration lente & Formulations GI', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const stage = titrationCurveStage(cam.world);
+  AT.header(p, 'Pharmacogénomique, titration lente & formulations', 'Start low go slow (risque SJS), dépistage HLA-B*15:02 et tolérance GI');
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Titration lente'],
+    [m('titration'), 'nuance', 'Escalade SJS'],
+    [m('hla'), 'alert', 'HLA-B*15:02'],
+    [m('forms'), 'action', 'Formulations & GI'],
+  ]);
 
-  medSectionTag(p, 'Partie 2 · Pharmacogénomique, Titration & Formulations');
-  medBadge(p, 'exam', m('hla'));
+  // Bespoke mini titration staircase chart
+  const chart = G(p);
+  mk('rect', { x: 80, y: 186, width: 1440, height: 148, rx: 14, class: 'at-surface' }, chart);
+  const stepPath = path(chart, 'M130 308 H310 V278 H520 V248 H760 V222 H1020 V204 H1450', { stroke: GREEN, 'stroke-width': 3.5, fill: 'none' });
+  const stepLen = stepPath.getTotalLength();
+  path(chart, 'M130 308 Q250 206 430 198', { stroke: CRIM, 'stroke-width': 3, fill: 'none', 'stroke-dasharray': '8 6' });
+  const stepDot = glowDot(chart, 8, GREEN, 1);
+  T(chart, 'Escalade rapide → SJS / TEN (LTG) ou ataxie (CBZ)', { x: 460, y: 214, size: 14, weight: 800, fill: CRIM });
+  T(chart, 'Titration lente sécuritaire (Lamotrigine : 25 mg/j → +25 mg / 2 sem · ÷ 2 avec valproate)', { x: 1000, y: 318, size: 14, weight: 700, fill: GREEN, anchor: 'middle' });
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      const pt = stepPath.getPointAtLength(((t * 0.22) % 1) * stepLen);
+      put(stepDot, { x: pt.x, y: pt.y });
+    }, D);
+  } else {
+    const pt = stepPath.getPointAtLength(0.55 * stepLen);
+    put(stepDot, { x: pt.x, y: pt.y });
+  }
 
-  cam.to({ x: 470, y: 340, z: 1.15 }, m('titration', 0.2), 1.2);
-  cam.to({ x: 1190, y: 265, z: 1.16 }, m('hla', 0.2), 1.2);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('forms', 0.1), 1.2);
+  AT.twoCol(p, {
+    y: 354,
+    h: 254,
+    left: {
+      title: 'HLA-B*15:02 & réactivité croisée',
+      icon: 'alert',
+      accent: CRIM,
+      items: [
+        'Dépistage avant CBZ : Chine, Thaïlande, Malaisie, Inde',
+        'Réactivité croisée aromatique : CBZ · OXC · PHT · Phénob. · LTG',
+        'HLA-B*15:02 (+) en crise focale → LÉVÉTIRACÉTAM',
+      ],
+      at: m('hla'),
+    },
+    right: {
+      title: 'Formulations, tolérance GI & voie IV',
+      icon: 'pill',
+      accent: TEAL,
+      items: [
+        'Nausées valproïque → Divalproex entérique (1:1)',
+        'Dyspepsie phénytoïne LP → avec nourriture (gavage : pause 1–2 h)',
+        'Ne pas mâcher LP · Jamais PHT IM (fosphénytoïne 1:1 IV)',
+      ],
+      at: m('forms'),
+    },
+  });
 
-  const cap1 = medLabel(p, 'Start low, go slow : Lamotrigine (risque SJS #1 si rapide) · CBZ auto-induit (jamais dose entretien d’emblée)', { x: 800, y: 740, size: 20, fill: PURP, o: 0, stroke: PURP });
-  const cap2 = medLabel(p, 'HLA-B*15:02 (Asie) avant CBZ · Réactivité croisée aromatique → Si positif en crise focale : Lévétiracétam !', { x: 800, y: 740, size: 20, fill: CRIM, o: 0, stroke: CRIM });
-  const cap3 = medLabel(p, 'Nausées valproïque → Divalproex entérique (1:1) · Dyspepsie phénytoïne LP → Avec nourriture !', { x: 800, y: 740, size: 21, fill: TEAL, o: 0, stroke: TEAL });
-
-  show(cap1, m('titration', 0.25));
-  hide(cap1, m('hla', -0.1), 0.25);
-  show(cap2, m('hla', 0.15));
-  hide(cap2, m('forms', -0.1), 0.25);
-  show(cap3, m('forms', 0.15));
-
-  stage.g.tick(0);
-  if (!REDUCED_MOTION) clockRun((t) => stage.g.tick(t), D);
-  spotlightCards(stage.cards, [
-    { t: m('titration'), idx: 0 },
-    { t: m('hla'), idx: 1 },
-    { t: m('forms'), idx: 2 },
-  ], D);
+  AT.caption(p, 'Carbamazépine : auto-induction enzymatique en 3–4 semaines → jamais dose d’entretien d’emblée.', 'gold');
 }],
 
 ['q_part2', 'Questions BEPC · HLA-B*15:02, Titration & Formulations', () => { panel(0); }, {
@@ -468,84 +303,93 @@ const BEATS = [
 // ============================================================================
 ['agents_interactions', 'Effets distinctifs, Interactions CYP & Surveillance (TDM)', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const stage = pkInteractionsStage(cam.world);
+  AT.header(p, 'Effets signatures, interactions CYP & TDM', 'Reconnaître chaque antiépileptique à son effet indésirable distinctif');
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Effets distinctifs'],
+    [m('distinct'), 'nuance', 'CBZ · Phénytoïne'],
+    [m('agents2'), 'action', 'LEV · Topiramate · Valp.'],
+    [m('inter'), 'alert', 'Interactions CYP'],
+  ]);
 
-  medSectionTag(p, 'Partie 3 · Effets signatures, Interactions & Pharmacocinétique');
-  medBadge(p, 'exam', m('inter'));
+  AT.twoCol(p, {
+    y: 196,
+    h: 408,
+    left: {
+      title: 'L’effet signature qui désigne l’agent',
+      icon: 'pill',
+      accent: BLUE,
+      items: [
+        'Carbamazépine : hyponatrémie (SIADH) · vision floue, nystagmus, diplopie',
+        'Phénytoïne : hyperplasie gingivale (hygiène !) · hirsutisme · ostéomalacie',
+        'Lévétiracétam : dépression, irritabilité · élimination rénale (ClCr)',
+        'Topiramate : PERTE DE POIDS (le SEUL !) · ralentissement · calculs rénaux',
+        'Valproate : ↑ poids, tremblement, alopécie, ↓ plaquettes · Vigab : champ visuel',
+      ],
+      at: m('agents2'),
+    },
+    right: {
+      title: 'Interactions majeures & suivi (TDM)',
+      icon: 'alert',
+      accent: CRIM,
+      items: [
+        'CBZ + Clarithro/Érythro/Azolés → toxicité CYP3A4 → AZITHROMYCINE',
+        'Phénytoïne + Ciprofloxacine → ↓ taux PHT + convulsions',
+        'PHT/CBZ ↓ cyclosporine (risque rejet de greffe)',
+        'Traiter le patient, non le taux : PHT non linéaire · taux libre si hypoalb.',
+      ],
+      at: m('inter'),
+    },
+  });
 
-  cam.to({ x: 480, y: 290, z: 1.15 }, m('distinct', 0.2), 1.2);
-  cam.to({ x: 480, y: 470, z: 1.15 }, m('agents2', 0.2), 1.2);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('inter', 0.1), 1.2);
-
-  const cap1 = medLabel(p, 'CBZ : Na⁺ (SIADH) + toxicité oculaire (vision floue, nystagmus) · Phénytoïne : hyperplasie gingivale (hygiène !)', { x: 800, y: 740, size: 20, fill: GOLD, o: 0, stroke: GOLD });
-  const cap2 = medLabel(p, 'Lévétiracétam : dépression & comportement · Topiramate : SEUL agent avec perte de poids significative', { x: 800, y: 740, size: 20, fill: GREEN, o: 0, stroke: GREEN });
-  const cap3 = medLabel(p, 'CBZ + Clarithromycine → Azithromycine ! · Phénytoïne + Ciprofloxacine → ↓ taux PHT & convulsions !', { x: 800, y: 740, size: 21, fill: CRIM, o: 0, stroke: CRIM });
-
-  show(cap1, m('distinct', 0.25));
-  hide(cap1, m('agents2', -0.1), 0.25);
-  show(cap2, m('agents2', 0.15));
-  hide(cap2, m('inter', -0.1), 0.25);
-  show(cap3, m('inter', 0.15));
-
-  stage.g.tick(0);
-  if (!REDUCED_MOTION) clockRun((t) => stage.g.tick(t), D);
-  spotlightCards(stage.cards, [
-    { t: m('distinct'), idx: 0 },
-    { t: m('agents2'), idx: 0 },
-    { t: m('inter'), idx: 1 },
-  ], D);
+  AT.caption(p, 'Toujours mesurer la natrémie sous carbamazépine et interroger l’humeur sous lévétiracétam.', 'gold');
 }],
 
 ['sim_epilepsy', 'Simulateur · Sélection d’antiépileptique, HLA & Interactions', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Sélection d’agent, HLA-B*15:02 & Interactions');
+  AT.header(p, 'Simulateur · Sélection d’agent, HLA & Interactions', 'Évaluez le spectre de crise, le risque SJS/HLA, la contraception et les CYP');
 
-  // Top-left: Seizure Control & Safety Margin Meters (y=96..392)
-  glassCard(p, 80, 96, 700, 296, MED.accent, 20);
-  const scenTitle = medFitBoxText(p, 'Scénario : Femme 29 ans · Asiatique · COC · Crises TC généralisées', 80, 128, 700, { size: 17, fill: PURP, weight: 800, minSize: 12, maxLines: 1 });
+  // Top-left: Seizure Control & Safety Margin Meters (y=148..406)
+  mk('rect', { x: 80, y: 148, width: 700, height: 258, rx: 16, class: 'at-surface' }, p);
+  const scenTitle = medFitBoxText(p, 'Scénario : Femme 29 ans · Asiatique · COC · Crises TC généralisées', 98, 182, 664, { size: 16, fill: PURP, weight: 800, minSize: 12, maxLines: 1 });
 
-  // Seizure control bar (0..100%)
-  T(p, 'Contrôle des crises attendu', { x: 112, y: 174, size: 17, weight: 800, fill: MED.chalk });
-  const ctrlValT = T(p, '40 % (Non traité)', { x: 745, y: 174, size: 19, weight: 800, fill: GOLD, anchor: 'end' });
-  mk('rect', { x: 112, y: 188, width: 633, height: 28, rx: 14, fill: 'rgba(255,255,255,0.08)' }, p);
-  const ctrlBar = mk('rect', { x: 112, y: 188, width: 253, height: 28, rx: 14, fill: GOLD }, p);
+  T(p, 'Contrôle des crises attendu', { x: 112, y: 222, size: 16, weight: 700, fill: MED.chalk });
+  const ctrlValT = T(p, '40 % (Non traité)', { x: 745, y: 222, size: 18, weight: 800, fill: GOLD, anchor: 'end' });
+  mk('rect', { x: 112, y: 234, width: 633, height: 22, rx: 11, fill: 'rgba(255,255,255,0.08)' }, p);
+  const ctrlBar = mk('rect', { x: 112, y: 234, width: 253, height: 22, rx: 11, fill: GOLD }, p);
   const xCtrl75 = 112 + 0.75 * 633;
-  path(p, `M${xCtrl75.toFixed(1)} 182 V222`, { stroke: GREEN, 'stroke-width': 2.5, 'stroke-dasharray': '4 3' });
-  T(p, 'Cible ≥ 75 %', { x: xCtrl75, y: 240, size: 14, weight: 700, fill: GREEN, anchor: 'middle' });
+  path(p, `M${xCtrl75.toFixed(1)} 228 V262`, { stroke: GREEN, 'stroke-width': 2, 'stroke-dasharray': '4 3' });
+  T(p, 'Cible ≥ 75 %', { x: xCtrl75, y: 278, size: 13, weight: 700, fill: GREEN, anchor: 'middle' });
 
-  // Clinical safety bar (0..100%)
-  T(p, 'Marge de sécurité (HLA / Grossesse / CYP)', { x: 112, y: 274, size: 17, weight: 800, fill: MED.chalk });
-  const safeValT = T(p, '80 %', { x: 745, y: 274, size: 19, weight: 800, fill: GREEN, anchor: 'end' });
-  mk('rect', { x: 112, y: 286, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const safeBar = mk('rect', { x: 112, y: 286, width: 506, height: 26, rx: 13, fill: GREEN }, p);
+  T(p, 'Marge de sécurité (HLA / Grossesse / CYP)', { x: 112, y: 306, size: 16, weight: 700, fill: MED.chalk });
+  const safeValT = T(p, '80 %', { x: 745, y: 306, size: 18, weight: 800, fill: GREEN, anchor: 'end' });
+  mk('rect', { x: 112, y: 318, width: 633, height: 22, rx: 11, fill: 'rgba(255,255,255,0.08)' }, p);
+  const safeBar = mk('rect', { x: 112, y: 318, width: 506, height: 22, rx: 11, fill: GREEN }, p);
   const xSafe50 = 112 + 0.50 * 633;
-  path(p, `M${xSafe50.toFixed(1)} 280 V318`, { stroke: CRIM, 'stroke-width': 2.5, 'stroke-dasharray': '5 4' });
-  T(p, 'Seuil alerte', { x: xSafe50, y: 336, size: 14, weight: 700, fill: CRIM, anchor: 'middle' });
+  path(p, `M${xSafe50.toFixed(1)} 312 V346`, { stroke: CRIM, 'stroke-width': 2, 'stroke-dasharray': '5 4' });
+  T(p, 'Seuil alerte', { x: xSafe50, y: 360, size: 13, weight: 700, fill: CRIM, anchor: 'middle' });
 
-  const statusLbl = medLabel(p, 'Sélectionnez un agent ci-dessous pour évaluer le choix', { x: 430, y: 372, size: 17, fill: GOLD, stroke: GOLD });
+  const statusLbl = medLabel(p, 'Sélectionnez un agent ci-dessous pour évaluer le choix', { x: 430, y: 386, size: 15, fill: GOLD, stroke: GOLD });
 
-  // Top-right: 4 Clinical Risk Meters (y=96..392)
-  glassCard(p, 810, 96, 710, 296, MED.dim, 20);
-  medFitBoxText(p, 'PROFIL DE RISQUE & ADÉQUATION ÉPILEPSIE', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, minSize: 12, maxLines: 1 });
+  // Top-right: 4 Clinical Risk Meters (y=148..406)
+  mk('rect', { x: 810, y: 148, width: 710, height: 258, rx: 16, class: 'at-surface' }, p);
+  medFitBoxText(p, 'PROFIL DE RISQUE & ADÉQUATION ÉPILEPSIE', 828, 182, 674, { size: 16, fill: MED.dim, weight: 800, minSize: 12, maxLines: 1 });
 
   const meters = [
-    { key: 'spec', name: 'Spectre de crise',     y: 175, col: GREEN },
-    { key: 'hla',  name: 'Risque SJS / HLA',     y: 230, col: PURP },
-    { key: 'preg', name: 'COC / Tératogénicité', y: 285, col: GOLD },
-    { key: 'cyp',  name: 'Interaction CYP',      y: 340, col: CRIM },
+    { key: 'spec', name: 'Spectre de crise',     y: 222, col: GREEN },
+    { key: 'hla',  name: 'Risque SJS / HLA',     y: 270, col: PURP },
+    { key: 'preg', name: 'COC / Tératogénicité', y: 318, col: GOLD },
+    { key: 'cyp',  name: 'Interaction CYP',      y: 366, col: CRIM },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 836, mt.y + 6, 235, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
-    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    medFitBoxText(p, mt.name, 840, mt.y + 5, 225, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+    mk('rect', { x: 1090, y: mt.y - 9, width: 270, height: 18, rx: 9, fill: 'rgba(255,255,255,0.08)' }, p);
+    const bar = mk('rect', { x: 1090, y: mt.y - 9, width: 60, height: 18, rx: 9, fill: mt.col }, p);
+    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 5, size: 14, weight: 800, fill: MED.dim, anchor: 'middle' });
     return { ...mt, bar, st };
   });
 
   const alertRibbon = medLabel(p, 'Testez les agents selon le profil clinique (HLA, COC, Absence, Interaction CBZ)', {
-    x: 800, y: 424, size: 18, fill: GOLD, stroke: GOLD,
+    x: 800, y: 432, size: 18, fill: GOLD, stroke: GOLD,
   });
 
   const SCENARIOS = {
@@ -567,89 +411,106 @@ const BEATS = [
       let spec = [40, 'EN ATTENTE', GOLD], hla = [15, 'FAIBLE', GREEN], preg = [15, 'SÛR', GREEN], cyp = [15, 'FAIBLE', GREEN];
       let stTxt = 'Sélectionnez un agent ci-dessous', stCol = GOLD;
       let ribTxt = 'Comparez les options selon le type de crise, HLA-B*15:02, la contraception et les CYP', ribCol = GOLD;
+      let mood = 'neutral', moodLbl = 'Simulateur épilepsie';
 
       if (this.scen === 'hla_coc') {
         if (a === 'lev') {
           ctrl = 92; safe = 96;
-          spec = [94, 'OPTIMAL ✓', GREEN]; hla = [10, 'SÛR ✓', GREEN]; preg = [12, 'COC SÛR ✓', GREEN]; cyp = [10, 'ZÉRO CYP ✓', GREEN];
-          stTxt = '✓ LÉVÉTIRACÉTAM = 1er choix idéal ici !'; stCol = GREEN;
-          ribTxt = '✓ PARFAIT : Large spectre, aucun risque HLA-B*15:02, aucun effet sur le COC et profil rassurant en grossesse !'; ribCol = GREEN;
+          spec = [94, 'OPTIMAL', GREEN]; hla = [10, 'SÛR', GREEN]; preg = [12, 'COC SÛR', GREEN]; cyp = [10, 'ZÉRO CYP', GREEN];
+          stTxt = 'LÉVÉTIRACÉTAM = 1er choix idéal ici'; stCol = GREEN;
+          ribTxt = 'PARFAIT : Large spectre, aucun risque HLA-B*15:02, aucun effet sur le COC et profil rassurant en grossesse.'; ribCol = GREEN;
+          mood = 'action'; moodLbl = 'Choix optimal';
         } else if (a === 'cbz') {
           ctrl = 72; safe = 14;
-          spec = [70, 'MOYEN', GOLD]; hla = [96, 'SJS/HLA !', CRIM]; preg = [92, 'ÉCHEC COC !', CRIM]; cyp = [94, 'INDUCTEUR !', CRIM];
-          stTxt = '🚨 DOUBLE PIÈGE : HLA-B*15:02 + Échec COC !'; stCol = CRIM;
-          ribTxt = '🚨 À ÉVITER : Risque SJS/TEN si HLA-B*15:02 (+) ET induction CYP entraînant l’échec du contraceptif oral !'; ribCol = CRIM;
+          spec = [70, 'MOYEN', GOLD]; hla = [96, 'SJS/HLA', CRIM]; preg = [92, 'ÉCHEC COC', CRIM]; cyp = [94, 'INDUCTEUR', CRIM];
+          stTxt = 'DOUBLE PIÈGE : HLA-B*15:02 + Échec COC'; stCol = CRIM;
+          ribTxt = 'À ÉVITER : Risque SJS/TEN si HLA-B*15:02 (+) ET induction CYP entraînant l’échec du contraceptif oral.'; ribCol = CRIM;
+          mood = 'alert'; moodLbl = 'Risque HLA + COC';
         } else if (a === 'valp') {
           ctrl = 92; safe = 12;
-          spec = [95, 'EFFICACE', GREEN]; hla = [12, 'FAIBLE', GREEN]; preg = [98, 'CI FŒTUS !', CRIM]; cyp = [62, 'COC ↓ VALP', GOLD];
-          stTxt = '🚨 CONTRE-INDIQUÉ en âge de procréer !'; stCol = CRIM;
-          ribTxt = '🚨 VALPROATE CI : Risque tératogène & neurodéveloppemental maximal (et les œstrogènes réduisent son taux) !'; ribCol = CRIM;
+          spec = [95, 'EFFICACE', GREEN]; hla = [12, 'FAIBLE', GREEN]; preg = [98, 'CI FŒTUS', CRIM]; cyp = [62, 'COC ↓ VALP', GOLD];
+          stTxt = 'CONTRE-INDIQUÉ en âge de procréer'; stCol = CRIM;
+          ribTxt = 'VALPROATE CI : Risque tératogène & neurodéveloppemental maximal (et les œstrogènes réduisent son taux).'; ribCol = CRIM;
+          mood = 'alert'; moodLbl = 'Contre-indiqué';
         } else if (a === 'etho') {
           ctrl = 12; safe = 85;
-          spec = [12, 'INEFFICACE !', CRIM]; hla = [10, 'FAIBLE', GREEN]; preg = [25, 'SÛR', GREEN]; cyp = [15, 'FAIBLE', GREEN];
-          stTxt = '✗ Éthosuximide = 0 protection contre les crises TC !'; stCol = CRIM;
-          ribTxt = '✗ ERREUR DE SPECTRE : L’éthosuximide ne couvre QUE les crises d’absence pures !'; ribCol = CRIM;
+          spec = [12, 'INEFFICACE', CRIM]; hla = [10, 'FAIBLE', GREEN]; preg = [25, 'SÛR', GREEN]; cyp = [15, 'FAIBLE', GREEN];
+          stTxt = 'Éthosuximide = 0 protection contre les crises TC'; stCol = CRIM;
+          ribTxt = 'ERREUR DE SPECTRE : L’éthosuximide ne couvre QUE les crises d’absence pures.'; ribCol = CRIM;
+          mood = 'alert'; moodLbl = 'Spectre inadapté';
         } else if (a === 'azith') {
           ctrl = 35; safe = 85;
           stTxt = 'Antibiotique sans effet anticonvulsivant'; stCol = GOLD;
-          ribTxt = 'L’azithromycine sert dans le scénario d’infection respiratoire sous carbamazépine !'; ribCol = GOLD;
+          ribTxt = 'L’azithromycine sert dans le scénario d’infection respiratoire sous carbamazépine.'; ribCol = GOLD;
+          mood = 'nuance'; moodLbl = 'Mauvais scénario';
         }
       } else if (this.scen === 'absence') {
         if (a === 'etho') {
           ctrl = 95; safe = 94;
-          spec = [96, 'ÉTALON-OR ✓', GREEN]; hla = [10, 'FAIBLE ✓', GREEN]; preg = [15, 'N/A', GREEN]; cyp = [15, 'FAIBLE ✓', GREEN];
-          stTxt = '✓ ÉTHOSUXIMIDE = Étalon-or des absences pures !'; stCol = GREEN;
-          ribTxt = '✓ PARFAIT : Bloque les canaux Ca²⁺ type T thalamiques, mieux toléré sur le plan cognitif (suivre NFS) !'; ribCol = GREEN;
+          spec = [96, 'ÉTALON-OR', GREEN]; hla = [10, 'FAIBLE', GREEN]; preg = [15, 'N/A', GREEN]; cyp = [15, 'FAIBLE', GREEN];
+          stTxt = 'ÉTHOSUXIMIDE = Étalon-or des absences pures'; stCol = GREEN;
+          ribTxt = 'PARFAIT : Bloque les canaux Ca²⁺ type T thalamiques, mieux toléré sur le plan cognitif (suivre NFS).'; ribCol = GREEN;
+          mood = 'action'; moodLbl = 'Étalon-or';
         } else if (a === 'cbz') {
           ctrl = 8; safe = 18;
-          spec = [8, 'AGGRAVE !', CRIM]; hla = [68, 'RISQUE', GOLD]; preg = [15, 'N/A', GREEN]; cyp = [85, 'INDUCTEUR', GOLD];
-          stTxt = '🚨 CARBAMAZÉPINE AGGRAVE LES ABSENCES !'; stCol = CRIM;
-          ribTxt = '🚨 PIÈGE BEPC : CBZ, OXC, phénytoïne, gabapentine et vigabatrine aggravent les absences et myoclonies !'; ribCol = CRIM;
+          spec = [8, 'AGGRAVE', CRIM]; hla = [68, 'RISQUE', GOLD]; preg = [15, 'N/A', GREEN]; cyp = [85, 'INDUCTEUR', GOLD];
+          stTxt = 'CARBAMAZÉPINE AGGRAVE LES ABSENCES'; stCol = CRIM;
+          ribTxt = 'PIÈGE BEPC : CBZ, OXC, phénytoïne, gabapentine et vigabatrine aggravent les absences et myoclonies.'; ribCol = CRIM;
+          mood = 'alert'; moodLbl = 'Aggrave les crises';
         } else if (a === 'lev') {
           ctrl = 68; safe = 88;
-          spec = [68, 'ALTERNATIVE', GOLD]; hla = [10, 'FAIBLE ✓', GREEN]; preg = [15, 'N/A', GREEN]; cyp = [10, 'FAIBLE ✓', GREEN];
+          spec = [68, 'ALTERNATIVE', GOLD]; hla = [10, 'FAIBLE', GREEN]; preg = [15, 'N/A', GREEN]; cyp = [10, 'FAIBLE', GREEN];
           stTxt = 'Alternative possible, mais Éthosuximide prime'; stCol = GOLD;
           ribTxt = 'Le lévétiracétam est une solution de rechange, mais l’éthosuximide reste le 1er choix des absences pures.'; ribCol = GOLD;
+          mood = 'nuance'; moodLbl = 'Alternative';
         } else if (a === 'valp') {
           ctrl = 55; safe = 65;
           spec = [55, 'DÉJÀ ÉCHOUÉ', GOLD]; hla = [10, 'FAIBLE', GREEN]; preg = [20, 'N/A', GREEN]; cyp = [40, 'MODÉRÉ', GOLD];
-          stTxt = 'Échec déjà documenté → Substituer !'; stCol = GOLD;
+          stTxt = 'Échec déjà documenté → Substituer'; stCol = GOLD;
           ribTxt = 'Ne pas pousser au-delà de la marge toxique : substituer vers l’éthosuximide en monothérapie.'; ribCol = GOLD;
+          mood = 'nuance'; moodLbl = 'À substituer';
         }
       } else if (this.scen === 'cbz_inf') {
         if (a === 'azith') {
           ctrl = 92; safe = 95;
-          spec = [92, 'CBZ STABLE ✓', GREEN]; hla = [15, 'STABLE', GREEN]; preg = [15, 'N/A', GREEN]; cyp = [10, 'ZÉRO CYP3A4 ✓', GREEN];
-          stTxt = '✓ AZITHROMYCINE : aucune inhibition du CYP3A4 !'; stCol = GREEN;
-          ribTxt = '✓ PARFAIT : Contrairement à la clarithromycine/érythromycine, l’azithromycine ne déclenche pas de toxicité CBZ !'; ribCol = GREEN;
+          spec = [92, 'CBZ STABLE', GREEN]; hla = [15, 'STABLE', GREEN]; preg = [15, 'N/A', GREEN]; cyp = [10, 'ZÉRO CYP3A4', GREEN];
+          stTxt = 'AZITHROMYCINE : aucune inhibition du CYP3A4'; stCol = GREEN;
+          ribTxt = 'PARFAIT : Contrairement à la clarithromycine/érythromycine, l’azithromycine ne déclenche pas de toxicité CBZ.'; ribCol = GREEN;
+          mood = 'action'; moodLbl = 'Zéro interaction';
         } else if (a === 'cbz') {
           ctrl = 45; safe = 20;
-          spec = [85, 'CBZ', GREEN]; hla = [20, 'STABLE', GREEN]; preg = [15, 'N/A', GREEN]; cyp = [95, 'TOXICITÉ !', CRIM];
-          stTxt = '⚠ Ne pas ajuster CBZ autour de la clarithromycine'; stCol = CRIM;
-          ribTxt = '⚠ Changez l’antibiotique pour l’azithromycine plutôt que de modifier une carbamazépine stable !'; ribCol = CRIM;
+          spec = [85, 'CBZ', GREEN]; hla = [20, 'STABLE', GREEN]; preg = [15, 'N/A', GREEN]; cyp = [95, 'TOXICITÉ', CRIM];
+          stTxt = 'Ne pas ajuster CBZ autour de la clarithromycine'; stCol = CRIM;
+          ribTxt = 'Changez l’antibiotique pour l’azithromycine plutôt que de modifier une carbamazépine stable.'; ribCol = CRIM;
+          mood = 'alert'; moodLbl = 'Toxicité CYP3A4';
         } else {
           ctrl = 60; safe = 70;
           stTxt = 'Choisissez l’antibiotique sans interaction CYP3A4'; stCol = GOLD;
-          ribTxt = 'Sous carbamazépine, la clarithromycine élève le taux en quelques jours → choisir l’azithromycine !'; ribCol = GOLD;
+          ribTxt = 'Sous carbamazépine, la clarithromycine élève le taux en quelques jours → choisir l’azithromycine.'; ribCol = GOLD;
+          mood = 'nuance'; moodLbl = 'Interaction CYP';
         }
       } else if (this.scen === 'status') {
         if (a === 'lev') {
           ctrl = 94; safe = 95;
-          spec = [95, 'ESETT 2e L. ✓', GREEN]; hla = [10, 'SÛR ✓', GREEN]; preg = [15, 'SÛR ✓', GREEN]; cyp = [10, 'ZÉRO CYP ✓', GREEN];
-          stTxt = '✓ LÉVÉTIRACÉTAM IV = 2e ligne sûre & efficace !'; stCol = GREEN;
-          ribTxt = '✓ OPTIMAL (ESETT) : Équivalent au valproate/fosphénytoïne, sûr malgré un taux toxique de phénytoïne !'; ribCol = GREEN;
+          spec = [95, 'ESETT 2e L.', GREEN]; hla = [10, 'SÛR', GREEN]; preg = [15, 'SÛR', GREEN]; cyp = [10, 'ZÉRO CYP', GREEN];
+          stTxt = 'LÉVÉTIRACÉTAM IV = 2e ligne sûre & efficace'; stCol = GREEN;
+          ribTxt = 'OPTIMAL (ESETT) : Équivalent au valproate/fosphénytoïne, sûr malgré un taux toxique de phénytoïne.'; ribCol = GREEN;
+          mood = 'action'; moodLbl = 'ESETT 2e ligne';
         } else if (a === 'valp') {
           ctrl = 88; safe = 68;
           spec = [90, 'ESETT 2e L.', GREEN]; hla = [10, 'FAIBLE', GREEN]; preg = [75, 'PRUDENCE ♀', GOLD]; cyp = [45, 'MODÉRÉ', GOLD];
           stTxt = 'Option valide, mais Lévétiracétam préféré chez ♀'; stCol = GOLD;
           ribTxt = 'Valproate IV est une 2e ligne valide, mais le lévétiracétam IV est préféré chez une femme en âge de procréer.'; ribCol = GOLD;
+          mood = 'nuance'; moodLbl = 'Prudence femme';
         } else if (a === 'cbz') {
           ctrl = 10; safe = 15;
-          spec = [10, 'PAS DE IV !', CRIM]; hla = [40, 'RISQUE', GOLD]; preg = [60, 'INDUCTEUR', GOLD]; cyp = [80, 'INDUCTEUR', CRIM];
-          stTxt = '✗ Carbamazépine non utilisée en IV dans l’état de mal !'; stCol = CRIM;
-          ribTxt = '✗ Pas de forme IV pour l’état de mal (et JAMAIS de dose de charge de phénytoïne si taux déjà toxique !).'; ribCol = CRIM;
+          spec = [10, 'PAS DE IV', CRIM]; hla = [40, 'RISQUE', GOLD]; preg = [60, 'INDUCTEUR', GOLD]; cyp = [80, 'INDUCTEUR', CRIM];
+          stTxt = 'Carbamazépine non utilisée en IV dans l’état de mal'; stCol = CRIM;
+          ribTxt = 'Pas de forme IV pour l’état de mal (et JAMAIS de dose de charge de phénytoïne si taux déjà toxique).'; ribCol = CRIM;
+          mood = 'alert'; moodLbl = 'Forme inadaptée';
         }
       }
+      AT.mood(mood, moodLbl);
 
       ctrlValT.textContent = `${ctrl} %`;
       ctrlValT.setAttribute('fill', ctrl >= 75 ? GREEN : ctrl >= 45 ? GOLD : CRIM);
@@ -821,71 +682,29 @@ const BEATS = [
 // ============================================================================
 ['contra_preg_safety', 'Contraception, Grossesse, Acide folique & Sécurité', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 4 · Contraception, Grossesse & Signaux d’alarme');
-  medBadge(p, 'exam', m('preg'));
+  AT.header(p, 'Contraception, grossesse & signaux d’alarme', 'Inducteurs CYP, tératogénicité, posologie folique et sécurité au quotidien');
+  AT.moodTrack(D, [
+    [0, 'neutral', 'Contraception'],
+    [m('contra'), 'nuance', 'Inducteurs & COC'],
+    [m('preg'), 'alert', 'Grossesse & folate'],
+    [m('safety'), 'alert', 'Jamais d’arrêt brusque'],
+  ]);
 
-  // Left: Contraception (x=90..545, y=140..615)
-  const s1 = G(p);
-  const g1 = G(s1, { o: 0, y: 18 });
-  glassCard(g1, 90, 140, 455, 475, BLUE, 22);
-  medFitBoxText(g1, '1. CONTRACEPTION & CYP', 90, 182, 455, { size: 20, fill: BLUE, weight: 800, minSize: 12, maxLines: 1 });
-  mk('rect', { x: 112, y: 212, width: 411, height: 124, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2 }, g1);
-  medFitBoxText(g1, '⚠ INDUCTEURS → ÉCHEC HORMONAL', 112, 244, 411, { size: 15, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(g1, 'CBZ · PHT · Phénob. · Primidone · Topiramate (forte dose)', 112, 280, 411, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(g1, 'Touche COC, timbres, anneaux, progestatifs seuls, implants !', 112, 316, 411, { size: 14, fill: GOLD, weight: 700, minSize: 11, maxLines: 1 });
+  AT.table(p, {
+    y: 196,
+    rowH: 112,
+    headers: ['Domaine', 'Règle clé BEPC', 'Conduite / Urgence'],
+    cols: [260, 620, 560],
+    rows: [
+      ['Contraception & CYP', 'Inducteurs (CBZ, PHT, Phénob., topiramate forte dose) → échec hormonal', 'Seuil ≥ 50 mcg EE → barrière/DIU · COC ↓ LTG ≥ 50 % & valproate'],
+      ['Grossesse & Folate', 'Valproate CI (malformations + neurodév., ♂ +3 mois) · Topiramate = fentes', 'Folate 1 mg/j (4–5 mg si ATN/valproate → sem. 12) · LTG/LEV plus sûrs'],
+      ['Sécurité & Alarme', 'JAMAIS d’arrêt brusque (état de mal) · Doses manquées = cause #1', 'Urgence : crise > 5 min, éruption (LTG/CBZ/PHT), vomiss., grossesse + valp.'],
+    ],
+    at: [m('contra'), m('preg'), m('safety')],
+    tone: ['nuance', 'alert', 'alert'],
+  });
 
-  medFitBoxText(g1, '• Seuil ≥ 50 mcg EE (aucun seul au Canada) → Barrière / DIU / Progestatif retard', 112, 374, 411, { size: 15, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(g1, '• Non-inducteurs sûrs : Lévétiracétam (#1 sous COC), LTG, Valproate', 112, 434, 411, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-
-  mk('rect', { x: 112, y: 492, width: 411, height: 96, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: GOLD, 'stroke-width': 2 }, g1);
-  medFitBoxText(g1, '⇄ SENS INVERSE (ŒSTROGÈNES)', 112, 524, 411, { size: 15, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(g1, 'COC ↓ Lamotrigine ≥ 50 % · ↓ aussi Valproate !', 112, 560, 411, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-  tw(g1, { o: 1, y: 0 }, m('contra'), 0.55, out);
-
-  // Center: Pregnancy & Folic Acid (x=572..1027, y=140..615)
-  const s2 = G(p);
-  const g2 = G(s2, { o: 0, y: 18 });
-  glassCard(g2, 572, 140, 455, 475, PURP, 22);
-  medFitBoxText(g2, '2. GROSSESSE & ACIDE FOLIQUE', 572, 182, 455, { size: 19, fill: PURP, weight: 800, minSize: 12, maxLines: 1 });
-
-  medFitBoxText(g2, '• VALPROATE : CI en âge de procréer (malformations + neurodév. · ♂ aussi + 3 mois !)', 592, 232, 415, { size: 15, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(g2, '• TOPIRAMATE : Fentes labio-palatines (1er trim.) · Test + contraception requis', 592, 294, 415, { size: 15, fill: ROSE, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(g2, '• Plus sûrs : Lamotrigine (mesurer taux, ↓ ≥ 50 %) & Lévétiracétam', 592, 356, 415, { size: 15, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-
-  mk('rect', { x: 594, y: 406, width: 411, height: 182, rx: 14, fill: 'rgba(111,211,138,0.10)', stroke: GREEN, 'stroke-width': 2.5 }, g2);
-  medFitBoxText(g2, '★ POSOLOGIE ACIDE FOLIQUE (BEPC)', 594, 438, 411, { size: 16, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(g2, '• Défaut : 1 mg/j dès ≥ 3 mois préconception → 12 sem', 608, 476, 383, { size: 14, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(g2, '• ATN ou sous VALPROATE : 4–5 mg/j (5 mg Canada) jusqu’à sem 12 !', 608, 520, 383, { size: 14, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(g2, '• Puis 0,4–1 mg/j jusqu’à 4–6 sem post-partum / fin allaitement', 608, 562, 383, { size: 14, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(g2, { o: 1, y: 0 }, m('preg'), 0.55, out);
-
-  // Right: Driving, Adherence & Red Flags (x=1055..1510, y=140..615)
-  const s3 = G(p);
-  const g3 = G(s3, { o: 0, y: 18 });
-  glassCard(g3, 1055, 140, 455, 475, CRIM, 22);
-  const alDot = mk('circle', { cx: 1086, cy: 176, r: 9, fill: CRIM }, g3);
-  medFitBoxText(g3, '3. SÉCURITÉ & ALARME', 1070, 182, 425, { size: 19, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
-
-  medPill(g3, { x: 1282, y: 242, label: 'JAMAIS d’arrêt brusque (État de mal !)', color: CRIM, size: 16 });
-  medFitBoxText(g3, '• Doses manquées = cause #1 de crises intercurrentes (même heure / repas)', 1077, 306, 411, { size: 15, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(g3, '• Alcool : aigu ralentit métabolisme, chronique induit (taux PHT hebdo)', 1077, 368, 411, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(g3, '• Conduite : règles & signalement provinciaux · Douches > bains', 1077, 428, 411, { size: 15, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-
-  mk('rect', { x: 1077, y: 476, width: 411, height: 112, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2 }, g3);
-  medFitBoxText(g3, '🚨 ORIENTER D’URGENCE SI :', 1077, 508, 411, { size: 15, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(g3, 'Crise > 5 min · Éruption (LTG/CBZ/PHT) · Vomissements persistants · Grossesse sous valproate', 1077, 554, 411, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  tw(g3, { o: 1, y: 0 }, m('safety'), 0.55, out);
-
-  if (!REDUCED_MOTION) {
-    clockRun((t) => {
-      alDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
-    }, D);
-  }
-  spotlightCards([s1, s2, s3], [
-    { t: m('contra'), idx: 0 },
-    { t: m('preg'), idx: 1 },
-    { t: m('safety'), idx: 2 },
-  ], D);
+  AT.caption(p, 'Conduite automobile : règles provinciales de signalement · Préférer les douches aux bains · Alcool à éviter.', 'gold');
 }],
 
 ['q_part4', 'Questions BEPC · Contraception, Topiramate & Acide folique', () => { panel(0); }, {
@@ -899,39 +718,18 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 68 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 68 · Synthèse finale');
-
-  const pillars = [
-    ['1. Classification & Urgence', 'Focale vs Généralisée (anamnèse + témoin) · État de mal > 5 min : BZD → Lévétiracétam IV (ESETT) · Absence = Éthosuximide (CBZ/PHT aggravent absence & myoclonie !)', PURP],
-    ['2. Initiation, HLA & Formulations', 'Monothérapie → substituer avant d’associer · HLA-B*15:02 (Asie) avant CBZ (positif → LEV) · Lamotrigine = titration la plus lente (SJS) · Divalproex entérique (1:1) · PHT + nourriture', BLUE],
-    ['3. Signatures & Interactions CYP', 'CBZ : Na⁺ (SIADH), vision floue, clarithro → azithromycine · PHT : hygiène gingivale, cipro → ↓ taux & convulsions · LEV : humeur/comportement · Topiramate : perte de poids', GOLD],
-    ['4. Contraception, Grossesse & Sécurité', 'Inducteurs → échec hormonal (DIU / barrière) · COC ↓ LTG & valproate · Valproate CI · Topiramate = fentes · Folate 1 mg (4–5 mg ATN/valproate → sem 12) · Jamais d’arrêt brusque', GREEN],
-  ];
-
-  const slots = [];
-  pillars.forEach(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const slot = G(p);
-    const g = G(slot, { o: 0, x: -20 });
-    glassCard(g, 95, y, 1410, 102, col, 18);
-    medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
-    medFitBoxText(g, body, 110, y + 76, 1380, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
-    slots.push(slot);
+  AT.summary2x2(p, {
+    title: 'Chapitre 68 · Synthèse finale',
+    subtitle: 'Les 4 piliers de l’épilepsie et des troubles convulsifs',
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['1. Classification & Urgence', 'Focale vs généralisée · État de mal > 5 min : BZD → LEV IV', 'Absence = Éthosuximide (CBZ/PHT aggravent)'],
+      ['2. Initiation, HLA & Formulations', 'Monothérapie → substituer avant d’associer · HLA-B*15:02 → LEV', 'LTG = titration la plus lente · Divalproex 1:1 · PHT + repas'],
+      ['3. Signatures & Interactions CYP', 'CBZ : Na⁺, vision floue, clarithro → azithromycine', 'PHT : gencives, cipro ↓ taux · LEV : humeur · Topi : ↓ poids'],
+      ['4. Contraception, Grossesse & Sécurité', 'Inducteurs → DIU/barrière · COC ↓ LTG & valproate', 'Valproate CI · Folate 1 mg (4–5 mg ATN/valp.) · 0 arrêt brusque'],
+    ],
   });
-
-  const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: MED.accent, o: 0, stroke: MED.accent,
-  }), m('end'));
-
-  spotlightCards(slots, [
-    { t: m('recap', 0), idx: 0 },
-    { t: m('recap', 0.5), idx: 1 },
-    { t: m('recap', 1.0), idx: 2 },
-    { t: m('recap', 1.5), idx: 3 },
-    { t: m('end'), idx: [0, 1, 2, 3] },
-  ], D);
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
