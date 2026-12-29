@@ -22,16 +22,7 @@
 <script>
 'use strict';
 
-const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 MED.accent = '#818cf8';
-const ACC   = '#818cf8';
-const CRIM  = '#f06565';
-const GOLD  = '#f2b84b';
-const BLUE  = '#6ec2f7';
-const GREEN = '#6fd38a';
-const PURP  = '#b08af5';
-const TEAL  = '#4ec9b0';
-
 const CHAPTER = {
   number: 138,
   label: 138,
@@ -43,33 +34,14 @@ const CHAPTER = {
 
 const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
 
-/* ---------- Reusable vector primitives for Chapter 138 ---------- */
-
-function glowDot(p, r, fill, o = 1) {
-  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
-}
-
-function v3Card(parent, { x, y, w, h, col = ACC, rx = 20, strip = 'left' }) {
-  const g = G(parent);
-  mk('rect', { x, y, width: w, height: h, rx, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, g);
-  if (strip === 'top') {
-    mk('rect', { x: x + 18, y: y + 1, width: Math.max(24, w - 36), height: 4.5, rx: 2.25, fill: col }, g);
-  } else {
-    mk('rect', { x: x + 1, y: y + 18, width: 5.5, height: Math.max(24, h - 36), rx: 2.75, fill: col }, g);
-  }
-  return g;
-}
-
-// Living PK exponential decay or steady-state accumulation curve plot
-function pkPlot(parent, { x = 0, y = 0, w = 440, h = 210, mode = 'decay', col = ACC, label = '' }) {
+/* ---------- Bespoke Living PK Decay / Accumulation Curve Plot ---------- */
+function pkPlot(parent, { x = 0, y = 0, w = 440, h = 210, mode = 'decay', strokeCls = 'at-accent-stroke', txtCls = 'at-accent', label = '' }) {
   const g = G(parent, { x, y });
-  // Axes
-  path(g, `M28 18 V${h - 28} H${w - 16}`, { stroke: MED.dim, 'stroke-width': 2.5, fill: 'none' });
+  path(g, `M28 18 V${h - 28} H${w - 16}`, { class: 'at-hairline', 'stroke-width': 2.2, fill: 'none' });
   const plotW = w - 54;
   const plotH = h - 56;
   const x0 = 28, y0 = h - 28;
 
-  // Build curve points
   const pts = [];
   const N = 60;
   for (let i = 0; i <= N; i++) {
@@ -80,7 +52,6 @@ function pkPlot(parent, { x = 0, y = 0, w = 440, h = 210, mode = 'decay', col = 
     } else if (mode === 'accum') {
       v = 1 - Math.pow(0.5, u * 5);
     } else {
-      // sawtooth 5 doses with tau = t1/2
       const doseIdx = Math.min(4, Math.floor(u * 5));
       const frac = (u * 5) - doseIdx;
       const peak = 1 - Math.pow(0.5, doseIdx + 1);
@@ -89,22 +60,20 @@ function pkPlot(parent, { x = 0, y = 0, w = 440, h = 210, mode = 'decay', col = 
     pts.push([x0 + u * plotW, y0 - v * plotH * 0.92]);
   }
   const dStr = pts.map(([px, py], i) => `${i === 0 ? 'M' : 'L'}${px.toFixed(1)} ${py.toFixed(1)}`).join(' ');
-  path(g, dStr, { stroke: col, 'stroke-width': 3.5, fill: 'none', 'stroke-linecap': 'round' });
+  path(g, dStr, { class: strokeCls, 'stroke-width': 3.2, fill: 'none', 'stroke-linecap': 'round' });
 
-  // Steady-state dashed asymptote for accum/sawtooth
   if (mode !== 'decay') {
     const ySS = y0 - plotH * 0.92;
-    path(g, `M${x0} ${ySS.toFixed(1)} H${x0 + plotW}`, { stroke: GOLD, 'stroke-width': 2, 'stroke-dasharray': '8 6', opacity: 0.7 });
+    path(g, `M${x0} ${ySS.toFixed(1)} H${x0 + plotW}`, { class: 'at-warn-stroke', 'stroke-width': 1.8, 'stroke-dasharray': '8 6', opacity: 0.72 });
   }
 
-  const tracer = glowDot(g, 7, GOLD, 0.98);
+  const tracer = mk('circle', { cx: 0, cy: 0, r: 6.5, class: 'at-warn-fill', opacity: 0.96 }, g);
   if (label) {
-    medFitBoxText(g, label, 16, h + 16, w - 32, { size: 17, fill: col, weight: 800, minSize: 11, maxLines: 1 });
+    AT.fitText(g, label, 28, h + 2, w - 40, { size: 14.5, weight: 600, cls: txtCls + ' at-sans', maxLines: 1 });
   }
 
   g.tick = (t) => {
-    const u = (t * 0.24) % 1;
-    const idx = Math.min(N, Math.floor(u * N));
+    const idx = Math.min(N, Math.floor(((t * 0.24) % 1) * N));
     put(tracer, { x: pts[idx][0], y: pts[idx][1] });
   };
   return g;
@@ -113,157 +82,106 @@ function pkPlot(parent, { x = 0, y = 0, w = 440, h = 210, mode = 'decay', col = 
 /* ---------- BEATS ---------- */
 const BEATS = [
 
-// ============================================================================
-// PART 1: FONDAMENTAUX PK (t1/2, Vd, Cl, ORDRE 1 & BIODISPONIBILITÉ)
-// ============================================================================
 ['intro', 'Chapitre 138 : Pharmacocinétique appliquée', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.90 });
-  cam.to({ x: 800, y: 450, z: 0.96 }, 0.15, 2.0);
-  const w = cam.world;
-
-  // Living twin PK plots flanking the bottom half
-  const plotL = pkPlot(w, { x: 110, y: 438, w: 460, h: 190, mode: 'decay', col: ACC, label: 'Décroissance d’ordre 1 : C = C₀ · e⁻ᵏᵗ' });
-  const plotR = pkPlot(w, { x: 1030, y: 438, w: 460, h: 190, mode: 'saw', col: GREEN, label: 'Accumulation : 4–5 demi-vies → Css' });
-
-  const bridgePath = path(w, 'M595 535 H1005', { stroke: GOLD, 'stroke-width': 3.5, 'stroke-dasharray': '10 10', opacity: 0.45 });
-  const flowDot = glowDot(w, 7, GOLD, 0.95);
-
-  if (!REDUCED_MOTION) {
-    const bLen = bridgePath.getTotalLength();
-    clockRun((t) => {
-      plotL.tick(t);
-      plotR.tick(t + 0.8);
-      const u = (t * 0.35) % 1;
-      const pt = bridgePath.getPointAtLength(u * bLen);
-      put(flowDot, { x: pt.x, y: pt.y });
-    }, D);
-  } else {
-    plotL.tick(0.35);
-    plotR.tick(0.55);
-    const pt = bridgePath.getPointAtLength(bridgePath.getTotalLength() * 0.5);
-    put(flowDot, { x: pt.x, y: pt.y });
-  }
-
-  const titleG = G(p, { o: 0, y: 18 });
-  T(titleG, 'CALCULS PHARMACEUTIQUES · CHAPITRE 138 · TRÈS HAUT RENDEMENT BEPC', {
-    x: 800, y: 118, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  AT.intro(p, D, {
+    tag: 'Calculs pharmaceutiques · Chapitre 138 · Très haut rendement BEPC',
+    title: 'Pharmacocinétique appliquée',
+    subtitle: 't½ · Vd · Cl · Biodisponibilité · État d’équilibre et TDM',
+    rule1: 'Cl = k × Vd et t½ = 0,693 / k = (0,693 × Vd) / Cl — 4 manœuvres couvrent 95 % du BEPC.',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['0,693', 'ln(2) = k × t½'],
+      ['4–5 t½', 'état d’équilibre'],
+      ['R = 2', 'si τ = t½'],
+      ['IV ÷ F', 'conversion PO'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  T(titleG, 'Pharmacocinétique appliquée', { x: 800, y: 210, size: 64, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 't½ · Vd · Cl · Biodisponibilité · État d’équilibre & TDM', { x: 800, y: 282, size: 34, weight: 800, fill: ACC, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, '4 manœuvres couvrent 95 % du BEPC : règle de 3 linéaire · comptage de t½ · ln(C₁/C₂) · facteur R', {
-    x: 800, y: 382, size: 22, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Équation maîtresse : Cl = k × Vd  et  t½ = 0,693 / k = (0,693 × Vd) / Cl', {
-    x: 800, y: 722, size: 22, fill: MED.chalk, o: 0, stroke: ACC,
-  }), m('rule2'));
 }],
 
 ['pk_core', 'Le triangle Vd – Cl – t½, ordre 1 & rétro-extrapolation', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const w = cam.world;
-
-  medSectionTag(p, 'Partie 1 · Paramètres primaires (Vd, Cl), demi-vie & décroissance');
-  medBadge(p, 'exam', m('vd'));
-
-  // Left: Master triangle & t1/2 independence (x=95..775, y=148..610)
-  const vdG = G(w, { o: 1 });
-  v3Card(vdG, { x: 95, y: 148, w: 680, h: 462, col: ACC, rx: 22 });
-  medFitBoxText(vdG, 'TRIANGLE MAÎTRE : Vd, CLAIRANCE & DEMI-VIE', 115, 190, 640, { size: 20, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
-  medPill(vdG, { x: 435, y: 246, label: 't½ = (0,693 × Vd) / Cl    |    Cl = k × Vd', color: GOLD, size: 18 });
-
-  medFitBoxText(vdG, '• t½ dépend UNIQUEMENT de Vd et Cl (jamais de la dose, ni de F, ni de Css)', 115, 312, 640, { size: 17, fill: GREEN, weight: 800, minSize: 12, maxLines: 2 });
-  medFitBoxText(vdG, '• Forme SR : change l’absorption, pas la t½ intrinsèque d’élimination', 115, 364, 640, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
-
-  v3Card(vdG, { x: 122, y: 410, w: 626, h: 174, col: TEAL, rx: 16 });
-  medFitBoxText(vdG, 'VARIATIONS CLINIQUES DU VOLUME DE DISTRIBUTION (Vd)', 142, 446, 586, { size: 17, fill: TEAL, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(vdG, '↓ Vd (hydrophiles) : déshydratation sévère, vieillissement (↓ eau corporelle)', 142, 490, 586, { size: 16, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(vdG, '↑ Vd : insuffisance hépatique (hypoalbuminémie), ascite/œdème, grossesse, brûlures', 142, 542, 586, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-
-  // Right: First-order decay & 2-point k / back-extrapolation (x=825..1505, y=148..610)
-  const decG = G(w, { o: 0.36, x: 20 });
-  v3Card(decG, { x: 825, y: 148, w: 680, h: 462, col: GREEN, rx: 22 });
-  medFitBoxText(decG, 'DÉCROISSANCE D’ORDRE 1 & CALCUL DE k', 845, 190, 640, { size: 20, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
-
-  medFitBoxText(decG, '1. Testez d’abord les t½ entières : 100 → 50 → 25 → 12,5 (3 t½)', 845, 242, 640, { size: 17, fill: GOLD, weight: 800, minSize: 12, maxLines: 2 });
-  medFitBoxText(decG, '2. Deux taux mesurés :  k = ln(C₁ / C₂) ÷ Δt   puis   t½ = 0,693 ÷ k', 845, 298, 640, { size: 17, fill: ACC, weight: 800, minSize: 12, maxLines: 2 });
-  medFitBoxText(decG, 'Ex. 60 → 45 mg/L en 12 h : k = ln(1,333)/12 = 0,0239 → t½ = 29 h', 845, 352, 640, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-
-  v3Card(decG, { x: 852, y: 410, w: 626, h: 174, col: PURP, rx: 16 });
-  medFitBoxText(decG, 'RÉTRO-EXTRAPOLATION DE C₀ (PERFUSION PROLONGÉE)', 872, 446, 586, { size: 17, fill: PURP, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(decG, 'Si perfusée sur 2 h, l’élimination commence pendant la perfusion :', 872, 488, 586, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(decG, 'C₀ = C₁ · e^(k·t_perf)   →   Vd = Dose ÷ C₀  (jamais Dose ÷ C_pic !)', 872, 542, 586, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  tw(decG, { o: 1, x: 0 }, m('decay'), 0.55, out);
-  tw(vdG, { o: 0.36 }, m('decay'), 0.4, out);
-  tw(vdG, { o: 1 }, m('retro'), 0.4, out);
-
-  const scanDot = glowDot(w, 7, ACC, 0.95);
-  if (!REDUCED_MOTION) {
-    clockRun((t) => {
-      const u = (Math.sin(t * 2.0) + 1) * 0.5;
-      put(scanDot, { x: 130 + u * 610, y: 148 });
-    }, D);
-  } else {
-    put(scanDot, { x: 435, y: 148 });
-  }
-
-  cam.to({ x: 435, y: 375, z: 1.12 }, m('vd', 0.1), 1.0);
-  cam.to({ x: 1165, y: 375, z: 1.12 }, m('decay', 0.1), 1.0);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('retro', 0.1), 1.1);
+  AT.header(p, 'Triangle Vd – Cl – t½ et décroissance d’ordre 1', 'Les paramètres primaires indépendants et la rétro-extrapolation de C₀');
+  AT.twoCol(p, {
+    leftMark: m('vd'),
+    splitMark: m('decay'),
+    left: {
+      header: { icon: 'spark', title: 'Triangle maître : Vd, Cl et t½', cls: 'at-accent' },
+      rows: [
+        { title: 't½ = (0,693 × Vd) / Cl  |  Cl = k × Vd', desc: 'Dépend uniquement de Vd et Cl (jamais de la dose, ni F, ni Css).' },
+        { title: 'Forme à libération prolongée (SR)', desc: 'Modifie l’absorption, jamais la demi-vie intrinsèque d’élimination.' },
+      ],
+      callout: {
+        tone: 'surface', icon: 'drop', title: 'Variations cliniques du Vd', y: 454, h: 162,
+        lines: [
+          { text: '↓ Vd (hydrophiles) : déshydratation sévère, vieillissement.', cls: 'at-bad', weight: 600 },
+          { text: '↑ Vd : insuffisance hépatique, ascite/œdème, grossesse, brûlures.', cls: 'at-ink2' },
+        ],
+      },
+    },
+    right: {
+      header: { icon: 'clock', title: 'Décroissance d’ordre 1 et calcul de k', cls: 'at-good' },
+      rows: [
+        { title: 'Compter les t½ entières d’abord', desc: '100 → 50 → 25 → 12,5 (3 demi-vies).' },
+        { title: 'Deux taux : k = ln(C₁ / C₂) ÷ Δt', desc: 'Ex. 60 → 45 mg/L en 12 h : k = 0,0239 → t½ = 29 h.' },
+      ],
+      callout: {
+        tone: 'warn', icon: 'alert', title: 'Rétro-extrapolation de C₀ (perfusion prolongée)', mark: m('retro'), y: 454, h: 162,
+        lines: [
+          { text: 'L’élimination commence pendant une perfusion de 2 h.', cls: 'at-ink', weight: 600 },
+          { text: 'C₀ = C₁ · e^(k·t_perf)  →  Vd = Dose ÷ C₀ (jamais Dose ÷ C_pic).', cls: 'at-warn', weight: 700 },
+        ],
+      },
+    },
+  });
+  AT.moodTrack(D, [
+    [0,          'neutral', 'Paramètres primaires · Vd, Cl et t½'],
+    [m('decay'), 'action',  'Décroissance d’ordre 1 · ln(C₁/C₂)'],
+    [m('retro'), 'nuance',  'Perfusion prolongée · Rétro-extrapolation C₀'],
+  ]);
 }],
 
 ['bioavail_css', 'Biodisponibilité (F), Dose de charge & Perfusion Css', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const w = cam.world;
-
-  medSectionTag(p, 'Partie 1 · Biodisponibilité IV ↔ PO, Dose de charge & Css');
-  medBadge(p, 'exam', m('ld'));
-
-  // Left: Bioavailability IV <-> PO (x=95..775, y=148..598)
-  const bioG = G(w, { o: 1 });
-  v3Card(bioG, { x: 95, y: 148, w: 680, h: 450, col: GOLD, rx: 22 });
-  medFitBoxText(bioG, 'BIODISPONIBILITÉ (F) : CONVERSION IV ↔ PO', 115, 190, 640, { size: 20, fill: GOLD, weight: 800, minSize: 12, maxLines: 1 });
-  medPill(bioG, { x: 435, y: 248, label: 'Dose PO = Dose IV ÷ F   |   Dose IV = Dose PO × F', color: GOLD, size: 17 });
-
-  medFitBoxText(bioG, 'Ex. 500 mg IV avec F = 85 % → 500 ÷ 0,85 = 588 mg PO', 115, 314, 640, { size: 18, fill: MED.chalk, weight: 800, minSize: 12, maxLines: 2 });
-  medFitBoxText(bioG, 'Vérification réflexe : si F < 100 %, Dose PO > Dose IV toujours !', 115, 366, 640, { size: 17, fill: GREEN, weight: 800, minSize: 12, maxLines: 2 });
-  medFitBoxText(bioG, 'Par AUC : F = (AUC_PO / Dose_PO) ÷ (AUC_IV / Dose_IV)', 115, 420, 640, { size: 17, fill: ACC, weight: 700, minSize: 12, maxLines: 2 });
-  medFitBoxText(bioG, '⚠ Si F augmente (+40 %) : ↑Cmax et ↑AUC, mais t½ INCHANGÉE !', 115, 480, 640, { size: 17, fill: CRIM, weight: 800, minSize: 12, maxLines: 2 });
-  medFitBoxText(bioG, 'F ≈ 100 % (1:1) : lévofloxacine, métronidazole, linézolide, fluconazole', 115, 540, 640, { size: 16, fill: MED.dim, weight: 700, minSize: 11, maxLines: 2 });
-
-  // Right: Loading Dose vs Maintenance Infusion Css (x=825..1505, y=148..598)
-  const ldG = G(w, { o: 0.36, x: 20 });
-  v3Card(ldG, { x: 825, y: 148, w: 680, h: 212, col: PURP, rx: 22 });
-  medFitBoxText(ldG, 'DOSE DE CHARGE (LD) — DÉPEND UNIQUEMENT DU Vd', 845, 188, 640, { size: 19, fill: PURP, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(ldG, 'LD = (Vd × C_cible) ÷ F   (jamais fonction de Cl ni de t½ !)', 845, 240, 640, { size: 18, fill: GOLD, weight: 800, minSize: 12, maxLines: 2 });
-  medFitBoxText(ldG, '→ En insuffisance rénale : LD inchangée, seule la dose d’entretien diminue.', 845, 300, 640, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
-
-  v3Card(ldG, { x: 825, y: 386, w: 680, h: 212, col: TEAL, rx: 22 });
-  medFitBoxText(ldG, 'PERFUSION CONTINUE (Css) — DÉPEND DE LA CLAIRANCE', 845, 426, 640, { size: 19, fill: TEAL, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(ldG, 'Css = Débit (R) ÷ Cl   ⇔   Débit (R) = Css × Cl = Css × k × Vd', 845, 478, 640, { size: 18, fill: GREEN, weight: 800, minSize: 12, maxLines: 2 });
-  medFitBoxText(ldG, 'Css la plus élevée = ratio (R ÷ Cl) le plus élevé · k = R ÷ (Css × Vd)', 845, 538, 640, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
-  tw(ldG, { o: 1, x: 0 }, m('ld'), 0.55, out);
-  tw(bioG, { o: 0.36 }, m('ld'), 0.4, out);
-  tw(bioG, { o: 1 }, m('css'), 0.4, out);
-
-  const pulse = glowDot(w, 7, GOLD, 0.95);
-  if (!REDUCED_MOTION) {
-    clockRun((t) => {
-      const u = (Math.sin(t * 2.1) + 1) * 0.5;
-      put(pulse, { x: 130 + u * 610, y: 148 });
-    }, D);
-  } else {
-    put(pulse, { x: 435, y: 148 });
-  }
-
-  cam.to({ x: 435, y: 370, z: 1.12 }, m('bio', 0.1), 1.0);
-  cam.to({ x: 1165, y: 370, z: 1.12 }, m('ld', 0.1), 1.0);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('css', 0.1), 1.1);
+  AT.header(p, 'Biodisponibilité (F), dose de charge et Css', 'Distinction clé entre ce qui dépend du Vd et ce qui dépend de la clairance');
+  AT.twoCol(p, {
+    leftMark: m('bio'),
+    splitMark: m('ld'),
+    left: {
+      header: { icon: 'pill', title: 'Biodisponibilité (F) : conversion IV ↔ PO', cls: 'at-warn' },
+      rows: [
+        { title: 'Dose PO = Dose IV ÷ F  |  IV = PO × F', desc: 'Ex. 500 mg IV (F = 85 %) → 588 mg PO (PO > IV si F < 100 %).' },
+        { title: 'Par AUC : (AUC_PO/Dose_PO) ÷ (AUC_IV/Dose_IV)', desc: 'F ≈ 100 % : lévofloxacine, métronidazole, linézolide, fluconazole.' },
+      ],
+      callout: {
+        tone: 'bad', icon: 'alert', title: 'Piège classique d’examen', y: 454, h: 140,
+        lines: [
+          { text: 'Si F augmente (+40 %) : ↑ Cmax et ↑ AUC.', cls: 'at-ink', weight: 600 },
+          { text: 'Mais la demi-vie (t½) reste strictement inchangée.', cls: 'at-bad', weight: 700 },
+        ],
+      },
+    },
+    right: {
+      header: { icon: 'check', title: 'Dose de charge (LD) vs perfusion Css', cls: 'at-good' },
+      rows: [
+        { title: 'LD = (Vd × C_cible) ÷ F', desc: 'Dépend uniquement de Vd (jamais de Cl ni t½) → inchangée en IRC.' },
+        { title: 'Css = Débit (R) ÷ Cl  ⇔  R = Css × Cl', desc: 'Css la plus élevée = ratio (R ÷ Cl) le plus élevé · k = R ÷ (Css × Vd).' },
+      ],
+      callout: {
+        tone: 'surface', icon: 'spark', title: 'Règle d’ajustement en IRC', mark: m('css'), y: 454, h: 140,
+        lines: [
+          { text: 'Garder la dose de charge (LD) identique.', cls: 'at-good', weight: 700 },
+          { text: 'Réduire uniquement la dose ou le débit d’entretien.', cls: 'at-ink2' },
+        ],
+      },
+    },
+  });
+  AT.moodTrack(D, [
+    [0,        'neutral', 'Biodisponibilité (F) · IV ↔ PO'],
+    [m('ld'),  'action',  'Dose de charge (Vd seul)'],
+    [m('css'), 'nuance',  'Perfusion continue · Css et clairance'],
+  ]);
 }],
 
 ['q_part1a', 'Questions BEPC · Demi-vie, Ordre 1, Calcul de k & Vd', () => { panel(0); }, {
@@ -288,12 +206,12 @@ const BEATS = [
 
 ['blanks_reperes', 'Rappel éclair · 4 valeurs réflexes de pharmacocinétique', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Repères PK par cœur');
-  const ring = mk('circle', { cx: 800, cy: 280, r: 94, fill: 'rgba(95,180,245,0.08)', stroke: ACC, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 repères', { x: 800, y: 274, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'calculs PK', { x: 800, y: 308, size: 19, weight: 700, fill: ACC, anchor: 'middle' });
-  medLabel(p, 'ln(2) · État d’équilibre · Facteur R (τ = t½) · Conversion IV → PO', { x: 800, y: 435, size: 22, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Quatre valeurs réflexes de pharmacocinétique',
+    subtitle: 'ln(2), état d’équilibre, facteur R et conversion IV → PO',
+    bigLabel: '4 repères',
+    subLabel: '0,693 · 5 t½ · R = 2 · 500 mg',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -317,49 +235,51 @@ const BEATS = [
   ], done, 'Rappel éclair · Pharmacocinétique'),
 }],
 
-// ============================================================================
-// PART 2: ÉTAT D'ÉQUILIBRE, ACCUMULATION & VANCOMYCINE
-// ============================================================================
 ['steady_accum', 'Accumulation à l’état d’équilibre (R) & Vancomycine', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const w = cam.world;
+  AT.header(p, 'État d’équilibre, facteur R et vancomycine', 'Table des demi-vies, accumulation multi-doses et suivi des creux');
 
-  medSectionTag(p, 'Partie 2 · Table des demi-vies, facteur R & suivi vancomycine');
-  medBadge(p, 'exam', m('vanco'));
-
-  // Top-left: Living sawtooth plot (x=95..765, y=148..395)
-  const plotG = G(w, { o: 1 });
-  v3Card(plotG, { x: 95, y: 148, w: 670, h: 248, col: ACC, rx: 20 });
-  const sawPlot = pkPlot(plotG, { x: 118, y: 162, w: 620, h: 185, mode: 'saw', col: ACC, label: '1 t½=50% · 2=75% · 3=87,5% · 4=93,75% · 5=96,9%' });
-  if (!REDUCED_MOTION) clockRun((t) => sawPlot.tick(t), D);
+  const topL = G(p);
+  AT.fitText(topL, 'Accumulation sur 5 demi-vies', 86, 168, 620, { size: 18, weight: 700, cls: 'at-accent at-display', maxLines: 1 });
+  const sawPlot = pkPlot(topL, {
+    x: 86, y: 186, w: 630, h: 196, mode: 'saw',
+    strokeCls: 'at-accent-stroke', txtCls: 'at-ink2',
+    label: '1 t½ = 50 % · 2 = 75 % · 3 = 87,5 % · 4 = 93,75 % · 5 = 96,9 %',
+  });
+  if (!AT.REDUCED_MOTION) clockRun((t) => sawPlot.tick(t), D);
   else sawPlot.tick(0.45);
 
-  // Top-right: Accumulation factor R card (x=795..1505, y=148..395)
-  const rG = G(w, { o: 1 });
-  v3Card(rG, { x: 795, y: 148, w: 710, h: 248, col: GOLD, rx: 20 });
-  medFitBoxText(rG, 'FACTEUR D’ACCUMULATION R À L’ÉTAT D’ÉQUILIBRE', 815, 188, 670, { size: 19, fill: GOLD, weight: 800, minSize: 12, maxLines: 1 });
-  medPill(rG, { x: 1150, y: 242, label: 'R = 1 ÷ (1 − e⁻ᵏᵀ) = 1 ÷ (1 − fraction restante)', color: GOLD, size: 17 });
-  medFitBoxText(rG, '• Si τ = 1 t½ (reste 0,5) → R = 2  (Pic_ss = 2 × C₀ ; Creux_ss = C₀)', 815, 304, 670, { size: 17, fill: GREEN, weight: 800, minSize: 12, maxLines: 2 });
-  medFitBoxText(rG, '• Si τ = 2 t½ (reste 0,25) → R = 1,33 · Temps chute : t = ln(C₀/C) ÷ k', 815, 356, 670, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
+  AT.rule(p, 746, 152, 746, 402, 1);
 
-  // Bottom full-width: Vancomycin Clinical Pearls (x=95..1505, y=424..622)
-  const vG = G(w, { o: 0.36, y: 16 });
-  v3Card(vG, { x: 95, y: 424, w: 1410, h: 196, col: PURP, rx: 22 });
-  medFitBoxText(vG, 'VANCOMYCINE AU BEPC : AJUSTEMENT LINÉAIRE & SYNDROME DE L’HOMME ROUGE', 115, 464, 1370, { size: 19, fill: PURP, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(vG, '• Ajustement linéaire (même intervalle τ) : Nouvelle Dose = Ancienne Dose × (Creux cible ÷ Creux mesuré)', 115, 506, 1370, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
-  medFitBoxText(vG, '• Cibles creux (avant 4e dose) : 10–15 mg/L (standard) · 15–20 mg/L (infections sévères : SARM, SNC, endocardite, pneumonie)', 115, 548, 1370, { size: 17, fill: TEAL, weight: 800, minSize: 12, maxLines: 2 });
-  medFitBoxText(vG, '• Syndrome de l’homme rouge : dégranulation directe mastocytes (NON IgE !) → ralentir perfusion ≥ 60 min / 1 g (+ anti-H1 si besoin)', 115, 592, 1370, { size: 17, fill: CRIM, weight: 800, minSize: 12, maxLines: 2 });
-  tw(rG, { o: 0.36 }, m('table'), 0.35, out);
-  tw(plotG, { o: 0.36 }, m('accum'), 0.35, out);
-  tw(rG, { o: 1 }, m('accum'), 0.35, out);
+  const topR = G(p);
+  AT.fitText(topR, 'Facteur d’accumulation R', 786, 168, 720, { size: 18, weight: 700, cls: 'at-warn at-display', maxLines: 1 });
+  mk('rect', { x: 786, y: 192, width: 728, height: 50, rx: 10, class: 'at-warn-box', 'stroke-width': 1.2 }, topR);
+  AT.text(topR, 'R = 1 ÷ (1 − e⁻ᵏᵀ) = 1 ÷ (1 − fraction restante)', { x: 1150, y: 223, 'font-size': 16.5, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-warn at-sans' });
+  AT.fitText(topR, '• τ = 1 t½ (reste 0,50) → R = 2,00 (Pic_ss = 2 × C₀ ; Creux_ss = C₀)', 786, 286, 728, { size: 15.5, weight: 600, cls: 'at-good at-sans', maxLines: 1 });
+  AT.fitText(topR, '• τ = 2 t½ (reste 0,25) → R = 1,33 · Chute : t = ln(C₀ / C) ÷ k', 786, 330, 728, { size: 15.5, weight: 500, cls: 'at-ink2 at-sans', maxLines: 1 });
+  AT.fitText(topR, '• Même règle de 4–5 demi-vies pour l’élimination après arrêt.', 786, 374, 728, { size: 15, weight: 500, cls: 'at-ink2 at-sans', maxLines: 1 });
+
+  AT.rule(p, 86, 424, 1514, 424, 1);
+
+  const vG = G(p, { o: 0, y: 14 });
+  AT.icon(vG, 'alert', 100, 466, 'at-bad-stroke');
+  AT.fitText(vG, 'Vancomycine au BEPC : ajustement linéaire et syndrome de l’homme rouge', 124, 472, 1380, { size: 18.5, weight: 700, cls: 'at-ink at-display', maxLines: 1 });
+  AT.fitText(vG, '• Même intervalle τ : Nouvelle Dose = Ancienne Dose × (Creux cible ÷ Creux mesuré)', 86, 518, 1428, { size: 15.5, weight: 600, cls: 'at-ink2 at-sans', maxLines: 1 });
+  AT.fitText(vG, '• Cibles creux (avant 4e dose) : 10–15 mg/L (standard) · 15–20 mg/L (infections sévères : SARM, SNC, endocardite).', 86, 560, 1428, { size: 15.5, weight: 600, cls: 'at-accent at-sans', maxLines: 1 });
+  AT.fitText(vG, '• Homme rouge : dégranulation directe mastocytes (non IgE) → ralentir perfusion ≥ 60 min / 1 g (+ anti-H1).', 86, 602, 1428, { size: 15.5, weight: 700, cls: 'at-bad at-sans', maxLines: 1 });
+
+  tw(topR, { o: 0.36 }, m('table'), 0.35, out);
+  tw(topL, { o: 0.36 }, m('accum'), 0.35, out);
+  tw(topR, { o: 1 }, m('accum'), 0.35, out);
   tw(vG, { o: 1, y: 0 }, m('vanco'), 0.55, out);
-  tw(plotG, { o: 0.36 }, m('vanco'), 0.35, out);
-  tw(rG, { o: 0.36 }, m('vanco'), 0.35, out);
+  tw(topL, { o: 0.36 }, m('vanco'), 0.35, out);
+  tw(topR, { o: 0.36 }, m('vanco'), 0.35, out);
 
-  cam.to({ x: 430, y: 275, z: 1.12 }, m('table', 0.1), 1.0);
-  cam.to({ x: 1150, y: 275, z: 1.12 }, m('accum', 0.1), 1.0);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('vanco', 0.1), 1.1);
+  AT.moodTrack(D, [
+    [0,          'neutral', 'Accumulation · Courbe sur 5 demi-vies'],
+    [m('accum'), 'nuance',  'Facteur R · τ = 1 t½ vs τ = 2 t½'],
+    [m('vanco'), 'alert',   'Vancomycine · Creux et homme rouge'],
+  ]);
 }],
 
 ['q_part2a', 'Questions BEPC · Temps de chute, Accumulation R & Intervalle', () => { panel(0); }, {
@@ -380,54 +300,39 @@ const BEATS = [
   ], done, 'Questions BEPC · Vancomycine appliquée'),
 }],
 
-// ============================================================================
-// PART 3: TDM CLINIQUE — AMINOSIDES, DIGOXINE, PHÉNYTOÏNE & CARBAMAZÉPINE
-// ============================================================================
 ['tdm_clinical', 'TDM clinique : Aminosides, Digoxine, Phénytoïne & Carbamazépine', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const w = cam.world;
+  AT.header(p, 'Suivi thérapeutique (TDM) et pièges classiques', 'Deux leviers indépendants pour les aminosides et trois pièges incontournables');
 
-  medSectionTag(p, 'Partie 3 · Suivi thérapeutique (TDM) & pièges pharmacocinétiques');
-  medBadge(p, 'exam', m('traps'));
+  const amG = G(p);
+  AT.fitText(amG, 'Aminosides (gentamicine, tobramycine) — deux leviers indépendants', 86, 170, 1420, { size: 19, weight: 700, cls: 'at-accent at-display', maxLines: 1 });
+  AT.fitText(amG, '• DOSE → contrôle le PIC (efficacité concentration-dépendante) · Nouvelle Dose = Dose × (Pic cible ÷ Pic mesuré).', 86, 214, 1428, { size: 15.5, weight: 600, cls: 'at-good at-sans', maxLines: 1 });
+  AT.fitText(amG, '• INTERVALLE (τ) → contrôle le CREUX (néphrotoxicité réversible / ototoxicité irréversible).', 86, 254, 1428, { size: 15.5, weight: 600, cls: 'at-warn at-sans', maxLines: 1 });
+  AT.fitText(amG, '• Insuffisance rénale sévère : garder la dose habituelle (préserver le pic) et allonger l’intervalle (q36h–q48h).', 86, 294, 1428, { size: 15.5, weight: 700, cls: 'at-bad at-sans', maxLines: 1 });
 
-  // Top card: Aminoglycosides 2 independent levers (x=95..1505, y=145..330)
-  const amG = G(w, { o: 1 });
-  v3Card(amG, { x: 95, y: 145, w: 1410, h: 185, col: ACC, rx: 22 });
-  medFitBoxText(amG, 'AMINOSIDES (GENTAMICINE, TOBRAMYCINE) — 2 LEVIERS INDÉPENDANTS', 115, 184, 1370, { size: 20, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(amG, '• DOSE → contrôle le PIC (efficacité bactéricide concentration-dépendante) · Nouvelle Dose = Dose × (Pic cible ÷ Pic mesuré)', 115, 228, 1370, { size: 17, fill: GREEN, weight: 800, minSize: 12, maxLines: 2 });
-  medFitBoxText(amG, '• INTERVALLE (τ) → contrôle le CREUX (néphrotoxicité réversible / ototoxicité irréversible)', 115, 268, 1370, { size: 17, fill: GOLD, weight: 800, minSize: 12, maxLines: 2 });
-  medFitBoxText(amG, '• Insuffisance rénale sévère : GARDER la dose habituelle (préserver le pic) et ALLONGER l’intervalle (ex. q36h–q48h) !', 115, 306, 1370, { size: 17, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
+  AT.rule(p, 86, 330, 1514, 330, 1);
 
-  // Bottom 3 classic TDM trap cards (y=360..620)
-  const trapG = G(w, { o: 0.36, y: 16 });
-  const cards = [
-    { x: 95,   col: CRIM, title: 'DIGOXINE · DISTRIBUTION', l1: 'Phase de distribution : 6–12 h', l2: 'Ne JAMAIS prélever < 6–8 h post-dose !', l3: 'Un taux à 1 h = faux positif toxique (F : IV 1, caps 0,9, comp 0,7).' },
-    { x: 575,  col: GOLD, title: 'PHÉNYTOÏNE · NON LINÉAIRE', l1: 'Cinétique de Michaelis-Menten', l2: 'Équilibre atteint en 14–21 j (pas 6 j !)', l3: 'Petite hausse dose → ↑ massive du taux · Corriger pour albumine (Winter).' },
-    { x: 1055, col: PURP, title: 'CARBAMAZÉPINE · CYP3A4', l1: 'Auto-induction enzymatique', l2: 'Débute J3–5, complète J21–28', l3: 'Sa propre t½ diminue → hausses progressives au 1er mois (IRC = distracteur).' },
+  const trapG = G(p, { o: 0.36, y: 14 });
+  const traps = [
+    { x: 86,   cls: 'at-bad-box',    tCls: 'at-bad',    title: 'Digoxine · distribution', l1: 'Phase de distribution : 6–12 h', l2: 'Ne jamais prélever < 6–8 h post-dose', l3: 'Taux à 1 h = faux positif toxique (F : IV 1, caps 0,9, cp 0,7).' },
+    { x: 572,  cls: 'at-warn-box',   tCls: 'at-warn',   title: 'Phénytoïne · non linéaire', l1: 'Cinétique de Michaelis-Menten', l2: 'Équilibre atteint en 14–21 j (pas 6 j)', l3: 'Petite hausse dose → ↑ massive du taux · Corriger pour albumine.' },
+    { x: 1058, cls: 'at-surface2',   tCls: 'at-accent', title: 'Carbamazépine · CYP3A4', l1: 'Auto-induction enzymatique', l2: 'Débute J3–5, complète J21–28', l3: 'Sa propre t½ diminue → hausses progressives au 1er mois.' },
   ];
-  cards.forEach((c) => {
-    v3Card(trapG, { x: c.x, y: 360, w: 450, h: 260, col: c.col, rx: 20 });
-    medFitBoxText(trapG, c.title, c.x + 20, 400, 412, { size: 19, fill: c.col, weight: 800, minSize: 12, maxLines: 1 });
-    medFitBoxText(trapG, c.l1, c.x + 20, 450, 412, { size: 18, fill: MED.chalk, weight: 800, minSize: 12, maxLines: 1 });
-    medFitBoxText(trapG, c.l2, c.x + 20, 498, 412, { size: 17, fill: c.col, weight: 800, minSize: 12, maxLines: 2 });
-    medFitBoxText(trapG, c.l3, c.x + 20, 558, 412, { size: 16, fill: MED.dim, weight: 700, minSize: 11, maxLines: 2 });
+  traps.forEach((c) => {
+    mk('rect', { x: c.x, y: 368, width: 456, height: 248, rx: 14, class: c.cls, 'stroke-width': 1.2 }, trapG);
+    AT.fitText(trapG, c.title, c.x + 22, 408, 412, { size: 18, weight: 700, cls: c.tCls + ' at-display', maxLines: 1 });
+    AT.fitText(trapG, c.l1, c.x + 22, 456, 412, { size: 16, weight: 700, cls: 'at-ink at-sans', maxLines: 1 });
+    AT.fitText(trapG, c.l2, c.x + 22, 498, 412, { size: 15, weight: 600, cls: c.tCls + ' at-sans', maxLines: 1 });
+    AT.fitText(trapG, c.l3, c.x + 22, 550, 412, { size: 14, weight: 500, cls: 'at-ink2 at-sans', maxLines: 2 });
   });
+
   tw(trapG, { o: 1, y: 0 }, m('traps'), 0.55, out);
   tw(amG, { o: 0.36 }, m('traps'), 0.4, out);
 
-  const pulse = glowDot(w, 7, ACC, 0.95);
-  if (!REDUCED_MOTION) {
-    clockRun((t) => {
-      const u = (t * 0.35) % 1;
-      put(pulse, { x: 115 + u * 1370, y: 145 });
-    }, D);
-  } else {
-    put(pulse, { x: 800, y: 145 });
-  }
-
-  cam.to({ x: 800, y: 245, z: 1.08 }, m('amino', 0.1), 1.0);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('traps', 0.1), 1.1);
+  AT.moodTrack(D, [
+    [0,          'action', 'Aminosides · Dose → Pic, Intervalle → Creux'],
+    [m('traps'), 'alert',  'Pièges TDM · Digoxine, Phénytoïne, Carbamazépine'],
+  ]);
 }],
 
 ['q_part3a', 'Questions BEPC · Aminosides (Tobramycine, Gentamicine & IRC)', () => { panel(0); }, {
@@ -472,62 +377,50 @@ const BEATS = [
   ], done, 'Triage rapide · TDM'),
 }],
 
-// ============================================================================
-// PART 4: SIMULATEUR PK INTERACTIF & SYNTHÈSE
-// ============================================================================
 ['sim_pk', 'Simulateur · Accumulation à l’état d’équilibre & facteur R', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Courbe multi-doses, facteur R & Css');
+  AT.header(p, 'Simulateur : accumulation et facteur R', 'Faites varier l’intervalle τ (en multiples de t½) et C₀ initial');
 
-  // Top-left panel: Live multi-dose PK curve (x=80..780, y=96..392)
-  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  const scenTitle = medFitBoxText(p, 'Vancomycine · C₀ = 30 mg/L · t½ = 12 h', 92, 128, 676, { size: 18, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
+  const scenTitle = AT.fitText(p, 'Bolus répété · C₀ = 30 mg/L · Intervalle τ = 1 × t½', 86, 162, 660, { size: 17.5, weight: 700, cls: 'at-accent at-display', maxLines: 1 });
 
-  // Dynamic SVG plot inside top-left panel
-  path(p, 'M122 152 V328 H746', { stroke: MED.dim, 'stroke-width': 2, fill: 'none' });
-  const curvePath = path(p, 'M122 328', { stroke: ACC, 'stroke-width': 3.5, fill: 'none', 'stroke-linecap': 'round' });
-  const ssLine = path(p, 'M122 180 H746', { stroke: GOLD, 'stroke-width': 2, 'stroke-dasharray': '8 6', opacity: 0.7 });
-  const traceDot = glowDot(p, 6.5, GOLD, 0.95);
-  let simPts = [[122, 328]];
+  path(p, 'M106 184 V344 H736', { class: 'at-hairline', 'stroke-width': 2, fill: 'none' });
+  const curvePath = path(p, 'M106 344', { class: 'at-accent-stroke', 'stroke-width': 3.2, fill: 'none', 'stroke-linecap': 'round' });
+  const ssLine = path(p, 'M106 206 H736', { class: 'at-warn-stroke', 'stroke-width': 1.8, 'stroke-dasharray': '8 6', opacity: 0.72 });
+  const traceDot = mk('circle', { cx: 0, cy: 0, r: 6, class: 'at-warn-fill', opacity: 0.96 }, p);
+  let simPts = [[106, 344]];
 
-  if (!REDUCED_MOTION) {
+  if (!AT.REDUCED_MOTION) {
     clockRun((t) => {
-      const u = (t * 0.25) % 1;
-      const idx = Math.min(simPts.length - 1, Math.floor(u * simPts.length));
+      const idx = Math.min(simPts.length - 1, Math.floor(((t * 0.25) % 1) * simPts.length));
       put(traceDot, { x: simPts[idx][0], y: simPts[idx][1] });
     }, D);
   } else {
     put(traceDot, { x: simPts[0][0], y: simPts[0][1] });
   }
 
-  const statusLbl = medLabel(p, 'τ = 1 × t½ → R = 2,00 · Pic_ss = 60 mg/L · Creux_ss = 30 mg/L', { x: 430, y: 364, size: 17, fill: GOLD, stroke: GOLD });
+  const statusLbl = AT.text(p, '', { x: 86, y: 380, 'font-size': 15.5, 'font-weight': 700, cls: 'at-warn at-sans' });
+  const alertRibbon = AT.text(p, '', { x: 86, y: 406, 'font-size': 14, 'font-weight': 500, cls: 'at-ink2 at-sans' });
 
-  // Top-right panel: 4 Live PK Meters (x=810..1520, y=96..392)
-  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'PARAMÈTRES À L’ÉTAT D’ÉQUILIBRE', 822, 128, 686, { size: 18, fill: MED.dim, weight: 800, minSize: 12, maxLines: 1 });
+  AT.rule(p, 784, 150, 784, 412, 1);
 
+  AT.text(p, 'Paramètres à l’état d’équilibre', { x: 824, y: 162, 'font-size': 18, 'font-weight': 700, cls: 'at-ink at-display' });
   const meters = [
-    { key: 'rem',  name: 'Restant (e⁻ᵏᵀ)', y: 175, col: TEAL },
-    { key: 'racc', name: 'Facteur R',       y: 230, col: GOLD },
-    { key: 'peak', name: 'Pic Css_max',     y: 285, col: ACC },
-    { key: 'trgh', name: 'Creux Css_min',   y: 340, col: GREEN },
+    { key: 'rem',  name: 'Restant (e⁻ᵏᵀ)', y: 214 },
+    { key: 'racc', name: 'Facteur R',      y: 266 },
+    { key: 'peak', name: 'Pic Css_max',    y: 318 },
+    { key: 'trgh', name: 'Creux Css_min',  y: 370 },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 215, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 848, mt.y + 6, 191, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-    mk('rect', { x: 1068, y: mt.y - 10, width: 245, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1068, y: mt.y - 10, width: 80, height: 20, rx: 10, fill: mt.col }, p);
-    const st  = T(p, '—', { x: 1418, y: mt.y + 6, size: 15, weight: 800, fill: mt.col, anchor: 'middle' });
+    AT.text(p, mt.name, { x: 824, y: mt.y, 'font-size': 14.5, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+    mk('rect', { x: 1054, y: mt.y - 10, width: 320, height: 10, rx: 5, class: 'at-surface2' }, p);
+    const bar = mk('rect', { x: 1054, y: mt.y - 10, width: 80, height: 10, rx: 5, class: 'at-accent-fill' }, p);
+    const st  = AT.text(p, '—', { x: 1514, y: mt.y, 'font-size': 14, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-ink at-sans' });
     return { ...mt, bar, st };
-  });
-
-  const alertRibbon = medLabel(p, 'Faites varier l’intervalle τ (en multiples de t½) et observez le facteur d’accumulation R', {
-    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
   });
 
   const sim = S.pkSim = {
     c0: 30,
-    mult: 1, // tau / t1/2
+    mult: 1,
     render() {
       const rem = Math.pow(0.5, this.mult);
       const R = 1 / (1 - rem);
@@ -536,9 +429,8 @@ const BEATS = [
 
       scenTitle.textContent = `Bolus répété · C₀ = ${this.c0} mg/L · Intervalle τ = ${this.mult} × t½`;
 
-      // Recompute 5-dose sawtooth curve scaled to maxC = 65 mg/L
       const maxC = Math.max(65, peakSS * 1.08);
-      const x0 = 122, y0 = 328, plotW = 620, plotH = 166;
+      const x0 = 106, y0 = 344, plotW = 626, plotH = 152;
       const pts = [];
       let prevEnd = 0;
       const doses = 5;
@@ -548,42 +440,36 @@ const BEATS = [
         for (let s = 0; s <= steps; s++) {
           const frac = s / steps;
           const cVal = startC * Math.pow(0.5, frac * this.mult);
-          const px = x0 + ((d + frac) / doses) * plotW;
-          const py = y0 - (cVal / maxC) * plotH;
-          pts.push([px, py]);
+          pts.push([x0 + ((d + frac) / doses) * plotW, y0 - (cVal / maxC) * plotH]);
         }
         prevEnd = startC * rem;
       }
       simPts = pts;
       curvePath.setAttribute('d', pts.map(([px, py], i) => `${i === 0 ? 'M' : 'L'}${px.toFixed(1)} ${py.toFixed(1)}`).join(' '));
       const ySS = y0 - (peakSS / maxC) * plotH;
-      ssLine.setAttribute('d', `M122 ${ySS.toFixed(1)} H746`);
+      ssLine.setAttribute('d', `M106 ${ySS.toFixed(1)} H736`);
 
-      statusLbl.setText(
-        `τ = ${this.mult}×t½ → R = ${R.toFixed(2).replace('.', ',')} · Pic = ${peakSS.toFixed(1).replace('.', ',')} · Creux = ${trghSS.toFixed(1).replace('.', ',')} mg/L`,
-        this.mult === 1 ? GOLD : GREEN
-      );
-      alertRibbon.setText(
-        this.mult === 1
-          ? 'Quand τ = 1 t½ : R = 2,00 · le pic double et le creux à l’équilibre égale C₀ (30 mg/L) !'
-          : this.mult === 2
-          ? 'Quand τ = 2 t½ : 25 % reste → R = 1,33 · Pic_ss = 40 mg/L, Creux_ss = 10 mg/L ✓'
-          : 'Quand τ = 3 t½ : 12,5 % reste → R = 1,14 · très peu d’accumulation entre les doses ✓',
-        GREEN
-      );
+      AT.mood(this.mult === 1 ? 'nuance' : 'action', `Facteur R = ${R.toFixed(2).replace('.', ',')}`);
+      statusLbl.textContent = `τ = ${this.mult}×t½ → R = ${R.toFixed(2).replace('.', ',')} · Pic = ${peakSS.toFixed(1).replace('.', ',')} · Creux = ${trghSS.toFixed(1).replace('.', ',')} mg/L`;
+      statusLbl.setAttribute('class', (this.mult === 1 ? 'at-warn' : 'at-good') + ' at-sans');
+      alertRibbon.textContent = this.mult === 1
+        ? 'Quand τ = 1 t½ : R = 2,00 · le pic double et le creux égale C₀.'
+        : this.mult === 2
+        ? 'Quand τ = 2 t½ : 25 % reste → R = 1,33 · accumulation modérée.'
+        : 'Quand τ = 3 t½ : 12,5 % reste → R = 1,14 · très peu d’accumulation.';
 
       const vals = {
-        rem:  [Math.round(rem * 100), `${(rem * 100).toFixed(1).replace('.', ',')} %`, TEAL],
-        racc: [Math.round((R / 2.2) * 100), `R = ${R.toFixed(2).replace('.', ',')}`, GOLD],
-        peak: [Math.round((peakSS / 70) * 100), `${peakSS.toFixed(1).replace('.', ',')} mg/L`, ACC],
-        trgh: [Math.round((trghSS / 40) * 100), `${trghSS.toFixed(1).replace('.', ',')} mg/L`, GREEN],
+        rem:  [Math.round(rem * 100), `${(rem * 100).toFixed(1).replace('.', ',')} %`, 'at-accent-fill', 'at-accent'],
+        racc: [Math.round((R / 2.2) * 100), `R = ${R.toFixed(2).replace('.', ',')}`, 'at-warn-fill', 'at-warn'],
+        peak: [Math.round((peakSS / 70) * 100), `${peakSS.toFixed(1).replace('.', ',')} mg/L`, 'at-accent-fill', 'at-accent'],
+        trgh: [Math.round((trghSS / 40) * 100), `${trghSS.toFixed(1).replace('.', ',')} mg/L`, 'at-good-fill', 'at-good'],
       };
       mUI.forEach((mRow) => {
-        const [bp, txt, col] = vals[mRow.key];
-        mRow.bar.setAttribute('width', (2.45 * Math.min(100, Math.max(10, bp))).toFixed(1));
-        mRow.bar.setAttribute('fill', col);
+        const [bp, txt, fillCls, txtCls] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (3.2 * Math.min(100, Math.max(10, bp))).toFixed(1));
+        mRow.bar.setAttribute('class', fillCls);
         mRow.st.textContent = txt;
-        mRow.st.setAttribute('fill', col);
+        mRow.st.setAttribute('class', txtCls + ' at-sans');
       });
       if (this.liveEl) {
         this.liveEl.textContent = `C₀ ${this.c0} mg/L, intervalle ${this.mult} fois la demi-vie, facteur R ${R.toFixed(2).replace('.', ',')}, pic ${peakSS.toFixed(1).replace('.', ',')} mg/L, creux ${trghSS.toFixed(1).replace('.', ',')} mg/L.`;
@@ -594,7 +480,7 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 458, w: 1440, cls: 'band sim-band', maxH: 418 }, [
+  ask: (done) => quiz({ x: 80, y: 454, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-138-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Avec C₀ = 30 mg/L et un intervalle τ = 2 × t½, quels sont le pic et le creux à l’état d’équilibre'), ' ?'],
@@ -660,7 +546,7 @@ const BEATS = [
             '60 et 30 mg/L correspondent à τ = 1 × t½ (R = 2), pas à 2 × t½.',
             '30 et 7,5 mg/L correspondent uniquement à la 1re dose, avant toute accumulation à l’état d’équilibre.',
           ],
-          () => floatText('τ = 2 t½ → Pic 40 / Creux 10 mg/L ✓', 800, 400, GREEN)
+          () => floatText('τ = 2 t½ → Pic 40 / Creux 10 mg/L', 800, 400, '#6fd39c')
         )(qBox, api);
       },
     },
@@ -669,33 +555,18 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 138 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 138 · Synthèse finale');
-
-  const pillars = [
-    ['1. Triangle maître & Vd', 'Cl = k × Vd · t½ = 0,693/k = (0,693 × Vd)/Cl (indépendant de dose & F) · Déshydratation ↓Vd hydrophile · Ascite/hypoalbuminémie ↑Vd', ACC],
-    ['2. Biodisponibilité, LD & Css', 'Dose PO = Dose IV ÷ F (toujours > IV si F < 1) · LD = (Vd × C_cible) ÷ F (indépendant de Cl) · Css = Débit ÷ Cl · C₀ = C₁·e^(k·t)', GREEN],
-    ['3. Accumulation & Vancomycine', '4–5 t½ pour Css · R = 1/(1 − e⁻ᵏᵀ) (τ = t½ → R = 2 ; τ = 2 t½ → R = 1,33) · Ajustement linéaire · Homme rouge : perfuser ≥ 60 min', GOLD],
-    ['4. Pièges TDM classiques', 'Aminosides : Dose → Pic, Intervalle → Creux (IRC : garder dose, ↑τ) · Digoxine : attendre ≥ 6–8 h · Phénytoïne : 14–21 j · Carbamazépine : auto-induction', PURP],
-  ];
-
-  const pillarGs = pillars.map(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    v3Card(g, { x: 95, y, w: 1410, h: 102, col, rx: 18 });
-    medFitBoxText(g, hd, 118, y + 38, 1364, { size: 22, fill: col, weight: 800, anchor: 'start', minSize: 13, maxLines: 1 });
-    medFitBoxText(g, body, 118, y + 76, 1364, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
-    return g;
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe : pharmacocinétique',
+    subtitle: 'Quatre automatismes essentiels pour l’examen BEPC',
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['Triangle maître et Vd', 'Cl = k × Vd · t½ = 0,693/k = (0,693 × Vd)/Cl (indépendant de dose & F).', 'Déshydratation ↓ Vd hydrophile · Ascite/hypoalbuminémie ↑ Vd.'],
+      ['Biodisponibilité, LD et Css', 'Dose PO = Dose IV ÷ F · LD = (Vd × C_cible) ÷ F (indépendant de Cl).', 'Css = Débit ÷ Cl · Rétro-extrapolation : C₀ = C₁·e^(k·t).'],
+      ['Accumulation et vancomycine', '4–5 t½ pour Css · R = 1/(1 − e⁻ᵏᵀ) (τ = t½ → R = 2 ; τ = 2 t½ → 1,33).', 'Ajustement linéaire · Homme rouge : perfuser ≥ 60 min / 1 g.'],
+      ['Pièges TDM classiques', 'Aminosides : dose → pic, intervalle → creux (IRC : garder dose, ↑ τ).', 'Digoxine ≥ 6–8 h · Phénytoïne 14–21 j · Carbamazépine auto-ind.'],
+    ],
   });
-  pillarGs.forEach((g, i) => {
-    if (i > 0) tw(pillarGs[i - 1], { o: 0.36 }, m('recap', i * 0.5), 0.35, out);
-    tw(g, { o: 1 }, m('end'), 0.4, out);
-  });
-
-  const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: ACC, o: 0, stroke: ACC,
-  }), m('end'));
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

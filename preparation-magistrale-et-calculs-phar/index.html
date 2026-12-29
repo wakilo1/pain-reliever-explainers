@@ -23,15 +23,6 @@
 'use strict';
 
 MED.accent = '#818cf8';
-const ACC   = '#818cf8';
-const CRIM  = '#f06565';
-const GOLD  = '#f2b84b';
-const BLUE  = '#6ec2f7';
-const GREEN = '#6fd38a';
-const PURP  = '#b08af5';
-const TEAL  = '#4ec9b0';
-const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 const CHAPTER = {
   number: 139,
   label: 139,
@@ -43,244 +34,140 @@ const CHAPTER = {
 
 const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
 
-/* ---------- Reusable vector primitives for Chapter 139 ---------- */
-
-function glowDot(p, r, fill, o = 1) {
-  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
-}
-
-// Animated compounding mortar & pestle with trituration motion and powder particles
-function mortarPestle(parent, { x = 0, y = 0, scale = 1, col = ACC, label = '' }) {
-  const g = G(parent, { x, y, s: scale });
-  // Pestle (pivots gently inside bowl)
-  const pestle = G(g, { x: 0, y: -12 });
-  path(pestle, 'M10 -86 L36 -74 L12 10 Q4 20 -6 14 Q-14 8 -8 -4 Z', {
-    fill: 'rgba(237,243,239,0.22)', stroke: MED.chalk, 'stroke-width': 3, 'stroke-linejoin': 'round',
-  });
-  // Powder mound inside mortar
-  path(g, 'M-56 -2 Q0 -26 56 -2 Z', { fill: GOLD, opacity: 0.32 });
-  // Mortar bowl
-  path(g, 'M-74 -8 Q-72 58 -30 68 H30 Q72 58 74 -8 Z', {
-    fill: 'rgba(95,180,245,0.14)', stroke: col, 'stroke-width': 3.5, 'stroke-linejoin': 'round',
-  });
-  // Mortar rim & foot
-  mk('rect', { x: -82, y: -16, width: 164, height: 14, rx: 7, fill: 'rgba(20,30,27,0.9)', stroke: col, 'stroke-width': 3 }, g);
-  mk('rect', { x: -40, y: 66, width: 80, height: 14, rx: 6, fill: 'rgba(20,30,27,0.9)', stroke: col, 'stroke-width': 2.5 }, g);
-  const grains = Array.from({ length: 6 }, (_, i) => ({
-    el: glowDot(g, 3.8, i % 2 === 0 ? GOLD : col, 0.9),
-    phase: i * 1.05,
-  }));
-  if (label) medFitBoxText(g, label, -110, 112, 220, { size: 18, fill: col, weight: 800, minSize: 12, maxLines: 2 });
-
-  g.tick = (t, amp = 1) => {
-    const ang = Math.sin(t * 3.1) * 14 * amp;
-    const dx = Math.cos(t * 3.1) * 10 * amp;
-    put(pestle, { x: dx, y: -12, r: ang });
-    grains.forEach((gr, i) => {
-      const gx = Math.sin(t * 2.5 + gr.phase) * 34;
-      const gy = -14 - Math.abs(Math.cos(t * 3.1 + gr.phase)) * 18 * amp;
-      put(gr.el, { x: gx, y: gy });
-    });
-  };
-  return g;
-}
-
-// Animated torsion prescription balance / isotonicity balance beam
-function torsionBalance(parent, { x = 0, y = 0, span = 120, col = GOLD, leftLbl = 'Actif', rightLbl = 'Cible' }) {
+/* ---------- Bespoke Torsion Balance & Mortar Primitives ---------- */
+function torsionBalance(parent, { x = 0, y = 0, span = 120, leftLbl = 'Actif', rightLbl = 'Cible' }) {
   const g = G(parent, { x, y });
-  // Base & fulcrum pillar
-  path(g, 'M-48 82 H48 L36 66 H-36 Z', { fill: 'rgba(255,255,255,0.08)', stroke: MED.dim, 'stroke-width': 2.5 });
-  path(g, 'M0 66 V-34', { stroke: MED.chalk, 'stroke-width': 4, 'stroke-linecap': 'round' });
-  mk('circle', { cx: 0, cy: -34, r: 7, fill: col }, g);
+  path(g, 'M-48 82 H48 L36 66 H-36 Z', { class: 'at-surface', 'stroke-width': 2 });
+  path(g, 'M0 66 V-34', { class: 'at-hairline', 'stroke-width': 3.5, 'stroke-linecap': 'round' });
+  mk('circle', { cx: 0, cy: -34, r: 7, class: 'at-warn-fill' }, g);
 
   const beam = G(g, { x: 0, y: -34 });
-  path(beam, `M${-span} 0 H${span}`, { stroke: col, 'stroke-width': 4.5, 'stroke-linecap': 'round' });
+  path(beam, `M${-span} 0 H${span}`, { class: 'at-warn-stroke', 'stroke-width': 4, 'stroke-linecap': 'round' });
 
-  // Left pan
   const panL = G(beam, { x: -span, y: 0 });
-  path(panL, 'M0 0 L-22 48 M0 0 L22 48', { stroke: MED.dim, 'stroke-width': 2 });
-  path(panL, 'M-30 48 Q0 62 30 48 Z', { fill: 'rgba(95,180,245,0.22)', stroke: ACC, 'stroke-width': 2.5 });
-  const tL = T(panL, leftLbl, { x: 0, y: 80, size: 15, weight: 800, fill: ACC, anchor: 'middle' });
+  path(panL, 'M0 0 L-22 48 M0 0 L22 48', { class: 'at-hairline', 'stroke-width': 1.8 });
+  path(panL, 'M-30 48 Q0 62 30 48 Z', { class: 'at-accent-fill', opacity: 0.35 });
+  const tL = AT.text(panL, leftLbl, { x: 0, y: 80, 'font-size': 14.5, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-accent at-sans' });
 
-  // Right pan
   const panR = G(beam, { x: span, y: 0 });
-  path(panR, 'M0 0 L-22 48 M0 0 L22 48', { stroke: MED.dim, 'stroke-width': 2 });
-  path(panR, 'M-30 48 Q0 62 30 48 Z', { fill: 'rgba(111,211,138,0.22)', stroke: GREEN, 'stroke-width': 2.5 });
-  const tR = T(panR, rightLbl, { x: 0, y: 80, size: 15, weight: 800, fill: GREEN, anchor: 'middle' });
+  path(panR, 'M0 0 L-22 48 M0 0 L22 48', { class: 'at-hairline', 'stroke-width': 1.8 });
+  path(panR, 'M-30 48 Q0 62 30 48 Z', { class: 'at-good-fill', opacity: 0.35 });
+  const tR = AT.text(panR, rightLbl, { x: 0, y: 80, 'font-size': 14.5, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-good at-sans' });
 
   g.setTilt = (deg) => {
     put(beam, { x: 0, y: -34, r: deg });
     put(panL, { x: -span, y: 0, r: -deg });
     put(panR, { x: span, y: 0, r: -deg });
   };
-  g.setLabels = (l, r) => {
-    tL.textContent = l;
-    tR.textContent = r;
-  };
-  g.tick = (t, baseDeg = 0, amp = 5) => {
-    g.setTilt(baseDeg + Math.sin(t * 2.2) * amp);
-  };
+  g.tick = (t, baseDeg = 0, amp = 4) => g.setTilt(baseDeg + Math.sin(t * 2.2) * amp);
   return g;
 }
 
 /* ---------- BEATS ---------- */
 const BEATS = [
 
-// ============================================================================
-// PART 1: ORDONNANCES MAGISTRALES (aa, q.s.), MISE À L'ÉCHELLE, DENSITÉ & SELS
-// ============================================================================
 ['intro', 'Chapitre 139 : Préparation magistrale et calculs pharmaceutiques', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.90 });
-  cam.to({ x: 800, y: 450, z: 0.96 }, 0.15, 2.0);
-  const w = cam.world;
-
-  // Living compounding mortar (left) and torsion balance (right)
-  const mort = mortarPestle(w, { x: 260, y: 530, scale: 0.92, col: ACC, label: 'Trituration & Aliquotes' });
-  const bal  = torsionBalance(w, { x: 1320, y: 530, span: 105, col: GOLD, leftLbl: 'QMP / E', rightLbl: 'Précision' });
-
-  // Flowing compounding stream between mortar and balance
-  const flowPath = path(w, 'M380 545 H1185', { stroke: ACC, 'stroke-width': 3.5, 'stroke-dasharray': '10 10', opacity: 0.45 });
-  const flowLen = flowPath.getTotalLength();
-  const dots = Array.from({ length: 7 }, (_, i) => ({
-    el: glowDot(w, 6.5, i % 2 === 0 ? ACC : GOLD, 0.92),
-    phase: i / 7,
-  }));
-
-  if (!REDUCED_MOTION) clockRun((t) => {
-    mort.tick(t, 1);
-    bal.tick(t, 0, 6);
-    dots.forEach((d) => {
-      const u = (d.phase + t * 0.2) % 1;
-      const pt = flowPath.getPointAtLength(u * flowLen);
-      put(d.el, { x: pt.x, y: pt.y });
-    });
-  }, D);
-
-  const titleG = G(p, { o: 0, y: 18 });
-  T(titleG, 'CALCULS PHARMACEUTIQUES · CHAPITRE 139 · MAGISTRALE BEPC', {
-    x: 800, y: 118, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  AT.intro(p, D, {
+    tag: 'Chapitre 139 · Calculs pharmaceutiques · Magistrale BEPC',
+    title: 'Préparation magistrale',
+    subtitle: 'aa & q.s. · QMP & Aliquotes · Déplacement · Isotonicité (E)',
+    rule1: 'Vérifiez toujours les unités (g vs mL, sel vs base, poudre déplacée) avant de diviser.',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['120 mg', 'QMP Classe A'],
+      ['0,9 %', 'NaCl isotonique'],
+      ['10 %', 'règle IV sac'],
+      ['d = M ÷ V', 'densité'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  T(titleG, 'Préparation magistrale', { x: 800, y: 210, size: 68, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'aa & q.s. · QMP & Aliquotes · Déplacement · Isotonicité (E)', { x: 800, y: 282, size: 34, weight: 800, fill: ACC, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, 'Chaque outil magistral a sa formule et son piège BEPC : balance, densité, sel/hydrate, poudre déplacée', {
-    x: 800, y: 392, size: 22, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Réflexe : vérifiez toujours les unités (g vs mL, sel vs base, poudre déplacée) avant de diviser !', {
-    x: 800, y: 710, size: 22, fill: MED.chalk, o: 0, stroke: ACC,
-  }), m('rule2'));
 }],
 
 ['aa_qs_scale', 'Lire aa et q.s. ensemble & mise à l’échelle d’une formule', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const w = cam.world;
+  AT.header(p, 'Abréviations latines (aa, q.s.) et mise à l’échelle', 'Soustraire d’abord les actifs fixes avant de diviser par deux');
 
-  medSectionTag(p, 'Partie 1 · Abréviations latines (aa, q.s.) & Mise à l’échelle');
-  medBadge(p, 'exam', m('trap'));
+  const aaG = G(p);
+  AT.icon(aaG, 'pill', 98, 174, 'at-accent-stroke');
+  AT.fitText(aaG, 'Lire « aa » et « q.s. / Mitte » ensemble', 124, 180, 610, { size: 19.5, weight: 700, cls: 'at-accent at-display', maxLines: 1 });
+  AT.fitText(aaG, 'Méd. X 10 % + Méd. Y 1 % + Trétinoïne aa Mométasone · Mitte 60 g', 86, 224, 656, { size: 15, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
 
-  // Left card: Rx breakdown of aa + q.s. (x=95..775, y=145..585)
-  const aaG = G(w);
-  mk('rect', { x: 95, y: 145, width: 680, height: 440, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, aaG);
-  mk('rect', { x: 119, y: 145, width: 632, height: 5, rx: 2.5, fill: ACC }, aaG);
-  medFitBoxText(aaG, 'LIRE « aa » ET « q.s. / Mitte » ENSEMBLE', 109, 186, 652, { size: 20, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(aaG, 'Méd. X 10 % + Méd. Y 1 % + Trétinoïne aa Mométasone · Mitte 60 g', 109, 232, 652, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
+  mk('rect', { x: 86,  y: 262, width: 72,  height: 48, rx: 8, class: 'at-bad-box', 'stroke-width': 1.4 }, aaG);
+  mk('rect', { x: 164, y: 262, width: 286, height: 48, rx: 8, class: 'at-surface', 'stroke-width': 1.4 }, aaG);
+  mk('rect', { x: 456, y: 262, width: 286, height: 48, rx: 8, class: 'at-good-box', 'stroke-width': 1.4 }, aaG);
+  AT.text(aaG, '11 %', { x: 122, y: 292, 'font-size': 14.5, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-bad at-sans' });
+  AT.text(aaG, 'Trétinoïne : 26,7 g', { x: 307, y: 292, 'font-size': 15.5, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-accent at-sans' });
+  AT.text(aaG, 'Mométasone : 26,7 g', { x: 599, y: 292, 'font-size': 15.5, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-good at-sans' });
+  const scanDot = mk('circle', { cx: 0, cy: 262, r: 5.5, class: 'at-good-fill' }, aaG);
 
-  // Proportional bar for 60 g total
-  mk('rect', { x: 130, y: 282, width: 68, height: 58, rx: 8, fill: 'rgba(240,101,101,0.34)', stroke: CRIM, 'stroke-width': 2 }, aaG);
-  mk('rect', { x: 204, y: 282, width: 266, height: 58, rx: 8, fill: 'rgba(129,140,248,0.28)', stroke: ACC, 'stroke-width': 2.5 }, aaG);
-  mk('rect', { x: 476, y: 282, width: 266, height: 58, rx: 8, fill: 'rgba(111,211,138,0.28)', stroke: GREEN, 'stroke-width': 2.5 }, aaG);
-  medFitBoxText(aaG, '11 %', 132, 317, 64, { size: 15, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(aaG, 'Trétinoïne : 26,7 g', 214, 317, 246, { size: 17, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(aaG, 'Mométasone : 26,7 g', 486, 317, 246, { size: 17, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
+  AT.fitText(aaG, '1) Actifs fixes : 10 % (6 g) + 1 % (0,6 g) = 6,6 g', 86, 360, 656, { size: 16.5, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(aaG, '2) Reste pour les bases : 60 − 6,6 = 53,4 g', 86, 404, 656, { size: 16.5, weight: 700, cls: 'at-warn at-sans', maxLines: 1 });
+  AT.fitText(aaG, '3) « aa » (ana = parts égales) : 53,4 ÷ 2 = 26,7 g chacun', 86, 448, 656, { size: 16.5, weight: 700, cls: 'at-good at-sans', maxLines: 1 });
+  mk('rect', { x: 86, y: 492, width: 656, height: 66, rx: 12, class: 'at-bad-box', 'stroke-width': 1.2 }, aaG);
+  AT.icon(aaG, 'alert', 114, 525, 'at-bad-stroke');
+  AT.fitText(aaG, 'Piège : ne divisez jamais 60 g ÷ 2 = 30 g.', 140, 531, 586, { size: 16, weight: 700, cls: 'at-bad at-sans', maxLines: 1 });
 
-  const scanDot = glowDot(aaG, 7, GREEN, 1);
+  AT.rule(p, 784, 152, 784, 594, 1);
 
-  medFitBoxText(aaG, '1) Actifs fixes : 10 % (6 g) + 1 % (0,6 g) = 6,6 g', 109, 386, 652, { size: 18, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 1 });
-  medFitBoxText(aaG, '2) Reste pour les bases : 60 − 6,6 = 53,4 g', 109, 434, 652, { size: 18, fill: GOLD, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(aaG, '3) « aa » (ana = parts égales) : 53,4 ÷ 2 = 26,7 g chacun', 109, 482, 652, { size: 18, fill: GREEN, weight: 800, minSize: 12, maxLines: 2 });
-  medFitBoxText(aaG, '⚠ Piège : NE divisez PAS 60 g ÷ 2 = 30 g !', 109, 540, 652, { size: 17, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
+  const scG = G(p, { o: 0, x: 16 });
+  AT.icon(scG, 'spark', 828, 174, 'at-warn-stroke');
+  AT.fitText(scG, 'Mise à l’échelle (scale-up / scale-down)', 854, 180, 640, { size: 19.5, weight: 700, cls: 'at-warn at-display', maxLines: 1 });
+  AT.fitText(scG, 'Facteur = Quantité désirée ÷ Formule maîtresse', 818, 232, 696, { size: 16.5, weight: 700, cls: 'at-accent at-sans', maxLines: 1 });
+  AT.fitText(scG, 'Exemple : 810 mL → 900 mL de sirop (facteur 1,1111)', 818, 290, 696, { size: 16.5, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(scG, 'Méthadone : 8,1 g × 1,1111 = 9,0 g', 818, 344, 696, { size: 16.5, weight: 700, cls: 'at-good at-sans', maxLines: 1 });
+  AT.fitText(scG, 'Benzoate Na : 1,15 g × 1,1111 = 1,28 g', 818, 388, 696, { size: 16.5, weight: 700, cls: 'at-good at-sans', maxLines: 1 });
+  AT.fitText(scG, 'M. ft. = mélanger et faire · q.s. = compléter jusqu’au total', 818, 456, 696, { size: 15, weight: 500, cls: 'at-ink2 at-sans', maxLines: 1 });
 
-  // Right card: Master formula scaling (x=825..1505, y=145..585)
-  const scG = G(w, { o: 0, x: 20 });
-  mk('rect', { x: 825, y: 145, width: 680, height: 440, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, scG);
-  mk('rect', { x: 849, y: 145, width: 632, height: 5, rx: 2.5, fill: GOLD }, scG);
-  medFitBoxText(scG, 'MISE À L’ÉCHELLE (SCALE-UP / SCALE-DOWN)', 839, 186, 652, { size: 20, fill: GOLD, weight: 800, minSize: 12, maxLines: 1 });
-  medPill(scG, { x: 1165, y: 246, label: 'Facteur = Quantité désirée ÷ Formule maîtresse', color: GOLD, size: 18 });
-  medFitBoxText(scG, 'Exemple BEPC : 810 mL → 900 mL de sirop', 839, 314, 652, { size: 19, fill: MED.chalk, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(scG, 'Facteur = 900 ÷ 810 = 1,1111 (à appliquer à TOUT !)', 839, 366, 652, { size: 18, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(scG, 'Méthadone : 8,1 g × 1,1111 = 9,0 g', 839, 422, 652, { size: 18, fill: GREEN, weight: 700, minSize: 12, maxLines: 1 });
-  medFitBoxText(scG, 'Benzoate Na : 1,15 g × 1,1111 = 1,28 g', 839, 468, 652, { size: 18, fill: GREEN, weight: 700, minSize: 12, maxLines: 1 });
-  medFitBoxText(scG, 'M. ft. = mélanger et faire · q.s. = compléter jusqu’au total', 839, 540, 652, { size: 17, fill: MED.dim, weight: 700, minSize: 11, maxLines: 2 });
-  tw(scG, { o: 1, x: 0 }, m('scale'), 0.55, out);
+  tw(scG, { o: 1, x: 0 }, m('scale'), 0.5, out);
   tw(aaG, { o: 0.36 }, m('scale'), 0.45, out);
   tw(aaG, { o: 1 }, m('trap'), 0.45, out);
 
-  cam.to({ x: 435, y: 365, z: 1.12 }, m('aa', 0.1), 1.0);
-  cam.to({ x: 1165, y: 365, z: 1.12 }, m('scale', 0.1), 1.0);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('trap', 0.1), 1.1);
+  AT.moodTrack(D, [
+    [0,          'neutral', 'Partie 1 · aa & q.s.'],
+    [m('aa'),    'action',  'Soustraire actifs fixes d’abord'],
+    [m('scale'), 'nuance',  'Facteur de mise à l’échelle'],
+    [m('trap'),  'alert',   'Piège : ne pas diviser 60 ÷ 2'],
+  ]);
 
-  if (!REDUCED_MOTION) clockRun((t) => {
-    const u = (Math.sin(t * 2.5) + 1) * 0.5;
-    put(scanDot, { x: 486 + u * 246, y: 282 });
-  }, D);
+  if (!AT.REDUCED_MOTION) {
+    clockRun((t) => {
+      const u = (Math.sin(t * 2.5) + 1) * 0.5;
+      put(scanDot, { x: 466 + u * 266, y: 262 });
+    }, D);
+  }
 }],
 
 ['density_salt', 'Densité (gravité spécifique), Sels vs Base & Hydrates', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const w = cam.world;
+  AT.header(p, 'Densité (g/mL) et conversions sel / base / hydrate', 'Un sel ou un hydrate pèse toujours plus lourd que sa base active anhydre');
+  AT.twoCol(p, {
+    leftMark: m('dens'),
+    splitMark: m('salt'),
+    left: {
+      header: { icon: 'spark', title: 'Densité : d = M ÷ V', cls: 'at-accent' },
+      rows: [
+        { title: 'Masse (g) = Volume (mL) × d', desc: '50 g d’un liquide de d = 1,25 → 50 ÷ 1,25 = 40 mL.' },
+        { title: 'Vérification du sens', desc: 'd > 1 → V < M (coule) · d < 1 → V > M (flotte).' },
+        { icon: 'alert', iconCls: 'at-warn-stroke', cls: 'at-warn', title: 'Combiné BEPC : huile d = 0,9', desc: '480 mg → 0,288 mL × 0,9 = 0,2592 g.' },
+      ],
+    },
+    right: {
+      header: { icon: 'pill', title: 'Sel > base & hydrate > anhydre', cls: 'at-ink' },
+      rows: [
+        { title: 'Diviser par la fraction active', desc: 'Gentamicine 15 mg base (0,59) → 15 ÷ 0,59 = 25,4 mg sulfate.' },
+        { title: 'Ratio des masses molaires', desc: 'ZnSO₄·7H₂O (287 / 161) × 220 mg = 392 mg heptahydrate.' },
+        { icon: 'check', iconCls: 'at-good-stroke', cls: 'at-good', title: 'Contrôle rapide', desc: 'Le sel ou l’hydrate à peser doit toujours dépasser la base.' },
+      ],
+    },
+  });
 
-  medSectionTag(p, 'Partie 1 · Densité (g/mL) & Conversions Sel / Base / Hydrate');
-  medBadge(p, 'exam', m('salt'));
-
-  // Left: Density / Specific Gravity card (x=95..775, y=145..585)
-  const denG = G(w);
-  mk('rect', { x: 95, y: 145, width: 680, height: 440, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, denG);
-  mk('rect', { x: 119, y: 145, width: 632, height: 5, rx: 2.5, fill: TEAL }, denG);
-  medFitBoxText(denG, 'DENSITÉ (GRAVITÉ SPÉCIFIQUE) : d = M ÷ V', 109, 186, 652, { size: 20, fill: TEAL, weight: 800, minSize: 12, maxLines: 1 });
-  medPill(denG, { x: 435, y: 244, label: 'Masse (g) = Volume (mL) × d   |   V = M ÷ d', color: TEAL, size: 17 });
-  medFitBoxText(denG, 'Ex. 1 : 50 g d’un liquide de d = 1,25 → 50 ÷ 1,25 = 40 mL', 109, 312, 652, { size: 18, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
-  medFitBoxText(denG, 'Vérification du sens : d > 1 → V < M (coule) · d < 1 → V > M (flotte)', 109, 366, 652, { size: 16, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-
-  mk('rect', { x: 125, y: 416, width: 620, height: 144, rx: 16, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, denG);
-  mk('rect', { x: 125, y: 432, width: 5, height: 112, rx: 2.5, fill: CRIM }, denG);
-  medFitBoxText(denG, '⚠ COMBINÉ BEPC : ÉCHELLE + UNITÉS + DENSITÉ', 143, 452, 588, { size: 18, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(denG, '60 mL huile / 100 g → pour 480 mg (0,48 g) = 0,288 mL', 143, 494, 588, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
-  medFitBoxText(denG, 'En grammes (d = 0,9) : 0,288 × 0,9 = 0,2592 g ✓', 143, 536, 588, { size: 18, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
-
-  // Right: Salt vs Base & Hydrated vs Anhydrous (x=825..1505, y=145..585)
-  const sG = G(w, { o: 0, x: 20 });
-  mk('rect', { x: 825, y: 145, width: 680, height: 440, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, sG);
-  mk('rect', { x: 849, y: 145, width: 632, height: 5, rx: 2.5, fill: PURP }, sG);
-  medFitBoxText(sG, 'SEL VS BASE ACTIVE & HYDRATE VS ANHYDRE', 839, 186, 652, { size: 20, fill: PURP, weight: 800, minSize: 12, maxLines: 1 });
-
-  mk('rect', { x: 855, y: 218, width: 620, height: 158, rx: 16, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, sG);
-  mk('rect', { x: 855, y: 234, width: 5, height: 126, rx: 2.5, fill: ACC }, sG);
-  medFitBoxText(sG, '1) SEL > BASE : DIVISER PAR LA FRACTION ACTIVE', 873, 254, 588, { size: 18, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(sG, 'Gentamicine 0,3 % (5 mL) = 15 mg base (1 mg sulfate = 0,59 mg base)', 873, 298, 588, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(sG, 'Sulfate à peser = 15 ÷ 0,59 = 25,4 mg (jamais × 0,59 !)', 873, 346, 588, { size: 18, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
-
-  mk('rect', { x: 855, y: 400, width: 620, height: 160, rx: 16, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, sG);
-  mk('rect', { x: 855, y: 416, width: 5, height: 128, rx: 2.5, fill: GOLD }, sG);
-  medFitBoxText(sG, '2) HYDRATE > ANHYDRE : RATIO DES MASSES MOLAIRES', 873, 436, 588, { size: 18, fill: GOLD, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(sG, 'ZnSO₄·7H₂O (287) vs ZnSO₄ anhydre (161) pour 220 mg', 873, 480, 588, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
-  medFitBoxText(sG, '220 mg × (287 ÷ 161) = 392 mg d’heptahydrate ✓', 873, 530, 588, { size: 18, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
-  tw(sG, { o: 1, x: 0 }, m('salt'), 0.55, out);
-  tw(denG, { o: 0.36 }, m('salt'), 0.45, out);
-  tw(denG, { o: 1 }, m('check'), 0.45, out);
-
-  const pulse = glowDot(w, 7, TEAL, 1);
-  cam.to({ x: 435, y: 365, z: 1.12 }, m('dens', 0.1), 1.0);
-  cam.to({ x: 1165, y: 365, z: 1.12 }, m('salt', 0.1), 1.0);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('check', 0.1), 1.1);
-
-  if (!REDUCED_MOTION) clockRun((t) => {
-    put(pulse, { x: 140 + ((t * 180) % 590), y: 145 });
-  }, D);
+  AT.moodTrack(D, [
+    [0,          'neutral', 'Densité d = M ÷ V'],
+    [m('dens'),  'action',  'Vérifier sens d > 1 ou d < 1'],
+    [m('salt'),  'nuance',  'Sel / base & hydrate / anhydre'],
+    [m('check'), 'exam',    'Contrôle de vraisemblance'],
+  ]);
 }],
 
 ['q_part1', 'Questions BEPC · aa/q.s., Échelle, Densité & Sel/Base', () => { panel(0); }, {
@@ -296,12 +183,12 @@ const BEATS = [
 
 ['blanks_magistrale', 'Rappel éclair · 4 formules réflexes de préparation magistrale', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · 4 formules clés du chapitre 139');
-  const ring = mk('circle', { cx: 800, cy: 280, r: 94, fill: 'rgba(129,140,248,0.08)', stroke: ACC, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 formules', { x: 800, y: 274, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'magistrales BEPC', { x: 800, y: 308, size: 19, weight: 700, fill: ACC, anchor: 'middle' });
-  medLabel(p, 'QMP (Classe A) · Densité · NaCl isotonique · Règle des 10 % IV', { x: 800, y: 435, size: 22, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Quatre formules clés du chapitre 139',
+    subtitle: 'QMP (Classe A) · Densité · NaCl isotonique · Règle des 10 % IV',
+    bigLabel: '4 formules',
+    subLabel: 'magistrales BEPC',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -325,99 +212,75 @@ const BEATS = [
   ], done, 'Rappel éclair · Formules magistrales'),
 }],
 
-// ============================================================================
-// PART 2: BALANCE (QMP & ALIQUOTES) & FORTIFICATION (ALLIGATION / ALGÈBRE)
-// ============================================================================
 ['qmp_aliquot', 'Quantité minimale pesable (QMP) & méthode des aliquotes', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const w = cam.world;
+  AT.header(p, 'Balance de prescription, QMP et aliquotes', 'Les trois pesées (actif, diluant, aliquote finale) doivent être ≥ QMP');
 
-  medSectionTag(p, 'Partie 2 · Balance de prescription, QMP & Dilution par aliquote');
-  medBadge(p, 'exam', m('aliquot'));
+  const leftG = G(p);
+  const bal = torsionBalance(leftG, { x: 400, y: 266, span: 112, leftLbl: '≥ QMP', rightLbl: '≤ 5 % err' });
+  AT.fitText(leftG, 'QMP = Sensibilité (SR) ÷ Erreur décimale', 86, 434, 628, { size: 19, weight: 700, cls: 'at-warn at-display', maxLines: 1 });
+  AT.fitText(leftG, 'SR = 6 mg, erreur 5 % (0,05) → QMP = 120 mg', 86, 482, 628, { size: 16.5, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(leftG, 'SR = 4,5 mg, erreur 5 % → QMP = 90 mg', 86, 522, 628, { size: 16.5, weight: 700, cls: 'at-good at-sans', maxLines: 1 });
 
-  // Left: Animated torsion balance + QMP formula (x=100..660)
-  const bal = torsionBalance(w, { x: 375, y: 265, span: 115, col: GOLD, leftLbl: '≥ QMP', rightLbl: '≤ 5 % err' });
-  mk('rect', { x: 105, y: 395, width: 540, height: 195, rx: 20, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, w);
-  mk('rect', { x: 129, y: 395, width: 492, height: 5, rx: 2.5, fill: GOLD }, w);
-  medFitBoxText(w, 'QMP = Sensibilité (SR) ÷ Erreur décimale', 119, 438, 512, { size: 20, fill: GOLD, weight: 800, minSize: 13, maxLines: 1 });
-  medFitBoxText(w, 'SR = 6 mg, erreur 5 % (0,05) → QMP = 120 mg', 119, 488, 512, { size: 18, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 1 });
-  medFitBoxText(w, 'SR = 4,5 mg, erreur 5 % → QMP = 90 mg', 119, 536, 512, { size: 18, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
+  AT.rule(p, 744, 152, 744, 594, 1);
 
-  // Right: 3-step aliquot dilution flow (x=700..1500, y=155..590)
-  const steps = [
-    ['1. Peser le principe actif ≥ QMP', 'Ex. besoin de 15 mg (< 120 mg) → peser 120 mg d’actif', ACC],
-    ['2. Diluer avec un diluant inerte (lactose)', 'Total ≥ 120 × (120 ÷ 15) = 960 mg → choisir 1200 mg (+1080 mg lactose)', TEAL],
-    ['3. Prélever l’aliquote finale ≥ QMP', 'Aliquote = (15 ÷ 120) × 1200 = 150 mg (contient 15 mg ✓)', GREEN],
-  ];
-  steps.forEach(([hd, bd, col], i) => {
-    const y = 160 + i * 145;
-    const g = G(w, { o: 0, x: 24 });
-    mk('rect', { x: 700, y, width: 800, height: 120, rx: 18, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, g);
-    mk('rect', { x: 700, y: y + 18, width: 6, height: 84, rx: 3, fill: col }, g);
-    medFitBoxText(g, hd, 722, y + 40, 760, { size: 20, fill: col, weight: 800, anchor: 'start', minSize: 13, maxLines: 1 });
-    medFitBoxText(g, bd, 722, y + 84, 760, { size: 18, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 12, maxLines: 2 });
-    tw(g, { o: 1, x: 0 }, m('aliquot', i * 0.6), 0.55, out);
+  const steps = AT.steps(p, {
+    y: 220,
+    title: 'Méthode des aliquotes (ex. besoin de 15 mg < 120 mg)',
+    items: [
+      { num: 1, title: 'Peser actif ≥ QMP', desc: '120 mg de principe actif' },
+      { num: 2, title: 'Diluer (lactose)', desc: 'Total 1 200 mg (+1 080 mg)' },
+      { num: 3, title: 'Aliquote ≥ QMP', desc: '150 mg (= 15 mg d’actif)' },
+      { num: 4, title: 'Contrôle', desc: 'Les 3 pesées ≥ 120 mg' },
+    ],
+    note: 'Règle d’or : les trois pesées (actif, diluant, aliquote finale) doivent toutes atteindre ou dépasser la QMP.',
   });
+  put(steps, { o: 0, y: 14 });
+  tw(steps, { o: 1, y: 0 }, m('aliquot'), 0.5, out);
 
-  cam.to({ x: 380, y: 380, z: 1.14 }, m('qmp', 0.1), 1.0);
-  cam.to({ x: 1100, y: 370, z: 1.10 }, m('aliquot', 0.1), 1.0);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('rule3', 0.1), 1.1);
+  const cap = AT.caption(p, 'Les trois pesées (actif, diluant, aliquote finale) doivent être ≥ QMP.', 'at-bad');
+  show(cap, m('rule3', 0.2));
 
-  show(medLabel(p, 'Règle d’or : LES TROIS pesées (actif, diluant, aliquote finale) doivent être ≥ QMP !', {
-    x: 800, y: 710, size: 22, fill: CRIM, o: 0, stroke: CRIM,
-  }), m('rule3', 0.2));
+  AT.moodTrack(D, [
+    [0,            'neutral', 'Partie 2 · Balance & QMP'],
+    [m('qmp'),     'action',  'QMP = SR ÷ erreur décimale'],
+    [m('aliquot'), 'nuance',  'Dilution par aliquotes'],
+    [m('rule3'),   'alert',   'Les 3 pesées ≥ QMP'],
+  ]);
 
-  if (!REDUCED_MOTION) clockRun((t) => {
-    bal.tick(t, 0, 5);
-  }, D);
+  if (!AT.REDUCED_MOTION) clockRun((t) => bal.tick(t, 0, 4), D);
 }],
 
 ['fortification', 'Fortification : Poudre pure (100 %) & Gouttes ophtalmiques', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const w = cam.world;
+  AT.header(p, 'Fortifier un gel ou un collyre', 'Dénominateur variable : ajouter un actif augmente aussi la masse ou le volume total');
+  AT.twoCol(p, {
+    leftMark: m('gel'),
+    splitMark: m('eyedrop'),
+    left: {
+      header: { icon: 'alert', title: 'Gel fortifié avec poudre pure', cls: 'at-bad' },
+      rows: [
+        { title: '75 g gel testostérone 1 % → 2 %', desc: '(0,75 + X) ÷ (75 + X) = 0,02 → 0,98 X = 0,75' },
+        { icon: 'check', iconCls: 'at-good-stroke', cls: 'at-good', title: 'Résultat exact : X = 765 mg', desc: 'Masse finale 75,765 g → concentration exactement 2 %.' },
+        { title: 'Piège 750 mg', desc: 'Donne 1,98 % car le dénominateur augmente aussi.' },
+      ],
+    },
+    right: {
+      header: { icon: 'spark', title: 'Collyre fortifié (tobramycine)', cls: 'at-accent' },
+      rows: [
+        { title: '5 mL à 0,3 % + V mL à 40 mg/mL', desc: 'Cible 13,5 mg/mL : (15 + 40 V) ÷ (5 + V) = 13,5' },
+        { icon: 'check', iconCls: 'at-good-stroke', cls: 'at-good', title: 'Résultat exact : V = 1,98 mL ≈ 2 mL', desc: '26,5 V = 52,5 → même logique algébrique (5 + V).' },
+        { title: 'Kératite bactérienne sévère', desc: 'Stabilité courte au réfrigérateur.' },
+      ],
+    },
+  });
 
-  medSectionTag(p, 'Partie 2 · Fortifier un gel/crème ou un collyre (dénominateur variable)');
-  medBadge(p, 'exam', m('eyedrop'));
-
-  // Left: Pure powder fortification (x=95..775, y=145..585)
-  mk('rect', { x: 95, y: 145, width: 680, height: 440, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, w);
-  medFitBoxText(w, 'FORTIFIER UN GEL AVEC DE LA POUDRE PURE', 109, 186, 652, { size: 20, fill: CRIM, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(w, 'Ex. BEPC : 75 g gel testostérone 1 % → 2 % avec poudre pure (X)', 109, 234, 652, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
-
-  medPill(w, { x: 435, y: 298, label: '(Actif initial + X) ÷ (Poids total + X) = C_cible', color: GOLD, size: 17 });
-  medFitBoxText(w, '(0,75 + X) ÷ (75 + X) = 0,02  →  0,98 X = 0,75', 109, 368, 652, { size: 19, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(w, 'X = 0,75 ÷ 0,98 = 0,7653 g ≈ 765 mg ✓', 109, 420, 652, { size: 21, fill: GREEN, weight: 800, minSize: 13, maxLines: 1 });
-
-  mk('rect', { x: 125, y: 462, width: 620, height: 96, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: CRIM, 'stroke-width': 2 }, w);
-  medFitBoxText(w, '⚠ Piège 750 mg : ajouter 750 mg augmente la masse à 75,75 g', 139, 496, 592, { size: 16, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(w, '→ donne 1,98 % et NON 2 % ! (Ou alligation 100 % / 1 %)', 139, 534, 592, { size: 16, fill: MED.dim, weight: 700, minSize: 11, maxLines: 1 });
-
-  // Right: Fortified ophthalmic drops (x=825..1505, y=145..585)
-  const opG = G(w, { o: 0, x: 20 });
-  mk('rect', { x: 825, y: 145, width: 680, height: 440, rx: 22, fill: 'rgba(95,180,245,0.08)', stroke: ACC, 'stroke-width': 3 }, opG);
-  medFitBoxText(opG, 'COLLYRE FORTIFIÉ (TOBRAMYCINE 13,5 mg/mL)', 839, 186, 652, { size: 20, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(opG, 'Flacon 5 mL à 0,3 % (3 mg/mL = 15 mg) + V mL à 40 mg/mL', 839, 234, 652, { size: 17, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 2 });
-
-  medPill(opG, { x: 1165, y: 298, label: '(15 + 40 V) ÷ (5 + V) = 13,5 mg/mL', color: ACC, size: 18 });
-  medFitBoxText(opG, '15 + 40 V = 67,5 + 13,5 V  →  26,5 V = 52,5', 839, 368, 652, { size: 19, fill: GOLD, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(opG, 'V = 52,5 ÷ 26,5 = 1,98 mL ≈ 2 mL ✓', 839, 420, 652, { size: 21, fill: GREEN, weight: 800, minSize: 13, maxLines: 1 });
-
-  mk('rect', { x: 855, y: 462, width: 620, height: 96, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: TEAL, 'stroke-width': 2 }, opG);
-  medFitBoxText(opG, '★ Kératites bactériennes sévères : stabilité courte réfrigérée', 869, 496, 592, { size: 16, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(opG, 'Même logique algébrique : le volume total (5 + V) augmente !', 869, 534, 592, { size: 16, fill: MED.dim, weight: 700, minSize: 11, maxLines: 1 });
-  tw(opG, { o: 1, x: 0 }, m('eyedrop'), 0.55, out);
-
-  const flowDot = glowDot(w, 7, GOLD, 1);
-  cam.to({ x: 435, y: 365, z: 1.12 }, m('gel', 0.1), 1.0);
-  cam.to({ x: 1165, y: 365, z: 1.12 }, m('eyedrop', 0.1), 1.0);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('check', 0.1), 1.1);
-
-  if (!REDUCED_MOTION) clockRun((t) => {
-    const u = (t * 0.4) % 1;
-    put(flowDot, { x: 120 + u * 1360, y: 145 });
-  }, D);
+  AT.moodTrack(D, [
+    [0,            'neutral', 'Fortification'],
+    [m('gel'),     'alert',   'Piège 750 mg vs 765 mg'],
+    [m('eyedrop'), 'action',  'Collyre fortifié tobramycine'],
+    [m('check'),   'exam',    'Vérifier dénominateur + X'],
+  ]);
 }],
 
 ['q_part2', 'Questions BEPC · QMP Balance & Fortification', () => { panel(0); }, {
@@ -454,95 +317,90 @@ const BEATS = [
   ], done, 'Triage rapide · Magistrale'),
 }],
 
-// ============================================================================
-// PART 3: DÉPLACEMENT, SUPPOSITOIRES, ISOTONICITÉ (E), RÈGLE IV 10 %, GALÉNIQUE
-// ============================================================================
 ['displacement_supp', 'Volume de déplacement (reconstitution) & Suppositoires', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const w = cam.world;
+  AT.header(p, 'Volume de déplacement et facteur des suppositoires', 'Soustraire le volume occupé par la poudre ou la base déplacée par l’actif');
 
-  medSectionTag(p, 'Partie 3 · Déplacement de poudre & Facteur de densité des suppositoires');
-  medBadge(p, 'exam', m('supp'));
+  const leftG = G(p);
+  AT.icon(leftG, 'spark', 98, 174, 'at-accent-stroke');
+  AT.fitText(leftG, 'Volume de déplacement (reconstitution)', 124, 180, 610, { size: 19.5, weight: 700, cls: 'at-accent at-display', maxLines: 1 });
+  AT.fitText(leftG, 'V_eau à ajouter = V_final désiré − V_poudre', 86, 224, 656, { size: 16.5, weight: 700, cls: 'at-ink at-sans', maxLines: 1 });
 
-  // Left: Reconstitution powder displacement (x=95..775, y=145..585)
-  mk('rect', { x: 95, y: 145, width: 680, height: 440, rx: 22, fill: 'rgba(95,180,245,0.08)', stroke: ACC, 'stroke-width': 3 }, w);
-  medFitBoxText(w, 'VOLUME DE DÉPLACEMENT (RECONSTITUTION)', 109, 186, 652, { size: 20, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
-  medPill(w, { x: 435, y: 244, label: 'V_eau à ajouter = V_final désiré − V_poudre', color: ACC, size: 17 });
+  mk('rect', { x: 86, y: 258, width: 150, height: 48, rx: 8, class: 'at-warn-box', 'stroke-width': 1.4 }, leftG);
+  mk('rect', { x: 244, y: 258, width: 498, height: 48, rx: 8, class: 'at-surface', 'stroke-width': 1.4 }, leftG);
+  AT.text(leftG, 'Poudre (V_p)', { x: 161, y: 288, 'font-size': 14.5, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-warn at-sans' });
+  AT.text(leftG, 'Eau ajoutée = V_final − V_poudre', { x: 493, y: 288, 'font-size': 15, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-ink at-sans' });
+  const vDot = mk('circle', { cx: 0, cy: 258, r: 5.5, class: 'at-accent-fill' }, leftG);
 
-  // Animated vial visual showing powder + water = final volume
-  mk('rect', { x: 140, y: 288, width: 140, height: 52, rx: 8, fill: 'rgba(242,184,75,0.35)', stroke: GOLD, 'stroke-width': 2 }, w);
-  mk('rect', { x: 288, y: 288, width: 440, height: 52, rx: 8, fill: 'rgba(95,180,245,0.28)', stroke: ACC, 'stroke-width': 2 }, w);
-  medFitBoxText(w, 'Poudre (V_p)', 146, 320, 128, { size: 15, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(w, 'Eau ajoutée = V_final − V_poudre', 298, 320, 420, { size: 16, fill: MED.chalk, weight: 800, minSize: 11, maxLines: 1 });
-  const vDot = glowDot(w, 7, ACC, 1);
+  AT.fitText(leftG, 'Déduire V_p : 5M U + 23 mL → 25 mL ⇒ V_p = 2 mL', 86, 356, 656, { size: 15.5, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(leftG, 'Nouvelle cible 500k U/mL (10 mL) → 10 − 2 = 8 mL d’eau', 86, 398, 656, { size: 16, weight: 700, cls: 'at-good at-sans', maxLines: 1 });
+  AT.fitText(leftG, 'Proportionnel : 23 mL / 7,5 g × 5,25 g = 16,1 mL', 86, 440, 656, { size: 15.5, weight: 600, cls: 'at-warn at-sans', maxLines: 1 });
+  AT.fitText(leftG, 'Ceftriaxone 300 mg (0,03 mL/100 mg) : 4 − 0,09 = 3,91 mL', 86, 482, 656, { size: 15, weight: 500, cls: 'at-ink2 at-sans', maxLines: 1 });
 
-  medFitBoxText(w, '• Déduire V_p : 5M U + 23 mL → 25 mL (200k/mL) ⇒ V_p = 2 mL', 109, 386, 652, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(w, '• Nouvelle cible 500k U/mL (10 mL) → 10 − 2 = 8 mL d’eau ✓', 109, 438, 652, { size: 17, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(w, '• Proportionnel à la masse : 23 mL/7,5 g × 5,25 g = 16,1 mL', 109, 488, 652, { size: 16, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(w, '• Ceftriaxone 300 mg (0,03 mL/100 mg) : 4 − 0,09 = 3,91 mL', 109, 540, 652, { size: 16, fill: TEAL, weight: 700, minSize: 11, maxLines: 1 });
+  AT.rule(p, 784, 152, 784, 594, 1);
 
-  // Right: Suppositories & Displacement Value (x=825..1505, y=145..585)
-  const spG = G(w, { o: 0, x: 20 });
-  mk('rect', { x: 825, y: 145, width: 680, height: 440, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 3 }, spG);
-  medFitBoxText(spG, 'SUPPOSITOIRES & FACTEUR DE DÉPLACEMENT', 839, 186, 652, { size: 20, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
-  medPill(spG, { x: 1165, y: 244, label: 'Base déplacée (g) = Poids d’actif (g) ÷ FD', color: GREEN, size: 17 });
+  const spG = G(p, { o: 0, x: 16 });
+  AT.icon(spG, 'pill', 828, 174, 'at-good-stroke');
+  AT.fitText(spG, 'Suppositoires & facteur de déplacement', 854, 180, 640, { size: 19.5, weight: 700, cls: 'at-good at-display', maxLines: 1 });
+  AT.fitText(spG, 'Base déplacée (g) = Poids d’actif (g) ÷ FD', 818, 232, 696, { size: 16.5, weight: 700, cls: 'at-accent at-sans', maxLines: 1 });
+  AT.fitText(spG, '6 suppositoires (moule 2 g = 12 g total)', 818, 290, 696, { size: 16, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(spG, 'MgSO₄ : 6 × 300 mg = 1,8 g · FD = 2,5', 818, 334, 696, { size: 16, weight: 700, cls: 'at-warn at-sans', maxLines: 1 });
+  AT.fitText(spG, 'Base déplacée = 1,8 ÷ 2,5 = 0,72 g', 818, 378, 696, { size: 16.5, weight: 700, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(spG, 'Beurre de cacao = 12 − 0,72 = 11,28 g', 818, 422, 696, { size: 18, weight: 700, cls: 'at-good at-sans', maxLines: 1 });
+  AT.fitText(spG, 'En pratique : prévoir +10 % (ou +2 unités) pour les pertes.', 818, 480, 696, { size: 15, weight: 500, cls: 'at-ink2 at-sans', maxLines: 1 });
 
-  medFitBoxText(spG, 'Exemple BEPC : 6 suppositoires (moule 2 g = 12 g total)', 839, 310, 652, { size: 18, fill: MED.chalk, weight: 700, minSize: 12, maxLines: 1 });
-  medFitBoxText(spG, 'MgSO₄ : 6 × 300 mg = 1,8 g · FD = 2,5', 839, 358, 652, { size: 18, fill: GOLD, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(spG, 'Base déplacée = 1,8 g ÷ 2,5 = 0,72 g', 839, 408, 652, { size: 19, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
-  medFitBoxText(spG, 'Beurre de cacao = 12 − 0,72 = 11,28 g ✓', 839, 460, 652, { size: 21, fill: GREEN, weight: 800, minSize: 13, maxLines: 1 });
-  medFitBoxText(spG, '★ En pratique : prévoir +10 % (ou +2 unités) pour les pertes', 839, 534, 652, { size: 16, fill: MED.dim, weight: 700, minSize: 11, maxLines: 2 });
-  tw(spG, { o: 1, x: 0 }, m('supp'), 0.55, out);
+  tw(spG, { o: 1, x: 0 }, m('supp'), 0.5, out);
+  tw(leftG, { o: 0.36 }, m('supp'), 0.45, out);
+  tw(leftG, { o: 1 }, m('excess'), 0.45, out);
 
-  cam.to({ x: 435, y: 365, z: 1.12 }, m('powder', 0.1), 1.0);
-  cam.to({ x: 1165, y: 365, z: 1.12 }, m('supp', 0.1), 1.0);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('excess', 0.1), 1.1);
+  AT.moodTrack(D, [
+    [0,           'neutral', 'Partie 3 · Déplacement de poudre'],
+    [m('powder'), 'action',  'V_eau = V_final − V_poudre'],
+    [m('supp'),   'nuance',  'Suppositoires & FD'],
+    [m('excess'), 'exam',    'Prévoir excédent pour pertes'],
+  ]);
 
-  if (!REDUCED_MOTION) clockRun((t) => {
-    const u = (Math.sin(t * 2.4) + 1) * 0.5;
-    put(vDot, { x: 298 + u * 420, y: 288 });
-  }, D);
+  if (!AT.REDUCED_MOTION) {
+    clockRun((t) => {
+      const u = (Math.sin(t * 2.4) + 1) * 0.5;
+      put(vDot, { x: 254 + u * 478, y: 258 });
+    }, D);
+  }
 }],
 
 ['isotonicity_galenics', 'Isotonicité (Valeur E), Règle IV 10 %, Eutectique & Galénique', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const w = cam.world;
+  AT.header(p, 'Isotonicité (Valeur E) et règles galéniques BEPC', 'NaCl à ajouter = (0,009 × V) − Σ(E × m)');
 
-  medSectionTag(p, 'Partie 3 · Isotonicité (Valeur E) & 3 règles galéniques du BEPC');
-  medBadge(p, 'exam', m('galenic'));
+  const leftG = G(p);
+  const isoBal = torsionBalance(leftG, { x: 400, y: 266, span: 122, leftLbl: 'Σ(E×m)+NaCl', rightLbl: '0,009 × V' });
+  AT.fitText(leftG, 'Atropine 1 % (25 mL, E = 0,13) : 0,25 g × 0,13 = 0,0325 g', 86, 434, 628, { size: 15.5, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(leftG, 'NaCl = (0,009 × 25) − 0,0325 = 192,5 mg', 86, 478, 628, { size: 18, weight: 700, cls: 'at-good at-sans', maxLines: 1 });
 
-  // Left: Living isotonicity E-value balance (x=95..775, y=145..585)
-  mk('rect', { x: 95, y: 145, width: 680, height: 440, rx: 22, fill: 'rgba(95,180,245,0.08)', stroke: ACC, 'stroke-width': 3 }, w);
-  medFitBoxText(w, 'ISOTONICITÉ PAR LA VALEUR E (NaCl 0,9 %)', 109, 186, 652, { size: 20, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
-  const isoBal = torsionBalance(w, { x: 435, y: 285, span: 135, col: ACC, leftLbl: 'Σ(E×m) + NaCl', rightLbl: '0,009 × V' });
-  medFitBoxText(w, 'NaCl à ajouter = (0,009 × V mL) − Σ (E_i × masse_i en g)', 109, 434, 652, { size: 18, fill: GOLD, weight: 800, minSize: 12, maxLines: 2 });
-  medFitBoxText(w, 'Ex. Atropine 1 % (25 mL, E = 0,13) : 0,25 g × 0,13 = 0,0325 g', 109, 488, 652, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(w, 'NaCl = (0,009 × 25) − 0,0325 = 0,1925 g = 192,5 mg ✓', 109, 540, 652, { size: 17, fill: GREEN, weight: 800, minSize: 12, maxLines: 1 });
+  AT.rule(p, 744, 152, 744, 594, 1);
 
-  // Right: 3 high-yield BEPC compounding & IV sterile rules (x=825..1505, y=145..585)
-  const g3 = G(w, { o: 0, x: 20 });
+  const g3 = G(p, { o: 0, x: 16 });
   const cards = [
-    ['1. Règle IV des 10 % (Additifs stériles)', 'Si additif > 10 % du sac nominal → retirer un volume ÉGAL avant d’ajouter. Ne JAMAIS retirer le survolume de fabrication (ex. 10 mL) !', CRIM],
-    ['2. Mélange eutectique (Camphre + Menthol)', 'Triturés ensemble → le point de fusion chute sous 20 °C et le mélange se LIQUÉFIE. Prévenir en poudre sèche avec un absorbant (MgCO₃, talc).', GOLD],
-    ['3. Choix galénique : principe actif INSOLUBLE', 'Insoluble dans l’eau ET l’alcool → SUSPENSION (jamais solution ni élixir). Étiquette « Bien agiter avant usage » (loi de Stokes).', PURP],
+    ['1. Règle IV des 10 %', 'Si additif > 10 % du sac nominal → retirer volume égal. Ne jamais retirer le survolume.', 'at-bad'],
+    ['2. Mélange eutectique (camphre + menthol)', 'Point de fusion < 20 °C → se liquéfie. Prévenir avec absorbant (MgCO₃, talc).', 'at-warn'],
+    ['3. Actif insoluble (eau & alcool)', 'Formuler en suspension (jamais solution). Étiquette « Bien agiter » (loi de Stokes).', 'at-accent'],
   ];
-  cards.forEach(([hd, bd, col], i) => {
-    const y = 148 + i * 150;
-    mk('rect', { x: 825, y, width: 680, height: 132, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g3);
-    medFitBoxText(g3, hd, 841, y + 36, 648, { size: 18, fill: col, weight: 800, anchor: 'start', minSize: 12, maxLines: 1 });
-    medFitBoxText(g3, bd, 841, y + 88, 648, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+  cards.forEach(([hd, bd, cls], i) => {
+    const y = 194 + i * 136;
+    AT.text(g3, hd, { x: 786, y, 'font-size': 18, 'font-weight': 700, cls: cls + ' at-sans' });
+    AT.fitText(g3, bd, 786, y + 32, 728, { size: 15.5, weight: 500, cls: 'at-ink2 at-sans', maxLines: 2 });
+    if (i < 2) AT.rule(g3, 786, y + 82, 1514, y + 82, 1);
   });
-  tw(g3, { o: 1, x: 0 }, m('galenic'), 0.55, out);
+  tw(g3, { o: 1, x: 0 }, m('galenic'), 0.5, out);
 
-  cam.to({ x: 435, y: 365, z: 1.12 }, m('iso', 0.1), 1.0);
-  cam.to({ x: 1165, y: 365, z: 1.12 }, m('galenic', 0.1), 1.0);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('wrap', 0.1), 1.1);
+  AT.moodTrack(D, [
+    [0,            'neutral', 'Isotonicité Valeur E'],
+    [m('iso'),     'action',  'Balance NaCl 0,9 %'],
+    [m('galenic'), 'nuance',  'IV 10 %, eutectique & suspension'],
+    [m('wrap'),    'exam',    'Récapitulatif galénique'],
+  ]);
 
-  if (!REDUCED_MOTION) clockRun((t) => {
-    isoBal.tick(t, 0, 4);
-  }, D);
+  if (!AT.REDUCED_MOTION) clockRun((t) => isoBal.tick(t, 0, 4), D);
 }],
 
 ['q_part3', 'Questions BEPC · Volume de déplacement & Suppositoires', () => { panel(0); }, {
@@ -566,59 +424,48 @@ const BEATS = [
   ], done, 'Questions BEPC · Hydrates, IV & Galénique'),
 }],
 
-// ============================================================================
-// PART 4: SIMULATEUR INTERACTIF (ISOTONICITÉ VALEUR E) & SYNTHÈSE
-// ============================================================================
 ['sim_compounding', 'Simulateur · Balance d’isotonicité (Valeur E)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Calculateur d’isotonicité par Valeur E');
+  AT.header(p, 'Simulateur balance d’isotonicité (Valeur E)', 'Comparez la contribution osmotique de l’actif et le NaCl requis');
 
-  // Top-left panel (x=80..780, y=96..392)
-  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  const scenTitle = medFitBoxText(p, 'Collyre : Sulfate d’atropine 1 % (E = 0,13)', 94, 128, 672, { size: 18, fill: ACC, weight: 800, minSize: 12, maxLines: 1 });
+  const scenTitle = AT.fitText(p, 'Collyre : Sulfate d’atropine 1 % (E = 0,13)', 86, 162, 660, { size: 18, weight: 700, cls: 'at-accent at-display', maxLines: 1 });
+  const simBal = torsionBalance(p, { x: 210, y: 274, span: 82, leftLbl: 'Actif (E)', rightLbl: '0,9 %' });
+  if (!AT.REDUCED_MOTION) clockRun((t) => simBal.tick(t, S.isoSim ? S.isoSim.tilt : 0, 3), D);
 
-  const simBal = torsionBalance(p, { x: 225, y: 248, span: 85, col: ACC, leftLbl: 'Actif (E)', rightLbl: '0,9 %' });
-  if (!REDUCED_MOTION) clockRun((t) => simBal.tick(t, S.isoSim ? S.isoSim.tilt : 0, 3), D);
+  AT.text(p, 'Cible NaCl (0,009 × V)', { x: 342, y: 216, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const targetT = AT.text(p, '225,0 mg', { x: 736, y: 216, 'font-size': 19, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-accent at-sans' });
 
-  T(p, 'Cible NaCl (0,009 × V)', { x: 350, y: 182, size: 16, weight: 700, fill: MED.dim });
-  const targetT = T(p, '225,0 mg', { x: 752, y: 182, size: 22, weight: 800, fill: ACC, anchor: 'end' });
+  AT.text(p, 'Équivalent NaCl du médicament', { x: 342, y: 266, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const eqT = AT.text(p, '32,5 mg', { x: 736, y: 266, 'font-size': 19, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-warn at-sans' });
 
-  T(p, 'Équivalent NaCl du médicament', { x: 350, y: 232, size: 16, weight: 700, fill: MED.dim });
-  const eqT = T(p, '32,5 mg', { x: 752, y: 232, size: 22, weight: 800, fill: GOLD, anchor: 'end' });
+  AT.text(p, 'NaCl à ajouter', { x: 342, y: 316, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const addT = AT.text(p, '192,5 mg', { x: 736, y: 316, 'font-size': 19, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-good at-sans' });
 
-  T(p, 'NaCl à ajouter (isotonicité)', { x: 350, y: 282, size: 16, weight: 700, fill: MED.dim });
-  const addT = T(p, '192,5 mg', { x: 752, y: 282, size: 22, weight: 800, fill: GREEN, anchor: 'end' });
+  const statusLbl = AT.text(p, '', { x: 86, y: 382, 'font-size': 16, 'font-weight': 700, cls: 'at-warn at-sans' });
+  const alertRibbon = AT.text(p, '', { x: 86, y: 408, 'font-size': 14.5, 'font-weight': 500, cls: 'at-ink2 at-sans' });
 
-  const statusLbl = medLabel(p, '25 mL × 0,009 − (0,25 g × 0,13) = 192,5 mg NaCl', { x: 430, y: 364, size: 16, fill: GOLD, stroke: GOLD });
+  AT.rule(p, 784, 150, 784, 412, 1);
 
-  // Top-right panel (x=810..1520, y=96..392)
-  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'BILAN OSMOTIQUE DE LA PRÉPARATION', 824, 128, 682, { size: 18, fill: MED.dim, weight: 800, minSize: 12, maxLines: 1 });
-
+  AT.text(p, 'Bilan osmotique de la préparation', { x: 824, y: 162, 'font-size': 18, 'font-weight': 700, cls: 'at-ink at-display' });
   const meters = [
-    { key: 'drug', name: 'Masse actif (mg)', y: 175, col: ACC },
-    { key: 'eq',   name: 'Apport E (mg NaCl)', y: 230, col: GOLD },
-    { key: 'nacl', name: 'NaCl à ajouter',    y: 285, col: GREEN },
-    { key: 'stat', name: 'Statut tonicité',   y: 340, col: TEAL },
+    { key: 'drug', name: 'Masse actif (mg)',   y: 214 },
+    { key: 'eq',   name: 'Apport E (mg NaCl)', y: 266 },
+    { key: 'nacl', name: 'NaCl à ajouter',     y: 318 },
+    { key: 'stat', name: 'Statut tonicité',    y: 370 },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 225, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 848, mt.y + 6, 201, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-    mk('rect', { x: 1080, y: mt.y - 10, width: 245, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1080, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
-    const st  = T(p, '—', { x: 1425, y: mt.y + 6, size: 15, weight: 800, fill: mt.col, anchor: 'middle' });
+    AT.text(p, mt.name, { x: 824, y: mt.y, 'font-size': 14.5, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+    mk('rect', { x: 1054, y: mt.y - 10, width: 320, height: 10, rx: 5, class: 'at-surface2' }, p);
+    const bar = mk('rect', { x: 1054, y: mt.y - 10, width: 60, height: 10, rx: 5, class: 'at-good-fill' }, p);
+    const st  = AT.text(p, '—', { x: 1514, y: mt.y, 'font-size': 14, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-ink at-sans' });
     return { ...mt, bar, st };
   });
 
-  const alertRibbon = medLabel(p, 'Explorez les 4 collyres ci-dessous et vérifiez le NaCl requis pour l’atropine 1 % (25 mL)', {
-    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
-  });
-
   const PREPS = {
-    atropine: { title: 'Collyre : Sulfate d’atropine 1 % (E = 0,13)', pct: 1.0, E: 0.13, note: 'E = 0,13 contribue peu : l’essentiel de la tonicité vient du NaCl ajouté.' },
-    pilo:     { title: 'Collyre : Pilocarpine HCl 2 % (E = 0,24)',    pct: 2.0, E: 0.24, note: 'À 2 % avec E = 0,24, le médicament couvre déjà plus de la moitié du NaCl !' },
-    zinc:     { title: 'Collyre : Sulfate de zinc 1,5 % (E = 0,25)',  pct: 1.5, E: 0.25, note: '0,009 × V − (0,015 × V × 0,25) : vérifiez toujours les mg vs g.' },
-    hyper:    { title: 'Collyre : Médicament 5 % (E = 0,22) — Piège !', pct: 5.0, E: 0.22, note: '⚠ Déjà hypertonique (Σ E×m > 0,009×V) : NE PAS ajouter de NaCl !' },
+    atropine: { title: 'Collyre : Sulfate d’atropine 1 % (E = 0,13)', pct: 1.0, E: 0.13, note: 'E = 0,13 contribue peu : l’essentiel vient du NaCl ajouté.' },
+    pilo:     { title: 'Collyre : Pilocarpine HCl 2 % (E = 0,24)',    pct: 2.0, E: 0.24, note: 'À 2 % avec E = 0,24, l’actif couvre plus de la moitié du NaCl.' },
+    zinc:     { title: 'Collyre : Sulfate de zinc 1,5 % (E = 0,25)',  pct: 1.5, E: 0.25, note: 'Vérifiez toujours les mg vs g dans Σ(E × m).' },
+    hyper:    { title: 'Collyre : Médicament 5 % (E = 0,22) — Piège', pct: 5.0, E: 0.22, note: 'Déjà hypertonique (Σ E×m > 0,009×V) : ne pas ajouter de NaCl.' },
   };
 
   const sim = S.isoSim = {
@@ -636,30 +483,32 @@ const BEATS = [
       const hyper = addMg < 0;
       this.tilt = hyper ? -10 : 0;
 
+      AT.mood(hyper ? 'alert' : 'action', hyper ? 'Solution hypertonique' : 'Solution isotonique');
       targetT.textContent = `${targetMg.toFixed(1).replace('.', ',')} mg`;
       eqT.textContent = `${eqMg.toFixed(1).replace('.', ',')} mg`;
       addT.textContent = hyper ? '0 mg (hyper)' : `${addMg.toFixed(1).replace('.', ',')} mg`;
-      addT.setAttribute('fill', hyper ? CRIM : GREEN);
+      addT.setAttribute('class', (hyper ? 'at-bad' : 'at-good') + ' at-sans');
 
-      statusLbl.setText(hyper
-        ? `Hypertonique (${eqMg.toFixed(0)} > ${targetMg.toFixed(0)} mg) : aucun NaCl !`
-        : `${targetMg.toFixed(1)} − ${eqMg.toFixed(1)} = ${addMg.toFixed(1)} mg NaCl`, hyper ? CRIM : GOLD);
-      alertRibbon.setText(pr.note, hyper ? CRIM : GREEN);
+      statusLbl.textContent = hyper
+        ? `Hypertonique (${eqMg.toFixed(0)} > ${targetMg.toFixed(0)} mg) : aucun NaCl`
+        : `${targetMg.toFixed(1)} − ${eqMg.toFixed(1)} = ${addMg.toFixed(1)} mg NaCl`;
+      statusLbl.setAttribute('class', (hyper ? 'at-bad' : 'at-good') + ' at-sans');
+      alertRibbon.textContent = pr.note;
 
       const eqFrac = Math.min(100, (eqMg / targetMg) * 100);
       const addFrac = hyper ? 0 : Math.min(100, (addMg / targetMg) * 100);
       const vals = {
-        drug: [Math.min(100, drugMg / 15), `${drugMg.toFixed(0)} mg`, ACC],
-        eq:   [Math.max(10, eqFrac), `${eqMg.toFixed(1)} mg`, GOLD],
-        nacl: [Math.max(8, addFrac), hyper ? '0 mg' : `${addMg.toFixed(1)} mg`, hyper ? CRIM : GREEN],
-        stat: [hyper ? 100 : 60, hyper ? 'Hypertonique' : 'Isotonique ✓', hyper ? CRIM : TEAL],
+        drug: [Math.min(100, drugMg / 15), `${drugMg.toFixed(0)} mg`, 'at-accent'],
+        eq:   [Math.max(10, eqFrac), `${eqMg.toFixed(1)} mg`, 'at-warn'],
+        nacl: [Math.max(8, addFrac), hyper ? '0 mg' : `${addMg.toFixed(1)} mg`, hyper ? 'at-bad' : 'at-good'],
+        stat: [hyper ? 100 : 60, hyper ? 'Hypertonique' : 'Isotonique', hyper ? 'at-bad' : 'at-good'],
       };
       mUI.forEach((mRow) => {
-        const [bp, txt, col] = vals[mRow.key];
-        mRow.bar.setAttribute('width', (2.45 * Math.min(100, Math.max(8, bp))).toFixed(1));
-        mRow.bar.setAttribute('fill', col);
+        const [bp, txt, tCls] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (3.2 * Math.min(100, Math.max(8, bp))).toFixed(1));
+        mRow.bar.setAttribute('class', tCls + '-fill');
         mRow.st.textContent = txt;
-        mRow.st.setAttribute('fill', col);
+        mRow.st.setAttribute('class', tCls + ' at-sans');
       });
       if (this.liveEl) this.liveEl.textContent = `${pr.title}, ${this.vol} mL. NaCl à ajouter : ${hyper ? '0 mg (hypertonique)' : `${addMg.toFixed(1)} mg`}`;
     },
@@ -668,7 +517,7 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 472, w: 1440, cls: 'band sim-band', maxH: 418 }, [
+  ask: (done) => quiz({ x: 80, y: 454, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-139-sim',
       prompt: ['Testez la balance · ', h('b', '', 'Quelle masse de NaCl rend isotoniques 25 mL de sulfate d’atropine 1 % (E = 0,13)'), ' ?'],
@@ -676,7 +525,6 @@ const BEATS = [
         const sim = S.isoSim;
         const liveStatus = h('div', 'sr-only');
         liveStatus.setAttribute('aria-live', 'polite');
-        liveStatus.style.cssText = 'position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;';
         sim.liveEl = liveStatus;
         body.appendChild(liveStatus);
         const row1 = h('div', 'sim-controls');
@@ -690,13 +538,13 @@ const BEATS = [
         list.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.prep === k ? ' on safe' : ''), lbl);
           b.type = 'button';
-          b.setAttribute('aria-pressed', sim.prep === k ? 'true' : 'false');
+          b.setAttribute('aria-pressed', String(sim.prep === k));
           b.onclick = () => {
             sim.setPrep(k);
             b1.forEach(([kk, bb]) => {
               const on = sim.prep === kk;
               bb.className = 'sim-btn' + (on ? ' on safe' : '');
-              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+              bb.setAttribute('aria-pressed', String(on));
             });
           };
           b1.push([k, b]);
@@ -709,13 +557,13 @@ const BEATS = [
         vols.forEach((v) => {
           const b = h('button', 'sim-btn' + (sim.vol === v ? ' on warn' : ''), `Volume : ${v} mL`);
           b.type = 'button';
-          b.setAttribute('aria-pressed', sim.vol === v ? 'true' : 'false');
+          b.setAttribute('aria-pressed', String(sim.vol === v));
           b.onclick = () => {
             sim.setVol(v);
             b2.forEach(([vv, bb]) => {
               const on = sim.vol === vv;
               bb.className = 'sim-btn' + (on ? ' on warn' : '');
-              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+              bb.setAttribute('aria-pressed', String(on));
             });
           };
           b2.push([v, b]);
@@ -738,7 +586,7 @@ const BEATS = [
             '225 mg serait le NaCl pour 25 mL d’eau pure, en oubliant la contribution osmotique de l’atropine.',
             '32,5 mg est l’équivalent NaCl déjà apporté par l’atropine, pas la quantité à ajouter.',
           ],
-          () => floatText('225 − 32,5 = 192,5 mg NaCl ✓', 800, 400, GREEN)
+          () => floatText('225 − 32,5 = 192,5 mg NaCl ✓', 800, 400, '#6fd39c')
         )(qBox, api);
       },
     },
@@ -747,34 +595,18 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 139 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 139 · Synthèse finale');
-
-  const pillars = [
-    ['1. Ordonnances, Échelle & Densité', 'aa = parts égales après soustraction des actifs fixes · d = M ÷ V (d > 1 ⇒ V < M) · Sel = Base ÷ fraction · Hydrate = Anhydre × (MM_hyd ÷ MM_anh)', ACC],
-    ['2. Balance (QMP) & Fortification', 'QMP = SR ÷ erreur décimale (toutes les 3 pesées d’aliquote ≥ QMP) · Poudre pure ou collyre fortifié : (actif + X) ÷ (total + X) = C_cible', GOLD],
-    ['3. Déplacement & Suppositoires', 'V_eau = V_final − V_poudre (proportionnel à la masse) · Suppositoires : Base déplacée = Poids actif ÷ FD (prévoir excédent en pratique)', GREEN],
-    ['4. Isotonicité, IV 10 % & Galénique', 'NaCl = (0,009 × V) − Σ(E × m) · Additif IV > 10 % → retirer volume égal (ignorer survolume) · Camphre + Menthol = eutectique · Insoluble = suspension', PURP],
-  ];
-
-  const sumCards = pillars.map(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, g);
-    mk('rect', { x: 95, y: y + 16, width: 6, height: 70, rx: 3, fill: col }, g);
-    medFitBoxText(g, hd, 118, y + 36, 1368, { size: 22, fill: col, weight: 800, anchor: 'start', minSize: 13, maxLines: 1 });
-    medFitBoxText(g, body, 118, y + 74, 1368, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
-    return g;
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe préparation magistrale',
+    subtitle: 'Quatre automatismes de calcul pour l’examen BEPC',
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['Ordonnances, Échelle & Densité', 'aa = parts égales après actifs fixes · d = M ÷ V.', 'Sel = Base ÷ fraction · Hydrate = Anhydre × (MM_hyd ÷ MM_anh).'],
+      ['Balance (QMP) & Fortification', 'QMP = SR ÷ erreur décimale (3 pesées d’aliquote ≥ QMP).', 'Poudre pure / collyre : (actif + X) ÷ (total + X) = C_cible.'],
+      ['Déplacement & Suppositoires', 'V_eau = V_final − V_poudre (proportionnel à la masse).', 'Base déplacée = Poids actif ÷ FD · Prévoir excédent.'],
+      ['Isotonicité, IV 10 % & Galénique', 'NaCl = (0,009 × V) − Σ(E × m) · Additif IV > 10 % → retirer égal.', 'Camphre + menthol = eutectique · Insoluble = suspension.'],
+    ],
   });
-  sumCards.forEach((g, i) => {
-    if (i > 0) tw(sumCards[i - 1], { o: 0.36 }, m('recap', i * 0.5), 0.35, out);
-  });
-  sumCards.forEach((g) => tw(g, { o: 1 }, m('end'), 0.4, out));
-
-  const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: ACC, o: 0, stroke: ACC,
-  }), m('end'));
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

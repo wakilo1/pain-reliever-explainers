@@ -22,20 +22,7 @@
 <script>
 'use strict';
 
-const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const GLASS = 'rgba(15,24,21,0.92)';
-const EDGE  = 'rgba(255,255,255,0.1)';
-
 MED.accent = '#67e8f9';
-const EMER  = '#70d47e';
-const CRIM  = '#f06565';
-const ROSE  = '#e86b7a';
-const GOLD  = '#f2b84b';
-const BLUE  = '#6ec2f7';
-const GREEN = '#6fd38a';
-const PURP  = '#b08af5';
-const TEAL  = '#4ec9b0';
-
 const CHAPTER = {
   number: 23,
   label: 23,
@@ -49,163 +36,107 @@ const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
-/* ---------- Reusable vector primitives for Chapter 23 ---------- */
-
-function glowDot(p, r, fill, o = 1) {
-  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
-}
-
-function studioCard(parent, x, y, w, h, col, { rx = 20, strip = 'left', sw = 6 } = {}) {
-  mk('rect', { x, y, width: w, height: h, rx, fill: GLASS, stroke: EDGE, 'stroke-width': 1.5 }, parent);
-  if (strip === 'top') {
-    mk('rect', { x: x + 16, y, width: Math.max(24, w - 32), height: sw, rx: sw / 2, fill: col }, parent);
-  } else {
-    mk('rect', { x, y: y + 14, width: sw, height: Math.max(20, h - 28), rx: sw / 2, fill: col }, parent);
-  }
-}
-
-// Reusable External Auditory Canal + Tragus Sign + Pathogens Stage
+/* ---------- Bespoke External Auditory Canal + Tragus Sign + Pathogens Stage ---------- */
 function oeCanalStage(w) {
   const g = G(w);
 
-  // Left: External Canal Cross-Section (x=88..858, y=150..595)
-  studioCard(g, 88, 150, 770, 445, EMER, { rx: 26, strip: 'top' });
-  medFitBoxText(g, 'CONDUIT AUDITIF EXTERNE · SIGNE DU TRAGUS', 100, 188, 746, { size: 19, fill: EMER, weight: 800, maxLines: 1 });
+  const leftG = G(g);
+  AT.fitText(leftG, 'Conduit auditif externe · signe du tragus', 86, 168, 630, { size: 19, weight: 600, cls: 'at-ink at-display', maxLines: 1 });
 
-  // Outer pinna + tragus highlight on left
-  path(g, 'M175 235 C120 265, 118 425, 175 455', { stroke: GOLD, 'stroke-width': 8, fill: 'none', 'stroke-linecap': 'round' });
-  const tragusDot = mk('circle', { cx: 192, cy: 365, r: 16, fill: 'rgba(240,101,101,0.35)', stroke: CRIM, 'stroke-width': 3.5 }, g);
-  medFitBoxText(g, 'Tragus / Pavillon', 104, 488, 176, { size: 15, fill: CRIM, weight: 800, maxLines: 1 });
+  // Outer pinna + tragus highlight
+  path(leftG, 'M165 245 C112 275, 110 435, 165 465', { class: 'at-warn-stroke', 'stroke-width': 7.5, fill: 'none', 'stroke-linecap': 'round' });
+  const tragusDot = mk('circle', { cx: 184, cy: 370, r: 15, class: 'at-bad-box', 'stroke-width': 3 }, leftG);
+  AT.text(leftG, 'Tragus / Pavillon', { x: 184, y: 500, 'font-size': 14.5, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-bad at-sans' });
 
-  // Canal walls (swollen red lining)
-  const topWall = path(g, 'M215 280 Q440 295 660 280', { stroke: CRIM, 'stroke-width': 10, fill: 'none', 'stroke-linecap': 'round' });
-  const botWall = path(g, 'M215 412 Q440 397 660 412', { stroke: CRIM, 'stroke-width': 10, fill: 'none', 'stroke-linecap': 'round' });
+  // Canal walls (swollen)
+  const topWall = path(leftG, 'M212 290 Q426 305 636 290', { class: 'at-bad-stroke', 'stroke-width': 8.5, fill: 'none', 'stroke-linecap': 'round' });
+  const botWall = path(leftG, 'M212 422 Q426 407 636 422', { class: 'at-bad-stroke', 'stroke-width': 8.5, fill: 'none', 'stroke-linecap': 'round' });
 
-  // Tympanic membrane (intact barrier on right)
-  path(g, 'M668 272 Q685 346 668 420', { stroke: BLUE, 'stroke-width': 7, fill: 'rgba(110,194,247,0.22)', 'stroke-linecap': 'round' });
-  medFitBoxText(g, 'Tympan (vérifier si intact !)', 605, 466, 235, { size: 15, fill: BLUE, weight: 800, maxLines: 1 });
+  // Tympanic membrane (intact barrier)
+  path(leftG, 'M644 282 Q662 356 644 430', { class: 'at-accent-stroke', 'stroke-width': 6.5, fill: 'rgba(103,232,249,0.16)', 'stroke-linecap': 'round' });
+  AT.text(leftG, 'Tympan (intact ?)', { x: 644, y: 472, 'font-size': 14, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-accent at-sans' });
 
-  // Animated water/bacteria drops moving along canal
-  const canalGuide = path(g, 'M230 346 H640', { fill: 'none', stroke: 'none' });
+  // Animated water/bacteria drops along canal
+  const canalGuide = path(leftG, 'M228 356 H616', { fill: 'none', stroke: 'none' });
   const canalLen = canalGuide.getTotalLength();
   const drops = Array.from({ length: 10 }, (_, i) => ({
-    el: glowDot(g, 6.5, i % 2 === 0 ? TEAL : GOLD, 0.9),
+    el: mk('circle', { cx: 0, cy: 0, r: 5.5, class: i % 2 === 0 ? 'at-accent-fill' : 'at-warn-fill', opacity: 0.9 }, leftG),
     ph: i / 10,
     lane: (i % 3) - 1,
   }));
 
-  const signLbl = medLabel(g, 'Douleur au tragus / pavillon / mastication = OTITE EXTERNE !', { x: 473, y: 536, size: 17, fill: CRIM, stroke: CRIM });
+  mk('rect', { x: 86, y: 526, width: 620, height: 64, rx: 12, class: 'at-bad-box', 'stroke-width': 1.2 }, leftG);
+  AT.icon(leftG, 'alert', 114, 558, 'at-bad-stroke');
+  AT.fitText(leftG, 'Douleur au tragus / pavillon / mastication = otite externe', 138, 563, 552, { size: 15.5, weight: 700, cls: 'at-ink at-sans', maxLines: 1 });
 
-  // Right: Pathogens & Clinical Forms (x=892..1512, y=150..595)
-  studioCard(g, 892, 150, 620, 445, BLUE, { rx: 26, strip: 'top' });
-  medFitBoxText(g, 'PATHOGÈNES & FORMES CLINIQUES', 904, 188, 596, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
+  AT.rule(g, 738, 152, 738, 636, 1);
 
-  studioCard(g, 916, 214, 572, 84, TEAL, { rx: 14, sw: 5 });
-  medFitBoxText(g, 'Pseudomonas aeruginosa (20–60 %) · Piscine / eau', 934, 248, 538, { size: 17, fill: TEAL, weight: 800, anchor: 'start', maxLines: 1 });
-  medFitBoxText(g, 'Staphylococcus aureus (10–70 %) · Jusqu’à 1/3 polymicrobien', 934, 282, 538, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+  const rightG = G(g);
+  AT.fitText(rightG, 'Pathogènes et formes cliniques', 786, 168, 720, { size: 19, weight: 600, cls: 'at-ink at-display', maxLines: 1 });
+
+  mk('rect', { x: 786, y: 198, width: 728, height: 86, rx: 12, class: 'at-surface2', 'stroke-width': 1.2 }, rightG);
+  AT.fitText(rightG, 'Pseudomonas aeruginosa (20–60 %) · Piscine / eau', 810, 232, 680, { size: 16.5, weight: 700, cls: 'at-accent at-sans', maxLines: 1 });
+  AT.fitText(rightG, 'Staphylococcus aureus (10–70 %) · Jusqu’à 1/3 polymicrobien', 810, 264, 680, { size: 15, weight: 500, cls: 'at-ink2 at-sans', maxLines: 1 });
 
   const forms = [
-    ['Aiguë diffuse', '< 48 h · 90 % unilatérale · Pic 7–12 ans', EMER],
-    ['Eczémateuse', 'Dermite à la NÉOMYCINE (croisée tobramycine) → cesser !', GOLD],
-    ['Fongique', 'Post-ATB prolongé · Débris noirs, gris ou cotonneux', PURP],
-    ['Nécrosante', 'Âgé / diabétique · Douleur disproportionnée = URGENCE', CRIM],
+    ['Aiguë diffuse', '< 48 h · 90 % unilatérale · Pic 7–12 ans', 'at-good'],
+    ['Eczémateuse', 'Dermite à la néomycine (croisée tobramycine) → cesser', 'at-warn'],
+    ['Fongique', 'Post-ATB prolongé · Débris noirs, gris ou cotonneux', 'at-accent'],
+    ['Nécrosante', 'Âgé / diabétique · Douleur disproportionnée = URGENCE', 'at-bad'],
   ];
-  forms.forEach(([hd, desc, col], i) => {
-    const y = 314 + i * 66;
-    studioCard(g, 916, y, 572, 56, col, { rx: 12, sw: 5 });
-    medFitBoxText(g, `${hd} : ${desc}`, 934, y + 34, 536, { size: 14, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  forms.forEach(([hd, desc, tagCls], i) => {
+    const y = 328 + i * 74;
+    AT.text(rightG, hd, { x: 786, y, 'font-size': 17, 'font-weight': 700, cls: tagCls + ' at-sans' });
+    AT.fitText(rightG, desc, 950, y, 564, { size: 15, weight: 500, cls: 'at-ink2 at-sans', maxLines: 1 });
+    if (i < 3) AT.rule(rightG, 786, y + 32, 1514, y + 32, 1);
   });
 
   g.tick = (t, { swell = 0.6 } = {}) => {
-    const dTop = 280 + 36 * swell + 3 * Math.sin(t * 3.8);
-    const dBot = 412 - 36 * swell - 3 * Math.sin(t * 3.8);
-    topWall.setAttribute('d', `M215 280 Q440 ${dTop.toFixed(1)} 660 280`);
-    botWall.setAttribute('d', `M215 412 Q440 ${dBot.toFixed(1)} 660 412`);
-    tragusDot.setAttribute('r', (14 + 4 * Math.abs(Math.sin(t * 4.2))).toFixed(1));
+    const dTop = 290 + 34 * swell + 2.8 * Math.sin(t * 3.8);
+    const dBot = 422 - 34 * swell - 2.8 * Math.sin(t * 3.8);
+    topWall.setAttribute('d', `M212 290 Q426 ${dTop.toFixed(1)} 636 290`);
+    botWall.setAttribute('d', `M212 422 Q426 ${dBot.toFixed(1)} 636 422`);
+    tragusDot.setAttribute('r', (13 + 3.8 * Math.abs(Math.sin(t * 4.2))).toFixed(1));
     for (const d of drops) {
       const u = (d.ph + t * 0.24) % 1;
       const pt = canalGuide.getPointAtLength(u * canalLen);
-      const squeeze = Math.exp(-Math.pow((pt.x - 440) / 110, 2));
-      put(d.el, { x: pt.x, y: pt.y + d.lane * 28 * (1 - 0.65 * swell * squeeze) });
+      const squeeze = Math.exp(-Math.pow((pt.x - 426) / 108, 2));
+      put(d.el, { x: pt.x, y: pt.y + d.lane * 26 * (1 - 0.65 * swell * squeeze) });
     }
   };
 
-  return { g };
+  return { g, leftG, rightG };
 }
 
 /* ---------- BEATS ---------- */
 const BEATS = [
 
-// ============================================================================
-// PART 1: RECOGNITION, TRAGUS SIGN, PATHOGENS & FORMS
-// ============================================================================
 ['intro', "Chapitre 23 : L'otite externe et l'otite du baigneur", (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.88 });
-  cam.to({ x: 800, y: 450, z: 1.0 }, 0.15, 2.2);
-  const w = cam.world;
-
-  // Living water ripples across chalkboard bottom
-  const wavePath = path(w, '', { stroke: TEAL, 'stroke-width': 3.5, fill: 'none', opacity: 0.55 });
-  const drops = Array.from({ length: 12 }, (_, i) => ({
-    el: glowDot(w, 6, i % 2 === 0 ? TEAL : EMER, 0.8),
-    ph: i / 12,
-  }));
-  const tickIntro = (t) => {
-    let d = 'M140 560';
-    for (let x = 140; x <= 1460; x += 24) {
-      const y = 560 + Math.sin(x * 0.015 - t * 2.8) * 24 * Math.sin(((x - 140) / 1320) * Math.PI);
-      d += ` L${x} ${y.toFixed(1)}`;
-    }
-    wavePath.setAttribute('d', d);
-    const wLen = wavePath.getTotalLength();
-    for (const pt of drops) {
-      const u = (pt.ph + t * 0.14) % 1;
-      const pnt = wavePath.getPointAtLength(u * wLen);
-      put(pt.el, { x: pnt.x, y: pnt.y });
-    }
-  };
-  tickIntro(0);
-  if (!REDUCED_MOTION) clockRun(tickIntro, D);
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'MALADIES INFECTIEUSES I · CHAPITRE 23 · APhC JUIN 2025', {
-    x: 800, y: 120, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.07em',
+  AT.intro(p, D, {
+    tag: 'Maladies infectieuses I · Chapitre 23 · APhC juin 2025',
+    title: "L'otite externe",
+    subtitle: 'Gouttes topiques, tympan, mèche et urgence nécrosante',
+    rule1: 'Douleur à la mobilisation de l’oreille (tragus / pavillon) · Traitement topique, pas oral.',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['90 %', 'unilatérale'],
+      ['5 min', 'coucher après dose'],
+      ['48–72 h', 'amélioration attendue'],
+      ['7–10 j', 'durée des gouttes'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  T(titleG, "L'otite externe", { x: 800, y: 218, size: 72, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'Gouttes topiques, tympan, mèche & urgence nécrosante', { x: 800, y: 290, size: 38, weight: 800, fill: EMER, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, 'Douleur à la mobilisation de l’oreille (tragus/pavillon) · Traitement TOPIQUE, pas oral', {
-    x: 800, y: 405, size: 24, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Repères BEPC : 90 % unilatérale · P. aeruginosa / S. aureus · Amélioration 48–72 h · 7–10 jours', {
-    x: 800, y: 705, size: 21, fill: MED.chalk, o: 0, stroke: EMER,
-  }), m('rule2'));
 }],
 
 ['diag_forms', 'Signe du tragus, Pseudomonas/S. aureus & 6 formes', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 405, z: 0.94 });
-  const stage = oeCanalStage(cam.world);
+  AT.header(p, 'Reconnaissance clinique et formes', 'Signe du tragus, pathogènes fréquents et formes particulières');
+  const stage = oeCanalStage(p);
 
-  medSectionTag(p, 'Partie 1 · Reconnaissance clinique, bactéries & formes particulières');
-  medBadge(p, 'exam', m('forms'));
-
-  cam.to({ x: 465, y: 360, z: 1.22 }, m('tragus', 0.2), 1.3);
-  cam.to({ x: 1190, y: 310, z: 1.18 }, m('bugs', 0.2), 1.3);
-  cam.to({ x: 800, y: 405, z: 0.94 }, m('forms', 0.1), 1.2);
-
-  const cap1 = medLabel(p, 'Pression du tragus / traction du pavillon / mastication douloureuse = Otite EXTERNE (pas OMA)', {
-    x: 800, y: 742, size: 21, fill: CRIM, o: 0, stroke: CRIM,
-  });
-  const cap2 = medLabel(p, 'P. aeruginosa (20–60 %, eau/piscine) + S. aureus (10–70 %) · Déclencheur : eau ou cotons-tiges', {
-    x: 800, y: 742, size: 21, fill: TEAL, o: 0, stroke: TEAL,
-  });
-  const cap3 = medLabel(p, 'Néomycine = sensibilisant fréquent (dermite de contact) · Débris noirs/gris = otite fongique !', {
-    x: 800, y: 742, size: 21, fill: GOLD, o: 0, stroke: GOLD,
-  });
+  const cap1 = AT.caption(p, 'Pression du tragus / traction du pavillon / mastication douloureuse = otite externe (pas OMA).', 'at-bad');
+  const cap2 = AT.caption(p, 'P. aeruginosa (20–60 %, eau/piscine) + S. aureus (10–70 %) · Déclencheur : eau ou cotons-tiges.', 'at-ink');
+  const cap3 = AT.caption(p, 'Néomycine = dermite de contact fréquente · Débris noirs/gris = otite fongique.', 'at-warn');
 
   show(cap1, m('tragus', 0.2));
   hide(cap1, m('bugs', -0.1), 0.25);
@@ -213,10 +144,24 @@ const BEATS = [
   hide(cap2, m('forms', -0.1), 0.25);
   show(cap3, m('forms', 0.15));
 
+  put(stage.rightG, { o: 0.36 });
+  tw(stage.leftG, { o: 0.36 }, m('bugs'), 0.45, out);
+  tw(stage.rightG, { o: 1 }, m('bugs'), 0.45, out);
+  tw(stage.leftG, { o: 0.85 }, m('forms'), 0.45, out);
+
+  AT.moodTrack(D, [
+    [0,          'neutral', 'Anatomie · Conduit auditif externe'],
+    [m('tragus'),'alert',   'Signe clinique · Douleur au tragus'],
+    [m('bugs'),  'neutral', 'Pathogènes · Pseudomonas & S. aureus'],
+    [m('forms'), 'nuance',  'Formes particulières & pièges'],
+  ]);
+
   stage.g.tick(0, { swell: 0.25 });
-  if (!REDUCED_MOTION) clockRun((t) => {
-    stage.g.tick(t, { swell: 0.25 + 0.6 * ramp(t, m('tragus'), m('tragus', 1.4)) });
-  }, D);
+  if (!AT.REDUCED_MOTION) {
+    clockRun((t) => {
+      stage.g.tick(t, { swell: 0.25 + 0.6 * ramp(t, m('tragus'), m('tragus', 1.4)) });
+    }, D);
+  }
 }],
 
 ['q_part1', 'Questions BEPC · Pathogène, Tragus & Dermite de contact', () => { panel(0); }, {
@@ -268,12 +213,12 @@ const BEATS = [
 
 ['blanks_reperes', 'Rappel éclair · 4 repères chiffrés de l’otite externe', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Repères numériques BEPC');
-  const ring = mk('circle', { cx: 800, cy: 285, r: 95, fill: 'rgba(112,212,126,0.08)', stroke: EMER, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: EMER, anchor: 'middle' });
-  medLabel(p, 'Unilatéralité · Position couché · Réévaluation · Durée', { x: 800, y: 440, size: 22, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Quatre repères chiffrés à maîtriser',
+    subtitle: 'Unilatéralité, position après instillation, réévaluation et durée',
+    bigLabel: '4 repères',
+    subLabel: '90 % · 5 min · 48 h · 7 j',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -297,100 +242,88 @@ const BEATS = [
   ], done, 'Rappel éclair · Repères Otite externe'),
 }],
 
-// ============================================================================
-// PART 2: TOPICAL THERAPY, TYMPANIC PERFORATION & INTERACTIVE SIMULATOR
-// ============================================================================
 ['topical_drops', 'Traitement topique, Tympan perforé & Place des ATB oraux', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Choix des gouttes, Ototoxicité & Antibiothérapie orale');
-  medBadge(p, 'exam', m('tympan'));
-
-  // Left: Core principles & Tympanic status (x=85..775, y=135..595)
-  const topL = G(p);
-  studioCard(topL, 85, 135, 690, 460, EMER, { rx: 22, strip: 'top' });
-  medFitBoxText(topL, '1. PRINCIPES & STATUT DU TYMPAN', 97, 176, 666, { size: 21, fill: EMER, weight: 800, maxLines: 1 });
-
-  studioCard(topL, 112, 204, 636, 102, TEAL, { rx: 14, sw: 5 });
-  medFitBoxText(topL, 'Toilette auriculaire d’abord + Analgésie orale + Oreille au sec', 128, 240, 606, { size: 17, fill: TEAL, weight: 800, maxLines: 1 });
-  medFitBoxText(topL, 'Aucun topique n’agit à travers des débris · Éviter gouttes anesthésiantes', 128, 280, 606, { size: 16, fill: MED.chalk, weight: 600, maxLines: 1 });
-
-  studioCard(topL, 112, 322, 636, 118, BLUE, { rx: 14, sw: 5 });
-  medFitBoxText(topL, '✓ TYMPAN PERFORÉ, INCONNU OU TUBES → FLUOROQUINOLONE', 128, 358, 606, { size: 17, fill: BLUE, weight: 800, maxLines: 1 });
-  medFitBoxText(topL, 'Ciprofloxacine + dexaméthasone (Ciprodex : 4 gtt BID × 7 j) : NON ototoxique !', 128, 404, 606, { size: 16, fill: MED.chalk, weight: 700, maxLines: 2 });
-
-  studioCard(topL, 112, 456, 636, 114, CRIM, { rx: 14, sw: 5 });
-  medFitBoxText(topL, '✗ ÉVITER AMINOSIDES & ACIDE ACÉTIQUE SI TYMPAN ROMPU !', 128, 492, 606, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(topL, 'Ototoxicité si accès à l’oreille moyenne · Ne pas prolonger > 7 j si otorrhée résolue', 128, 538, 606, { size: 16, fill: GOLD, weight: 700, maxLines: 2 });
-
-  // Right: Topical options & Oral indications (x=815..1515, y=135..595)
-  const rG = G(p, { o: 0, x: 20 });
-  studioCard(rG, 815, 135, 700, 225, GOLD, { rx: 22 });
-  medFitBoxText(rG, '2. SI TYMPAN INTACT (ATTEINTE NON COMPLIQUÉE)', 835, 176, 668, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
-  medFitBoxText(rG, '• Gouttes ATB ± corticostéroïde (ex. polymyxine B / gramicidine 3–4 gtt TID–QID)', 835, 226, 660, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(rG, '• Acide acétique 2 % (préparé par dilution au Canada) : léger & prévention', 835, 282, 660, { size: 16, fill: TEAL, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(rG, '• Antifongique topique + nettoyage minutieux si otomycose', 835, 326, 660, { size: 16, fill: PURP, weight: 700, anchor: 'start', maxLines: 1 });
-
-  studioCard(rG, 815, 382, 700, 213, CRIM, { rx: 22 });
-  medFitBoxText(rG, '3. ANTIBIOTIQUES ORAUX : UNIQUEMENT SI...', 835, 422, 668, { size: 20, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(rG, '• Extension hors du conduit (cellulite du pavillon / peau voisine)', 835, 470, 660, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(rG, '• Otite moyenne aiguë concomitante', 835, 510, 660, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(rG, '• Diabète, immunodéficience ou suspicion d’otite externe nécrosante', 835, 550, 660, { size: 17, fill: GOLD, weight: 800, anchor: 'start', maxLines: 1 });
-  tw(topL, { o: 0.36 }, m('oral'), 0.45, out);
-  tw(rG, { o: 1, x: 0 }, m('oral'), 0.55, out);
-
-  show(medLabel(p, '★ Toujours demander si le tympan est intact ou s’il y a des tubes AVANT toute goutte !', {
-    x: 800, y: 690, size: 21, fill: BLUE, o: 0, stroke: BLUE,
-  }), m('tympan'));
+  AT.header(p, 'Choix des gouttes et sécurité tympanique', 'Toujours vérifier si le tympan est intact ou s’il y a des tubes avant toute goutte');
+  AT.twoCol(p, {
+    splitMark: m('oral'),
+    left: {
+      header: { icon: 'check', title: 'Principes et statut du tympan', cls: 'at-good' },
+      rows: [
+        { title: 'Toilette auriculaire + analgésie + oreille au sec', desc: 'Aucun topique n’agit à travers des débris · Éviter gouttes anesthésiantes.' },
+        { icon: 'check', iconCls: 'at-good-stroke', title: 'Tympan perforé, inconnu ou tubes → fluoroquinolone', desc: 'Ciprofloxacine + dexaméthasone (Ciprodex : 4 gtt BID × 7 j) : non ototoxique.' },
+      ],
+      callout: {
+        tone: 'bad', icon: 'ban', title: 'Éviter aminosides et acide acétique si tympan rompu', mark: m('tympan'), y: 454, h: 162,
+        lines: [
+          { text: 'Ototoxicité si accès à l’oreille moyenne via perforation ou tube.', cls: 'at-ink', weight: 600 },
+          { text: 'Ne pas prolonger > 7 j si l’otorrhée est résolue.', cls: 'at-ink2' },
+        ],
+      },
+    },
+    right: {
+      header: { icon: 'pill', title: 'Tympan intact et indications orales', cls: 'at-warn' },
+      rows: [
+        { title: 'Gouttes ATB ± corticostéroïde', desc: 'Polymyxine B / gramicidine 3–4 gtt TID–QID si tympan intact.' },
+        { title: 'Acide acétique 2 % · Antifongique', desc: 'Acide acétique (préparé au Canada) : léger/prévention · Antifongique si otomycose.' },
+      ],
+      callout: {
+        tone: 'bad', icon: 'alert', title: 'Antibiotiques oraux uniquement si', y: 454, h: 162,
+        lines: [
+          { text: 'Extension hors du conduit (cellulite du pavillon) ou OMA concomitante.', cls: 'at-ink', weight: 600 },
+          { text: 'Diabète, immunodéficience ou suspicion d’otite externe nécrosante.', cls: 'at-warn', weight: 600 },
+        ],
+      },
+    },
+  });
+  AT.moodTrack(D, [
+    [0,          'action', 'Choix topique · Toilette auriculaire d’abord'],
+    [m('tympan'),'alert',  'Sécurité · Tympan perforé ou tubes'],
+    [m('oral'),  'nuance', 'Exceptions · Indications ATB oraux'],
+  ]);
 }],
 
 ['sim_oe', 'Simulateur · Tympan, Ototoxicité, Mèche & Urgence nécrosante', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Otite externe : Sécurité tympanique & Triage');
+  AT.header(p, 'Simulateur clinique : otite externe', 'Testez le statut tympanique, la mèche auriculaire et le triage d’urgence');
 
-  // Top-left: Canal Penetration & Ototoxicity Meters (y=96..392)
-  studioCard(p, 80, 96, 700, 296, MED.accent, { rx: 20, strip: 'top' });
-  const scenTitle = medFitBoxText(p, 'Scénario : Enfant 9 ans · Tubes transtympaniques + otorrhée', 92, 128, 676, { size: 18, fill: EMER, weight: 800, maxLines: 1 });
+  const scenTitle = AT.fitText(p, 'Enfant 9 ans · Tubes transtympaniques + otorrhée', 86, 162, 660, { size: 18, weight: 700, cls: 'at-accent at-display', maxLines: 1 });
 
-  T(p, 'Pénétration du médicament au fond du conduit', { x: 112, y: 174, size: 17, weight: 800, fill: MED.chalk });
-  const penValT = T(p, '20 %', { x: 745, y: 174, size: 20, weight: 800, fill: GOLD, anchor: 'end' });
-  mk('rect', { x: 112, y: 188, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const penBar = mk('rect', { x: 112, y: 188, width: 120, height: 26, rx: 13, fill: GOLD }, p);
+  AT.text(p, 'Pénétration du médicament au fond du conduit', { x: 86, y: 214, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const penValT = AT.text(p, '20 %', { x: 736, y: 214, 'font-size': 18, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-ink at-sans' });
+  mk('rect', { x: 86, y: 228, width: 650, height: 14, rx: 7, class: 'at-surface2' }, p);
+  const penBar = mk('rect', { x: 86, y: 228, width: 120, height: 14, rx: 7, class: 'at-warn-fill' }, p);
 
-  T(p, 'Risque d’ototoxicité / complication grave', { x: 112, y: 264, size: 17, weight: 800, fill: MED.chalk });
-  const otoValT = T(p, '10 %', { x: 745, y: 264, size: 20, weight: 800, fill: GREEN, anchor: 'end' });
-  mk('rect', { x: 112, y: 278, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const otoBar = mk('rect', { x: 112, y: 278, width: 60, height: 26, rx: 13, fill: GREEN }, p);
+  AT.text(p, 'Risque d’ototoxicité / complication grave', { x: 86, y: 286, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const otoValT = AT.text(p, '10 %', { x: 736, y: 286, 'font-size': 18, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-ink at-sans' });
+  mk('rect', { x: 86, y: 300, width: 650, height: 14, rx: 7, class: 'at-surface2' }, p);
+  const otoBar = mk('rect', { x: 86, y: 300, width: 60, height: 14, rx: 7, class: 'at-good-fill' }, p);
 
-  const statusLbl = medLabel(p, 'Choisissez les interventions sûres pour ce tableau', { x: 430, y: 360, size: 17, fill: GOLD, stroke: GOLD });
+  const statusLbl = AT.text(p, '', { x: 86, y: 368, 'font-size': 16.5, 'font-weight': 700, cls: 'at-warn at-sans' });
+  const alertRibbon = AT.text(p, '', { x: 86, y: 398, 'font-size': 14.5, 'font-weight': 500, cls: 'at-ink2 at-sans' });
 
-  // Top-right: 4 Safety & Clinical Meters (y=96..392)
-  studioCard(p, 810, 96, 710, 296, BLUE, { rx: 20, strip: 'top' });
-  medFitBoxText(p, 'CONTRÔLE INFECTIEUX & SÉCURITÉ CLINIQUE', 822, 128, 686, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
+  AT.rule(p, 784, 150, 784, 412, 1);
 
+  AT.text(p, 'Contrôle infectieux et sécurité clinique', { x: 824, y: 162, 'font-size': 18, 'font-weight': 700, cls: 'at-ink at-display' });
   const meters = [
-    { key: 'clean', name: 'Accès / Toilette',    y: 175, col: TEAL },
-    { key: 'agent', name: 'Agent approprié',     y: 230, col: BLUE },
-    { key: 'oto',   name: 'Sécurité tympan',     y: 285, col: GREEN },
-    { key: 'urg',   name: 'Triage urgence',      y: 340, col: CRIM },
+    { key: 'clean', name: 'Accès / Toilette',  y: 214 },
+    { key: 'agent', name: 'Agent approprié',   y: 266 },
+    { key: 'oto',   name: 'Sécurité tympan',   y: 318 },
+    { key: 'urg',   name: 'Triage urgence',    y: 370 },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(20,30,27,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 848, mt.y + 6, 211, { size: 15, fill: MED.chalk, weight: 700, maxLines: 1 });
-    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 40, height: 20, rx: 10, fill: mt.col }, p);
-    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    AT.text(p, mt.name, { x: 824, y: mt.y, 'font-size': 14.5, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+    mk('rect', { x: 1054, y: mt.y - 10, width: 320, height: 10, rx: 5, class: 'at-surface2' }, p);
+    const bar = mk('rect', { x: 1054, y: mt.y - 10, width: 60, height: 10, rx: 5, class: 'at-good-fill' }, p);
+    const st  = AT.text(p, 'BASE', { x: 1514, y: mt.y, 'font-size': 14, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-ink2 at-sans' });
     return { ...mt, bar, st };
   });
 
-  const alertRibbon = medLabel(p, 'Sélectionnez un scénario puis activez la prise en charge optimale', {
-    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
-  });
-
   const SCENARIOS = {
-    perf:    { name: 'Scénario : Enfant 9 ans · Tubes transtympaniques + otorrhée' },
-    swollen: { name: 'Scénario : Nageuse 14 ans · Conduit fermé par l’œdème (tympan intact)' },
-    necro:   { name: 'Scénario : Homme 74 ans diabétique · Douleur nocturne disproportionnée' },
-    fungal:  { name: 'Scénario : 52 ans · Prurit + débris noirs après 14 j de gouttes ATB' },
+    perf:    { name: 'Enfant 9 ans · Tubes transtympaniques + otorrhée' },
+    swollen: { name: 'Nageuse 14 ans · Conduit fermé par l’œdème (tympan intact)' },
+    necro:   { name: 'Homme 74 ans diabétique · Douleur nocturne disproportionnée' },
+    fungal:  { name: '52 ans · Prurit + débris noirs après 14 j de gouttes ATB' },
   };
 
   const sim = S.oeSim = {
@@ -412,54 +345,57 @@ const BEATS = [
 
       penValT.textContent = `${pen} %`;
       otoValT.textContent = `${oto} %`;
-      penBar.setAttribute('width', (6.33 * pen).toFixed(1));
-      penBar.setAttribute('fill', pen >= 85 ? GREEN : pen >= 50 ? GOLD : CRIM);
-      otoBar.setAttribute('width', (6.33 * oto).toFixed(1));
-      otoBar.setAttribute('fill', oto >= 60 ? CRIM : GREEN);
+      penBar.setAttribute('width', (6.5 * pen).toFixed(1));
+      penBar.setAttribute('class', pen >= 85 ? 'at-good-fill' : pen >= 50 ? 'at-warn-fill' : 'at-bad-fill');
+      otoBar.setAttribute('width', (6.5 * oto).toFixed(1));
+      otoBar.setAttribute('class', oto >= 60 ? 'at-bad-fill' : 'at-good-fill');
 
       let cleanOk = !!o.clean, agentOk = false, otoOk = oto < 50, urgOk = true, msg = '', rib = '';
 
       if (this.scen === 'perf') {
         agentOk = !!o.fq && !o.amino;
-        if (o.amino) { msg = '🚨 OTOTOXICITÉ : Aminoside sur tubes !'; rib = '🚨 JAMAIS d’aminoside sur tympan perforé ou tubes → Remplacer par une fluoroquinolone (Ciprodex) !'; }
-        else if (agentOk && cleanOk) { msg = '✓ Fluoroquinolone topique + Toilette : Sûr !'; rib = '✓ PARFAIT : Les fluoroquinolones otiques ne sont pas ototoxiques en présence de tubes/perforation !'; }
+        if (o.amino) { msg = 'OTOTOXICITÉ : aminoside sur tubes'; rib = 'Jamais d’aminoside sur tympan perforé ou tubes → fluoroquinolone (Ciprodex).'; }
+        else if (agentOk && cleanOk) { msg = 'Fluoroquinolone topique + toilette : sûr'; rib = 'Parfait : les fluoroquinolones otiques ne sont pas ototoxiques avec tubes ou perforation.'; }
         else { msg = 'Choisissez la goutte non ototoxique'; rib = 'Tubes transtympaniques en place : quelle classe topique est sécuritaire ?'; }
       } else if (this.scen === 'swollen') {
         cleanOk = !!o.clean && !!o.wick;
         agentOk = (!!o.fq || !!o.amino) && !!o.wick;
-        if (!o.wick) { msg = '⚠ Conduit fermé : les gouttes n’entrent pas !'; rib = '⚠ Conduit obstrué par l’œdème → Poser une MÈCHE auriculaire (2–5 j) pour acheminer les gouttes !'; }
-        else if (agentOk && cleanOk) { msg = '✓ Mèche auriculaire (2–5 j) + Gouttes ATB !'; rib = '✓ PARFAIT : La mèche réduit l’œdème et conduit la goutte sur toute la longueur du canal !'; }
+        if (!o.wick) { msg = 'Conduit fermé : les gouttes n’entrent pas'; rib = 'Conduit obstrué par l’œdème → poser une mèche auriculaire (2–5 j).'; }
+        else if (agentOk && cleanOk) { msg = 'Mèche auriculaire (2–5 j) + gouttes ATB'; rib = 'Parfait : la mèche réduit l’œdème et conduit la goutte jusqu’au fond du canal.'; }
         else { msg = 'Ajoutez une goutte ATB sur la mèche'; rib = 'Mèche en place : ajoutez maintenant les gouttes antibiotiques topiques.'; }
       } else if (this.scen === 'necro') {
         urgOk = !!o.urg && !o.fq && !o.amino;
         cleanOk = !!o.urg;
         agentOk = !!o.urg;
-        if (o.urg && !o.fq && !o.amino) { msg = '✓ ORIENTATION URGENTE (Imagerie + IV) !'; rib = '✓ RÉFLEXE VITAL : Otite externe nécrosante (Pseudomonas) = urgence hospitalière, 0 goutte au comptoir !'; }
-        else { msg = '🚨 URGENCE : Otite externe nécrosante !'; rib = '🚨 Patient âgé diabétique + douleur disproportionnée → Aucune goutte : orienter d’URGENCE !'; }
+        if (o.urg && !o.fq && !o.amino) { msg = 'Orientation urgente (imagerie + IV)'; rib = 'Réflexe vital : otite externe nécrosante = urgence hospitalière, 0 goutte au comptoir.'; }
+        else { msg = 'URGENCE : otite externe nécrosante'; rib = 'Patient âgé diabétique + douleur disproportionnée → orienter d’urgence.'; }
       } else if (this.scen === 'fungal') {
         agentOk = !!o.fung && !o.fq && !o.amino;
-        if (agentOk && cleanOk) { msg = '✓ Nettoyage minutieux + Antifongique topique !'; rib = '✓ PARFAIT : Débris noirs/cotonneux post-ATB = otomycose → nettoyage + antifongique topique !'; }
-        else if (o.fq || o.amino) { msg = '⚠ Un antibactérien aggrave l’otomycose !'; rib = '⚠ Les gouttes antibactériennes prolongées ont causé cette mycose : passer à un antifongique + nettoyage.'; }
+        if (agentOk && cleanOk) { msg = 'Nettoyage minutieux + antifongique topique'; rib = 'Parfait : débris noirs/cotonneux post-ATB = otomycose → nettoyage + antifongique.'; }
+        else if (o.fq || o.amino) { msg = 'Un antibactérien aggrave l’otomycose'; rib = 'Passer à un antifongique topique + nettoyage minutieux.'; }
         else { msg = 'Traitez l’otomycose (nettoyage + antifongique)'; rib = 'Débris noirs/gris après 2 semaines de gouttes ATB : quelle conduite ?'; }
       }
 
       const vals = {
-        clean: [cleanOk ? 100 : 20, cleanOk ? 'OK ✓' : 'BLOQUÉ', cleanOk ? GREEN : CRIM],
-        agent: [agentOk ? 100 : 20, agentOk ? 'OPTIMAL ✓' : 'À AJUSTER', agentOk ? GREEN : GOLD],
-        oto:   [otoOk ? 100 : 10,   otoOk ? 'SÛR ✓' : 'DANGER !', otoOk ? GREEN : CRIM],
-        urg:   [urgOk ? 100 : 10,   urgOk ? 'SÛR ✓' : 'URGENCE !', urgOk ? GREEN : CRIM],
+        clean: [cleanOk ? 100 : 20, cleanOk ? 'OK' : 'BLOQUÉ', cleanOk ? 'at-good-fill' : 'at-bad-fill', cleanOk ? 'at-good' : 'at-bad'],
+        agent: [agentOk ? 100 : 20, agentOk ? 'OPTIMAL' : 'À AJUSTER', agentOk ? 'at-good-fill' : 'at-warn-fill', agentOk ? 'at-good' : 'at-warn'],
+        oto:   [otoOk ? 100 : 10,   otoOk ? 'SÛR' : 'DANGER', otoOk ? 'at-good-fill' : 'at-bad-fill', otoOk ? 'at-good' : 'at-bad'],
+        urg:   [urgOk ? 100 : 10,   urgOk ? 'SÛR' : 'URGENCE', urgOk ? 'at-good-fill' : 'at-bad-fill', urgOk ? 'at-good' : 'at-bad'],
       };
       mUI.forEach((mRow) => {
-        const [pct, txt, col] = vals[mRow.key];
-        mRow.bar.setAttribute('width', (2.7 * pct).toFixed(1));
-        mRow.bar.setAttribute('fill', col);
+        const [pct, txt, fillCls, txtCls] = vals[mRow.key];
+        mRow.bar.setAttribute('width', (3.2 * pct).toFixed(1));
+        mRow.bar.setAttribute('class', fillCls);
         mRow.st.textContent = txt;
-        mRow.st.setAttribute('fill', col);
+        mRow.st.setAttribute('class', txtCls + ' at-sans');
       });
 
       const okAll = cleanOk && agentOk && otoOk && urgOk;
-      statusLbl.setText(msg, okAll ? GREEN : (!otoOk || !urgOk) ? CRIM : GOLD);
-      alertRibbon.setText(rib, okAll ? GREEN : (!otoOk || !urgOk) ? CRIM : GOLD);
+      const isBad = !otoOk || !urgOk;
+      AT.mood(okAll ? 'action' : isBad ? 'alert' : 'exam', okAll ? 'Conduite optimale' : isBad ? 'Alerte clinique' : 'Simulateur clinique');
+      statusLbl.textContent = msg;
+      statusLbl.setAttribute('class', (okAll ? 'at-good' : isBad ? 'at-bad' : 'at-warn') + ' at-sans');
+      alertRibbon.textContent = rib;
       if (this.onStatus) this.onStatus(`${SCENARIOS[this.scen].name} — Pénétration ${pen} %, Ototoxicité ${oto} %. ${rib}`);
     },
     setScen(sc) {
@@ -482,7 +418,7 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band sim-band', maxH: 418 }, [
+  ask: (done) => quiz({ x: 80, y: 454, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-23-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quelle goutte choisir si le tympan est perforé ou si des tubes sont en place'), ' ?'],
@@ -556,59 +492,59 @@ const BEATS = [
             'Les aminosides sont potentiellement ototoxiques s’ils atteignent l’oreille moyenne via une perforation ou un tube.',
             'L’acide acétique à 2 % irrite fortement et est potentiellement ototoxique si le tympan est perforé.',
           ],
-          () => floatText('Tympan rompu = Fluoroquinolone ✓', 800, 400, GREEN)
+          () => floatText('Tympan rompu = Fluoroquinolone', 800, 400, '#6fd39c')
         )(qBox, api);
       },
     },
   ], done, 'Simulateur · Otite externe'),
 }],
 
-// ============================================================================
-// PART 3: INSTILLATION TECHNIQUE, EAR WICK & DOSING COUNSELING
-// ============================================================================
 ['instillation_wick', 'Technique d’instillation, Mèche auriculaire & Durée', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 3 · Instillation parfaite, Mèche (2–5 j) & Posologie');
-  medBadge(p, 'exam', m('prep'));
+  AT.header(p, 'Instillation, mèche et durée de cure', 'Un geste rigoureux évite vertiges, échec thérapeutique et récidive');
 
-  // 3 cards (x=90, 577, 1065, width=445, y=145..605)
-  const c1 = G(p, { o: 0, y: 18 });
-  studioCard(c1, 90, 145, 445, 460, BLUE, { rx: 22, strip: 'top' });
-  medFitBoxText(c1, '1. PRÉPARATION (PIÈGE BEPC)', 102, 188, 421, { size: 20, fill: BLUE, weight: 800, maxLines: 1 });
-  medPill(c1, { x: 312, y: 246, label: 'Réchauffer le flacon dans les mains !', color: GOLD, size: 16 });
-  medFitBoxText(c1, 'Gouttes froides → réflexe calorique vestibulaire → VERTIGES & NAUSÉES !', 106, 316, 413, { size: 17, fill: CRIM, weight: 800, maxLines: 2 });
-  medFitBoxText(c1, '• Agiter bien si suspension (ex. Ciprodex)', 110, 392, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(c1, '• Ne jamais toucher l’oreille avec l’embout', 110, 444, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(c1, '• Jamais de coton-tige avant la dose !', 110, 496, 405, { size: 17, fill: GOLD, weight: 800, anchor: 'start', maxLines: 1 });
-  tw(c1, { o: 1, y: 0 }, m('prep'), 0.55, out);
+  const topG = G(p);
+  AT.twoCol(topG, {
+    splitMark: m('pull'),
+    yTop: 148,
+    left: {
+      header: { icon: 'spark', title: 'Préparation (piège BEPC)', cls: 'at-accent' },
+      rows: [
+        { title: 'Réchauffer le flacon dans les mains', desc: 'Gouttes froides → réflexe calorique vestibulaire → vertiges et nausées.' },
+        { title: 'Agiter bien si suspension (Ciprodex)', desc: 'Ne jamais toucher l’oreille avec l’embout.' },
+        { title: 'Jamais de coton-tige avant la dose', desc: 'Abîme le conduit et pousse les débris vers le tympan.' },
+      ],
+    },
+    right: {
+      header: { icon: 'clock', title: 'Mèche auriculaire et posologie', cls: 'at-warn' },
+      rows: [
+        { title: 'Mèche auriculaire (2–5 jours)', desc: 'Si conduit fermé par l’œdème : achemine la goutte au fond du canal.' },
+        { title: 'Posologies usuelles', desc: 'Ciprodex : 4 gtt BID × 7 j · Polymyxine B : 3–4 gtt TID–QID.' },
+        { title: 'Poursuite après amélioration', desc: 'Continuer 2–3 jours après la fin des symptômes (total 7–10 j).' },
+      ],
+    },
+  });
 
-  const c2 = G(p, { o: 0, y: 18 });
-  studioCard(c2, 577, 145, 445, 460, EMER, { rx: 22, strip: 'top' });
-  medFitBoxText(c2, '2. INSTILLATION EN 4 GESTES', 589, 188, 421, { size: 20, fill: EMER, weight: 800, maxLines: 1 });
-  medFitBoxText(c2, '1) Couchez-vous, oreille atteinte vers le haut', 597, 250, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  studioCard(c2, 599, 278, 401, 112, TEAL, { rx: 14, sw: 5 });
-  medFitBoxText(c2, '2) Redresser le conduit :', 615, 310, 372, { size: 17, fill: TEAL, weight: 800, anchor: 'start', maxLines: 1 });
-  medFitBoxText(c2, '• Adulte / ≥ 3 ans : HAUT et ARRIÈRE', 615, 344, 372, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(c2, '• Enfant < 3 ans : BAS et ARRIÈRE', 615, 374, 372, { size: 16, fill: GOLD, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(c2, '3) Faire couler sur la paroi + pomper le tragus', 597, 434, 405, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
-  medFitBoxText(c2, '4) Rester couché 5 MINUTES puis essuyer l’excédent', 597, 508, 405, { size: 17, fill: GREEN, weight: 800, anchor: 'start', maxLines: 2 });
-  tw(c1, { o: 0.36 }, m('pull'), 0.45, out);
-  tw(c2, { o: 1, y: 0 }, m('pull'), 0.55, out);
+  const stepG = AT.steps(p, {
+    y: 484,
+    title: 'Instillation en 4 gestes',
+    items: [
+      { num: 1, title: 'Se coucher', desc: 'Oreille atteinte vers le haut' },
+      { num: 2, title: 'Redresser le conduit', desc: '≥ 3 ans : haut/arrière · < 3 ans : bas/arrière' },
+      { num: 3, title: 'Instiller sur la paroi', desc: 'Puis pomper doucement le tragus' },
+      { num: 4, title: 'Rester couché 5 min', desc: 'Essuyer l’excédent à l’extérieur' },
+    ],
+    note: 'Réchauffer toujours le flacon entre les mains avant d’instiller.',
+  });
+  put(stepG, { o: 0, y: 14 });
+  tw(stepG, { o: 1, y: 0 }, m('pull'), 0.5, out);
+  tw(topG, { o: 0.45 }, m('wick'), 0.4, out);
 
-  const c3 = G(p, { o: 0, y: 18 });
-  studioCard(c3, 1065, 145, 445, 460, GOLD, { rx: 22, strip: 'top' });
-  medFitBoxText(c3, '3. MÈCHE & DURÉE DE CURE', 1077, 188, 421, { size: 20, fill: GOLD, weight: 800, maxLines: 1 });
-  studioCard(c3, 1087, 218, 401, 146, PURP, { rx: 14, sw: 5 });
-  medFitBoxText(c3, 'MÈCHE AURICULAIRE (2–5 JOURS)', 1103, 254, 370, { size: 17, fill: PURP, weight: 800, maxLines: 1 });
-  medFitBoxText(c3, 'Si conduit fermé par l’œdème : la mèche achemine la goutte au fond du canal !', 1105, 304, 366, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-
-  studioCard(c3, 1087, 382, 401, 196, GREEN, { rx: 14, sw: 5 });
-  medFitBoxText(c3, 'POSOLOGIE & POURSUITE', 1103, 418, 370, { size: 17, fill: GREEN, weight: 800, maxLines: 1 });
-  medFitBoxText(c3, '• Ciprodex : 4 gtt BID × 7 jours', 1105, 458, 362, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(c3, '• Polymyxine B : 3–4 gtt TID–QID', 1105, 496, 362, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(c3, '★ Continuer 2–3 j APRÈS fin des symptômes (7–10 j)', 1105, 540, 362, { size: 15, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  tw(c2, { o: 0.36 }, m('wick'), 0.45, out);
-  tw(c3, { o: 1, y: 0 }, m('wick'), 0.55, out);
+  AT.moodTrack(D, [
+    [0,        'nuance', 'Préparation · Réchauffer le flacon'],
+    [m('pull'),'action', 'Technique · 4 gestes d’instillation'],
+    [m('wick'),'action', 'Mèche auriculaire (2–5 j) & durée'],
+  ]);
 }],
 
 ['q_part2', 'Questions BEPC · Réchauffer le flacon, Posologie & Ototoxicité', () => { panel(0); }, {
@@ -665,77 +601,63 @@ const BEATS = [
   ], done, 'Triage rapide · Otite externe'),
 }],
 
-// ============================================================================
-// PART 4: NECROTIZING OTITIS EXTERNA, FOLLOW-UP, PREVENTION & SUMMARY
-// ============================================================================
 ['necrotizing_prev', 'Otite externe nécrosante, Suivi 48–72 h & Prévention', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 4 · Urgence nécrosante, Surveillance & Prévention');
-  medBadge(p, 'exam', m('necro'));
-
-  // Top-left: Necrotizing (Malignant) Otitis Externa (x=90..775, y=135..410)
-  const necG = G(p, { o: 0, x: -20 });
-  studioCard(necG, 90, 135, 685, 275, CRIM, { rx: 22 });
-  const alDot = mk('circle', { cx: 124, cy: 170, r: 8, fill: CRIM }, necG);
-  medFitBoxText(necG, '🚨 OTITE EXTERNE NÉCROSANTE (MALIGNE)', 136, 176, 625, { size: 20, fill: CRIM, weight: 800, maxLines: 1 });
-  medFitBoxText(necG, '• Pseudomonas invasif s’étendant à l’os temporal / base du crâne', 112, 226, 641, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(necG, '• Terrain : personne âgée, diabétique ou immunodéprimée', 112, 268, 641, { size: 17, fill: GOLD, weight: 800, anchor: 'start', maxLines: 1 });
-  medFitBoxText(necG, '• Signes : douleur disproportionnée, tissu de granulation, paralysie VII', 112, 310, 641, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(necG, '→ URGENCE : imagerie + ATB systémiques IV (0 goutte au comptoir !)', 112, 362, 641, { size: 17, fill: CRIM, weight: 800, anchor: 'start', maxLines: 1 });
-  tw(necG, { o: 1, x: 0 }, m('necro'), 0.55, out);
-
-  // Top-right: Follow-up 48-72h (x=815..1510, y=135..410)
-  const fuG = G(p, { o: 0, x: 20 });
-  studioCard(fuG, 815, 135, 695, 275, BLUE, { rx: 22 });
-  medFitBoxText(fuG, 'SUIVI CLINIQUE & RÉÉVALUATION', 835, 176, 663, { size: 20, fill: BLUE, weight: 800, maxLines: 1 });
-  medFitBoxText(fuG, '• Amélioration nette attendue en 48 à 72 heures', 835, 228, 655, { size: 17, fill: GREEN, weight: 800, anchor: 'start', maxLines: 1 });
-  medFitBoxText(fuG, '• Suivi habituel à 3–5 jours puis en fin de traitement (7–10 j)', 835, 276, 655, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
-  medFitBoxText(fuG, '• Aucune amélioration à 48–72 h → revoir diagnostic : otomycose, dermite de contact ou conduit fermé (mèche) !', 835, 336, 655, { size: 16, fill: GOLD, weight: 700, anchor: 'start', maxLines: 2 });
-  tw(necG, { o: 0.36 }, m('followup'), 0.45, out);
-  tw(fuG, { o: 1, x: 0 }, m('followup'), 0.55, out);
-
-  // Bottom: Prevention Banner (x=90..1510, y=440..640)
-  const prG = G(p, { o: 0, y: 18 });
-  studioCard(prG, 90, 440, 1420, 200, EMER, { rx: 22, strip: 'top' });
-  medFitBoxText(prG, 'PRÉVENTION : GARDER LE CONDUIT SEC, ACIDE & INTACT', 102, 482, 1396, { size: 21, fill: EMER, weight: 800, maxLines: 1 });
-  medFitBoxText(prG, '✓ Assécher après baignade/douche : incliner la tête + séchoir réglage le plus bas à bout de bras · ✓ Gouttes acidifiantes si récidives', 102, 534, 1396, { size: 17, fill: MED.chalk, weight: 700, maxLines: 1 });
-  medFitBoxText(prG, '✗ JAMAIS de cotons-tiges (retirent le cérumen protecteur et abrasent la peau) · ✓ Ne pas retirer tout le cérumen !', 102, 580, 1396, { size: 17, fill: GOLD, weight: 800, maxLines: 1 });
-  medFitBoxText(prG, '✓ Nettoyer prothèses auditives & écouteurs · ✓ Traiter la dermatose sous-jacente (eczéma/psoriasis)', 102, 622, 1396, { size: 17, fill: TEAL, weight: 700, maxLines: 1 });
-  tw(fuG, { o: 0.36 }, m('prev'), 0.45, out);
-  tw(prG, { o: 1, y: 0 }, m('prev'), 0.55, out);
-
-  if (!REDUCED_MOTION) clockRun((t) => {
-    alDot.setAttribute('r', (6.5 + 3.5 * Math.abs(Math.sin(t * 4))).toFixed(1));
-  }, D);
+  AT.header(p, 'Urgence nécrosante, suivi et prévention', 'Reconnaître l’urgence vitale et protéger durablement le conduit');
+  AT.twoCol(p, {
+    leftMark: m('necro'),
+    splitMark: m('followup'),
+    left: {
+      header: { icon: 'alert', title: 'Otite externe nécrosante (maligne)', cls: 'at-bad' },
+      rows: [
+        { title: 'Pseudomonas invasif (os temporal / crâne)', desc: 'Terrain : personne âgée, diabétique ou immunodéprimée.' },
+        { title: 'Signes d’alarme majeurs', desc: 'Douleur nocturne disproportionnée, tissu de granulation, paralysie du VII.' },
+      ],
+      callout: {
+        tone: 'bad', icon: 'ban', title: 'Conduite immédiate', y: 454, h: 150,
+        lines: [
+          { text: 'Aucune goutte au comptoir : urgence hospitalière.', cls: 'at-bad', weight: 700 },
+          { text: 'Imagerie + antibiothérapie systémique IV.', cls: 'at-ink' },
+        ],
+      },
+    },
+    right: {
+      header: { icon: 'clock', title: 'Suivi clinique et prévention', cls: 'at-good' },
+      rows: [
+        { title: 'Amélioration attendue en 48–72 h', desc: 'Suivi à 3–5 j puis fin de cure (7–10 j). Échec → revoir diagnostic.' },
+        { title: 'Assécher après baignade ou douche', desc: 'Incliner la tête + séchoir réglage bas à bout de bras · Acidifiant si récidives.' },
+        { title: 'Protéger le cérumen', desc: 'Jamais de cotons-tiges · Nettoyer prothèses/écouteurs · Traiter dermatose.' },
+      ],
+      callout: {
+        tone: 'surface', icon: 'check', title: 'Prévenir les récidives', mark: m('prev'), y: 454, h: 150,
+        lines: [
+          { text: 'Garder le conduit sec, acide et intact.', cls: 'at-good', weight: 700 },
+          { text: 'Ne pas retirer tout le cérumen protecteur.', cls: 'at-ink2' },
+        ],
+      },
+    },
+  });
+  AT.moodTrack(D, [
+    [0,             'alert',  'Urgence · Otite externe nécrosante'],
+    [m('followup'), 'nuance', 'Suivi · Réévaluation à 48–72 h'],
+    [m('prev'),     'action', 'Prévention · Conduit sec et intact'],
+  ]);
 }],
 
 ['summary', 'Synthèse réflexe · Chapitre 23 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 23 · Synthèse finale');
-
-  const pillars = [
-    ['1. Reconnaissance & Germes', 'Douleur au tragus / pavillon / mastication = Otite externe (90 % unilatérale) · P. aeruginosa & S. aureus · Traitement TOPIQUE, pas oral', EMER],
-    ['2. Tympan & Sécurité ototoxique', 'Toilette auriculaire d’abord · Tympan perforé, inconnu ou tubes → Fluoroquinolone (Ciprodex) · JAMAIS aminoside ni acide acétique !', BLUE],
-    ['3. Technique, Mèche & Durée', 'Réchauffer le flacon (vertiges !) · Haut & arrière (adulte) / bas & arrière (< 3 ans) · Couché 5 min · Mèche 2–5 j si fermé · 7–10 j (+ 2–3 j)', GOLD],
-    ['4. Urgence, Pièges & Prévention', 'Âgé/diabétique + douleur disproportionnée = Nécrosante (URGENCE IV) · Néomycine = dermite · Débris noirs = fongique · Zéro coton-tige', CRIM],
-  ];
-
-  const pGroups = pillars.map(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    studioCard(g, 95, y, 1410, 102, col, { rx: 18, sw: 7 });
-    medFitBoxText(g, hd, 120, y + 38, 1368, { size: 22, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(g, body, 120, y + 76, 1368, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
-    if (i > 0) tw(pGroups[i - 1], { o: 0.36 }, m('recap', i * 0.5), 0.4, out);
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
-    return g;
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe : otite externe',
+    subtitle: 'Quatre automatismes essentiels pour l’examen BEPC',
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['Reconnaissance et germes', 'Douleur au tragus / pavillon / mastication = otite externe (90 % unilatérale).', 'P. aeruginosa & S. aureus · Traitement topique, pas oral.'],
+      ['Tympan et sécurité ototoxique', 'Toilette auriculaire d’abord · Perforé, inconnu ou tubes → fluoroquinolone.', 'Jamais aminoside ni acide acétique si tympan rompu.'],
+      ['Technique, mèche et durée', 'Réchauffer le flacon (vertiges) · Haut/arrière (≥ 3 ans), bas/arrière (< 3 ans).', 'Couché 5 min · Mèche 2–5 j si fermé · 7–10 j (+ 2–3 j).'],
+      ['Urgence, pièges et prévention', 'Âgé/diabétique + douleur disproportionnée = nécrosante (urgence IV).', 'Néomycine = dermite · Débris noirs = fongique · Zéro coton-tige.'],
+    ],
   });
-  pGroups.forEach((g) => tw(g, { o: 1 }, m('end'), 0.45, out));
-
-  const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: EMER, o: 0, stroke: EMER,
-  }), m('end'));
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

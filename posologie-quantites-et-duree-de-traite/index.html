@@ -23,14 +23,6 @@
 'use strict';
 
 MED.accent = '#818cf8';
-const ACC   = '#818cf8';
-const CRIM  = '#f06565';
-const GOLD  = '#f2b84b';
-const GREEN = '#6fd38a';
-const PURP  = '#b08af5';
-const TEAL  = '#4ec9b0';
-const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 const CHAPTER = {
   number: 134,
   label: 134,
@@ -44,61 +36,46 @@ const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
 
-function glowDot(p, r, fill, o = 1) {
-  return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
-}
-
-/* ---------- Reusable vector primitives for Chapter 134 ---------- */
-
+/* ---------- Bespoke Dosing Pipeline & Reconstitution Vial Stages ---------- */
 function dosingPipelineStage(w) {
   const g = G(w);
 
-  // 4-step conveyor pipeline (x=110..1490, y=210..420)
   const steps = [
-    { x: 110, w: 300, title: '1. UNITÉS & DOSE', sub: 'lb ÷ 2,2 → kg\nmg/kg × poids', col: ACC },
-    { x: 470, w: 300, title: '2. DOSE / JOUR', sub: '× fréquence/jour\n(BID ×2 · TID ×3 · QID ×4)', col: TEAL },
-    { x: 830, w: 300, title: '3. TOTAL CURE', sub: '× nombre de jours\n(+ Mitte / renouv. ?)', col: GOLD },
-    { x: 1190, w: 300, title: '4. FORMAT FINAL', sub: '÷ concentration stock\n→ mL · co · bouteilles', col: GREEN },
+    { x: 86,  w: 320, num: '1', title: 'Unités & dose',   l1: 'lb ÷ 2,2 → kg',            l2: 'mg/kg × poids (g × 1 000)', cls: 'at-accent' },
+    { x: 452, w: 320, num: '2', title: 'Dose / jour',     l1: '× fréquence / jour',       l2: 'BID ×2 · TID ×3 · QID ×4',  cls: 'at-ink' },
+    { x: 818, w: 320, num: '3', title: 'Total cure',      l1: '× nombre de jours',        l2: '+ Mitte / renouv. ?',       cls: 'at-warn' },
+    { x: 1184, w: 330, num: '4', title: 'Format final',   l1: '÷ concentration stock',    l2: '→ mL · co · bouteilles',    cls: 'at-good' },
   ];
 
-  // Connecting rails
-  path(g, 'M410 310 H470 M770 310 H830 M1130 310 H1190', {
-    stroke: ACC, 'stroke-width': 4, 'stroke-dasharray': '10 6', fill: 'none',
+  path(g, 'M406 296 H452 M772 296 H818 M1138 296 H1184', {
+    class: 'at-accent-stroke', 'stroke-width': 2.6, 'stroke-dasharray': '8 6', fill: 'none',
   });
 
   steps.forEach((st) => {
-    mk('rect', {
-      x: st.x, y: 215, width: st.w, height: 190, rx: 22,
-      fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5,
-    }, g);
-    mk('rect', { x: st.x + 22, y: 215, width: st.w - 44, height: 5, rx: 2.5, fill: st.col }, g);
-    medFitBoxText(g, st.title, st.x + 12, 260, st.w - 24, { size: 19, fill: st.col, weight: 800, minSize: 11, maxLines: 2 });
-    const lines = st.sub.split('\n');
-    medFitBoxText(g, lines[0], st.x + 12, 314, st.w - 24, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-    medFitBoxText(g, lines[1], st.x + 12, 362, st.w - 24, { size: 15, fill: MED.dim, weight: 600, minSize: 11, maxLines: 2 });
+    mk('rect', { x: st.x, y: 204, width: st.w, height: 184, rx: 16, class: 'at-surface', 'stroke-width': 1.3 }, g);
+    mk('circle', { cx: st.x + 34, cy: 242, r: 16, class: 'at-surface2', 'stroke-width': 1.2 }, g);
+    AT.text(g, st.num, { x: st.x + 34, y: 248, 'font-size': 15, 'font-weight': 700, 'text-anchor': 'middle', cls: st.cls + ' at-sans' });
+    AT.fitText(g, st.title, st.x + 62, 248, st.w - 78, { size: 19, weight: 700, cls: st.cls + ' at-display', maxLines: 1 });
+    AT.fitText(g, st.l1, st.x + 22, 306, st.w - 44, { size: 16.5, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
+    AT.fitText(g, st.l2, st.x + 22, 346, st.w - 44, { size: 14.5, weight: 500, cls: 'at-ink2 at-sans', maxLines: 1 });
   });
 
-  // Animated dose tokens flowing along the pipeline path
-  const tokenRail = path(g, 'M130 196 H1470', {
-    stroke: 'rgba(129,140,248,0.22)', 'stroke-width': 3, fill: 'none', 'stroke-dasharray': '8 8',
-  });
+  const tokenRail = path(g, 'M106 184 H1494', { class: 'at-hairline', 'stroke-width': 2.2, fill: 'none', 'stroke-dasharray': '6 8' });
   const tokenRailLen = tokenRail.getTotalLength();
   const tokens = Array.from({ length: 8 }, (_, i) => ({
-    el: glowDot(g, 8, i % 2 ? ACC : GOLD, 0.92),
+    el: mk('circle', { cx: 0, cy: 0, r: 5.5, class: i % 2 ? 'at-accent-fill' : 'at-warn-fill' }, g),
     phase: i / 8,
   }));
 
-  // Worked example strip below pipeline (y=460..595)
-  mk('rect', {
-    x: 170, y: 465, width: 1260, height: 118, rx: 20,
-    fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5,
-  }, g);
-  mk('rect', { x: 170, y: 483, width: 6, height: 82, rx: 3, fill: ACC }, g);
-  const exLine = medFitBoxText(g, 'Exemple : 132 lb → 60 kg × 12 mg/kg/j = 720 mg/j × 5 j = 3 600 mg ÷ 50 mg/mL = 72 mL', 184, 514, 1232, {
-    size: 19, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2,
+  mk('rect', { x: 86, y: 432, width: 1428, height: 126, rx: 16, class: 'at-surface', 'stroke-width': 1.2 }, g);
+  AT.icon(g, 'check', 116, 474, 'at-accent-stroke');
+  AT.fitText(g, 'Exemple : 132 lb → 60 kg × 12 mg/kg/j = 720 mg/j × 5 j = 3 600 mg ÷ 50 mg/mL = 72 mL', 142, 480, 1344, {
+    size: 18, weight: 600, cls: 'at-ink at-sans', maxLines: 1,
   });
-  const trapLine = medFitBoxText(g, '⚠ Piège Mitte & Renouvellement : « 2 g q12h, Mitte 6 doses, Renouv. 1 » → 12 doses × 4 caps = 48 capsules !', 184, 558, 1232, {
-    size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 2,
+  AT.rule(g, 114, 502, 1486, 502, 1);
+  AT.icon(g, 'alert', 116, 530, 'at-warn-stroke');
+  AT.fitText(g, 'Piège Mitte & Renouvellement : « 2 g q12h, Mitte 6 doses, Renouv. 1 » → 12 doses × 4 caps = 48 capsules.', 142, 536, 1344, {
+    size: 16.5, weight: 700, cls: 'at-warn at-sans', maxLines: 1,
   });
 
   g.tick = (t) => {
@@ -109,158 +86,140 @@ function dosingPipelineStage(w) {
     }
   };
 
-  return { g, exLine, trapLine };
+  return { g };
 }
 
 function vialReconstStage(w) {
   const g = G(w);
 
-  // Left: Institutional rounding before volume (x=100..750, y=170..580)
-  mk('rect', {
-    x: 100, y: 170, width: 650, height: 410, rx: 24,
-    fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5,
-  }, g);
-  mk('rect', { x: 124, y: 170, width: 602, height: 5, rx: 2.5, fill: ACC }, g);
-  medFitBoxText(g, 'ARRONDI INSTITUTIONNEL : LA DOSE D’ABORD !', 114, 214, 622, { size: 19, fill: ACC, weight: 800, minSize: 11, maxLines: 2 });
+  const leftG = G(g);
+  AT.icon(leftG, 'pill', 98, 174, 'at-accent-stroke');
+  AT.fitText(leftG, 'Arrondi institutionnel : la dose d’abord', 124, 180, 610, { size: 20, weight: 700, cls: 'at-ink at-display', maxLines: 1 });
 
-  // Syringe graphic
-  mk('rect', { x: 165, y: 260, width: 470, height: 54, rx: 10, fill: 'rgba(18,28,36,0.9)', stroke: MED.dim, 'stroke-width': 2.5 }, g);
-  const syrFill = mk('rect', { x: 168, y: 263, width: 220, height: 48, rx: 8, fill: 'rgba(129,140,248,0.55)' }, g);
-  path(g, 'M635 287 H690', { stroke: MED.chalk, 'stroke-width': 4, 'stroke-linecap': 'round' });
-  medFitBoxText(g, 'Vancomycine calculée : 1 140 mg (règle : au 250 mg le plus proche)', 114, 355, 622, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(g, '1) Arrondir la DOSE : 1 140 → 1 250 mg (écart 110 < 140)', 114, 412, 622, { size: 18, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(g, '2) Convertir en VOLUME : 1 250 mg × (10 mL / 500 mg) = 25 mL', 114, 464, 622, { size: 18, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(g, '✗ Ne jamais arrondir le volume à la place de la dose !', 114, 532, 622, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
+  mk('rect', { x: 108, y: 236, width: 520, height: 52, rx: 10, class: 'at-surface2', 'stroke-width': 1.8 }, leftG);
+  const syrFill = mk('rect', { x: 112, y: 240, width: 240, height: 44, rx: 8, class: 'at-accent-fill', opacity: 0.55 }, leftG);
+  path(leftG, 'M628 262 H692', { class: 'at-hairline', 'stroke-width': 4, 'stroke-linecap': 'round' });
 
-  // Right: Powder displacement vial (x=820..1500, y=170..580)
-  mk('rect', {
-    x: 820, y: 170, width: 680, height: 410, rx: 24,
-    fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5,
-  }, g);
-  mk('rect', { x: 844, y: 170, width: 632, height: 5, rx: 2.5, fill: TEAL }, g);
-  medFitBoxText(g, 'RECONSTITUTION : VOLUME DE POUDRE CONSTANT', 834, 214, 652, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
+  AT.fitText(leftG, 'Vancomycine calculée : 1 140 mg (règle : au 250 mg le plus proche)', 86, 344, 650, { size: 16, weight: 600, cls: 'at-ink2 at-sans', maxLines: 1 });
+  AT.icon(leftG, 'check', 98, 396, 'at-good-stroke');
+  AT.fitText(leftG, '1) Arrondir la dose : 1 140 → 1 250 mg (écart 110 < 140)', 122, 402, 614, { size: 17, weight: 700, cls: 'at-good at-sans', maxLines: 1 });
+  AT.icon(leftG, 'check', 98, 448, 'at-warn-stroke');
+  AT.fitText(leftG, '2) Convertir en volume : 1 250 mg × (10 mL / 500 mg) = 25 mL', 122, 454, 614, { size: 17, weight: 700, cls: 'at-warn at-sans', maxLines: 1 });
 
-  // Animated glass vial (x=880..1015, y=260..515)
-  mk('rect', { x: 912, y: 242, width: 70, height: 22, rx: 6, fill: 'rgba(242,184,75,0.45)', stroke: GOLD, 'stroke-width': 2 }, g);
-  mk('rect', { x: 882, y: 264, width: 130, height: 245, rx: 18, fill: 'rgba(18,28,36,0.88)', stroke: MED.chalk, 'stroke-width': 3 }, g);
-  // Powder layer at bottom (constant 4 mL)
-  mk('rect', { x: 886, y: 462, width: 122, height: 43, rx: 8, fill: 'rgba(242,184,75,0.55)', stroke: GOLD, 'stroke-width': 1.5 }, g);
-  medFitBoxText(g, 'Poudre 4 mL', 886, 490, 122, { size: 13, fill: '#fff', weight: 800, minSize: 11, maxLines: 1 });
-  // Liquid layer above powder (animated)
-  const liqRect = mk('rect', { x: 886, y: 310, width: 122, height: 152, rx: 4, fill: 'rgba(95,180,245,0.42)' }, g);
+  mk('rect', { x: 86, y: 500, width: 650, height: 74, rx: 12, class: 'at-bad-box', 'stroke-width': 1.2 }, leftG);
+  AT.icon(leftG, 'ban', 114, 537, 'at-bad-stroke');
+  AT.fitText(leftG, 'Ne jamais arrondir le volume à la place de la dose.', 140, 543, 578, { size: 16.5, weight: 700, cls: 'at-bad at-sans', maxLines: 1 });
 
-  // Equations next to vial
-  medFitBoxText(g, 'Fiole : 10 000 000 UI', 1045, 290, 430, { size: 19, fill: MED.chalk, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(g, '1) 46 mL eau → 50 mL total', 1045, 342, 430, { size: 18, fill: ACC, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(g, '2) Poudre = 50 − 46 = 4 mL', 1045, 392, 430, { size: 18, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(g, '3) Cible 800 000 UI/mL → 12,5 mL', 1045, 444, 430, { size: 17, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(g, '4) Eau = 12,5 − 4 = 8,5 mL ✓', 1045, 496, 430, { size: 19, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  AT.rule(g, 774, 152, 774, 594, 1);
+
+  const rightG = G(g);
+  AT.icon(rightG, 'spark', 822, 174, 'at-accent-stroke');
+  AT.fitText(rightG, 'Reconstitution : volume de poudre constant', 848, 180, 650, { size: 20, weight: 700, cls: 'at-ink at-display', maxLines: 1 });
+
+  // Animated glass vial
+  mk('rect', { x: 856, y: 236, width: 72, height: 22, rx: 6, class: 'at-warn-box', 'stroke-width': 1.6 }, rightG);
+  mk('rect', { x: 824, y: 258, width: 136, height: 268, rx: 18, class: 'at-surface', 'stroke-width': 2.2 }, rightG);
+  mk('rect', { x: 828, y: 472, width: 128, height: 48, rx: 8, class: 'at-warn-box', 'stroke-width': 1.4 }, rightG);
+  AT.text(rightG, 'Poudre 4 mL', { x: 892, y: 502, 'font-size': 13.5, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-warn at-sans' });
+  const liqRect = mk('rect', { x: 828, y: 312, width: 128, height: 158, rx: 4, class: 'at-accent-fill', opacity: 0.42 }, rightG);
+
+  const eqs = [
+    ['Fiole : 10 000 000 UI', 'at-ink', 700],
+    ['1) 46 mL eau → 50 mL total', 'at-accent', 600],
+    ['2) Poudre = 50 − 46 = 4 mL', 'at-warn', 700],
+    ['3) Cible 800 000 UI/mL → 12,5 mL', 'at-ink2', 600],
+    ['4) Eau = 12,5 − 4 = 8,5 mL', 'at-good', 700],
+  ];
+  eqs.forEach(([txt, cls, wt], i) => {
+    AT.fitText(rightG, txt, 994, 286 + i * 54, 520, { size: 18, weight: wt, cls: cls + ' at-sans', maxLines: 1 });
+  });
 
   g.tick = (t, { shift = 0 } = {}) => {
     const syrW = 240 + 185 * clamp01(shift);
     syrFill.setAttribute('width', syrW.toFixed(1));
-    const liqH = 152 - 92 * clamp01(shift) + Math.sin(t * 2.5) * 4;
+    const liqH = 158 - 92 * clamp01(shift) + Math.sin(t * 2.5) * 4;
     liqRect.setAttribute('height', liqH.toFixed(1));
-    liqRect.setAttribute('y', (462 - liqH).toFixed(1));
+    liqRect.setAttribute('y', (470 - liqH).toFixed(1));
   };
 
-  return { g };
+  return { g, leftG, rightG };
 }
 
 /* ---------- BEATS ---------- */
 const BEATS = [
 
-// ============================================================================
-// PART 1: 4-LINE ROUTINE, ROUNDING, RECONSTITUTION & BANK Q1
-// ============================================================================
 ['intro', 'Chapitre 134 : Posologie, quantités et durée de traitement', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.90 });
-  cam.to({ x: 800, y: 450, z: 0.96 }, 0.15, 2.0);
-  const w = cam.world;
-
-  // Animated dosing flow rail on open chalkboard
-  const flowPath = path(w, 'M220 560 H1380', { stroke: 'rgba(129,140,248,0.28)', 'stroke-width': 10, 'stroke-linecap': 'round' });
-  const flowLen = flowPath.getTotalLength();
-  const drops = Array.from({ length: 12 }, (_, i) => ({
-    el: glowDot(w, 9, i % 3 === 0 ? ACC : i % 3 === 1 ? TEAL : GOLD, 0.9),
-    phase: i / 12,
-  }));
-  if (!REDUCED_MOTION) clockRun((t) => {
-    for (const d of drops) {
-      const u = (d.phase + t * 0.24) % 1;
-      const pt = flowPath.getPointAtLength(u * flowLen);
-      put(d.el, { x: pt.x, y: pt.y });
-    }
-  }, D);
-
-  const titleG = G(p, { o: 0, y: 20 });
-  T(titleG, 'CALCULS PHARMACEUTIQUES · CHAPITRE 134 · SUJET LE PLUS FRÉQUENT AU BEPC', {
-    x: 800, y: 122, size: 20, weight: 700, fill: MED.dim, anchor: 'middle', 'letter-spacing': '0.06em',
+  AT.intro(p, D, {
+    tag: 'Chapitre 134 · Calculs pharmaceutiques · BEPC',
+    title: 'Posologie, quantités & durée',
+    subtitle: 'Routine en 4 lignes, sels de fer, dégressifs & reconstitution',
+    rule1: '1. Dose → 2. × Fréquence/j → 3. × Jours → 4. ÷ Concentration en stock',
+    rule1Mark: m('rule1'),
+    anchors: [
+      ['lb ÷ 2,2', 'kg avant ligne 1'],
+      ['33 / 20 / 12 %', 'fer élémentaire'],
+      ['Dose d’abord', 'arrondi protocole'],
+      ['− Poudre', 'volume constant'],
+    ],
+    rule2Mark: m('rule2'),
   });
-  T(titleG, 'Posologie, quantités & durée', { x: 800, y: 222, size: 70, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(titleG, 'Routine en 4 lignes, sels de fer, dégressifs & reconstitution', { x: 800, y: 294, size: 36, weight: 800, fill: ACC, anchor: 'middle' });
-  tw(titleG, { o: 1, y: 0 }, 0.15, 0.9, out);
-
-  show(medLabel(p, '1. Dose → 2. × Fréquence/j → 3. × Jours → 4. ÷ Concentration en stock', {
-    x: 800, y: 408, size: 25, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('rule1'));
-
-  show(medLabel(p, 'Règle d’or : convertir lb ÷ 2,2 et g × 1 000 AVANT la ligne 1 · jamais en cours de route', {
-    x: 800, y: 700, size: 22, fill: MED.chalk, o: 0, stroke: ACC,
-  }), m('rule2'));
 }],
 
 ['four_lines', 'La routine en 4 lignes, poids (lb→kg) & piège Mitte', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const stage = dosingPipelineStage(cam.world);
+  AT.header(p, 'La routine fixe en quatre lignes', 'Convertir les unités avant la ligne 1, puis vérifier Mitte et renouvellements');
+  const stage = dosingPipelineStage(p);
 
-  medSectionTag(p, 'Partie 1 · La routine fixe en quatre lignes');
-  medBadge(p, 'exam', m('trap'));
-
-  cam.to({ x: 460, y: 315, z: 1.20 }, m('units', 0.2), 1.2);
-  cam.to({ x: 1140, y: 315, z: 1.20 }, m('total', 0.2), 1.2);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('trap', 0.1), 1.2);
-
-  const c1 = medLabel(p, 'Convertir lb ÷ 2,2 en kg et g × 1 000 en mg AVANT de commencer', { x: 800, y: 735, size: 22, fill: ACC, o: 0, stroke: ACC });
-  const c2 = medLabel(p, 'Vérifier la durée RÉELLEMENT demandée (4 sem vs 12 sem · BID = diviser par 2)', { x: 800, y: 735, size: 22, fill: TEAL, o: 0, stroke: TEAL });
-  const c3 = medLabel(p, 'Mitte + Renouvellement x1 = doubler la quantité si le patient veut TOUT en une fois', { x: 800, y: 735, size: 22, fill: GOLD, o: 0, stroke: GOLD });
-
+  const c1 = AT.caption(p, 'Convertir lb ÷ 2,2 en kg et g × 1 000 en mg AVANT de commencer.', 'at-accent');
+  const c2 = AT.caption(p, 'Vérifier la durée réellement demandée (4 sem vs 12 sem · BID = diviser par 2).', 'at-ink');
+  const c3 = AT.caption(p, 'Mitte + Renouvellement ×1 = doubler la quantité si le patient veut tout en une fois.', 'at-warn');
   show(c1, m('units', 0.2));
   hide(c1, m('total', -0.1), 0.25);
   show(c2, m('total', 0.15));
   hide(c2, m('trap', -0.1), 0.25);
   show(c3, m('trap', 0.15));
 
-  if (!REDUCED_MOTION) clockRun((t) => stage.g.tick(t), D);
+  AT.moodTrack(D, [
+    [0,           'neutral', 'Partie 1 · Routine en 4 lignes'],
+    [m('units'),  'action',  'Conversions avant ligne 1'],
+    [m('total'),  'neutral', 'Durée & fréquence exactes'],
+    [m('trap'),   'alert',   'Piège BEPC · Mitte & Renouvellement'],
+  ]);
+
+  if (!AT.REDUCED_MOTION) clockRun((t) => stage.g.tick(t), D);
 }],
 
 ['rounding_reconst', 'Arrondi institutionnel & volume de déplacement de poudre', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const stage = vialReconstStage(cam.world);
+  AT.header(p, 'Arrondi des doses et reconstitution', 'Respecter l’ordre des opérations pour éviter les biais de volume');
+  const stage = vialReconstStage(p);
 
-  medSectionTag(p, 'Partie 1 · Arrondi des doses & reconstitution');
-  medBadge(p, 'exam', m('powder'));
+  put(stage.rightG, { o: 0.36 });
+  tw(stage.leftG, { o: 0.36 }, m('powder'), 0.45, out);
+  tw(stage.rightG, { o: 1 }, m('powder'), 0.45, out);
+  tw(stage.leftG, { o: 1 }, m('both'), 0.45, out);
 
-  cam.to({ x: 430, y: 375, z: 1.18 }, m('round', 0.2), 1.2);
-  cam.to({ x: 1160, y: 375, z: 1.18 }, m('powder', 0.2), 1.2);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('both', 0.1), 1.2);
-
-  const c1 = medLabel(p, 'Protocole d’arrondi (ex. au 250 mg) : arrondir la DOSE d’abord, puis calculer le volume', { x: 800, y: 735, size: 22, fill: ACC, o: 0, stroke: ACC });
-  const c2 = medLabel(p, 'Reconstitution : Volume de poudre = Volume final − Diluant ajouté (reste constant !)', { x: 800, y: 735, size: 22, fill: TEAL, o: 0, stroke: TEAL });
-  const c3 = medLabel(p, 'Comprimés & bouteilles : toujours arrondir À LA HAUSSE à l’unité entière délivrable', { x: 800, y: 735, size: 22, fill: GOLD, o: 0, stroke: GOLD });
-
+  const c1 = AT.caption(p, 'Protocole d’arrondi (ex. au 250 mg) : arrondir la DOSE d’abord, puis calculer le volume.', 'at-accent');
+  const c2 = AT.caption(p, 'Reconstitution : Volume de poudre = Volume final − Diluant ajouté (reste constant).', 'at-ink');
+  const c3 = AT.caption(p, 'Comprimés et bouteilles : toujours arrondir À LA HAUSSE à l’unité entière délivrable.', 'at-warn');
   show(c1, m('round', 0.2));
   hide(c1, m('powder', -0.1), 0.25);
   show(c2, m('powder', 0.15));
   hide(c2, m('both', -0.1), 0.25);
   show(c3, m('both', 0.15));
 
-  if (!REDUCED_MOTION) clockRun((t) => {
-    stage.g.tick(t, { shift: ramp(t, m('powder'), m('powder', 2.0)) });
-  }, D);
+  AT.moodTrack(D, [
+    [0,           'neutral', 'Arrondi institutionnel'],
+    [m('round'),  'action',  'La dose d’abord, le volume ensuite'],
+    [m('powder'), 'nuance',  'Reconstitution · Volume de poudre'],
+    [m('both'),   'exam',    'Arrondir unités entières à la hausse'],
+  ]);
+
+  stage.g.tick(0, { shift: 0 });
+  if (!AT.REDUCED_MOTION) {
+    clockRun((t) => stage.g.tick(t, { shift: ramp(t, m('powder'), m('powder', 2.0)) }), D);
+  }
 }],
 
 ['q_part1', 'Questions BEPC · Routine en 4 lignes, lb→kg & Mitte', () => { panel(0); }, {
@@ -275,12 +234,12 @@ const BEATS = [
 
 ['blanks_reperes', 'Rappel éclair · 4 facteurs de conversion clés', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Vérification active · Conversions haute rentabilité BEPC');
-  const ring = mk('circle', { cx: 800, cy: 280, r: 92, fill: 'rgba(129,140,248,0.08)', stroke: ACC, 'stroke-width': 4, 'stroke-dasharray': '14 10' }, p);
-  T(p, '4 repères', { x: 800, y: 274, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
-  T(p, 'à savoir par cœur', { x: 800, y: 308, size: 19, weight: 700, fill: ACC, anchor: 'middle' });
-  medLabel(p, 'Livres/kg · Fumarate · Sulfate · Gluconate ferreux', { x: 800, y: 432, size: 22, fill: MED.dim });
-  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
+  AT.blanksStage(p, D, {
+    title: 'Quatre facteurs de conversion indispensables',
+    subtitle: 'Livres/kg · Fumarate · Sulfate · Gluconate ferreux',
+    bigLabel: '4 repères',
+    subLabel: 'à savoir par cœur',
+  });
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -304,64 +263,69 @@ const BEATS = [
   ], done, 'Rappel éclair · Facteurs de conversion'),
 }],
 
-// ============================================================================
-// PART 2: ELEMENTAL IRON, INSULIN MIX, EQUIVALENCES & GRID
-// ============================================================================
 ['iron_equivalences', 'Sels de fer élémentaire, insuline mixte & conversions', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 2 · Fer élémentaire, insuline & équivalences');
-  medBadge(p, 'exam', m('equiv'));
+  AT.header(p, 'Fer élémentaire, insuline mixte et équivalences', 'Comparer la teneur active par sel et convertir sans perdre la dose sur 24 h');
 
-  // Left: Animated Elemental Iron Salt Comparison Bars (x=90..770, y=145..585)
   const ironG = G(p);
-  mk('rect', { x: 90, y: 145, width: 680, height: 440, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, ironG);
-  mk('rect', { x: 114, y: 145, width: 632, height: 5, rx: 2.5, fill: ACC }, ironG);
-  medFitBoxText(ironG, 'FER ÉLÉMENTAIRE PAR 300 mg DE SEL', 104, 186, 652, { size: 20, fill: ACC, weight: 800, minSize: 11, maxLines: 2 });
+  AT.icon(ironG, 'pill', 98, 174, 'at-accent-stroke');
+  AT.fitText(ironG, 'Fer élémentaire par 300 mg de sel', 124, 180, 610, { size: 20, weight: 700, cls: 'at-ink at-display', maxLines: 1 });
 
   const salts = [
-    { name: 'Fumarate ferreux (33 %)', mg: '≈ 100 mg Fe · plus petit volume !', w: 540, y: 245, col: GREEN },
-    { name: 'Sulfate ferreux (20 %)', mg: '≈ 60 mg Fe · standard', w: 330, y: 345, col: GOLD },
-    { name: 'Gluconate ferreux (12 %)', mg: '≈ 35 mg Fe (11,7 % = 35,1 mg)', w: 200, y: 445, col: CRIM },
+    { name: 'Fumarate ferreux (33 %)', mg: '≈ 100 mg Fe · plus petit volume', w: 560, y: 246, cls: 'at-good-fill', tCls: 'at-good' },
+    { name: 'Sulfate ferreux (20 %)',  mg: '≈ 60 mg Fe · standard',            w: 340, y: 348, cls: 'at-warn-fill', tCls: 'at-warn' },
+    { name: 'Gluconate ferreux (12 %)', mg: '≈ 35 mg Fe (11,7 % = 35,1 mg)',   w: 205, y: 450, cls: 'at-bad-fill',  tCls: 'at-bad' },
   ];
   const barEls = salts.map((s) => {
-    T(ironG, s.name, { x: 125, y: s.y, size: 18, weight: 800, fill: MED.chalk });
-    mk('rect', { x: 125, y: s.y + 12, width: 590, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, ironG);
-    const bar = mk('rect', { x: 125, y: s.y + 12, width: REDUCED_MOTION ? s.w : 20, height: 26, rx: 13, fill: s.col }, ironG);
-    medFitBoxText(ironG, s.mg, 125, s.y + 62, 590, { size: 15, fill: s.col, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+    AT.text(ironG, s.name, { x: 86, y: s.y, 'font-size': 17.5, 'font-weight': 700, cls: 'at-ink at-sans' });
+    mk('rect', { x: 86, y: s.y + 12, width: 640, height: 18, rx: 9, class: 'at-surface2' }, ironG);
+    const bar = mk('rect', { x: 86, y: s.y + 12, width: AT.REDUCED_MOTION ? s.w : 24, height: 18, rx: 9, class: s.cls }, ironG);
+    AT.fitText(ironG, s.mg, 86, s.y + 56, 640, { size: 15, weight: 600, cls: s.tCls + ' at-sans', maxLines: 1 });
     return { bar, targetW: s.w };
   });
-  medFitBoxText(ironG, '⚠ Toxicité fer : 40 mg/kg élémentaire (ex. 44 lb = 20 kg → 800 mg Fe = 8 co fumarate)', 104, 558, 652, { size: 15, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
 
-  // Right: Equivalences (Insulin Mix, Cotrimoxazole IV->PO, Steroids, Opioids)
-  const eqG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 815, y: 145, width: 695, height: 440, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, eqG);
-  mk('rect', { x: 839, y: 145, width: 647, height: 5, rx: 2.5, fill: TEAL }, eqG);
-  medFitBoxText(eqG, 'CONVERSIONS DE FORMULATIONS & ÉQUIVALENCES', 829, 186, 667, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
+  mk('rect', { x: 86, y: 540, width: 640, height: 74, rx: 12, class: 'at-warn-box', 'stroke-width': 1.2 }, ironG);
+  AT.icon(ironG, 'alert', 114, 577, 'at-warn-stroke');
+  AT.fitText(ironG, 'Toxicité fer : 40 mg/kg élémentaire (44 lb = 20 kg → 800 mg Fe = 8 co fumarate).', 140, 583, 570, { size: 14.5, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
 
-  const eqCards = [
-    ['Insuline mixte 25/75 (32 UI)', '25 % lispro (8 UI) + 75 % NPH (24 UI)', ACC, 224],
-    ['Cotrimoxazole IV → PO', '0,5 mL q6h = 2 mL/j (160/32 mg) → 4 mL/j susp. 200/40', GREEN, 314],
-    ['Corticoïdes (dose équiv.)', '4 mg méthylprednisolone = 5 mg prednisone (× 1,25)', GOLD, 404],
-    ['Même opioïde (LP → IR)', 'Dose totale 24 h constante ! Ex. 90 mg/j ÷ 6 = 15 mg q4h', PURP, 494],
+  AT.rule(p, 774, 152, 774, 622, 1);
+
+  const eqG = G(p, { o: 0, x: 16 });
+  AT.icon(eqG, 'spark', 822, 174, 'at-accent-stroke');
+  AT.fitText(eqG, 'Conversions de formulations & équivalences', 848, 180, 650, { size: 20, weight: 700, cls: 'at-ink at-display', maxLines: 1 });
+
+  const eqRows = [
+    ['Insuline mixte 25/75 (32 UI)', '25 % lispro (8 UI) + 75 % NPH (24 UI)', 'at-accent'],
+    ['Cotrimoxazole IV → PO',        '0,5 mL q6h = 2 mL/j (160/32 mg) → 4 mL/j susp. 200/40', 'at-good'],
+    ['Corticoïdes (dose équiv.)',    '4 mg méthylprednisolone = 5 mg prednisone (× 1,25)', 'at-warn'],
+    ['Même opioïde (LP → IR)',       'Dose totale 24 h constante : 90 mg/j ÷ 6 = 15 mg q4h', 'at-bad'],
   ];
-  eqCards.forEach(([hd, desc, col, y]) => {
-    mk('rect', { x: 842, y, width: 640, height: 74, rx: 14, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, eqG);
-    mk('rect', { x: 842, y: y + 12, width: 5, height: 50, rx: 2.5, fill: col }, eqG);
-    medFitBoxText(eqG, hd, 860, y + 30, 608, { size: 17, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(eqG, desc, 860, y + 58, 608, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
+  eqRows.forEach(([hd, desc, cls], i) => {
+    const y = 244 + i * 94;
+    AT.text(eqG, hd, { x: 814, y, 'font-size': 18, 'font-weight': 700, cls: cls + ' at-sans' });
+    AT.fitText(eqG, desc, 814, y + 30, 700, { size: 15.5, weight: 500, cls: 'at-ink2 at-sans', maxLines: 1 });
+    if (i < 3) AT.rule(eqG, 814, y + 54, 1514, y + 54, 1);
   });
-  tw(eqG, { o: 1, x: 0 }, m('equiv'), 0.55, out);
+
+  tw(eqG, { o: 1, x: 0 }, m('equiv'), 0.5, out);
   tw(ironG, { o: 0.36 }, m('equiv'), 0.45, out);
   tw(ironG, { o: 1 }, m('opioid'), 0.45, out);
 
-  show(medLabel(p, 'Piège opioïde : même molécule = même dose/24 h · autre opioïde = tolérance croisée incomplète !', {
-    x: 800, y: 690, size: 21, fill: GOLD, o: 0, stroke: GOLD,
-  }), m('opioid'));
+  const cap = AT.caption(p, 'Piège opioïde : même molécule = même dose/24 h · autre opioïde = tolérance croisée incomplète.', 'at-warn');
+  show(cap, m('opioid'));
 
-  if (!REDUCED_MOTION) clockRun((t) => {
-    const k = ramp(t, m('iron'), m('iron', 1.4));
-    barEls.forEach((b) => b.bar.setAttribute('width', (20 + (b.targetW - 20) * k).toFixed(1)));
-  }, D);
+  AT.moodTrack(D, [
+    [0,           'neutral', 'Partie 2 · Fer élémentaire'],
+    [m('equiv'),  'nuance',  'Conversions & équivalences'],
+    [m('opioid'), 'alert',   'Piège BEPC · Opioïdes 24 h'],
+  ]);
+
+  if (!AT.REDUCED_MOTION) {
+    clockRun((t) => {
+      const k = ramp(t, m('iron'), m('iron', 1.4));
+      barEls.forEach((b) => b.bar.setAttribute('width', (24 + (b.targetW - 24) * k).toFixed(1)));
+    }, D);
+  }
 }],
 
 ['q_part2', 'Questions BEPC · Fer élémentaire, Insuline & Conversions', () => { panel(0); }, {
@@ -399,118 +363,128 @@ const BEATS = [
   ], done, 'Triage rapide · Règles de calcul'),
 }],
 
-// ============================================================================
-// PART 3: TAPERS, BULK SUPPLY, CUMULATIVE DOSE & WARFARIN
-// ============================================================================
 ['tapers_bulk', 'Cures dégressives, approvisionnement en vrac & coût', (m, D) => {
   const p = panel(0);
-  const cam = camera(p, D, { x: 800, y: 450, z: 0.96 });
-  const w = cam.world;
+  AT.header(p, 'Schémas dégressifs, vrac et emballages mixtes', 'Dessiner semaine par semaine et comparer toutes les combinaisons de bouteilles');
 
-  medSectionTag(p, 'Partie 3 · Schémas dégressifs, vrac & emballages mixtes');
-  medBadge(p, 'exam', m('cost'));
-
-  // Left: Animated Prednisone Taper Staircase (x=95..830, y=165..585)
-  const tapG = G(w);
-  mk('rect', { x: 95, y: 165, width: 735, height: 420, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, tapG);
-  mk('rect', { x: 119, y: 165, width: 687, height: 5, rx: 2.5, fill: ACC }, tapG);
-  medFitBoxText(tapG, 'SCHÉMA DÉGRESSIF : DESSINER LE TABLEAU !', 109, 206, 707, { size: 20, fill: ACC, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(tapG, 'Prednisone 5 mg : 15 mg/j sem. 1, puis −½ co (2,5 mg)/sem jusqu’à 0', 109, 242, 707, { size: 16, fill: MED.dim, weight: 700, minSize: 11, maxLines: 1 });
+  const tapG = G(p);
+  AT.icon(tapG, 'clock', 98, 174, 'at-accent-stroke');
+  AT.fitText(tapG, 'Schéma dégressif : prednisone 5 mg', 124, 180, 620, { size: 20, weight: 700, cls: 'at-ink at-display', maxLines: 1 });
+  AT.fitText(tapG, '15 mg/j sem. 1, puis −½ co (2,5 mg)/sem jusqu’à 0', 86, 218, 660, { size: 15.5, weight: 500, cls: 'at-ink2 at-sans', maxLines: 1 });
 
   const weeks = [
-    { lbl: 'S1', mg: 15, tot: 105 },
-    { lbl: 'S2', mg: 12.5, tot: 87.5 },
-    { lbl: 'S3', mg: 10, tot: 70 },
-    { lbl: 'S4', mg: 7.5, tot: 52.5 },
-    { lbl: 'S5', mg: 5, tot: 35 },
-    { lbl: 'S6', mg: 2.5, tot: 17.5 },
+    { lbl: 'S1', mg: 15 },
+    { lbl: 'S2', mg: 12.5 },
+    { lbl: 'S3', mg: 10 },
+    { lbl: 'S4', mg: 7.5 },
+    { lbl: 'S5', mg: 5 },
+    { lbl: 'S6', mg: 2.5 },
   ];
   const wkBars = weeks.map((wk, i) => {
-    const x = 140 + i * 108;
-    const h = wk.mg * 12;
-    const y = 475 - h;
-    const rect = mk('rect', { x, y, width: 78, height: h, rx: 10, fill: 'rgba(129,140,248,0.45)', stroke: ACC, 'stroke-width': 2 }, tapG);
-    T(tapG, `${wk.mg}`, { x: x + 39, y: y - 10, size: 15, weight: 800, fill: GOLD, anchor: 'middle' });
-    T(tapG, wk.lbl, { x: x + 39, y: 500, size: 16, weight: 800, fill: MED.chalk, anchor: 'middle' });
+    const x = 104 + i * 106;
+    const h = wk.mg * 13;
+    const y = 480 - h;
+    const rect = mk('rect', { x, y, width: 76, height: h, rx: 10, class: 'at-accent-fill', opacity: 0.55 }, tapG);
+    AT.text(tapG, `${wk.mg}`, { x: x + 38, y: y - 10, 'font-size': 15, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-warn at-sans' });
+    AT.text(tapG, wk.lbl, { x: x + 38, y: 508, 'font-size': 15.5, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-ink at-sans' });
     return rect;
   });
-  medFitBoxText(tapG, 'Total = 367,5 mg ÷ 5 mg = 73,5 → 74 comprimés (arrondi à la hausse !)', 109, 552, 707, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
 
-  // Right-top: Bulk Multi-Patient Supply (x=865..1505, y=165..360)
-  const blkG = G(w, { o: 0, x: 20 });
-  mk('rect', { x: 865, y: 165, width: 640, height: 195, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, blkG);
-  mk('rect', { x: 865, y: 185, width: 6, height: 155, rx: 3, fill: TEAL }, blkG);
-  medFitBoxText(blkG, 'VRAC MULTI-PATIENTS (EX. RIFAMPICINE)', 884, 204, 606, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(blkG, '1) Calculer chaque cohorte séparément (adultes + enfants par poids)', 884, 256, 606, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(blkG, '2) Additionner les mg totaux, PUIS convertir en mL ou capsules', 884, 314, 606, { size: 16, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  tw(blkG, { o: 1, x: 0 }, m('bulk'), 0.55, out);
+  mk('rect', { x: 86, y: 534, width: 660, height: 64, rx: 12, class: 'at-good-box', 'stroke-width': 1.2 }, tapG);
+  AT.icon(tapG, 'check', 114, 566, 'at-good-stroke');
+  AT.fitText(tapG, 'Total = 367,5 mg ÷ 5 mg = 73,5 → 74 comprimés (arrondi à la hausse)', 140, 572, 588, { size: 16, weight: 700, cls: 'at-good at-sans', maxLines: 1 });
 
-  // Right-bottom: Mixed-Bottle Cost Optimization (x=865..1505, y=385..585)
-  const cstG = G(w, { o: 0, x: 20 });
-  mk('rect', { x: 865, y: 385, width: 640, height: 200, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, cstG);
-  mk('rect', { x: 865, y: 405, width: 6, height: 160, rx: 3, fill: GOLD }, cstG);
-  medFitBoxText(cstG, 'EMBALLAGE LE PLUS ÉCONOMIQUE (6 000 mg)', 884, 424, 606, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(cstG, '3 × 125 mg/5 mL = 12,60 $ · 2 × 250 mg/5 mL = 13,60 $', 884, 476, 606, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(cstG, '✓ 1 × 250 + 1 × 125 = 7 500 mg pour 11,00 $ (pack mixte gagnant !)', 884, 534, 606, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
-  tw(cstG, { o: 1, x: 0 }, m('cost'), 0.55, out);
+  AT.rule(p, 784, 152, 784, 608, 1);
+
+  const blkG = G(p, { o: 0, x: 16 });
+  AT.icon(blkG, 'spark', 828, 174, 'at-accent-stroke');
+  AT.fitText(blkG, 'Vrac multi-patients (ex. rifampicine)', 854, 180, 640, { size: 20, weight: 700, cls: 'at-ink at-display', maxLines: 1 });
+  AT.fitText(blkG, '1) Calculer chaque cohorte séparément (adultes + enfants par poids).', 818, 232, 696, { size: 15.5, weight: 500, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(blkG, '2) Additionner les mg totaux, PUIS convertir en mL ou capsules.', 818, 272, 696, { size: 15.5, weight: 700, cls: 'at-warn at-sans', maxLines: 1 });
+  tw(blkG, { o: 1, x: 0 }, m('bulk'), 0.5, out);
+
+  AT.rule(p, 818, 332, 1514, 332, 1);
+
+  const cstG = G(p, { o: 0, x: 16 });
+  AT.icon(cstG, 'check', 828, 378, 'at-warn-stroke');
+  AT.fitText(cstG, 'Emballage le plus économique (6 000 mg)', 854, 384, 640, { size: 20, weight: 700, cls: 'at-warn at-display', maxLines: 1 });
+  AT.fitText(cstG, '3 × 125 mg/5 mL = 12,60 $ · 2 × 250 mg/5 mL = 13,60 $', 818, 438, 696, { size: 15.5, weight: 500, cls: 'at-ink2 at-sans', maxLines: 1 });
+  mk('rect', { x: 818, y: 472, width: 696, height: 102, rx: 14, class: 'at-good-box', 'stroke-width': 1.2 }, cstG);
+  AT.icon(cstG, 'check', 848, 523, 'at-good-stroke');
+  AT.fitText(cstG, '1 × 250 + 1 × 125 = 7 500 mg pour 11,00 $', 874, 514, 620, { size: 18, weight: 700, cls: 'at-good at-sans', maxLines: 1 });
+  AT.fitText(cstG, 'Pack mixte gagnant : toujours tester les combinaisons !', 874, 548, 620, { size: 15, weight: 500, cls: 'at-ink at-sans', maxLines: 1 });
+  tw(cstG, { o: 1, x: 0 }, m('cost'), 0.5, out);
+
   tw(tapG, { o: 0.36 }, m('bulk'), 0.45, out);
   tw(blkG, { o: 0.36 }, m('cost'), 0.45, out);
   tw(tapG, { o: 1 }, m('cost'), 0.45, out);
 
-  cam.to({ x: 465, y: 375, z: 1.15 }, m('taper', 0.2), 1.2);
-  cam.to({ x: 1185, y: 375, z: 1.15 }, m('bulk', 0.2), 1.2);
-  cam.to({ x: 800, y: 450, z: 0.96 }, m('cost', 0.1), 1.2);
+  AT.moodTrack(D, [
+    [0,          'neutral', 'Partie 3 · Schémas dégressifs'],
+    [m('taper'), 'action',  'Prednisone semaine par semaine'],
+    [m('bulk'),  'nuance',  'Vrac multi-patients'],
+    [m('cost'),  'exam',    'Optimisation des coûts'],
+  ]);
 
-  if (!REDUCED_MOTION) clockRun((t) => {
-    const active = Math.floor(t * 1.4) % weeks.length;
-    wkBars.forEach((b, i) => {
-      b.setAttribute('fill', i === active ? 'rgba(242,184,75,0.72)' : 'rgba(129,140,248,0.40)');
-    });
-  }, D);
+  if (!AT.REDUCED_MOTION) {
+    clockRun((t) => {
+      const active = Math.floor(t * 1.4) % weeks.length;
+      wkBars.forEach((b, i) => {
+        b.setAttribute('class', i === active ? 'at-warn-fill' : 'at-accent-fill');
+        b.setAttribute('opacity', i === active ? '0.9' : '0.45');
+      });
+    }, D);
+  }
 }],
 
 ['cumulative_iso', 'Dose cumulative (isotrétinoïne) & ajustement warfarine', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Partie 3 · Cible cumulative & schémas hebdomadaires');
-  medBadge(p, 'exam', m('warf'));
+  AT.header(p, 'Cible cumulative et schémas hebdomadaires', 'Isotrétinoïne (120–150 mg/kg), warfarine (mg/sem) et poids idéal (IBW)');
 
-  // Top: Isotretinoin Cumulative Gauge (x=95..1505, y=145..410)
   const isoG = G(p);
-  mk('rect', { x: 95, y: 145, width: 1410, height: 265, rx: 24, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, isoG);
-  mk('rect', { x: 120, y: 145, width: 1360, height: 5, rx: 2.5, fill: ACC }, isoG);
-  medFitBoxText(isoG, 'ISOTRÉTINOÏNE : CIBLE CUMULATIVE 120–150 mg/kg (EX. PATIENT 60 kg → 7 200 à 9 000 mg)', 110, 186, 1380, { size: 20, fill: ACC, weight: 800, minSize: 11, maxLines: 2 });
+  AT.icon(isoG, 'spark', 98, 174, 'at-accent-stroke');
+  AT.fitText(isoG, 'Isotrétinoïne : cible cumulative 120–150 mg/kg (60 kg → 7 200 à 9 000 mg)', 124, 180, 1380, { size: 20, weight: 700, cls: 'at-ink at-display', maxLines: 1 });
 
-  // Animated progress bar
-  mk('rect', { x: 150, y: 232, width: 1300, height: 38, rx: 19, fill: 'rgba(255,255,255,0.08)' }, isoG);
-  // Target window highlight (120-150 mg/kg on 0..180 scale -> 66.7% to 83.3%)
-  mk('rect', { x: 150 + 867, y: 224, width: 216, height: 54, rx: 8, fill: 'rgba(111,211,138,0.18)', stroke: GREEN, 'stroke-width': 2.5, 'stroke-dasharray': '6 4' }, isoG);
-  const m1Bar = mk('rect', { x: 150, y: 232, width: 101, height: 38, rx: 19, fill: GOLD }, isoG);
-  const m2Bar = mk('rect', { x: 251, y: 232, width: REDUCED_MOTION ? 866 : 40, height: 38, rx: 10, fill: GREEN }, isoG);
-  T(isoG, 'Cible 120–150 mg/kg', { x: 150 + 975, y: 298, size: 15, weight: 800, fill: GREEN, anchor: 'middle' });
+  mk('rect', { x: 86, y: 228, width: 1428, height: 34, rx: 17, class: 'at-surface2' }, isoG);
+  mk('rect', { x: 86 + 952, y: 220, width: 238, height: 50, rx: 10, class: 'at-good-box', 'stroke-width': 2 }, isoG);
+  mk('rect', { x: 86, y: 228, width: 112, height: 34, rx: 17, class: 'at-warn-fill' }, isoG);
+  const m2Bar = mk('rect', { x: 198, y: 228, width: AT.REDUCED_MOTION ? 950 : 40, height: 34, rx: 8, class: 'at-good-fill', opacity: 0.8 }, isoG);
+  AT.text(isoG, 'Cible 120–150 mg/kg', { x: 86 + 1071, y: 294, 'font-size': 14.5, 'font-weight': 700, 'text-anchor': 'middle', cls: 'at-good at-sans' });
 
-  medFitBoxText(isoG, '1) Soustraire le mois 1 : 30 mg/j × 28 j = 840 mg déjà pris → reste 6 360 mg (min)', 110, 338, 1380, { size: 18, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(isoG, '2) À 1 mg/kg/j = 60 mg/j (30 mg BID) : 6 360 ÷ 60 = 106 j (3,5 mois) → 4 mois (8 040 mg = 134 mg/kg ✓)', 110, 380, 1380, { size: 18, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
+  AT.fitText(isoG, '1) Soustraire le mois 1 : 30 mg/j × 28 j = 840 mg déjà pris → reste 6 360 mg (min).', 86, 336, 1428, { size: 17, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(isoG, '2) À 1 mg/kg/j = 60 mg/j (30 mg BID) : 6 360 ÷ 60 = 106 j (3,5 mois) → 4 mois (8 040 mg = 134 mg/kg).', 86, 374, 1428, { size: 17, weight: 700, cls: 'at-good at-sans', maxLines: 1 });
 
-  // Bottom: Warfarin Weekly Adjustment & Ideal Body Weight (x=95..1505, y=440..630)
-  const wG = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 95, y: 440, width: 685, height: 190, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, wG);
-  mk('rect', { x: 95, y: 460, width: 6, height: 150, rx: 3, fill: GOLD }, wG);
-  medFitBoxText(wG, 'WARFARINE : RAISONNER EN DOSE HEBDOMADAIRE', 114, 480, 650, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(wG, 'Ex. 30 mg/sem réduite de 20 % = 24 mg/sem', 114, 532, 650, { size: 18, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(wG, '✓ 4 mg × 6 jours (lun–sam) + 0 dimanche = 24 mg/sem !', 114, 584, 650, { size: 18, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
+  AT.rule(p, 86, 422, 1514, 422, 1);
 
-  mk('rect', { x: 820, y: 440, width: 685, height: 190, rx: 22, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, wG);
-  mk('rect', { x: 820, y: 460, width: 6, height: 150, rx: 3, fill: PURP }, wG);
-  medFitBoxText(wG, 'POIDS IDÉAL (IBW) : ACYCLOVIR & DOSES SPÉCIFIQUES', 839, 480, 650, { size: 19, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(wG, 'Femme : 45,5 kg + 2,3 kg × (pouces > 60) · Homme : 50 + 2,3', 839, 532, 650, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(wG, '165 cm = 65 po → IBW 57 kg × 13 mg/kg ≈ 800 mg (4 co × 5/j × 7 j = 140 co)', 839, 584, 650, { size: 16, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  tw(wG, { o: 1, y: 0 }, m('warf'), 0.55, out);
+  const wG = G(p, { o: 0, y: 14 });
+  AT.icon(wG, 'clock', 98, 466, 'at-warn-stroke');
+  AT.fitText(wG, 'Warfarine : raisonner en dose hebdomadaire', 124, 472, 620, { size: 19.5, weight: 700, cls: 'at-warn at-display', maxLines: 1 });
+  AT.fitText(wG, 'Ex. 30 mg/sem réduite de 20 % = 24 mg/sem.', 86, 520, 660, { size: 16.5, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.icon(wG, 'check', 98, 566, 'at-good-stroke');
+  AT.fitText(wG, '4 mg × 6 jours (lun–sam) + 0 dimanche = 24 mg/sem.', 122, 572, 624, { size: 16.5, weight: 700, cls: 'at-good at-sans', maxLines: 1 });
+
+  AT.rule(wG, 784, 444, 784, 608, 1);
+
+  AT.icon(wG, 'pill', 828, 466, 'at-accent-stroke');
+  AT.fitText(wG, 'Poids idéal (IBW) : acyclovir & doses ciblées', 854, 472, 650, { size: 19.5, weight: 700, cls: 'at-accent at-display', maxLines: 1 });
+  AT.fitText(wG, 'Femme : 45,5 kg + 2,3 kg × (po > 60) · Homme : 50 + 2,3', 818, 520, 696, { size: 16, weight: 600, cls: 'at-ink at-sans', maxLines: 1 });
+  AT.fitText(wG, '165 cm = 65 po → IBW 57 kg × 13 mg/kg ≈ 800 mg (140 co).', 818, 572, 696, { size: 16, weight: 700, cls: 'at-ink2 at-sans', maxLines: 1 });
+
+  tw(wG, { o: 1, y: 0 }, m('warf'), 0.5, out);
   tw(isoG, { o: 0.36 }, m('warf'), 0.45, out);
 
-  if (!REDUCED_MOTION) clockRun((t) => {
-    const k = ramp(t, m('iso'), m('iso', 2.0));
-    m2Bar.setAttribute('width', (40 + 826 * k).toFixed(1));
-  }, D);
+  AT.moodTrack(D, [
+    [0,         'neutral', 'Dose cumulative isotrétinoïne'],
+    [m('iso'),  'action',  'Soustraire le mois 1'],
+    [m('warf'), 'nuance',  'Warfarine hebdomadaire & IBW'],
+  ]);
+
+  if (!AT.REDUCED_MOTION) {
+    clockRun((t) => {
+      const k = ramp(t, m('iso'), m('iso', 2.0));
+      m2Bar.setAttribute('width', (40 + 910 * k).toFixed(1));
+    }, D);
+  }
 }],
 
 ['q_part3', 'Questions BEPC · Dégressifs, Warfarine, Vrac & Cumulative', () => { panel(0); }, {
@@ -524,70 +498,58 @@ const BEATS = [
   ], done, 'Questions BEPC · Dégressifs & Cumulative'),
 }],
 
-// ============================================================================
-// PART 4: INTERACTIVE DOSING & COST SIMULATOR, Q4 & SUMMARY
-// ============================================================================
 ['sim_posologie', 'Simulateur · Arrondi, Reconstitution & Coût d’emballage', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Simulateur interactif · Calculateur clinique & pièges BEPC');
+  AT.header(p, 'Simulateur posologie et reconstitution', 'Comparez coût d’emballage, règle d’arrondi et volume de poudre déplacé');
 
-  // Top-left panel (y=96..392)
-  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  const scenTitle = medFitBoxText(p, 'Scénario : Amoxicilline 6 000 mg (enfant 44 lb · 10 mg/kg TID × 10 j)', 92, 128, 676, { size: 17, fill: ACC, weight: 800, minSize: 11, maxLines: 1 });
+  const scenTitle = AT.fitText(p, 'Amoxicilline 6 000 mg : 2 × 250 mg/5 mL', 86, 162, 660, { size: 18, weight: 700, cls: 'at-accent at-display', maxLines: 1 });
 
-  // Live quantity delivered bar
-  T(p, 'Quantité délivrée vs cible requise', { x: 112, y: 174, size: 16, weight: 800, fill: MED.chalk });
-  const qtyValT = T(p, '0 mg / 6 000 mg', { x: 745, y: 174, size: 20, weight: 800, fill: GOLD, anchor: 'end' });
-  mk('rect', { x: 112, y: 188, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const qtyBar = mk('rect', { x: 112, y: 188, width: 24, height: 26, rx: 13, fill: ACC }, p);
+  AT.text(p, 'Quantité délivrée vs cible requise', { x: 86, y: 214, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const qtyValT = AT.text(p, '0 mg', { x: 736, y: 214, 'font-size': 18, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-ink at-sans' });
+  mk('rect', { x: 86, y: 228, width: 650, height: 14, rx: 7, class: 'at-surface2' }, p);
+  const qtyBar = mk('rect', { x: 86, y: 228, width: 320, height: 14, rx: 7, class: 'at-warn-fill' }, p);
 
-  // Live Cost / Volume meter
-  T(p, 'Indicateur clé (Coût / Volume / Diluant)', { x: 112, y: 264, size: 16, weight: 800, fill: MED.chalk });
-  const secValT = T(p, '0,00 $', { x: 745, y: 264, size: 22, weight: 800, fill: TEAL, anchor: 'end' });
-  mk('rect', { x: 112, y: 278, width: 633, height: 26, rx: 13, fill: 'rgba(255,255,255,0.08)' }, p);
-  const secBar = mk('rect', { x: 112, y: 278, width: 24, height: 26, rx: 13, fill: TEAL }, p);
+  AT.text(p, 'Indicateur clé (Coût / Volume / Diluant)', { x: 86, y: 286, 'font-size': 15, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+  const secValT = AT.text(p, '0,00 $', { x: 736, y: 286, 'font-size': 18, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-ink at-sans' });
+  mk('rect', { x: 86, y: 300, width: 650, height: 14, rx: 7, class: 'at-surface2' }, p);
+  const secBar = mk('rect', { x: 86, y: 300, width: 320, height: 14, rx: 7, class: 'at-accent-fill' }, p);
 
-  const statusLbl = medLabel(p, 'Comparez les options ci-dessous pour trouver la réponse exacte', { x: 430, y: 362, size: 17, fill: GOLD, stroke: GOLD });
+  const statusLbl = AT.text(p, '', { x: 86, y: 368, 'font-size': 16.5, 'font-weight': 700, cls: 'at-warn at-sans' });
+  const alertRibbon = AT.text(p, '', { x: 86, y: 398, 'font-size': 14.5, 'font-weight': 500, cls: 'at-ink2 at-sans' });
 
-  // Top-right panel (y=96..392): 4 audit meters
-  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'AUDIT AUTOMATIQUE DES PIÈGES BEPC', 822, 128, 686, { size: 18, fill: MED.dim, weight: 800, minSize: 11, maxLines: 1 });
+  AT.rule(p, 784, 150, 784, 412, 1);
 
+  AT.text(p, 'Audit automatique des pièges BEPC', { x: 824, y: 162, 'font-size': 18, 'font-weight': 700, cls: 'at-ink at-display' });
   const meters = [
-    { key: 'cov',  name: 'Couverture cure',    y: 175, col: GREEN },
-    { key: 'prec', name: 'Exactitude calcul',  y: 230, col: ACC },
-    { key: 'econ', name: 'Économie / Effic.',  y: 285, col: GOLD },
-    { key: 'trap', name: 'Piège évité',        y: 340, col: PURP },
+    { key: 'cov',  name: 'Couverture cure',   y: 214 },
+    { key: 'prec', name: 'Exactitude calcul', y: 266 },
+    { key: 'econ', name: 'Économie / Effic.', y: 318 },
+    { key: 'trap', name: 'Piège évité',       y: 370 },
   ];
   const mUI = meters.map((mt) => {
-    mk('rect', { x: 836, y: mt.y - 18, width: 235, height: 36, rx: 9, fill: 'rgba(18,28,36,0.85)', stroke: mt.col, 'stroke-width': 2 }, p);
-    medFitBoxText(p, mt.name, 842, mt.y + 6, 223, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-    mk('rect', { x: 1090, y: mt.y - 10, width: 270, height: 20, rx: 10, fill: 'rgba(255,255,255,0.08)' }, p);
-    const bar = mk('rect', { x: 1090, y: mt.y - 10, width: 60, height: 20, rx: 10, fill: mt.col }, p);
-    const st  = T(p, 'BASE', { x: 1435, y: mt.y + 6, size: 15, weight: 800, fill: MED.dim, anchor: 'middle' });
+    AT.text(p, mt.name, { x: 824, y: mt.y, 'font-size': 14.5, 'font-weight': 600, cls: 'at-ink2 at-sans' });
+    mk('rect', { x: 1054, y: mt.y - 10, width: 320, height: 10, rx: 5, class: 'at-surface2' }, p);
+    const bar = mk('rect', { x: 1054, y: mt.y - 10, width: 60, height: 10, rx: 5, class: 'at-good-fill' }, p);
+    const st  = AT.text(p, 'Base', { x: 1514, y: mt.y, 'font-size': 14, 'font-weight': 700, 'text-anchor': 'end', cls: 'at-ink2 at-sans' });
     return { ...mt, bar, st };
   });
 
-  const alertRibbon = medLabel(p, 'Explorez les 3 scénarios puis répondez à la question ci-dessous', {
-    x: 800, y: 424, size: 19, fill: GOLD, stroke: GOLD,
-  });
-
   const CONFIGS = {
-    cost_mix:  { title: 'Amoxicilline 6 000 mg : 1 × 250 + 1 × 125 mg/5 mL', qty: '7 500 / 6 000 mg', qPct: 80, sec: '11,00 $ (OPT.)', sPct: 45, col: GREEN,
-      cov: [100, 'COUVERT ✓', GREEN], prec: [100, 'EXACT ✓', GREEN], econ: [100, 'OPTIMAL ✓', GREEN], trap: [100, 'ÉVITÉ ✓', GREEN],
-      st: '✓ Pack mixte = 11,00 $ (moins cher que 2×250 ou 3×125 !)', rib: '✓ GAGNANT : 1 × 250 mg/5 mL (5 000 mg) + 1 × 125 mg/5 mL (2 500 mg) = 11,00 $' },
-    cost_250:  { title: 'Amoxicilline 6 000 mg : 2 × 250 mg/5 mL (6,80 $/bt)', qty: '10 000 / 6 000 mg', qPct: 100, sec: '13,60 $ (+2,60 $)', sPct: 92, col: GOLD,
-      cov: [100, 'EXCÈS', GOLD], prec: [80, 'COUVERT', GOLD], econ: [35, 'TROP CHER', CRIM], trap: [40, 'PIÈGE !', CRIM],
-      st: '⚠ La plus forte concentration n’est PAS la moins chère !', rib: '⚠ 2 × 250 mg/5 mL coûte 13,60 $ (vs 11,00 $ pour la combinaison mixte) !' },
-    vanco_ok:  { title: 'Vancomycine 1 140 mg (règle : au 250 mg le plus proche)', qty: '1 250 mg → 25 mL', qPct: 85, sec: '25,0 mL exact', sPct: 85, col: GREEN,
-      cov: [100, 'CONFORME ✓', GREEN], prec: [100, 'DOSE D’ABORD', GREEN], econ: [95, '2,5 FIOLES', TEAL], trap: [100, 'ÉVITÉ ✓', GREEN],
-      st: '✓ 1 140 → 1 250 mg d’abord, puis 1 250 × 10 ÷ 500 = 25 mL', rib: '✓ PROTOCOLE RESPECTÉ : arrondir la DOSE avant de calculer le volume !' },
-    vanco_err: { title: 'Vancomycine 1 140 mg : erreur d’arrondi sur le volume', qty: '1 140 mg → 22,8 → 23 mL', qPct: 68, sec: '1 150 mg (FAUX)', sPct: 65, col: CRIM,
-      cov: [45, 'HORS RÈGLE', CRIM], prec: [20, 'INCORRECT', CRIM], econ: [50, 'ERREUR', CRIM], trap: [10, 'PIÉGÉ !', CRIM],
-      st: '✗ 23 mL donne 1 150 mg ≠ multiple de 250 mg !', rib: '✗ PIÈGE CLASSIQUE : arrondir le volume au lieu de la dose fausse la posologie !' },
-    reconst_ok:{ title: 'Reconstitution 10 M UI (poudre = 4 mL) → cible 800 000 UI/mL', qty: 'Vol. final 12,5 mL', qPct: 82, sec: '8,5 mL eau', sPct: 58, col: GREEN,
-      cov: [100, '800 k UI/mL', GREEN], prec: [100, '12,5 − 4 = 8,5', GREEN], econ: [100, 'EXACT ✓', GREEN], trap: [100, 'ÉVITÉ ✓', GREEN],
-      st: '✓ Volume de poudre 4 mL soustrait → 8,5 mL d’eau !', rib: '✓ EXACT : 12,5 mL (volume total) − 4 mL (poudre) = 8,5 mL d’eau à ajouter.' },
+    cost_mix:  { title: 'Amoxicilline 6 000 mg : 1 × 250 + 1 × 125 mg/5 mL', qty: '7 500 / 6 000 mg', qPct: 80, sec: '11,00 $ (OPT.)', sPct: 45, mood: 'action', msgCls: 'at-good', fillCls: 'at-good-fill',
+      cov: [100, 'Couvert', 'at-good'], prec: [100, 'Exact', 'at-good'], econ: [100, 'Optimal', 'at-good'], trap: [100, 'Évité', 'at-good'],
+      st: 'Pack mixte = 11,00 $ (moins cher que 2×250 ou 3×125)', rib: 'Gagnant : 1 × 250 (5 000 mg) + 1 × 125 (2 500 mg) = 11,00 $.' },
+    cost_250:  { title: 'Amoxicilline 6 000 mg : 2 × 250 mg/5 mL (6,80 $/bt)', qty: '10 000 / 6 000 mg', qPct: 100, sec: '13,60 $ (+2,60 $)', sPct: 92, mood: 'nuance', msgCls: 'at-warn', fillCls: 'at-warn-fill',
+      cov: [100, 'Excès', 'at-warn'], prec: [80, 'Couvert', 'at-warn'], econ: [35, 'Trop cher', 'at-bad'], trap: [40, 'Piège', 'at-bad'],
+      st: 'La plus forte concentration n’est pas la moins chère', rib: '2 × 250 mg/5 mL coûte 13,60 $ (vs 11,00 $ en pack mixte).' },
+    vanco_ok:  { title: 'Vancomycine 1 140 mg (règle : au 250 mg le plus proche)', qty: '1 250 mg → 25 mL', qPct: 85, sec: '25,0 mL exact', sPct: 85, mood: 'action', msgCls: 'at-good', fillCls: 'at-good-fill',
+      cov: [100, 'Conforme', 'at-good'], prec: [100, 'Dose d’abord', 'at-good'], econ: [95, '2,5 fioles', 'at-accent'], trap: [100, 'Évité', 'at-good'],
+      st: '1 140 → 1 250 mg d’abord, puis 1 250 × 10 ÷ 500 = 25 mL', rib: 'Protocole respecté : arrondir la dose avant le volume.' },
+    vanco_err: { title: 'Vancomycine 1 140 mg : erreur d’arrondi sur le volume', qty: '1 140 mg → 23 mL', qPct: 68, sec: '1 150 mg (Faux)', sPct: 65, mood: 'alert', msgCls: 'at-bad', fillCls: 'at-bad-fill',
+      cov: [45, 'Hors règle', 'at-bad'], prec: [20, 'Incorrect', 'at-bad'], econ: [50, 'Erreur', 'at-bad'], trap: [10, 'Piégé', 'at-bad'],
+      st: '23 mL donne 1 150 mg ≠ multiple de 250 mg', rib: 'Piège classique : arrondir le volume fausse la posologie.' },
+    reconst_ok:{ title: 'Reconstitution 10 M UI (poudre = 4 mL) → 800 000 UI/mL', qty: 'Vol. final 12,5 mL', qPct: 82, sec: '8,5 mL eau', sPct: 58, mood: 'action', msgCls: 'at-good', fillCls: 'at-good-fill',
+      cov: [100, '800 k UI/mL', 'at-good'], prec: [100, '12,5 − 4 = 8,5', 'at-good'], econ: [100, 'Exact', 'at-good'], trap: [100, 'Évité', 'at-good'],
+      st: 'Volume de poudre 4 mL soustrait → 8,5 mL d’eau', rib: 'Exact : 12,5 mL (volume total) − 4 mL (poudre) = 8,5 mL d’eau.' },
   };
 
   const sim = S.posoSim = {
@@ -595,21 +557,23 @@ const BEATS = [
     liveEl: null,
     render() {
       const c = CONFIGS[this.mode];
+      AT.mood(c.mood, c.mood === 'alert' ? 'Alerte calcul' : c.mood === 'action' ? 'Calcul exact' : 'Simulateur');
       scenTitle.textContent = c.title;
       qtyValT.textContent = c.qty;
       secValT.textContent = c.sec;
-      qtyBar.setAttribute('width', (6.33 * c.qPct).toFixed(1));
-      qtyBar.setAttribute('fill', c.col);
-      secBar.setAttribute('width', (6.33 * c.sPct).toFixed(1));
-      secBar.setAttribute('fill', c.col);
-      statusLbl.setText(c.st, c.col);
-      alertRibbon.setText(c.rib, c.col);
+      qtyBar.setAttribute('width', (6.5 * c.qPct).toFixed(1));
+      qtyBar.setAttribute('class', c.fillCls);
+      secBar.setAttribute('width', (6.5 * c.sPct).toFixed(1));
+      secBar.setAttribute('class', c.fillCls);
+      statusLbl.textContent = c.st;
+      statusLbl.setAttribute('class', c.msgCls + ' at-sans');
+      alertRibbon.textContent = c.rib;
       mUI.forEach((row) => {
-        const [pct, txt, col] = c[row.key];
-        row.bar.setAttribute('width', (2.7 * pct).toFixed(1));
-        row.bar.setAttribute('fill', col);
+        const [pct, txt, tCls] = c[row.key];
+        row.bar.setAttribute('width', (3.2 * pct).toFixed(1));
+        row.bar.setAttribute('class', tCls + '-fill');
         row.st.textContent = txt;
-        row.st.setAttribute('fill', col);
+        row.st.setAttribute('class', tCls + ' at-sans');
       });
       if (this.liveEl) this.liveEl.textContent = `${c.title}. ${c.st}`;
     },
@@ -617,7 +581,7 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 472, w: 1440, cls: 'band sim-band', maxH: 418 }, [
+  ask: (done) => quiz({ x: 80, y: 454, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-134-sim',
       prompt: ['Fiole 10 M UI (poudre 4 mL) → ', h('b', '', 'eau à ajouter pour 800 000 UI/mL'), ' ?'],
@@ -625,7 +589,6 @@ const BEATS = [
         const sim = S.posoSim;
         const liveStatus = h('div', 'sr-only');
         liveStatus.setAttribute('aria-live', 'polite');
-        liveStatus.style.cssText = 'position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;';
         sim.liveEl = liveStatus;
         body.appendChild(liveStatus);
         const row = h('div', 'sim-controls');
@@ -640,13 +603,13 @@ const BEATS = [
         modes.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.mode === k ? ' on warn' : ''), lbl);
           b.type = 'button';
-          b.setAttribute('aria-pressed', sim.mode === k ? 'true' : 'false');
+          b.setAttribute('aria-pressed', String(sim.mode === k));
           b.onclick = () => {
             sim.setMode(k);
             btns.forEach(([kk, bb]) => {
               const on = sim.mode === kk;
               bb.className = 'sim-btn' + (on ? ' on warn' : '');
-              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+              bb.setAttribute('aria-pressed', String(on));
             });
           };
           btns.push([k, b]);
@@ -668,7 +631,7 @@ const BEATS = [
             'Ajouter 12,5 mL d’eau donnerait un volume final de 16,5 mL et diluerait excessivement la concentration.',
             'La poudre déplace déjà 4 mL ; il faut soustraire son volume, jamais l’additionner.',
           ],
-          () => floatText('12,5 − 4 = 8,5 mL d’eau ✓', 800, 400, GREEN)
+          () => floatText('12,5 − 4 = 8,5 mL d’eau ✓', 800, 400, '#6fd39c')
         )(qBox, api);
       },
     },
@@ -687,34 +650,18 @@ const BEATS = [
 
 ['summary', 'Synthèse réflexe · Chapitre 134 (BEPC)', (m, D) => {
   const p = panel(0);
-  medSectionTag(p, 'Chapitre 134 · Synthèse finale');
-
-  const pillars = [
-    ['1. Routine en 4 lignes & Unités', 'Convertir lb ÷ 2,2 et g × 1 000 AVANT la ligne 1 · Dose → × fréq/j → × jours → ÷ stock · Vérifier Mitte + renouvellements', ACC],
-    ['2. Arrondi & Reconstitution', 'Arrondir la DOSE institutionnelle AVANT le volume · Comprimés/bouteilles toujours À LA HAUSSE · Soustraire le volume de poudre constant', TEAL],
-    ['3. Fer élémentaire & Équivalences', 'Fumarate 33 % · Sulfate 20 % · Gluconate 12 % · Méthylpred 4 mg = Pred 5 mg · Même opioïde = même dose/24 h · Insuline mixte 25/75', GOLD],
-    ['4. Dégressifs, Cumulative & Coût', 'Tableau semaine/semaine pour stéroïdes · Soustraire mois 1 pour isotrétinoïne (120–150 mg/kg) · Warfarine en mg/sem · Tester packs mixtes', GREEN],
-  ];
-
-  const sumCards = pillars.map(([hd, body, col], i) => {
-    const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(15,24,21,0.92)', stroke: 'rgba(255,255,255,0.1)', 'stroke-width': 1.5 }, g);
-    mk('rect', { x: 95, y: y + 16, width: 6, height: 70, rx: 3, fill: col }, g);
-    medFitBoxText(g, hd, 118, y + 38, 1368, { size: 22, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(g, body, 118, y + 76, 1368, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
-    return g;
+  AT.summary2x2(p, {
+    title: 'Synthèse réflexe posologie',
+    subtitle: 'Quatre automatismes de calcul pour l’examen BEPC',
+    recapMark: (off) => m('recap', off),
+    endMark: m('end'),
+    cards: [
+      ['Routine en 4 lignes & Unités', 'Convertir lb ÷ 2,2 et g × 1 000 AVANT la ligne 1.', 'Dose → × fréq/j → × jours → ÷ stock · Vérifier Mitte + renouv.'],
+      ['Arrondi & Reconstitution', 'Arrondir la DOSE institutionnelle AVANT le volume.', 'Comprimés/bouteilles à la hausse · Soustraire la poudre constante.'],
+      ['Fer élémentaire & Équivalences', 'Fumarate 33 % · Sulfate 20 % · Gluconate 12 %.', 'Méthylpred 4 = Pred 5 mg · Même opioïde = dose/24 h · Mixte 25/75.'],
+      ['Dégressifs, Cumulative & Coût', 'Tableau semaine/semaine pour les stéroïdes.', 'Soustraire mois 1 isotrétinoïne · Warfarine mg/sem · Packs mixtes.'],
+    ],
   });
-  sumCards.forEach((g, i) => {
-    if (i > 0) tw(sumCards[i - 1], { o: 0.36 }, m('recap', i * 0.5), 0.35, out);
-  });
-  sumCards.forEach((g) => tw(g, { o: 1 }, m('end'), 0.4, out));
-
-  const stats = pebcBankStats();
-  show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: ACC, o: 0, stroke: ACC,
-  }), m('end'));
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],
