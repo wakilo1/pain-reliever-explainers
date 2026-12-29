@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" data-system="heme">
+<html lang="fr" data-system="derm">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,7 +22,9 @@
 <script>
 'use strict';
 
-MED.accent = '#e86b7a';
+MED.accent = '#f4a261';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ACC   = '#f4a261';
 const ROSE  = '#e86b7a';
 const CRIM  = '#f06565';
 const GOLD  = '#f2b84b';
@@ -30,6 +32,34 @@ const BLUE  = '#6ec2f7';
 const GREEN = '#6fd38a';
 const PURP  = '#b08af5';
 const TEAL  = '#4ec9b0';
+
+const CARD_BG = 'rgba(15,24,21,0.92)';
+const CARD_BD = 'rgba(255,255,255,0.1)';
+const SUB_BG  = 'rgba(10,18,15,0.88)';
+const SUB_BD  = 'rgba(255,255,255,0.08)';
+const DIM_OP  = 0.36;
+
+function studioCard(parent, { x, y, w, h, accent = ACC, rx = 18, strip = 'top' }) {
+  mk('rect', { x, y, width: w, height: h, rx, fill: CARD_BG, stroke: CARD_BD, 'stroke-width': 1.5 }, parent);
+  if (strip === 'left') {
+    mk('rect', { x, y: y + 12, width: 5, height: h - 24, rx: 2.5, fill: accent }, parent);
+  } else {
+    mk('rect', { x: x + 16, y, width: w - 32, height: 4.5, rx: 2.25, fill: accent }, parent);
+  }
+}
+
+function subCard(parent, { x, y, w, h, accent, rx = 12 }) {
+  mk('rect', { x, y, width: w, height: h, rx, fill: SUB_BG, stroke: SUB_BD, 'stroke-width': 1.2 }, parent);
+  if (accent) mk('rect', { x, y: y + 8, width: 4, height: h - 16, rx: 2, fill: accent }, parent);
+}
+
+function makeSrLive(parent) {
+  const el = h('div', 'sr-only');
+  el.setAttribute('aria-live', 'polite');
+  el.style.cssText = 'position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;';
+  parent.appendChild(el);
+  return el;
+}
 
 const CHAPTER = {
   number: 95,
@@ -52,16 +82,17 @@ function rosaceaPhenotypeStage(w) {
   const g = G(w);
 
   // Left panel: Centrofacial Phenotypes (x=80..770, y=148..630)
-  mk('rect', { x: 80, y: 148, width: 690, height: 482, rx: 24, fill: 'rgba(232,107,122,0.08)', stroke: ROSE, 'stroke-width': 3 }, g);
-  medFitBoxText(g, 'PHÉNOTYPES CENTROFACIAUX (COEXISTENT SOUVENT)', 94, 186, 662, { size: 19, fill: ROSE, weight: 800, minSize: 11, maxLines: 1 });
+  const leftG = G(g);
+  studioCard(leftG, { x: 80, y: 148, w: 690, h: 482, accent: ROSE, rx: 22 });
+  medFitBoxText(leftG, 'PHÉNOTYPES CENTROFACIAUX (COEXISTENT SOUVENT)', 94, 186, 662, { size: 19, fill: ROSE, weight: 800, minSize: 11, maxLines: 1 });
 
   // Living dilated capillary vessel graphic
-  mk('rect', { x: 112, y: 208, width: 626, height: 106, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: ROSE, 'stroke-width': 2 }, g);
-  const vessel = path(g, 'M148 260 Q285 232 425 260 T702 260', { stroke: ROSE, 'stroke-width': 8, fill: 'none', 'stroke-linecap': 'round', opacity: 0.7 });
-  const blood1 = glowDot(g, 7, CRIM, 0.95);
-  const blood2 = glowDot(g, 7, GOLD, 0.95);
-  medFitBoxText(g, 'Zone centrofaciale : front · nez · joues · menton (épargne périorbitaire)', 126, 232, 598, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
-  medFitBoxText(g, 'ZÉRO COMÉDON dans la rosacée (comédons = acné vulgaire !)', 126, 298, 598, { size: 15, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+  subCard(leftG, { x: 112, y: 208, w: 626, h: 106, accent: ROSE, rx: 14 });
+  const vessel = path(leftG, 'M148 260 Q285 232 425 260 T702 260', { stroke: ROSE, 'stroke-width': 8, fill: 'none', 'stroke-linecap': 'round', opacity: 0.7 });
+  const blood1 = glowDot(leftG, 7, CRIM, 0.95);
+  const blood2 = glowDot(leftG, 7, GOLD, 0.95);
+  medFitBoxText(leftG, 'Zone centrofaciale : front · nez · joues · menton (épargne périorbitaire)', 126, 232, 598, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 1 });
+  medFitBoxText(leftG, 'ZÉRO COMÉDON dans la rosacée (comédons = acné vulgaire !)', 126, 298, 598, { size: 15, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
 
   const phenos = [
     ['Érythème persistant / Bouffées', 'Vasodilatation → Brimonidine / Laser', ROSE],
@@ -71,41 +102,46 @@ function rosaceaPhenotypeStage(w) {
   ];
   phenos.forEach(([hd, sub, col], i) => {
     const y = 330 + i * 70;
-    mk('rect', { x: 112, y, width: 626, height: 58, rx: 12, fill: 'rgba(255,255,255,0.03)', stroke: col, 'stroke-width': 2 }, g);
-    medFitBoxText(g, hd, 126, y + 25, 320, { size: 15, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(g, sub, 126, y + 48, 598, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
+    subCard(leftG, { x: 112, y, w: 626, h: 58, accent: col, rx: 12 });
+    medFitBoxText(leftG, hd, 128, y + 25, 320, { size: 15, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+    medFitBoxText(leftG, sub, 128, y + 48, 594, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 1 });
   });
 
   // Right panel: Triggers & Drug Culprits (x=810..1520, y=148..630)
-  mk('rect', { x: 810, y: 148, width: 710, height: 482, rx: 24, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, g);
-  medFitBoxText(g, 'DÉCLENCHEURS (SHESHAA) & MÉDICAMENTS AGGRAVANTS', 824, 186, 682, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
+  const rightG = G(g);
+  studioCard(rightG, { x: 810, y: 148, w: 710, h: 482, accent: GOLD, rx: 22 });
+  medFitBoxText(rightG, 'DÉCLENCHEURS (SHESHAA) & MÉDICAMENTS AGGRAVANTS', 824, 186, 682, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
 
-  mk('rect', { x: 842, y: 208, width: 646, height: 130, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 2 }, g);
-  medFitBoxText(g, 'Environnement & Alimentation (journal individuel des symptômes)', 856, 238, 618, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(g, '• Soleil (UV), chaleur, froid extrême, vent, exercice, stress émotionnel', 856, 276, 618, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(g, '• Alcool, boissons chaudes, aliments épicés, vinaigre, astringents (alcool/acétone)', 856, 316, 618, { size: 15, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  subCard(rightG, { x: 842, y: 208, w: 646, h: 130, accent: GOLD, rx: 14 });
+  medFitBoxText(rightG, 'Environnement & Alimentation (journal individuel des symptômes)', 860, 238, 610, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(rightG, '• Soleil (UV), chaleur, froid extrême, vent, exercice, stress émotionnel', 860, 276, 610, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(rightG, '• Alcool, boissons chaudes, aliments épicés, vinaigre, astringents (alcool/acétone)', 860, 316, 610, { size: 15, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 842, y: 356, width: 646, height: 122, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: BLUE, 'stroke-width': 2 }, g);
-  medFitBoxText(g, 'Médicaments vasodilatateurs & asséchants à réviser', 856, 386, 618, { size: 16, fill: BLUE, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(g, '• BCC (ex. amlodipine), dérivés nitrés, niacine, inhibiteurs de la PDE-5 (sildénafil)', 856, 424, 618, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(g, '• Anticholinergiques : assèchent les yeux → aggravent la rosacée oculaire', 856, 462, 618, { size: 15, fill: PURP, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
+  subCard(rightG, { x: 842, y: 356, w: 646, h: 122, accent: BLUE, rx: 14 });
+  medFitBoxText(rightG, 'Médicaments vasodilatateurs & asséchants à réviser', 860, 386, 610, { size: 16, fill: BLUE, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(rightG, '• BCC (ex. amlodipine), dérivés nitrés, niacine, inhibiteurs de la PDE-5 (sildénafil)', 860, 424, 610, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(rightG, '• Anticholinergiques : assèchent les yeux → aggravent la rosacée oculaire', 860, 462, 610, { size: 15, fill: PURP, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
 
-  mk('rect', { x: 842, y: 496, width: 646, height: 112, rx: 16, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2.5 }, g);
-  const warnPulse = mk('circle', { cx: 870, cy: 530, r: 8, fill: CRIM }, g);
-  medFitBoxText(g, 'PIÈGE MAJEUR : CORTICOSTÉROÏDES TOPIQUES CONTRE-INDIQUÉS !', 888, 536, 586, { size: 16, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-  medFitBoxText(g, 'Amélioration brève par vasoconstriction → rebond violent (dermite rosacéiforme stéroïdienne)', 856, 580, 618, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  mk('rect', { x: 842, y: 496, width: 646, height: 112, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2 }, rightG);
+  const warnPulse = mk('circle', { cx: 870, cy: 530, r: 8, fill: CRIM }, rightG);
+  medFitBoxText(rightG, 'PIÈGE MAJEUR : CORTICOSTÉROÏDES TOPIQUES CONTRE-INDIQUÉS !', 888, 536, 586, { size: 16, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  medFitBoxText(rightG, 'Amélioration brève par vasoconstriction → rebond violent (dermite rosacéiforme stéroïdienne)', 860, 580, 610, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
 
+  const vLen = vessel.getTotalLength();
   g.tick = (t) => {
     const sw = 7 + 3 * Math.sin(t * 2.4);
     vessel.setAttribute('stroke-width', sw.toFixed(1));
     const u1 = (t * 0.28) % 1;
     const u2 = (t * 0.28 + 0.5) % 1;
-    put(blood1, { x: 150 + u1 * 550, y: 260 - 14 * Math.sin(u1 * Math.PI * 2) });
-    put(blood2, { x: 150 + u2 * 550, y: 260 - 14 * Math.sin(u2 * Math.PI * 2) });
+    const p1 = vessel.getPointAtLength(u1 * vLen);
+    const p2 = vessel.getPointAtLength(u2 * vLen);
+    put(blood1, { x: p1.x, y: p1.y });
+    put(blood2, { x: p2.x, y: p2.y });
     warnPulse.setAttribute('r', (6.5 + 3 * Math.abs(Math.sin(t * 4))).toFixed(1));
   };
+  g.tick(0);
 
-  return { g };
+  return { g, leftG, rightG };
 }
 
 /* ---------- BEATS ---------- */
@@ -121,23 +157,26 @@ const BEATS = [
   const w = cam.world;
 
   // Living vascular flush waves
-  path(w, 'M220 565 Q510 520 800 565 T1380 565', { stroke: ROSE, 'stroke-width': 5, fill: 'none', opacity: 0.45 });
-  path(w, 'M220 605 Q510 645 800 605 T1380 605', { stroke: GOLD, 'stroke-width': 4, fill: 'none', 'stroke-dasharray': '12 8', opacity: 0.45 });
+  const wave1 = path(w, 'M220 565 Q510 520 800 565 T1380 565', { stroke: ROSE, 'stroke-width': 5, fill: 'none', opacity: 0.45 });
+  const wave2 = path(w, 'M220 605 Q510 645 800 605 T1380 605', { stroke: GOLD, 'stroke-width': 4, fill: 'none', 'stroke-dasharray': '12 8', opacity: 0.45 });
+  const w1Len = wave1.getTotalLength();
+  const w2Len = wave2.getTotalLength();
   const dots = Array.from({ length: 8 }, (_, i) => ({
     el: glowDot(w, i % 2 === 0 ? 7 : 6, i % 2 === 0 ? ROSE : GOLD, 0.85),
     phase: i / 8,
     row: i % 2,
   }));
-  clockRun((t) => {
+  const placeWaveDots = (t) => {
     for (const d of dots) {
       const u = (d.phase + t * 0.16) % 1;
-      const x = 240 + u * 1120;
-      const y = d.row === 0
-        ? 565 - 22 * Math.sin(u * Math.PI * 2)
-        : 605 + 18 * Math.sin(u * Math.PI * 2);
-      put(d.el, { x, y });
+      const pt = d.row === 0
+        ? wave1.getPointAtLength(u * w1Len)
+        : wave2.getPointAtLength(u * w2Len);
+      put(d.el, { x: pt.x, y: pt.y });
     }
-  }, D);
+  };
+  placeWaveDots(0);
+  if (!REDUCED_MOTION) clockRun(placeWaveDots, D);
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'DERMATOLOGIE · CHAPITRE 95 · BEPC', {
@@ -170,6 +209,13 @@ const BEATS = [
   cam.to({ x: 1160, y: 390, z: 1.16 }, m('triggers', 0.2), 1.2);
   cam.to({ x: 800, y: 450, z: 0.96 }, m('compare', 0.1), 1.2);
 
+  tw(stage.leftG, { o: 1 }, m('pheno', 0.1), 0.4, out);
+  tw(stage.rightG, { o: DIM_OP }, m('pheno', 0.1), 0.4, out);
+  tw(stage.leftG, { o: DIM_OP }, m('triggers', 0.1), 0.4, out);
+  tw(stage.rightG, { o: 1 }, m('triggers', 0.1), 0.4, out);
+  tw(stage.leftG, { o: 1 }, m('compare', 0.1), 0.4, out);
+  tw(stage.rightG, { o: 1 }, m('compare', 0.1), 0.4, out);
+
   const cap1 = medLabel(p, 'Pas de comédons (≠ acné) · Épargne périorbitaire · Sillons nasogéniens/sourcils = dermite séborrhéique', { x: 800, y: 748, size: 20, fill: ROSE, o: 0, stroke: ROSE });
   const cap2 = medLabel(p, 'Réviser les vasodilatateurs (BCC, nitrés, niacine, iPDE-5) et proscrire les CS topiques !', { x: 800, y: 748, size: 21, fill: GOLD, o: 0, stroke: GOLD });
   const cap3 = medLabel(p, 'Plusieurs phénotypes coexistent : chaque élément clinique appelle son propre traitement', { x: 800, y: 748, size: 21, fill: GREEN, o: 0, stroke: GREEN });
@@ -180,7 +226,7 @@ const BEATS = [
   hide(cap2, m('compare', -0.1), 0.25);
   show(cap3, m('compare', 0.15));
 
-  clockRun((t) => stage.g.tick(t), D);
+  if (!REDUCED_MOTION) clockRun((t) => stage.g.tick(t), D);
 }],
 
 ['q_part1', 'Questions BEPC · Déclencheurs, Soins & Délai initial', () => { panel(0); }, {
@@ -199,7 +245,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 274, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 308, size: 19, weight: 700, fill: ROSE, anchor: 'middle' });
   medLabel(p, 'Écran solaire · Délai topique · Durée tétracycline · Début brimonidine', { x: 800, y: 438, size: 21, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -233,7 +279,7 @@ const BEATS = [
 
   // Left: Papules & Pustules (x=80..775, y=132..555)
   const g1 = G(p, { o: 0, x: -16 });
-  mk('rect', { x: 80, y: 132, width: 695, height: 424, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, g1);
+  studioCard(g1, { x: 80, y: 132, w: 695, h: 424, accent: BLUE, rx: 20 });
   medFitBoxText(g1, 'VOIE 1 · PAPULES & PUSTULES (INFLAMMATOIRE)', 95, 170, 665, { size: 20, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
 
   const pSteps = [
@@ -244,14 +290,14 @@ const BEATS = [
   ];
   pSteps.forEach(([txt, col], i) => {
     const y = 202 + i * 82;
-    mk('rect', { x: 108, y, width: 639, height: 66, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2.2 }, g1);
-    medFitBoxText(g1, txt, 122, y + 39, 611, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+    subCard(g1, { x: 108, y, w: 639, h: 66, accent: col, rx: 12 });
+    medFitBoxText(g1, txt, 126, y + 39, 603, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   });
   tw(g1, { o: 1, x: 0 }, m('papules'), 0.55, out);
 
   // Right: Erythema & Telangiectasia (x=815..1520, y=132..555)
   const g2 = G(p, { o: 0, x: 16 });
-  mk('rect', { x: 815, y: 132, width: 705, height: 424, rx: 22, fill: 'rgba(232,107,122,0.08)', stroke: ROSE, 'stroke-width': 3 }, g2);
+  studioCard(g2, { x: 815, y: 132, w: 705, h: 424, accent: ROSE, rx: 20 });
   medFitBoxText(g2, 'VOIE 2 · ÉRYTHÈME PERSISTANT & TÉLANGIECTASIES', 830, 170, 675, { size: 20, fill: ROSE, weight: 800, minSize: 11, maxLines: 1 });
 
   const eSteps = [
@@ -262,21 +308,23 @@ const BEATS = [
   ];
   eSteps.forEach(([txt, col], i) => {
     const y = 202 + i * 82;
-    mk('rect', { x: 843, y, width: 649, height: 66, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2.2 }, g2);
-    medFitBoxText(g2, txt, 857, y + 39, 621, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+    subCard(g2, { x: 843, y, w: 649, h: 66, accent: col, rx: 12 });
+    medFitBoxText(g2, txt, 861, y + 39, 613, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   });
+  tw(g1, { o: DIM_OP }, m('erytheme'), 0.45, out);
   tw(g2, { o: 1, x: 0 }, m('erytheme'), 0.55, out);
 
   // Bottom: Universal Skincare & Relapse rule (x=80..1520, y=580..726)
   const g3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 80, y: 580, width: 1440, height: 146, rx: 20, fill: 'rgba(111,211,138,0.09)', stroke: GREEN, 'stroke-width': 2.5 }, g3);
+  studioCard(g3, { x: 80, y: 580, w: 1440, h: 146, accent: GREEN, rx: 18, strip: 'left' });
   const pulse = mk('circle', { cx: 116, cy: 618, r: 8, fill: GREEN }, g3);
   medFitBoxText(g3, 'SOINS DE BASE POUR TOUS + ATTENTES AU COMPTOIR', 138, 624, 1360, { size: 18, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
   medFitBoxText(g3, '• Journal des déclencheurs · FPS 30+ quotidien · Nettoyant doux sans savon · Hydratant sans parfum · Maquillage correcteur vert/jaune', 108, 666, 1388, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(g3, '• Entretien à long terme : la RECHUTE à l’arrêt est ATTENDUE (objectif = maîtrise chronique, non guérison)', 108, 704, 1388, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+  tw(g2, { o: DIM_OP }, m('soins'), 0.45, out);
   tw(g3, { o: 1, y: 0 }, m('soins'), 0.55, out);
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     pulse.setAttribute('r', (6.5 + 3 * Math.abs(Math.sin(t * 3.5))).toFixed(1));
   }, D);
 }],
@@ -427,6 +475,7 @@ const BEATS = [
       });
       statusLbl.setText(sTxt, sCol);
       alertRibbon.setText(rTxt, rCol);
+      if (this.srLive) this.srLive.textContent = `${sc.title}. ${sTxt}. ${rTxt}`;
     },
     setScen(sc) {
       this.scen = sc;
@@ -440,12 +489,13 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-95-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quel ajustement choisir pour une rosacée papulopustuleuse sévère chez un patient en IRC (DFG 28)'), ' ?'],
       build(body, api) {
         const sim = S.rosaceaSim;
+        sim.srLive = makeSrLive(body);
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['echec',    'Échec métronidazole gel'],
@@ -454,12 +504,18 @@ const BEATS = [
           ['oculaire', 'Atteinte oculaire sévère'],
         ];
         const sBtns = [];
+        const syncScens = () => sBtns.forEach(([kk, bb]) => {
+          const on = sim.scen === kk;
+          bb.className = 'sim-btn' + (on ? ' on warn' : '');
+          bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.scen === k ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            syncScens();
             syncActs();
           };
           sBtns.push([k, b]);
@@ -476,17 +532,21 @@ const BEATS = [
         ];
         const aBtns = [];
         const syncActs = () => aBtns.forEach(([kk, bb]) => {
-          bb.className = 'sim-btn' + (sim.acts[kk] ? ' on safe' : '');
+          const on = !!sim.acts[kk];
+          bb.className = 'sim-btn' + (on ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
         actList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.acts[k] ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.acts[k] ? 'true' : 'false');
           b.onclick = () => { sim.toggle(k); syncActs(); };
           aBtns.push([k, b]);
           row2.appendChild(b);
         });
 
         body.append(row1, row2);
+        sim.render();
         const qBox = h('div', '');
         body.appendChild(qBox);
         return choice(
@@ -553,7 +613,7 @@ const BEATS = [
 
   // Left: 3 First-line topicals (x=80..775, y=132..545)
   const g1 = G(p, { o: 0, x: -16 });
-  mk('rect', { x: 80, y: 132, width: 695, height: 414, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, g1);
+  studioCard(g1, { x: 80, y: 132, w: 695, h: 414, accent: BLUE, rx: 20 });
   medFitBoxText(g1, '3 TOPIQUES DE 1re INTENTION (ANTI-INFLAMMATOIRES)', 95, 168, 665, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
 
   const tops = [
@@ -563,15 +623,15 @@ const BEATS = [
   ];
   tops.forEach(([hd, body, col], i) => {
     const y = 198 + i * 112;
-    mk('rect', { x: 108, y, width: 639, height: 96, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2.2 }, g1);
-    medFitBoxText(g1, hd, 122, y + 30, 611, { size: 17, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(g1, body, 122, y + 66, 611, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    subCard(g1, { x: 108, y, w: 639, h: 96, accent: col, rx: 12 });
+    medFitBoxText(g1, hd, 126, y + 30, 603, { size: 17, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+    medFitBoxText(g1, body, 126, y + 66, 603, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
   });
   tw(g1, { o: 1, x: 0 }, m('topiques'), 0.55, out);
 
   // Right: Oral Tetracyclines (x=815..1520, y=132..545)
   const g2 = G(p, { o: 0, x: 16 });
-  mk('rect', { x: 815, y: 132, width: 705, height: 414, rx: 22, fill: 'rgba(232,107,122,0.08)', stroke: ROSE, 'stroke-width': 3 }, g2);
+  studioCard(g2, { x: 815, y: 132, w: 705, h: 414, accent: ROSE, rx: 20 });
   medFitBoxText(g2, 'TÉTRACYCLINES ORALES (DOXYCYCLINE · TÉTRACYCLINE)', 830, 168, 675, { size: 19, fill: ROSE, weight: 800, minSize: 11, maxLines: 1 });
 
   const orals = [
@@ -581,23 +641,25 @@ const BEATS = [
   ];
   orals.forEach(([hd, body, col], i) => {
     const y = 198 + i * 112;
-    mk('rect', { x: 843, y, width: 649, height: 96, rx: 14, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2.2 }, g2);
-    medFitBoxText(g2, hd, 857, y + 30, 621, { size: 17, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(g2, body, 857, y + 66, 621, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    subCard(g2, { x: 843, y, w: 649, h: 96, accent: col, rx: 12 });
+    medFitBoxText(g2, hd, 861, y + 30, 613, { size: 17, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+    medFitBoxText(g2, body, 861, y + 66, 613, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
   });
+  tw(g1, { o: DIM_OP }, m('oraux'), 0.45, out);
   tw(g2, { o: 1, x: 0 }, m('oraux'), 0.55, out);
 
   // Bottom living bar (x=80..1520, y=572..710)
   const g3 = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 80, y: 572, width: 1440, height: 136, rx: 18, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.2 }, g3);
-  medFitBoxText(g3, 'RÉFLEXE VÉHICULE EN PHARMACIE : Gel (alcool, asséchant) → Peau sèche/qui pèle ? Passer à la CRÈME + hydratant sans parfum (ne pas cesser !)', 100, 616, 1400, { size: 17, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 100, y: 668, width: 1400, height: 10, rx: 5, fill: 'rgba(255,255,255,0.08)' }, g3);
-  const scan = mk('rect', { x: 100, y: 668, width: 220, height: 10, rx: 5, fill: TEAL }, g3);
+  studioCard(g3, { x: 80, y: 572, w: 1440, h: 136, accent: GOLD, rx: 18, strip: 'left' });
+  medFitBoxText(g3, 'RÉFLEXE VÉHICULE EN PHARMACIE : Gel (alcool, asséchant) → Peau sèche/qui pèle ? Passer à la CRÈME + hydratant sans parfum (ne pas cesser !)', 106, 616, 1390, { size: 17, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  mk('rect', { x: 106, y: 668, width: 1388, height: 10, rx: 5, fill: 'rgba(255,255,255,0.08)' }, g3);
+  const scan = mk('rect', { x: 106, y: 668, width: 220, height: 10, rx: 5, fill: TEAL }, g3);
+  tw(g2, { o: DIM_OP }, m('pieges'), 0.45, out);
   tw(g3, { o: 1, y: 0 }, m('pieges'), 0.55, out);
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     const u = (t * 0.24) % 1;
-    scan.setAttribute('x', (100 + u * 1180).toFixed(1));
+    scan.setAttribute('x', (106 + u * 1168).toFixed(1));
   }, D);
 }],
 
@@ -608,19 +670,26 @@ const BEATS = [
 
   // Left: Animated PK / Rebound curve of Brimonidine (x=80..850, y=135..635)
   const g1 = G(p, { o: 0, x: -16 });
-  mk('rect', { x: 80, y: 135, width: 770, height: 500, rx: 22, fill: 'rgba(232,107,122,0.08)', stroke: ROSE, 'stroke-width': 3 }, g1);
+  studioCard(g1, { x: 80, y: 135, w: 770, h: 500, accent: ROSE, rx: 20 });
   medFitBoxText(g1, 'BRIMONIDINE 0,33 % GEL (ONRELTEA) · AGONISTE ALPHA-2', 95, 174, 740, { size: 20, fill: ROSE, weight: 800, minSize: 11, maxLines: 1 });
 
   // Curve box (y=198..388)
-  mk('rect', { x: 110, y: 198, width: 710, height: 186, rx: 16, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2 }, g1);
+  subCard(g1, { x: 110, y: 198, w: 710, h: 186, accent: TEAL, rx: 14 });
   // Baseline erythema line
   path(g1, 'M145 275 H790', { stroke: 'rgba(255,255,255,0.25)', 'stroke-width': 2, 'stroke-dasharray': '6 6' });
   medFitBoxText(g1, 'Rougeur de base', 148, 266, 140, { size: 12, fill: MED.dim, weight: 700, anchor: 'start', minSize: 11, maxLines: 1 });
   // Vasoconstriction dip (30 min -> peak 3h -> 12h) then rebound spike!
-  path(g1, 'M145 275 C185 275 210 342 320 348 C480 352 560 305 645 275 C690 258 725 220 785 232', {
+  const pkPath = path(g1, 'M145 275 C185 275 210 342 320 348 C480 352 560 305 645 275 C690 258 725 220 785 232', {
     stroke: ROSE, 'stroke-width': 5, fill: 'none', 'stroke-linecap': 'round',
   });
+  const pkLen = pkPath.getTotalLength();
   const pkDot = glowDot(g1, 9, GOLD, 1);
+  const placePk = (t) => {
+    const u = (t * 0.22) % 1;
+    const pt = pkPath.getPointAtLength(u * pkLen);
+    put(pkDot, { x: pt.x, y: pt.y });
+  };
+  placePk(0);
   medFitBoxText(g1, '30 min : début', 150, 372, 130, { size: 13, fill: GREEN, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(g1, '3 h : pic maximal', 300, 372, 150, { size: 13, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(g1, '12 h : fin', 555, 372, 100, { size: 13, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
@@ -634,36 +703,30 @@ const BEATS = [
   ];
   bRows.forEach(([txt, col], i) => {
     const y = 402 + i * 56;
-    mk('rect', { x: 110, y, width: 710, height: 48, rx: 10, fill: 'rgba(18,28,24,0.85)', stroke: col, 'stroke-width': 1.8 }, g1);
-    medFitBoxText(g1, txt, 124, y + 30, 682, { size: 14, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+    subCard(g1, { x: 110, y, w: 710, h: 48, accent: col, rx: 10 });
+    medFitBoxText(g1, txt, 128, y + 30, 674, { size: 14, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   });
   tw(g1, { o: 1, x: 0 }, m('brimo'), 0.55, out);
 
   // Right: Laser / IPL + Systemic caution (x=880..1520, y=135..635)
   const g2 = G(p, { o: 0, x: 16 });
-  mk('rect', { x: 880, y: 135, width: 640, height: 248, rx: 22, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 3 }, g2);
+  studioCard(g2, { x: 880, y: 135, w: 640, h: 248, accent: PURP, rx: 20 });
   medFitBoxText(g2, 'LASER VASCULAIRE & LUMIÈRE PULSÉE (IPL)', 895, 174, 610, { size: 19, fill: PURP, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(g2, '• Seul traitement efficace pour les TÉLANGIECTASIES visibles et l’érythème fixe réfractaire', 900, 224, 600, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(g2, '• Souvent nette amélioration en 1 à 3 séances (données limitées)', 900, 282, 600, { size: 16, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(g2, '• Prudence sur peau foncée : risque d’hyper- ou d’hypopigmentation si énergie élevée', 900, 336, 600, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  tw(g1, { o: DIM_OP }, m('laser'), 0.45, out);
   tw(g2, { o: 1, x: 0 }, m('laser'), 0.55, out);
 
   const g3 = G(p, { o: 0, x: 16 });
-  mk('rect', { x: 880, y: 406, width: 640, height: 229, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 2.5 }, g3);
-  medFitBoxText(g3, 'PRÉCAUTIONS BRIMONIDINE AU COMPTOIR', 895, 444, 610, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(g3, '• Ne pas appliquer sur peau lésée ou irritée (absorption systémique → hypotension, bradycardie)', 900, 496, 600, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(g3, '• Bien se laver les mains après application · Peut se combiner avec un topique anti-inflammatoire', 900, 566, 600, { size: 16, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  studioCard(g3, { x: 880, y: 406, w: 640, h: 229, accent: CRIM, rx: 20, strip: 'left' });
+  medFitBoxText(g3, 'PRÉCAUTIONS BRIMONIDINE AU COMPTOIR', 902, 444, 600, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(g3, '• Ne pas appliquer sur peau lésée ou irritée (absorption systémique → hypotension, bradycardie)', 902, 496, 600, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(g3, '• Bien se laver les mains après application · Peut se combiner avec un topique anti-inflammatoire', 902, 566, 600, { size: 16, fill: GREEN, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  tw(g2, { o: DIM_OP }, m('rebond'), 0.45, out);
   tw(g3, { o: 1, x: 0 }, m('rebond'), 0.55, out);
 
-  clockRun((t) => {
-    const u = (t * 0.22) % 1;
-    const x = 145 + u * 640;
-    let y = 275;
-    if (u < 0.35) y = 275 + 72 * Math.sin((u / 0.35) * Math.PI * 0.5);
-    else if (u < 0.78) y = 347 - 72 * ((u - 0.35) / 0.43);
-    else y = 275 - 48 * Math.sin(((u - 0.78) / 0.22) * Math.PI * 0.7);
-    put(pkDot, { x, y });
-  }, D);
+  if (!REDUCED_MOTION) clockRun(placePk, D);
 }],
 
 ['q_part3', 'Questions BEPC · Métronidazole (délai/crème) & Brimonidine', () => { panel(0); }, {
@@ -686,29 +749,30 @@ const BEATS = [
 
   // 3 columns (x=80, 567, 1054, width=466, y=138..625)
   const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 80, y: 138, width: 466, height: 488, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, c1);
+  studioCard(c1, { x: 80, y: 138, w: 466, h: 488, accent: BLUE, rx: 20 });
   medFitBoxText(c1, '1. ROSACÉE OCULAIRE', 92, 178, 442, { size: 20, fill: BLUE, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(c1, '• Symptômes : sensation de sable, brûlure, sécheresse, prurit, photophobie, blépharite', 98, 238, 430, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(c1, '• Souvent méconnue : peut PRÉCÉDER la peau → questionner les yeux à CHAQUE visite !', 98, 314, 430, { size: 16, fill: GOLD, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(c1, '• Réviser les anticholinergiques et médicaments asséchants', 98, 386, 430, { size: 16, fill: PURP, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 102, y: 448, width: 422, height: 150, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2 }, c1);
-  medFitBoxText(c1, '✓ PRISE EN CHARGE OCULAIRE', 114, 486, 398, { size: 17, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
-  medFitBoxText(c1, 'Hygiène des paupières + compresses tièdes + larmes artificielles · Tétracyclines orales si marquée', 114, 540, 398, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  subCard(c1, { x: 102, y: 448, w: 422, h: 150, accent: TEAL, rx: 14 });
+  medFitBoxText(c1, '✓ PRISE EN CHARGE OCULAIRE', 118, 486, 390, { size: 17, fill: TEAL, weight: 800, minSize: 11, maxLines: 1 });
+  medFitBoxText(c1, 'Hygiène des paupières + compresses tièdes + larmes artificielles · Tétracyclines orales si marquée', 118, 540, 390, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
   tw(c1, { o: 1, y: 0 }, m('oculaire'), 0.55, out);
 
   const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 567, y: 138, width: 466, height: 488, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, c2);
+  studioCard(c2, { x: 567, y: 138, w: 466, h: 488, accent: GOLD, rx: 20 });
   medFitBoxText(c2, '2. IRC, GROSSESSE & PIÈGE CS', 579, 178, 442, { size: 20, fill: GOLD, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(c2, '• Insuffisance rénale (IRC) : la tétracycline s’accumule → DOXYCYCLINE (0 ajustement)', 585, 240, 430, { size: 16, fill: GREEN, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(c2, '• Grossesse / Allaitement / <8 ans : tétracyclines CI (dents/os)', 585, 316, 430, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(c2, '• Atteinte phymateuse (nez épaissi) : orienter pour remodelage laser ou chirurgical', 585, 386, 430, { size: 16, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 589, y: 454, width: 422, height: 144, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2.2 }, c2);
+  mk('rect', { x: 589, y: 454, width: 422, height: 144, rx: 14, fill: 'rgba(240,101,101,0.12)', stroke: CRIM, 'stroke-width': 2 }, c2);
   medFitBoxText(c2, '✗ DERMITE STÉROÏDIENNE', 601, 492, 398, { size: 18, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(c2, 'Rougeur améliorée brièvement sous CS topique puis aggravée → erreur fréquente à corriger !', 601, 546, 398, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  tw(c1, { o: DIM_OP }, m('irc_cs'), 0.45, out);
   tw(c2, { o: 1, y: 0 }, m('irc_cs'), 0.55, out);
 
   const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1054, y: 138, width: 466, height: 488, rx: 22, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, c3);
+  studioCard(c3, { x: 1054, y: 138, w: 466, h: 488, accent: CRIM, rx: 20 });
   const alDot = mk('circle', { cx: 1088, cy: 174, r: 8, fill: CRIM }, c3);
   medFitBoxText(c3, '3. SIGNAUX D’ALARME (ORIENTER)', 1104, 178, 404, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 1 });
   medFitBoxText(c3, '• Douleur oculaire, changement visuel ou atteinte cornéenne → OPHTALMOLOGISTE !', 1072, 240, 430, { size: 16, fill: CRIM, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
@@ -716,9 +780,10 @@ const BEATS = [
   medFitBoxText(c3, '• Rougeur faciale aggravée après un corticostéroïde topique', 1072, 378, 430, { size: 16, fill: ROSE, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(c3, '• Incertitude diagnostique (lupus, dermite séborrhéique)', 1072, 444, 430, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(c3, '• Maladie sévère avec retentissement psychologique majeur', 1072, 510, 430, { size: 16, fill: TEAL, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+  tw(c2, { o: DIM_OP }, m('alarm'), 0.45, out);
   tw(c3, { o: 1, y: 0 }, m('alarm'), 0.55, out);
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     alDot.setAttribute('r', (6.5 + 3.5 * Math.abs(Math.sin(t * 4))).toFixed(1));
   }, D);
 }],
@@ -746,15 +811,15 @@ const BEATS = [
   pillars.forEach(([hd, body, col], i) => {
     const y = 132 + i * 126;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 85, y, width: 1430, height: 106, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 105, y + 36, 1390, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
-    medFitBoxText(g, body, 105, y + 76, 1390, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    studioCard(g, { x: 85, y, w: 1430, h: 106, accent: col, rx: 16, strip: 'left' });
+    medFitBoxText(g, hd, 110, y + 36, 1380, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 1 });
+    medFitBoxText(g, body, 110, y + 76, 1380, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
   });
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: ROSE, o: 0, stroke: ROSE,
+    x: 800, y: 690, size: 24, fill: ACC, o: 0, stroke: ACC,
   }), m('end'));
 }],
 

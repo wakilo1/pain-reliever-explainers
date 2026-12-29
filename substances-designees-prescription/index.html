@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" data-system="uro">
+<html lang="fr" data-system="law">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,7 +22,9 @@
 <script>
 'use strict';
 
-MED.accent = '#4ec9b0';
+MED.accent = '#94a3b8';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ACC   = '#94a3b8';
 const TEAL  = '#4ec9b0';
 const BLUE  = '#6ec2f7';
 const GREEN = '#6fd38a';
@@ -30,6 +32,34 @@ const GOLD  = '#f2b84b';
 const CRIM  = '#f06565';
 const ROSE  = '#e86b7a';
 const PURP  = '#b08af5';
+
+const CARD_BG = 'rgba(15,24,21,0.92)';
+const CARD_BD = 'rgba(255,255,255,0.1)';
+const SUB_BG  = 'rgba(10,18,15,0.88)';
+const SUB_BD  = 'rgba(255,255,255,0.08)';
+const DIM_OP  = 0.36;
+
+function studioCard(parent, { x, y, w, h, accent = ACC, rx = 18, strip = 'top' }) {
+  mk('rect', { x, y, width: w, height: h, rx, fill: CARD_BG, stroke: CARD_BD, 'stroke-width': 1.5 }, parent);
+  if (strip === 'left') {
+    mk('rect', { x, y: y + 12, width: 5, height: h - 24, rx: 2.5, fill: accent }, parent);
+  } else {
+    mk('rect', { x: x + 16, y, width: w - 32, height: 4.5, rx: 2.25, fill: accent }, parent);
+  }
+}
+
+function subCard(parent, { x, y, w, h, accent, rx = 12 }) {
+  mk('rect', { x, y, width: w, height: h, rx, fill: SUB_BG, stroke: SUB_BD, 'stroke-width': 1.2 }, parent);
+  if (accent) mk('rect', { x, y: y + 8, width: 4, height: h - 16, rx: 2, fill: accent }, parent);
+}
+
+function makeSrLive(parent) {
+  const el = h('div', 'sr-only');
+  el.setAttribute('aria-live', 'polite');
+  el.style.cssText = 'position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;';
+  parent.appendChild(el);
+  return el;
+}
 
 const CHAPTER = {
   number: 120,
@@ -74,7 +104,12 @@ const BEATS = [
     medFitBoxText(w, nd.sub, nd.x + 14, 554, 297, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
   });
 
-  path(w, 'M419 530 H451 M784 530 H816 M1149 530 H1181', { stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '8 6' });
+  const flowPaths = [
+    path(w, 'M419 530 H451', { stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '8 6' }),
+    path(w, 'M784 530 H816', { stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '8 6' }),
+    path(w, 'M1149 530 H1181', { stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '8 6' }),
+  ];
+  const fpLens = flowPaths.map((fp) => fp.getTotalLength());
 
   const flowDots = Array.from({ length: 9 }, (_, i) => ({
     el: glowDot(w, 6, i % 2 ? TEAL : CRIM, 0.9),
@@ -82,13 +117,15 @@ const BEATS = [
     lane: Math.floor(i / 3),
   }));
 
-  clockRun((t) => {
+  const placeFlow = (t) => {
     for (const d of flowDots) {
       const u = (d.phase + t * 0.45) % 1;
-      const x0 = d.lane === 0 ? 419 : d.lane === 1 ? 784 : 1149;
-      put(d.el, { x: x0 + u * 32, y: 530 + Math.sin(u * 10) * 4 });
+      const pt = flowPaths[d.lane].getPointAtLength(u * fpLens[d.lane]);
+      put(d.el, { x: pt.x, y: pt.y });
     }
-  }, D);
+  };
+  placeFlow(0);
+  if (!REDUCED_MOTION) clockRun(placeFlow, D);
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'DROIT PHARMACEUTIQUE · CHAPITRE 120 · BEPC', {
@@ -114,21 +151,21 @@ const BEATS = [
 
   // Left: Mnemonic & Big 5 (x=70..640, y=130..625)
   const b5G = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 70, y: 130, width: 570, height: 495, rx: 22, fill: 'rgba(240,101,101,0.07)', stroke: CRIM, 'stroke-width': 2.5 }, b5G);
+  studioCard(b5G, { x: 70, y: 130, w: 570, h: 495, accent: CRIM, rx: 20 });
   medFitBoxText(b5G, 'MNÉMO : UN, UN+UN, DEUX, IV, LES 5 GRANDS', 84, 170, 542, { size: 18, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 96, y: 202, width: 518, height: 158, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: CRIM, 'stroke-width': 2 }, b5G);
-  medFitBoxText(b5G, 'LES 5 GRANDS (L’EMPORTENT SUR TOUT !)', 110, 234, 490, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(b5G, 'Héroïne · Hydrocodone · Méthadone · Oxycodone · Pentazocine', 110, 276, 490, { size: 16, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(b5G, 'Peu importe le nombre de non-stupéfiants ou la voie → STUPÉFIANT SIMPLE (ex. Percocet, sirop d’hydrocodone)', 110, 326, 490, { size: 14, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  subCard(b5G, { x: 96, y: 202, w: 518, h: 158, accent: CRIM, rx: 14 });
+  medFitBoxText(b5G, 'LES 5 GRANDS (L’EMPORTENT SUR TOUT !)', 114, 234, 482, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(b5G, 'Héroïne · Hydrocodone · Méthadone · Oxycodone · Pentazocine', 114, 276, 482, { size: 16, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(b5G, 'Peu importe le nombre de non-stupéfiants ou la voie → STUPÉFIANT SIMPLE (ex. Percocet, sirop d’hydrocodone)', 114, 326, 482, { size: 14, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 96, y: 378, width: 518, height: 108, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: BLUE, 'stroke-width': 2 }, b5G);
-  medFitBoxText(b5G, 'AUTRES STUPÉFIANTS CLÉS (ANNEXE 1)', 110, 408, 490, { size: 16, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(b5G, 'Morphine · Hydromorphone · Codéine · Tramadol (depuis 2022) · Tapentadol · Buprénorphine · Fentanyl · Kétamine · Diphénoxylate · Nabilone', 110, 452, 490, { size: 14, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
+  subCard(b5G, { x: 96, y: 378, w: 518, h: 108, accent: BLUE, rx: 14 });
+  medFitBoxText(b5G, 'AUTRES STUPÉFIANTS CLÉS (ANNEXE 1)', 114, 408, 482, { size: 16, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(b5G, 'Morphine · Hydromorphone · Codéine · Tramadol (depuis 2022) · Tapentadol · Buprénorphine · Fentanyl · Kétamine · Diphénoxylate · Nabilone', 114, 452, 482, { size: 14, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 3 });
 
-  mk('rect', { x: 96, y: 504, width: 518, height: 100, rx: 14, fill: 'rgba(111,211,138,0.09)', stroke: GREEN, 'stroke-width': 2 }, b5G);
-  medFitBoxText(b5G, '⚠ CANNABIS ≠ STUPÉFIANT (LOI SUR LE CANNABIS)', 110, 534, 490, { size: 16, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(b5G, 'THC, dronabinol, CBD, Sativex (nabiximols) = Cannabis · Nabilone (Cesamet) = Stupéfiant !', 110, 574, 490, { size: 14, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  subCard(b5G, { x: 96, y: 504, w: 518, h: 100, accent: GREEN, rx: 14 });
+  medFitBoxText(b5G, '⚠ CANNABIS ≠ STUPÉFIANT (LOI SUR LE CANNABIS)', 114, 534, 482, { size: 16, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(b5G, 'THC, dronabinol, CBD, Sativex (nabiximols) = Cannabis · Nabilone (Cesamet) = Stupéfiant !', 114, 574, 482, { size: 14, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
   tw(b5G, { o: 1, x: 0 }, m('cinq_grands'), 0.55, out);
 
   // Right: 3 Narcotic Tiers (x=675..1530, y=130..625)
@@ -141,13 +178,17 @@ const BEATS = [
       txt: 'Codéine ≤ 8 mg/cp ou ≤ 20 mg/30 mL (3,3 mg/5 mL) + ≥ 2 non-stupéfiants · Vente par PHARMACIEN SEUL (ex. Tylenol #1)', t: m('codeine_ex') },
   ];
 
-  tiers.forEach((tr) => {
+  const tierGs = tiers.map((tr) => {
     const g = G(p, { o: 0, x: 22 });
-    mk('rect', { x: 675, y: tr.y, width: 855, height: tr.h, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: tr.col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, tr.hd, 689, tr.y + 34, 827, { size: 18, fill: tr.col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-    medFitBoxText(g, tr.txt, 689, tr.y + (tr.h > 150 ? 112 : 94), 827, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 4 });
+    studioCard(g, { x: 675, y: tr.y, w: 855, h: tr.h, accent: tr.col, rx: 16, strip: 'left' });
+    medFitBoxText(g, tr.hd, 697, tr.y + 34, 815, { size: 18, fill: tr.col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+    medFitBoxText(g, tr.txt, 697, tr.y + (tr.h > 150 ? 112 : 94), 815, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 4 });
     tw(g, { o: 1, x: 0 }, tr.t, 0.5, out);
+    return g;
   });
+  tw(b5G, { o: DIM_OP }, m('simple_prep'), 0.45, out);
+  tw(tierGs[0], { o: DIM_OP }, m('codeine_ex'), 0.45, out);
+  tw(tierGs[1], { o: DIM_OP }, m('codeine_ex'), 0.45, out);
 
   show(medLabel(p, 'Lisez TOUJOURS les ingrédients : Fiorinal SANS codéine = Drogue contrôlée · Fiorinal C1/2 = Préparation de stupéfiant !', {
     x: 800, y: 695, size: 19, fill: GOLD, o: 0, stroke: GOLD,
@@ -175,35 +216,36 @@ const BEATS = [
 
   // Top-left: Controlled Drugs (Annexe 2, Parties 1, 2, 3) (x=70..780, y=128..422)
   const cdG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 70, y: 128, width: 710, height: 294, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, cdG);
+  studioCard(cdG, { x: 70, y: 128, w: 710, h: 294, accent: BLUE, rx: 20 });
   medFitBoxText(cdG, 'DROGUES CONTRÔLÉES (ANNEXE 2 · LRCDAS)', 84, 162, 682, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 94, y: 188, width: 662, height: 70, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: BLUE, 'stroke-width': 1.5 }, cdG);
-  medFitBoxText(cdG, 'Partie 1 : Amphétamines (Adderall), dextroamphétamine, méthylphénidate (Ritalin/Concerta), lisdexamfétamine (Vyvanse), pentobarbital & sécobarbital', 108, 223, 634, { size: 13, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  subCard(cdG, { x: 94, y: 188, w: 662, h: 70, accent: BLUE, rx: 12 });
+  medFitBoxText(cdG, 'Partie 1 : Amphétamines (Adderall), dextroamphétamine, méthylphénidate (Ritalin/Concerta), lisdexamfétamine (Vyvanse), pentobarbital & sécobarbital', 112, 223, 626, { size: 13, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 94, y: 268, width: 662, height: 68, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 1.5 }, cdG);
-  medFitBoxText(cdG, 'Partie 2 : Autres barbituriques (Fiorinal SANS codéine = butalbital+AAS+caféine), butorphanol, nalbuphine, phentermine, diéthylpropion', 108, 302, 634, { size: 13, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  subCard(cdG, { x: 94, y: 268, w: 662, h: 68, accent: GOLD, rx: 12 });
+  medFitBoxText(cdG, 'Partie 2 : Autres barbituriques (Fiorinal SANS codéine = butalbital+AAS+caféine), butorphanol, nalbuphine, phentermine, diéthylpropion', 112, 302, 626, { size: 13, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 94, y: 346, width: 662, height: 62, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: PURP, 'stroke-width': 1.5 }, cdG);
-  medFitBoxText(cdG, 'Partie 3 : Stéroïdes anabolisants — testostérone (Andriol, AndroGel, Delatestryl) & zéranol → sous LRCDAS !', 108, 377, 634, { size: 14, fill: PURP, weight: 700, minSize: 11, maxLines: 2 });
+  subCard(cdG, { x: 94, y: 346, w: 662, h: 62, accent: PURP, rx: 12 });
+  medFitBoxText(cdG, 'Partie 3 : Stéroïdes anabolisants — testostérone (Andriol, AndroGel, Delatestryl) & zéranol → sous LRCDAS !', 112, 377, 626, { size: 14, fill: PURP, weight: 700, minSize: 11, maxLines: 2 });
   tw(cdG, { o: 1, x: 0 }, m('controlees'), 0.55, out);
 
   // Top-right: Targeted Substances (Annexe 3) (x=810..1530, y=128..422)
   const tsG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 810, y: 128, width: 720, height: 294, rx: 20, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 2.5 }, tsG);
+  studioCard(tsG, { x: 810, y: 128, w: 720, h: 294, accent: PURP, rx: 20 });
   medFitBoxText(tsG, 'SUBSTANCES CIBLÉES (ANNEXE 3 · LRCDAS)', 824, 162, 692, { size: 19, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 834, y: 188, width: 672, height: 94, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: PURP, 'stroke-width': 2 }, tsG);
-  medFitBoxText(tsG, 'Benzodiazépines (lorazépam, diazépam, clonazépam, alprazolam, témazépam, triazolam) · Zolpidem · Mazindol · Méprobamate · Carisoprodol (déc. 2025)', 848, 235, 644, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
+  subCard(tsG, { x: 834, y: 188, w: 672, h: 94, accent: PURP, rx: 12 });
+  medFitBoxText(tsG, 'Benzodiazépines (lorazépam, diazépam, clonazépam, alprazolam, témazépam, triazolam) · Zolpidem · Mazindol · Méprobamate · Carisoprodol (déc. 2025)', 852, 235, 636, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
 
-  mk('rect', { x: 834, y: 294, width: 672, height: 114, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 2 }, tsG);
-  medFitBoxText(tsG, '⚠ Flunitrazépam seul en Partie 1 (Ann. 3) · Avis de restriction STUPÉFIANTS ≠ interdit méthylphénidate !', 848, 351, 644, { size: 15, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
+  subCard(tsG, { x: 834, y: 294, w: 672, h: 114, accent: GOLD, rx: 12 });
+  medFitBoxText(tsG, '⚠ Flunitrazépam seul en Partie 1 (Ann. 3) · Avis de restriction STUPÉFIANTS ≠ interdit méthylphénidate !', 852, 351, 636, { size: 15, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
+  tw(cdG, { o: DIM_OP }, m('ciblees'), 0.45, out);
   tw(tsG, { o: 1, x: 0 }, m('ciblees'), 0.55, out);
 
   // Bottom: NOT Controlled Substances (x=70..1530, y=444..628)
   const ncG = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 70, y: 444, width: 1460, height: 184, rx: 20, fill: 'rgba(111,211,138,0.09)', stroke: GREEN, 'stroke-width': 2.5 }, ncG);
-  medFitBoxText(ncG, 'PIÈGES BEPC — NE SONT PAS DES SUBSTANCES DÉSIGNÉES (MÉDICAMENTS LDO ORDINAIRES !)', 84, 480, 1432, { size: 19, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
+  studioCard(ncG, { x: 70, y: 444, w: 1460, h: 184, accent: GREEN, rx: 20, strip: 'left' });
+  medFitBoxText(ncG, 'PIÈGES BEPC — NE SONT PAS DES SUBSTANCES DÉSIGNÉES (MÉDICAMENTS LDO ORDINAIRES !)', 94, 480, 1412, { size: 19, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
 
   const nonCtrl = [
     ['ZOPICLONE', '≠ Zolpidem (ciblée) · Écrit/verbal + renouvellements', TEAL],
@@ -214,10 +256,11 @@ const BEATS = [
   ];
   nonCtrl.forEach(([hd, txt, col], i) => {
     const lx = 90 + i * 286;
-    mk('rect', { x: lx, y: 508, width: 272, height: 102, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2 }, ncG);
-    medFitBoxText(ncG, hd, lx + 14, 538, 244, { size: 17, fill: col, weight: 800, minSize: 11, maxLines: 1 });
-    medFitBoxText(ncG, txt, lx + 14, 578, 244, { size: 13, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+    subCard(ncG, { x: lx, y: 508, w: 272, h: 102, accent: col, rx: 12 });
+    medFitBoxText(ncG, hd, lx + 16, 538, 240, { size: 17, fill: col, weight: 800, minSize: 11, maxLines: 1 });
+    medFitBoxText(ncG, txt, lx + 16, 578, 240, { size: 13, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
   });
+  tw(tsG, { o: DIM_OP }, m('non_designes'), 0.45, out);
   tw(ncG, { o: 1, y: 0 }, m('non_designes'), 0.55, out);
 
   show(medLabel(p, 'Les Annexes I à V de la Loi (infractions/peines) ≠ les Classes du Règlement (Annexes 1 à 4 pour la prescription) !', {
@@ -232,7 +275,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'DORS/2025-242', { x: 800, y: 312, size: 19, weight: 700, fill: TEAL, anchor: 'middle' });
   medLabel(p, 'Les 5 Grands · Non-stupéfiants requis · Délai transfert/prolongation · Perte ou vol', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -277,40 +320,42 @@ const BEATS = [
 
   // Top-left: Practitioners & Pharmacists (x=70..775, y=128..388)
   const prG = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 70, y: 128, width: 705, height: 260, rx: 20, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 2.5 }, prG);
+  studioCard(prG, { x: 70, y: 128, w: 705, h: 260, accent: TEAL, rx: 20 });
   medFitBoxText(prG, 'QUI PEUT PRESCRIRE ? (CHAMP D’EXERCICE)', 84, 162, 677, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 94, y: 190, width: 657, height: 84, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: BLUE, 'stroke-width': 1.5 }, prG);
-  medFitBoxText(prG, 'Loi : Médecins, Dentistes, Vétérinaires · Art. 153 (selon province) : Infirmières praticiennes (0 exclusion fédérale), Sages-femmes & Podiatres (exclusions art. 154)', 108, 232, 629, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
+  subCard(prG, { x: 94, y: 190, w: 657, h: 84, accent: BLUE, rx: 12 });
+  medFitBoxText(prG, 'Loi : Médecins, Dentistes, Vétérinaires · Art. 153 (selon province) : Infirmières praticiennes (0 exclusion fédérale), Sages-femmes & Podiatres (exclusions art. 154)', 112, 232, 621, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
 
-  mk('rect', { x: 94, y: 286, width: 657, height: 84, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 1.5 }, prG);
-  medFitBoxText(prG, 'Pharmaciens ≠ praticiens (n’amorcent pas) · Peuvent PROLONGER (art. 101, ≤2 ans) ou SUBSTITUER (art. 100) si la province habilite · Dentiste : anxiété dentaire ✓, insomnie ✗', 108, 328, 629, { size: 14, fill: GOLD, weight: 700, minSize: 11, maxLines: 3 });
+  subCard(prG, { x: 94, y: 286, w: 657, h: 84, accent: GOLD, rx: 12 });
+  medFitBoxText(prG, 'Pharmaciens ≠ praticiens (n’amorcent pas) · Peuvent PROLONGER (art. 101, ≤2 ans) ou SUBSTITUER (art. 100) si la province habilite · Dentiste : anxiété dentaire ✓, insomnie ✗', 112, 328, 621, { size: 14, fill: GOLD, weight: 700, minSize: 11, maxLines: 3 });
   tw(prG, { o: 1, y: 0 }, m('praticiens'), 0.55, out);
 
   // Top-right: Unified Federal Rule & Verbal Source (x=805..1530, y=128..388)
   const vrG = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 805, y: 128, width: 725, height: 260, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, vrG);
+  studioCard(vrG, { x: 805, y: 128, w: 725, h: 260, accent: BLUE, rx: 20 });
   medFitBoxText(vrG, 'RÈGLE FÉDÉRALE UNIFIÉE (DORS/2025-242) → PUIS PROVINCE', 819, 162, 697, { size: 18, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 829, y: 190, width: 677, height: 84, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: GREEN, 'stroke-width': 1.5 }, vrG);
-  medFitBoxText(vrG, 'Écrite (signée + datée ; télécopie = écrite) OU verbale DU PRATICIEN SEULEMENT (jamais patient, proche ou réceptionniste !) · Consigner sur-le-champ (art. 117)', 843, 232, 649, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
+  subCard(vrG, { x: 829, y: 190, w: 677, h: 84, accent: GREEN, rx: 12 });
+  medFitBoxText(vrG, 'Écrite (signée + datée ; télécopie = écrite) OU verbale DU PRATICIEN SEULEMENT (jamais patient, proche ou réceptionniste !) · Consigner sur-le-champ (art. 117)', 847, 232, 641, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
 
-  mk('rect', { x: 829, y: 286, width: 677, height: 84, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: CRIM, 'stroke-width': 1.5 }, vrG);
-  medFitBoxText(vrG, 'Renouvellements : selon prescripteur (intervalle consigné si précisé ; absence ≠ défaut) · 0 échéance fédérale → durée & limites PROVINCIALES plus strictes prévalent !', 843, 328, 649, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
+  subCard(vrG, { x: 829, y: 286, w: 677, h: 84, accent: CRIM, rx: 12 });
+  medFitBoxText(vrG, 'Renouvellements : selon prescripteur (intervalle consigné si précisé ; absence ≠ défaut) · 0 échéance fédérale → durée & limites PROVINCIALES plus strictes prévalent !', 847, 328, 641, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
+  tw(prG, { o: DIM_OP }, m('verbal_renouv'), 0.45, out);
   tw(vrG, { o: 1, y: 0 }, m('verbal_renouv'), 0.55, out);
 
   // Bottom-left: Part-fill vs Refill (x=70..775, y=412..626)
   const pfG = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 70, y: 412, width: 705, height: 214, rx: 20, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.5 }, pfG);
-  medFitBoxText(pfG, 'SERVICE FRACTIONNÉ ≠ RENOUVELLEMENT', 84, 448, 677, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(pfG, '• FRACTIONNÉ (Part-fill) : 1 seul total divisé en portions (« 600 comp., 150 q20j ») → total INCHANGÉ', 84, 502, 677, { size: 15, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(pfG, '• RENOUVELLEMENT : augmente le total (« répéter », « x3 », « plus 2 fois » ; ex. Testostérone mitte 60, renouv. x2 q1mois = 180) → consigné avec n° d’origine & date', 84, 568, 677, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 3 });
+  studioCard(pfG, { x: 70, y: 412, w: 705, h: 214, accent: GOLD, rx: 18, strip: 'left' });
+  medFitBoxText(pfG, 'SERVICE FRACTIONNÉ ≠ RENOUVELLEMENT', 94, 448, 660, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(pfG, '• FRACTIONNÉ (Part-fill) : 1 seul total divisé en portions (« 600 comp., 150 q20j ») → total INCHANGÉ', 94, 502, 660, { size: 15, fill: TEAL, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(pfG, '• RENOUVELLEMENT : augmente le total (« répéter », « x3 », « plus 2 fois » ; ex. Testostérone mitte 60, renouv. x2 q1mois = 180) → consigné avec n° d’origine & date', 94, 568, 660, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 3 });
 
   // Bottom-right: Transfer (x=805..1530, y=412..626)
-  mk('rect', { x: 805, y: 412, width: 725, height: 214, rx: 20, fill: 'rgba(176,138,245,0.08)', stroke: PURP, 'stroke-width': 2.5 }, pfG);
-  medFitBoxText(pfG, 'TRANSFERT ENTRE PHARMACIES (ART. 102)', 819, 448, 697, { size: 19, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(pfG, '• Toute classe transférable dans les 2 ANS de la réception (sous réserve des règles provinciales plus strictes)', 819, 502, 697, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(pfG, '• De pharmacien / technicien à pharmacien / technicien (ex. transfert de diazépam entre succursales : contacter directement le pharmacien de l’autre succursale)', 819, 568, 697, { size: 14, fill: GREEN, weight: 600, anchor: 'start', minSize: 11, maxLines: 3 });
+  studioCard(pfG, { x: 805, y: 412, w: 725, h: 214, accent: PURP, rx: 18, strip: 'left' });
+  medFitBoxText(pfG, 'TRANSFERT ENTRE PHARMACIES (ART. 102)', 829, 448, 680, { size: 19, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(pfG, '• Toute classe transférable dans les 2 ANS de la réception (sous réserve des règles provinciales plus strictes)', 829, 502, 680, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(pfG, '• De pharmacien / technicien à pharmacien / technicien (ex. transfert de diazépam entre succursales : contacter directement le pharmacien de l’autre succursale)', 829, 568, 680, { size: 14, fill: GREEN, weight: 600, anchor: 'start', minSize: 11, maxLines: 3 });
+  tw(vrG, { o: DIM_OP }, m('fract_transf'), 0.45, out);
   tw(pfG, { o: 1, y: 0 }, m('fract_transf'), 0.55, out);
 
   show(medLabel(p, 'Un intervalle arithmétiquement bizarre (60 comp. BID servis q21j) = question CLINIQUE à clarifier, pas invalidité !', {
@@ -422,18 +467,20 @@ const BEATS = [
       });
 
       alertRibbon.setText(match ? sc.okMsg : sc.badMsg, match ? GREEN : CRIM);
+      if (this.srLive) this.srLive.textContent = `${sc.title}. ${match ? sc.okMsg : sc.badMsg}`;
     },
     setScen(s) { this.scen = s; this.render(); },
     setAct(a)  { this.act = a; this.render(); },
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-120-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Pourquoi le sirop composé d’hydrocodone (+ 2 non-stupéfiants) est-il un stupéfiant simple'), ' ?'],
       build(body, api) {
         const sim = S.lrcdasSim;
+        sim.srLive = makeSrLive(body);
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['oxyneo',      'OxyNEO (non signée)'],
@@ -445,9 +492,14 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.scen === k ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              const on = sim.scen === kk;
+              bb.className = 'sim-btn' + (on ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
           };
           sBtns.push([k, b]);
           row1.appendChild(b);
@@ -464,15 +516,21 @@ const BEATS = [
         actList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.act === k ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.act === k ? 'true' : 'false');
           b.onclick = () => {
             sim.setAct(k);
-            aBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.act === kk ? ' on safe' : ''));
+            aBtns.forEach(([kk, bb]) => {
+              const on = sim.act === kk;
+              bb.className = 'sim-btn' + (on ? ' on safe' : '');
+              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
           };
           aBtns.push([k, b]);
           row2.appendChild(b);
         });
 
         body.append(row1, row2);
+        sim.render();
         const qBox = h('div', '');
         body.appendChild(qBox);
         return choice(
@@ -506,39 +564,41 @@ const BEATS = [
   // 3 living columns (x=75, 567, 1060, w=465, y=130..620)
   // Col 1: Invalid / Forged Rx
   const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 75, y: 130, width: 465, height: 490, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, c1);
+  studioCard(c1, { x: 75, y: 130, w: 465, h: 490, accent: CRIM, rx: 20 });
   medFitBoxText(c1, 'ORDONNANCE INVALIDE / FALSIFIÉE', 89, 174, 437, { size: 19, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
   medPill(c1, { x: 307, y: 234, label: 'Ne pas servir · Appeler le MD', color: CRIM, size: 16 });
   medFitBoxText(c1, '• Non signée ou sans quantité (ex. Hydromorphone walk-in sans quantité) → appeler le médecin pour confirmer formellement', 89, 314, 437, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 3 });
-  mk('rect', { x: 96, y: 406, width: 423, height: 188, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: GOLD, 'stroke-width': 2 }, c1);
-  medFitBoxText(c1, '⚠ DRAPEAUX ROUGES FRAUDE', 110, 444, 395, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(c1, '• Télécopie du LIEU DE TRAVAIL du patient · Verbale d’un proche', 110, 496, 395, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c1, '• Répétition refusée (province) : 1re quantité souvent valide', 110, 548, 395, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+  subCard(c1, { x: 96, y: 406, w: 423, h: 188, accent: GOLD, rx: 14 });
+  medFitBoxText(c1, '⚠ DRAPEAUX ROUGES FRAUDE', 114, 444, 387, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(c1, '• Télécopie du LIEU DE TRAVAIL du patient · Verbale d’un proche', 114, 496, 387, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(c1, '• Répétition refusée (province) : 1re quantité souvent valide', 114, 548, 387, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
   tw(c1, { o: 1, y: 0 }, m('invalide'), 0.55, out);
 
   // Col 2: Clinical Safety (Opioids & Benzos)
   const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 567, y: 130, width: 465, height: 490, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, c2);
+  studioCard(c2, { x: 567, y: 130, w: 465, h: 490, accent: GOLD, rx: 20 });
   medFitBoxText(c2, 'SÉCURITÉ CLINIQUE OPIOÏDES', 581, 174, 437, { size: 20, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
   medPill(c2, { x: 800, y: 234, label: 'Prévention surdose fatale', color: GOLD, size: 16 });
   medFitBoxText(c2, '• TIMBRE DE FENTANYL : formellement CONTRE-INDIQUÉ chez un patient naïf aux opioïdes !', 581, 314, 437, { size: 15, fill: CRIM, weight: 700, anchor: 'start', minSize: 11, maxLines: 3 });
-  mk('rect', { x: 588, y: 406, width: 423, height: 188, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: ROSE, 'stroke-width': 2 }, c2);
-  medFitBoxText(c2, 'OPIOÏDE + BENZODIAZÉPINE', 602, 444, 395, { size: 17, fill: ROSE, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(c2, 'Risque majeur de DÉPRESSION RESPIRATOIRE :', 602, 492, 395, { size: 14, fill: ROSE, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c2, 'Oxycodone + BZD + Tylenol #3 → refuser et appeler prescripteur !', 602, 542, 395, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+  subCard(c2, { x: 588, y: 406, w: 423, h: 188, accent: ROSE, rx: 14 });
+  medFitBoxText(c2, 'OPIOÏDE + BENZODIAZÉPINE', 606, 444, 387, { size: 17, fill: ROSE, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(c2, 'Risque majeur de DÉPRESSION RESPIRATOIRE :', 606, 492, 387, { size: 14, fill: ROSE, weight: 700, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(c2, 'Oxycodone + BZD + Tylenol #3 → refuser et appeler prescripteur !', 606, 542, 387, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+  tw(c1, { o: DIM_OP }, m('securite'), 0.45, out);
   tw(c2, { o: 1, y: 0 }, m('securite'), 0.55, out);
 
   // Col 3: Ordering, Hospital Security, Loss/Theft & Records
   const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1060, y: 130, width: 465, height: 490, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 3 }, c3);
+  studioCard(c3, { x: 1060, y: 130, w: 465, h: 490, accent: TEAL, rx: 20 });
   medFitBoxText(c3, 'STOCK, KÉTAMINE & PERTES', 1074, 174, 437, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
   medPill(c3, { x: 1292, y: 234, label: 'Art. 57 · 109 · 111 · 123', color: TEAL, size: 16 });
   medFitBoxText(c3, '• Commande (art. 57) : écrite, signée et datée par pharmacien', 1074, 294, 437, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
   medFitBoxText(c3, '• Hôpital : KÉTAMINE (stupéfiant) sous clé + inventaire strict !', 1074, 344, 437, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-  mk('rect', { x: 1081, y: 406, width: 423, height: 188, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: GREEN, 'stroke-width': 2 }, c3);
-  medFitBoxText(c3, 'PERTE / VOL & REGISTRES', 1095, 444, 395, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(c3, '• Perte/vol (art. 109) : rapport ÉCRIT Santé Canada ≤ 10 JOURS', 1095, 496, 395, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-  medFitBoxText(c3, '• Registres (commandes, réceptions, Rx) : conservés 2 ANS', 1095, 548, 395, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+  subCard(c3, { x: 1081, y: 406, w: 423, h: 188, accent: GREEN, rx: 14 });
+  medFitBoxText(c3, 'PERTE / VOL & REGISTRES', 1099, 444, 387, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(c3, '• Perte/vol (art. 109) : rapport ÉCRIT Santé Canada ≤ 10 JOURS', 1099, 496, 387, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+  medFitBoxText(c3, '• Registres (commandes, réceptions, Rx) : conservés 2 ANS', 1099, 548, 387, { size: 14, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+  tw(c2, { o: DIM_OP }, m('stock'), 0.45, out);
   tw(c3, { o: 1, y: 0 }, m('stock'), 0.55, out);
 
   show(medLabel(p, 'À la réception d’un envoi : inspecter immédiatement, consigner (pharmacien/technicien) et enquêter sur tout écart !', {
@@ -605,15 +665,15 @@ const BEATS = [
   pillars.forEach(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 104, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 109, y + 34, 1382, { size: 20, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-    medFitBoxText(g, body, 109, y + 74, 1382, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    studioCard(g, { x: 95, y, w: 1410, h: 104, accent: col, rx: 16, strip: 'left' });
+    medFitBoxText(g, hd, 118, y + 34, 1364, { size: 20, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+    medFitBoxText(g, body, 118, y + 74, 1364, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
   });
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: TEAL, o: 0, stroke: TEAL,
+    x: 800, y: 690, size: 24, fill: ACC, o: 0, stroke: ACC,
   }), m('end'));
 }],
 

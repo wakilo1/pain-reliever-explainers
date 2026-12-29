@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" data-system="uro">
+<html lang="fr" data-system="law">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,7 +22,7 @@
 <script>
 'use strict';
 
-MED.accent = '#4ec9b0';
+MED.accent = '#94a3b8';
 const TEAL  = '#4ec9b0';
 const BLUE  = '#6ec2f7';
 const GOLD  = '#f2b84b';
@@ -30,6 +30,20 @@ const GREEN = '#6fd38a';
 const CRIM  = '#f06565';
 const PURP  = '#b08af5';
 const ROSE  = '#e86b7a';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const CARD_BG = 'rgba(15,24,21,0.92)';
+const CARD_BD = 'rgba(255,255,255,0.1)';
+function studioCard(parent, { x, y, w, h, color, rx = 18, strip = 'top' }) {
+  mk('rect', { x, y, width: w, height: h, rx, fill: CARD_BG, stroke: CARD_BD, 'stroke-width': 1.5 }, parent);
+  if (strip === 'left') {
+    mk('rect', { x, y: y + 10, width: 6, height: Math.max(12, h - 20), rx: 3, fill: color }, parent);
+  } else {
+    mk('rect', { x: x + 14, y, width: Math.max(24, w - 28), height: 5, rx: 2.5, fill: color }, parent);
+  }
+}
+function spotCards(groups, activeIdx, t, dur = 0.45) {
+  groups.forEach((g, idx) => tw(g, { o: idx === activeIdx ? 1 : 0.36 }, t, dur, out));
+}
 
 const CHAPTER = {
   number: 118,
@@ -54,7 +68,8 @@ function fivePartiesStage(w) {
   const g = G(w);
 
   // Connecting rail
-  path(g, 'M165 310 H1435', { stroke: 'rgba(78,201,176,0.28)', 'stroke-width': 10, 'stroke-linecap': 'round' });
+  const railPath = path(g, 'M165 310 H1435', { stroke: 'rgba(148,163,184,0.34)', 'stroke-width': 10, 'stroke-linecap': 'round' });
+  const railLen = railPath.getTotalLength();
   const dots = Array.from({ length: 10 }, (_, i) => ({
     el: glowDot(g, 7, TEAL, 0.9),
     phase: i / 10,
@@ -69,22 +84,23 @@ function fivePartiesStage(w) {
   ];
 
   actors.forEach((a) => {
-    mk('rect', { x: a.x, y: 185, width: a.w, height: 245, rx: 20, fill: 'rgba(18,28,26,0.92)', stroke: a.col, 'stroke-width': 3 }, g);
+    studioCard(g, { x: a.x, y: 185, w: a.w, h: 245, rx: 20, color: a.col });
     medFitBoxText(g, a.hd, a.x, 226, a.w, { size: 19, fill: a.col, weight: 800, minSize: 11, maxLines: 2 });
     medFitBoxText(g, a.l1, a.x, 294, a.w, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
     medFitBoxText(g, a.l2, a.x, 366, a.w, { size: 15, fill: MED.dim, weight: 600, minSize: 11, maxLines: 2 });
   });
 
   // Public architecture strip at bottom (y=470..618)
-  mk('rect', { x: 90, y: 470, width: 1420, height: 148, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, g);
-  medFitBoxText(g, 'ARCHITECTURE PUBLIQUE CANADIENNE & LOI SUR L’ASSURANCE MÉDICAMENTS (2024)', 90, 508, 1420, { size: 18, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(g, 'Provinces : formulaires & prix max (RAMQ, ODB, PharmaCare) · ACMTS (PCEM) & INESSS (Qc) : pharmacoéconomie · CEPMB : prix brevetés', 90, 554, 1420, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
-  medFitBoxText(g, 'Loi 2024 (ententes bilatérales C.-B., MB, Î.-P.-É., YK) : contraception & diabète couverts au 1er dollar (payeur unique)', 90, 594, 1420, { size: 16, fill: GREEN, weight: 700, minSize: 11, maxLines: 2 });
+  studioCard(g, { x: 90, y: 470, w: 1420, h: 148, rx: 20, color: BLUE, strip: 'left' });
+  medFitBoxText(g, 'ARCHITECTURE PUBLIQUE CANADIENNE & LOI SUR L’ASSURANCE MÉDICAMENTS (2024)', 106, 508, 1390, { size: 18, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(g, 'Provinces : formulaires & prix max (RAMQ, ODB, PharmaCare) · ACMTS (PCEM) & INESSS (Qc) : pharmacoéconomie · CEPMB : prix brevetés', 106, 554, 1390, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  medFitBoxText(g, 'Loi 2024 (ententes bilatérales C.-B., MB, Î.-P.-É., YK) : contraception & diabète couverts au 1er dollar (payeur unique)', 106, 594, 1390, { size: 16, fill: GREEN, weight: 700, minSize: 11, maxLines: 2 });
 
   g.tick = (t) => {
     for (const d of dots) {
       const u = (d.phase + t * 0.22) % 1;
-      put(d.el, { x: 165 + u * 1270, y: 310 });
+      const pt = railPath.getPointAtLength(u * railLen);
+      put(d.el, { x: pt.x, y: pt.y });
     }
   };
 
@@ -112,14 +128,26 @@ const BEATS = [
     T(w, `${i + 1}`, { x: cx, y: 555, size: 18, weight: 800, fill: TEAL, anchor: 'middle' });
     medFitBoxText(w, st, cx - 95, 588, 190, { size: 16, fill: MED.dim, weight: 700, minSize: 11, maxLines: 2 });
   });
+  const introPath = path(w, 'M240 548 C480 520, 620 576, 800 548 C980 520, 1120 576, 1360 548', {
+    stroke: 'rgba(148,163,184,0.28)', 'stroke-width': 3, fill: 'none',
+  });
+  const introLen = introPath.getTotalLength();
   const dots = Array.from({ length: 10 }, (_, i) => ({ el: glowDot(w, 6, GOLD, 0.9), phase: i / 10 }));
 
-  clockRun((t) => {
-    for (const d of dots) {
-      const u = (d.phase + t * 0.20) % 1;
-      put(d.el, { x: 240 + u * 1120, y: 548 + Math.sin(u * 14 + t * 2) * 14 });
-    }
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      for (const d of dots) {
+        const u = (d.phase + t * 0.20) % 1;
+        const pt = introPath.getPointAtLength(u * introLen);
+        put(d.el, { x: pt.x, y: pt.y });
+      }
+    }, D);
+  } else {
+    dots.forEach((d) => {
+      const pt = introPath.getPointAtLength(d.phase * introLen);
+      put(d.el, { x: pt.x, y: pt.y });
+    });
+  }
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'GESTION & DROIT · CHAPITRE 118 · ASSURANCE MÉDICAMENTS', {
@@ -160,7 +188,8 @@ const BEATS = [
   hide(cap2, m('public', -0.1), 0.25);
   show(cap3, m('public', 0.15));
 
-  clockRun((t) => stage.g.tick(t), D);
+  if (!REDUCED_MOTION) clockRun((t) => stage.g.tick(t), D);
+  else stage.g.tick(0);
 }],
 
 ['q_parties', 'Questions BEPC · Régimes publics, PCEM/ACMTS & Adhésion', () => { panel(0); }, {
@@ -183,12 +212,12 @@ const BEATS = [
 
   // Left: Claim components + 3 Cost-sharing types (x=85..775, y=135..610)
   const lG = G(p, { o: 0, x: -18 });
-  mk('rect', { x: 85, y: 135, width: 690, height: 475, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: TEAL, 'stroke-width': 2.5 }, lG);
+  studioCard(lG, { x: 85, y: 135, w: 690, h: 475, rx: 22, color: TEAL });
   medFitBoxText(lG, 'LA DEMANDE & LES 3 PARTAGES DE COÛTS', 85, 174, 690, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 112, y: 202, width: 636, height: 96, rx: 14, fill: 'rgba(78,201,176,0.10)', stroke: TEAL, 'stroke-width': 2 }, lG);
-  medFitBoxText(lG, '1 Rx = 1 demande · 4 identifiants : ID, Nom, DDN, DIN', 112, 236, 636, { size: 17, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(lG, 'Coût + Majoration + Honoraires → chacun rogné → Avis de versement', 112, 272, 636, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  studioCard(lG, { x: 112, y: 202, w: 636, h: 96, rx: 14, color: TEAL, strip: 'left' });
+  medFitBoxText(lG, '1 Rx = 1 demande · 4 identifiants : ID, Nom, DDN, DIN', 124, 236, 616, { size: 17, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(lG, 'Coût + Majoration + Honoraires → chacun rogné → Avis de versement', 124, 272, 616, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
 
   const shares = [
     ['Franchise (Deductible)', 'Payée de sa poche AVANT le début de la couverture (annuelle)', GOLD],
@@ -197,15 +226,15 @@ const BEATS = [
   ];
   shares.forEach(([k, v, col], i) => {
     const y = 316 + i * 92;
-    mk('rect', { x: 112, y, width: 636, height: 78, rx: 14, fill: 'rgba(18,28,26,0.9)', stroke: col, 'stroke-width': 2 }, lG);
-    medFitBoxText(lG, k, 126, y + 30, 608, { size: 17, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-    medFitBoxText(lG, v, 126, y + 60, 608, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    studioCard(lG, { x: 112, y, w: 636, h: 78, rx: 14, color: col, strip: 'left' });
+    medFitBoxText(lG, k, 130, y + 30, 604, { size: 17, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+    medFitBoxText(lG, v, 130, y + 60, 604, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
   });
   tw(lG, { o: 1, x: 0 }, m('claim'), 0.5, out);
 
   // Right: Step-by-step BEPC Calculation Card (x=815..1515, y=135..610)
   const rG = G(p, { o: 0, x: 18 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 475, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.5 }, rG);
+  studioCard(rG, { x: 815, y: 135, w: 700, h: 475, rx: 22, color: GOLD });
   medFitBoxText(rG, 'EXEMPLE CLASSIQUE BEPC : 45,33 $', 815, 174, 700, { size: 20, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(rG, 'Rx 87,50 $ (dont honoraires 15 $) · Plafond 10 $ · Franchise 100 $ (63,25 $ payés) · Coass. 10 %', 830, 214, 670, { size: 15, fill: MED.dim, weight: 700, minSize: 11, maxLines: 2 });
 
@@ -218,9 +247,10 @@ const BEATS = [
   ];
   steps.forEach(([k, v, col], i) => {
     const y = 248 + i * 68;
-    mk('rect', { x: 842, y, width: 646, height: 56, rx: 12, fill: 'rgba(18,28,26,0.9)', stroke: col, 'stroke-width': i === 4 ? 3 : 2 }, rG);
-    medFitBoxText(rG, `${k} : ${v}`, 856, y + 34, 618, { size: 17, fill: i === 4 ? GREEN : MED.chalk, weight: i === 4 ? 800 : 700, anchor: 'start', minSize: 11, maxLines: 2 });
+    studioCard(rG, { x: 842, y, w: 646, h: 56, rx: 12, color: col, strip: 'left' });
+    medFitBoxText(rG, `${k} : ${v}`, 860, y + 34, 612, { size: 17, fill: i === 4 ? GREEN : MED.chalk, weight: i === 4 ? 800 : 700, anchor: 'start', minSize: 11, maxLines: 2 });
   });
+  tw(lG, { o: 0.36 }, m('calcul'), 0.45, out);
   tw(rG, { o: 1, x: 0 }, m('calcul'), 0.5, out);
 
   show(medLabel(p, 'L’écart d’honoraires d’exécution (facturé − plafond du régime) est légitimement facturé au patient !', {
@@ -245,7 +275,7 @@ const BEATS = [
   T(p, '4 termes', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: TEAL, anchor: 'middle' });
   medLabel(p, 'Composantes · Montant fixe · Pourcentage fixe · Personne à charge', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -279,38 +309,39 @@ const BEATS = [
 
   // Left: COB & Birthday Rule (x=85..775, y=135..605)
   const lG = G(p, { o: 0, x: -18 });
-  mk('rect', { x: 85, y: 135, width: 690, height: 470, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 2.5 }, lG);
+  studioCard(lG, { x: 85, y: 135, w: 690, h: 470, rx: 22, color: TEAL });
   medFitBoxText(lG, 'COORDINATION DES PRESTATIONS (COB)', 85, 174, 690, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 112, y: 204, width: 636, height: 110, rx: 14, fill: 'rgba(18,28,26,0.9)', stroke: GOLD, 'stroke-width': 2 }, lG);
-  medFitBoxText(lG, '🎂 RÈGLE DE L’ANNIVERSAIRE (ENFANT À CHARGE)', 112, 238, 636, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(lG, 'Parent dont l’anniversaire tombe le plus tôt dans l’année civile = 1er payeur (≠ année de naissance, ≠ revenu !)', 112, 282, 636, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  studioCard(lG, { x: 112, y: 204, w: 636, h: 110, rx: 14, color: GOLD, strip: 'left' });
+  medFitBoxText(lG, '🎂 RÈGLE DE L’ANNIVERSAIRE (ENFANT À CHARGE)', 124, 238, 616, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(lG, 'Parent dont l’anniversaire tombe le plus tôt dans l’année civile = 1er payeur (≠ année de naissance, ≠ revenu !)', 124, 282, 616, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 112, y: 332, width: 636, height: 110, rx: 14, fill: 'rgba(18,28,26,0.9)', stroke: BLUE, 'stroke-width': 2 }, lG);
-  medFitBoxText(lG, 'ADULTE & SECOND PAYEUR', 112, 366, 636, { size: 17, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(lG, 'Propre régime en 1er → Solde admissible au 2e payeur (peut ne pas couvrir 100 % du solde)', 112, 408, 636, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  studioCard(lG, { x: 112, y: 332, w: 636, h: 110, rx: 14, color: BLUE, strip: 'left' });
+  medFitBoxText(lG, 'ADULTE & SECOND PAYEUR', 124, 366, 616, { size: 17, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(lG, 'Propre régime en 1er → Solde admissible au 2e payeur (peut ne pas couvrir 100 % du solde)', 124, 408, 616, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 112, y: 460, width: 636, height: 120, rx: 14, fill: 'rgba(18,28,26,0.9)', stroke: PURP, 'stroke-width': 2 }, lG);
-  medFitBoxText(lG, 'ORDRE PUBLIC vs PRIVÉ : VARIE SELON LA PROVINCE', 112, 494, 636, { size: 17, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(lG, 'OHIP+ (ON) : privé en 1er · Québec : privé obligatoire si admissible · BC PharmaCare AS : dernier ressort', 112, 540, 636, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  studioCard(lG, { x: 112, y: 460, w: 636, h: 120, rx: 14, color: PURP, strip: 'left' });
+  medFitBoxText(lG, 'ORDRE PUBLIC vs PRIVÉ : VARIE SELON LA PROVINCE', 124, 494, 616, { size: 17, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(lG, 'OHIP+ (ON) : privé en 1er · Québec : privé obligatoire si admissible · BC PharmaCare AS : dernier ressort', 124, 540, 616, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
   tw(lG, { o: 1, x: 0 }, m('cob'), 0.5, out);
 
   // Right: Managed Care & Formulary Evaluation (x=815..1515, y=135..605)
   const rG = G(p, { o: 0, x: 18 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 470, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: GOLD, 'stroke-width': 2.5 }, rG);
+  studioCard(rG, { x: 815, y: 135, w: 700, h: 470, rx: 22, color: GOLD });
   medFitBoxText(rG, 'SOINS GÉRÉS & ÉVALUATION DU FORMULAIRE', 815, 174, 700, { size: 20, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 842, y: 204, width: 646, height: 114, rx: 14, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 2.5 }, rG);
-  medFitBoxText(rG, '★ SUBSTITUTION THÉRAPEUTIQUE (LIMITE LE PLUS LE MD)', 842, 238, 646, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(rG, 'Paie un agent privilégié différent de la même classe (≠ générique) → contraint le choix clinique !', 842, 282, 646, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  studioCard(rG, { x: 842, y: 204, w: 646, h: 114, rx: 14, color: CRIM, strip: 'left' });
+  medFitBoxText(rG, '★ SUBSTITUTION THÉRAPEUTIQUE (LIMITE LE PLUS LE MD)', 854, 238, 624, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(rG, 'Paie un agent privilégié différent de la même classe (≠ générique) → contraint le choix clinique !', 854, 282, 624, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 842, y: 336, width: 646, height: 120, rx: 14, fill: 'rgba(18,28,26,0.9)', stroke: TEAL, 'stroke-width': 2 }, rG);
-  medFitBoxText(rG, 'AUTRES LEVIERS DE MAÎTRISE DES COÛTS', 842, 368, 646, { size: 17, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(rG, 'Autorisation préalable / Méd. d’exception · Thérapie par paliers · Quantités d’essai · Plafond honoraires · Réseau privilégié', 842, 414, 646, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  studioCard(rG, { x: 842, y: 336, w: 646, h: 120, rx: 14, color: TEAL, strip: 'left' });
+  medFitBoxText(rG, 'AUTRES LEVIERS DE MAÎTRISE DES COÛTS', 854, 368, 624, { size: 17, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(rG, 'Autorisation préalable / Méd. d’exception · Thérapie par paliers · Quantités d’essai · Plafond honoraires · Réseau privilégié', 854, 414, 624, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 842, y: 474, width: 646, height: 106, rx: 14, fill: 'rgba(111,211,138,0.09)', stroke: GREEN, 'stroke-width': 2 }, rG);
-  medFitBoxText(rG, 'COMITÉ P&T (CPT) & PHARMACOÉCONOMIE', 842, 506, 646, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(rG, 'Critère 1 : efficacité & innocuité (essais cliniques) · Analyse coût-utilité (ACU) = coût par QALY', 842, 548, 646, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  studioCard(rG, { x: 842, y: 474, w: 646, h: 106, rx: 14, color: GREEN, strip: 'left' });
+  medFitBoxText(rG, 'COMITÉ P&T (CPT) & PHARMACOÉCONOMIE', 854, 506, 624, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(rG, 'Critère 1 : efficacité & innocuité (essais cliniques) · Analyse coût-utilité (ACU) = coût par QALY', 854, 548, 624, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  tw(lG, { o: 0.36 }, m('managed'), 0.45, out);
   tw(rG, { o: 1, x: 0 }, m('managed'), 0.5, out);
 
   show(medLabel(p, 'Rôle du pharmacien en soins gérés (APhC) : optimiser la pharmacothérapie, pas seulement réduire les coûts !', {
@@ -333,7 +364,7 @@ const BEATS = [
   medSectionTag(p, 'Simulateur interactif · Drug Insurance & COB Builder');
 
   // Top-left panel (y=96..392)
-  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  studioCard(p, { x: 80, y: 96, w: 700, h: 296, rx: 20, color: TEAL });
   const scenTitle = medFitBoxText(p, 'Scénario : Franchise + 10 % + Plafond honoraires', 80, 128, 700, { size: 18, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
 
   T(p, 'Part couverte par le(s) régime(s) ($)', { x: 112, y: 174, size: 16, weight: 800, fill: MED.chalk });
@@ -349,7 +380,7 @@ const BEATS = [
   const statusLbl = medLabel(p, 'Franchise 36,75 + Écart 5,00 + Coass. 3,58 = 45,33 $', { x: 430, y: 364, size: 17, fill: GOLD, stroke: GOLD });
 
   // Top-right panel (y=96..392)
-  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  studioCard(p, { x: 810, y: 96, w: 710, h: 296, rx: 20, color: GOLD });
   medFitBoxText(p, 'COORDINATION, ACCÈS & CONFORMITÉ PBM', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, minSize: 11, maxLines: 2 });
 
   const meters = [
@@ -475,6 +506,9 @@ const BEATS = [
         mRow.st.textContent = txt;
         mRow.st.setAttribute('fill', col);
       });
+      if (this.liveNode) {
+        this.liveNode.textContent = `${sc.name}. Régimes ${ins.toFixed(2)} $, patient ${pat.toFixed(2)} $. ${statusTxt}`;
+      }
     },
     setScen(sc) {
       this.scen = sc;
@@ -488,12 +522,18 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-118-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Enfant couvert par 2 parents (Mère 12 mars 1988, Père 5 oct. 1982) : 1er payeur'), ' ?'],
       build(body, api) {
         const sim = S.assurSim;
+        const live = h('div', 'sr-only');
+        live.setAttribute('aria-live', 'polite');
+        live.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0';
+        sim.liveNode = live;
+        body.appendChild(live);
+
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['calcul', 'Calcul franchise'],
@@ -505,9 +545,14 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.scen === k ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              const active = sim.scen === kk;
+              bb.className = 'sim-btn' + (active ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
             syncOpts();
           };
           sBtns.push([k, b]);
@@ -524,17 +569,21 @@ const BEATS = [
         ];
         const oBtns = [];
         const syncOpts = () => oBtns.forEach(([kk, bb]) => {
-          bb.className = 'sim-btn' + (sim.opts[kk] ? ' on safe' : '');
+          const active = !!sim.opts[kk];
+          bb.className = 'sim-btn' + (active ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', active ? 'true' : 'false');
         });
         optList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.opts[k] ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.opts[k] ? 'true' : 'false');
           b.onclick = () => { sim.toggle(k); syncOpts(); };
           oBtns.push([k, b]);
           row2.appendChild(b);
         });
 
         body.append(row1, row2);
+        sim.render();
         const qBox = h('div', '');
         body.appendChild(qBox);
         return choice(
@@ -567,25 +616,25 @@ const BEATS = [
 
   // Left: Fraud vs Abuse + 2 Accidental PBM Traps (x=85..775, y=135..605)
   const lG = G(p, { o: 0, x: -18 });
-  mk('rect', { x: 85, y: 135, width: 690, height: 470, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 2.5 }, lG);
+  studioCard(lG, { x: 85, y: 135, w: 690, h: 470, rx: 22, color: CRIM });
   medFitBoxText(lG, 'FRAUDE vs ABUS & PIÈGES D’AUDIT PBM', 85, 174, 690, { size: 20, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 112, y: 204, width: 636, height: 118, rx: 14, fill: 'rgba(18,28,26,0.9)', stroke: CRIM, 'stroke-width': 2 }, lG);
-  medFitBoxText(lG, 'FRAUDE (tromperie intentionnelle) ≠ ABUS (gaspillage)', 112, 238, 636, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(lG, 'Ex. : fausse indication (finastéride HBP pour alopécie), facturer marque en servant générique, quantité inférieure', 112, 282, 636, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  studioCard(lG, { x: 112, y: 204, w: 636, h: 118, rx: 14, color: CRIM, strip: 'left' });
+  medFitBoxText(lG, 'FRAUDE (tromperie intentionnelle) ≠ ABUS (gaspillage)', 124, 238, 616, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(lG, 'Ex. : fausse indication (finastéride HBP pour alopécie), facturer marque en servant générique, quantité inférieure', 124, 282, 616, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 112, y: 340, width: 636, height: 114, rx: 14, fill: 'rgba(18,28,26,0.9)', stroke: GOLD, 'stroke-width': 2 }, lG);
-  medFitBoxText(lG, '⚠ 2 FRAUDES ACCIDENTELLES EN AUDIT PBM', 112, 374, 636, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(lG, '1) Omettre d’annuler une Rx jamais récupérée · 2) Fractionnement d’ordonnance non documenté (honoraires en trop)', 112, 418, 636, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  studioCard(lG, { x: 112, y: 340, w: 636, h: 114, rx: 14, color: GOLD, strip: 'left' });
+  medFitBoxText(lG, '⚠ 2 FRAUDES ACCIDENTELLES EN AUDIT PBM', 124, 374, 616, { size: 17, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(lG, '1) Omettre d’annuler une Rx jamais récupérée · 2) Fractionnement d’ordonnance non documenté (honoraires en trop)', 124, 418, 616, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 112, y: 472, width: 636, height: 108, rx: 14, fill: 'rgba(18,28,26,0.9)', stroke: ROSE, 'stroke-width': 2 }, lG);
-  medFitBoxText(lG, 'REFUS AU COMPTOIR (PERTE / DIN NON COUVERT)', 112, 506, 636, { size: 17, fill: ROSE, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(lG, 'Empathie + patient paie · Offrir service partiel jusqu’au renouvellement · JAMAIS espacer les doses !', 112, 548, 636, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
+  studioCard(lG, { x: 112, y: 472, w: 636, h: 108, rx: 14, color: ROSE, strip: 'left' });
+  medFitBoxText(lG, 'REFUS AU COMPTOIR (PERTE / DIN NON COUVERT)', 124, 506, 616, { size: 17, fill: ROSE, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(lG, 'Empathie + patient paie · Offrir service partiel jusqu’au renouvellement · JAMAIS espacer les doses !', 124, 548, 616, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
   tw(lG, { o: 1, x: 0 }, m('fraude'), 0.5, out);
 
   // Right: 4-Step Escalation when patient cannot pay (x=815..1515, y=135..605)
   const rG = G(p, { o: 0, x: 18 });
-  mk('rect', { x: 815, y: 135, width: 700, height: 470, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 2.5 }, rG);
+  studioCard(rG, { x: 815, y: 135, w: 700, h: 470, rx: 22, color: GREEN });
   medFitBoxText(rG, 'AUCUNE COUVERTURE & INCAPACITÉ DE PAYER (ORDRE 1–4)', 815, 174, 700, { size: 19, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
 
   const esc = [
@@ -596,10 +645,11 @@ const BEATS = [
   ];
   esc.forEach(([k, v, col], i) => {
     const y = 208 + i * 94;
-    mk('rect', { x: 842, y, width: 646, height: 80, rx: 14, fill: 'rgba(18,28,26,0.9)', stroke: col, 'stroke-width': 2 }, rG);
-    medFitBoxText(rG, k, 856, y + 30, 618, { size: 17, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-    medFitBoxText(rG, v, 856, y + 60, 618, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    studioCard(rG, { x: 842, y, w: 646, h: 80, rx: 14, color: col, strip: 'left' });
+    medFitBoxText(rG, k, 860, y + 30, 614, { size: 17, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+    medFitBoxText(rG, v, 860, y + 60, 614, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
   });
+  tw(lG, { o: 0.36 }, m('acces'), 0.45, out);
   tw(rG, { o: 1, x: 0 }, m('acces'), 0.5, out);
 
   show(medLabel(p, 'Un médicament déjà approuvé au Canada mais trop cher → PSP fabricant (jamais le PAS de Santé Canada !)', {
@@ -663,14 +713,20 @@ const BEATS = [
     ['4. Fraude & Accès', 'Fraude (intention) ≠ Abus · Annuler Rx non récupérée · Perte → patient paie (partiel OK, ≠ espacer doses) · Escalade : échantillons → générique → PSP → social', GREEN],
   ];
 
-  pillars.forEach(([hd, body, col], i) => {
+  const pillarGs = pillars.map(([hd, body, col], i) => {
     const y = 135 + i * 124;
     const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 110, y + 36, 1380, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-    medFitBoxText(g, body, 110, y + 76, 1380, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
-    tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    studioCard(g, { x: 95, y, w: 1410, h: 102, rx: 18, color: col, strip: 'left' });
+    medFitBoxText(g, hd, 118, y + 36, 1370, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+    medFitBoxText(g, body, 118, y + 76, 1370, { size: 18, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    return g;
   });
+  pillarGs.forEach((g, i) => {
+    const t = m('recap', i * 0.5);
+    tw(g, { o: 1, x: 0 }, t, 0.5, out);
+    if (i > 0) spotCards(pillarGs.slice(0, i), -1, t, 0.4);
+  });
+  pillarGs.forEach((g) => tw(g, { o: 1 }, m('end'), 0.45, out));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

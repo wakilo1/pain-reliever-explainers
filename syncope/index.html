@@ -22,7 +22,23 @@
 <script>
 'use strict';
 
-MED.accent = '#f06565';
+MED.accent = '#f07167';
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const GLASS_FILL = 'rgba(15,24,21,0.92)';
+const GLASS_STROKE = 'rgba(255,255,255,0.1)';
+function v3Card(parent, { x, y, w, h, rx = 18, accent = MED.accent, strip = 'left' }) {
+  const g = G(parent);
+  mk('rect', { x, y, width: w, height: h, rx, fill: GLASS_FILL, stroke: GLASS_STROKE, 'stroke-width': 1.5 }, g);
+  if (strip === 'top') {
+    mk('rect', { x: x + 16, y: y + 1, width: Math.max(24, w - 32), height: 4, rx: 2, fill: accent, opacity: 0.92 }, g);
+  } else {
+    mk('rect', { x: x + 1, y: y + 14, width: 5, height: Math.max(20, h - 28), rx: 2.5, fill: accent, opacity: 0.92 }, g);
+  }
+  return g;
+}
+function spotlight(groups, activeIdx, t, dur = 0.45) {
+  groups.forEach((g, i) => tw(g, { o: i === activeIdx ? 1 : 0.36 }, t, dur, out));
+}
 const CRIM  = '#f06565';
 const ROSE  = '#e86b7a';
 const GOLD  = '#f2b84b';
@@ -81,10 +97,14 @@ const BEATS = [
   medFitBoxText(w, 'VOIE FINALE COMMUNE : HYPOPERFUSION CÉRÉBRALE TRANSITOIRE → RÉCUPÉRATION RAPIDE & SPONTANÉE', 180, 514, 1240, { size: 16, fill: BLUE, weight: 800 });
   const perfLine = path(w, 'M200 555 H1400', { stroke: TEAL, 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round' });
 
-  clockRun((t) => {
-    const dip = 44 + 14 * Math.sin(t * 1.4);
-    perfLine.setAttribute('d', buildPerfCurve(t, 200, 550, 1200, 30, dip));
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      const dip = 44 + 14 * Math.sin(t * 1.4);
+      perfLine.setAttribute('d', buildPerfCurve(t, 200, 550, 1200, 30, dip));
+    }, D);
+  } else {
+    perfLine.setAttribute('d', buildPerfCurve(0, 200, 550, 1200, 30, 44));
+  }
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'CARDIOVASCULAIRE · CHAPITRE 8 · LIGNES DIRECTRICES SCC 2023', {
@@ -109,8 +129,8 @@ const BEATS = [
   medBadge(p, 'exam', m('redflags'));
 
   // Top definition banner (y=120..192)
-  const defG = G(p, { o: 0, y: 12 });
-  mk('rect', { x: 85, y: 120, width: 1430, height: 72, rx: 16, fill: 'rgba(255,255,255,0.04)', stroke: TEAL, 'stroke-width': 2 }, defG);
+  const defG = v3Card(p, { x: 85, y: 120, w: 1430, h: 72, rx: 16, accent: TEAL, strip: 'left' });
+  put(defG, { o: 0, y: 12 });
   medFitBoxText(defG, 'Syncope = perte de conscience transitoire + perte du tonus postural + récupération rapide/spontanée (≠ épilepsie : pas d’aura ni état postcritique)', 85, 162, 1430, { size: 17, fill: MED.chalk, weight: 700 });
   tw(defG, { o: 1, y: 0 }, m('pathway'), 0.45, out);
 
@@ -120,35 +140,45 @@ const BEATS = [
     { x: 572,  w: 455, col: GOLD,  title: '2. ORTHOSTATIQUE', lines: ['Médicamenteuse : #1 la plus corrigible !', 'Déplétion volémique (chaleur, diurétique, maladie)', 'Défaillance autonome : Parkinson, diabète, amylose', 'Chute ≥ 20/10 mmHg en ≤ 3 min debout'] },
     { x: 1060, w: 455, col: CRIM,  title: '3. CARDIAQUE (MORT SUBITE)', lines: ['Obstruction : sténose aortique, EP, CMH', 'Tachyarythmies : TV, Torsades, FA/TSV', 'Bradyarythmies : bloc AV complet, maladie sinusale', 'Chez le sujet âgé : exclure arythmie en premier !'] },
   ];
-  cols.forEach((c, i) => {
-    const g = G(p, { o: 0, y: 16 });
-    mk('rect', { x: c.x, y: 214, width: c.w, height: 254, rx: 20, fill: 'rgba(255,255,255,0.035)', stroke: c.col, 'stroke-width': 2.5 }, g);
+  const colGs = cols.map((c, i) => {
+    const g = v3Card(p, { x: c.x, y: 214, w: c.w, h: 254, rx: 18, accent: c.col, strip: 'top' });
+    put(g, { o: 0, y: 16 });
     medFitBoxText(g, c.title, c.x, 252, c.w, { size: 19, fill: c.col, weight: 800 });
     c.lines.forEach((ln, j) => {
       medFitBoxText(g, `• ${ln}`, c.x + 14, 294 + j * 42, c.w - 28, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start' });
     });
     tw(g, { o: 1, y: 0 }, m('groups', i * 0.3), 0.45, out);
+    return g;
   });
 
-  // Bottom: Cardiac Red Flags + Choosing Wisely (y=495..710)
-  const rfG = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 85, y: 495, width: 920, height: 205, rx: 20, fill: 'rgba(240,101,101,0.10)', stroke: CRIM, 'stroke-width': 3 }, rfG);
+  // Bottom: Cardiac Red Flags + Choosing Wisely (y=495..700)
+  const rfG = v3Card(p, { x: 85, y: 495, w: 920, h: 205, rx: 18, accent: CRIM, strip: 'left' });
+  put(rfG, { o: 0, y: 16 });
   const urgDot = mk('circle', { cx: 118, cy: 528, r: 9, fill: CRIM }, rfG);
   medFitBoxText(rfG, '🚨 DRAPEAUX ROUGES → URGENCE / CARDIOLOGIE IMMÉDIATE', 85, 534, 920, { size: 19, fill: CRIM, weight: 800 });
   medFitBoxText(rfG, '• À l’effort ou en position couchée (décubitus)   • Palpitations juste avant', 105, 580, 880, { size: 17, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(rfG, '• Aucun prodrome (chute brutale / blessure)   • Cardiopathie structurale (IM / IC)', 105, 622, 880, { size: 17, fill: GOLD, weight: 700, anchor: 'start' });
   medFitBoxText(rfG, '• ATCD familiaux de mort subite cardiaque   • Score canadien de syncope à l’urgence', 105, 664, 880, { size: 17, fill: ROSE, weight: 700, anchor: 'start' });
 
-  mk('rect', { x: 1035, y: 495, width: 480, height: 205, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, rfG);
-  medFitBoxText(rfG, 'TESTS NON INDIQUÉS EN ROUTINE', 1035, 534, 480, { size: 18, fill: BLUE, weight: 800 });
-  medFitBoxText(rfG, '✗ TDM / IRM cérébrale', 1035, 582, 480, { size: 17, fill: MED.chalk, weight: 700 });
-  medFitBoxText(rfG, '✗ EEG · Échographie carotidienne', 1035, 622, 480, { size: 17, fill: MED.chalk, weight: 700 });
-  medFitBoxText(rfG, '(Sauf signe neurologique ou vasculaire focal)', 1035, 664, 480, { size: 15, fill: MED.dim, weight: 600 });
+  const cwG = v3Card(p, { x: 1035, y: 495, w: 480, h: 205, rx: 18, accent: BLUE, strip: 'left' });
+  put(cwG, { o: 0, y: 16 });
+  medFitBoxText(cwG, 'TESTS NON INDIQUÉS EN ROUTINE', 1035, 534, 480, { size: 18, fill: BLUE, weight: 800 });
+  medFitBoxText(cwG, '✗ TDM / IRM cérébrale', 1035, 582, 480, { size: 17, fill: MED.chalk, weight: 700 });
+  medFitBoxText(cwG, '✗ EEG · Échographie carotidienne', 1035, 622, 480, { size: 17, fill: MED.chalk, weight: 700 });
+  medFitBoxText(cwG, '(Sauf signe neurologique ou vasculaire focal)', 1035, 664, 480, { size: 15, fill: MED.dim, weight: 600 });
   tw(rfG, { o: 1, y: 0 }, m('redflags'), 0.5, out);
+  tw(cwG, { o: 1, y: 0 }, m('redflags', 0.25), 0.5, out);
+  spotlight([defG, ...colGs], 0, m('pathway', 0.45));
+  colGs.forEach((g) => tw(g, { o: 1 }, m('groups'), 0.35, out));
+  tw(defG, { o: 0.36 }, m('groups'), 0.45, out);
+  tw(defG, { o: 0.36 }, m('redflags'), 0.45, out);
+  colGs.forEach((g) => tw(g, { o: 0.36 }, m('redflags'), 0.45, out));
 
-  clockRun((t) => {
-    urgDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      urgDot.setAttribute('r', (7 + 4 * Math.abs(Math.sin(t * 4))).toFixed(1));
+    }, D);
+  }
 }],
 
 ['ortho_drugs', 'Hypotension orthostatique & Médicaments en cause', (m, D) => {
@@ -157,27 +187,27 @@ const BEATS = [
   medBadge(p, 'exam', m('culprits'));
 
   // Left: Animated Supine -> Standing BP Drop Visualizer (x=85..655, y=135..665)
-  mk('rect', { x: 85, y: 135, width: 570, height: 530, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: GOLD, 'stroke-width': 2.5 }, p);
-  medFitBoxText(p, 'DÉFINITION : CHUTE EN ≤ 3 MINUTES', 85, 174, 570, { size: 20, fill: GOLD, weight: 800 });
+  const ohG = v3Card(p, { x: 85, y: 135, w: 570, h: 530, rx: 20, accent: GOLD, strip: 'top' });
+  medFitBoxText(ohG, 'DÉFINITION : CHUTE EN ≤ 3 MINUTES', 85, 174, 570, { size: 20, fill: GOLD, weight: 800 });
 
   // Supine vs Standing bars
-  T(p, 'Couché (base)', { x: 135, y: 235, size: 17, weight: 700, fill: MED.chalk });
-  mk('rect', { x: 135, y: 248, width: 450, height: 28, rx: 14, fill: 'rgba(111,211,138,0.3)', stroke: GREEN, 'stroke-width': 2 }, p);
-  T(p, '138 / 82 mmHg', { x: 575, y: 235, size: 18, weight: 800, fill: GREEN, anchor: 'end' });
+  T(ohG, 'Couché (base)', { x: 135, y: 235, size: 17, weight: 700, fill: MED.chalk });
+  mk('rect', { x: 135, y: 248, width: 450, height: 28, rx: 14, fill: 'rgba(111,211,138,0.3)', stroke: GREEN, 'stroke-width': 2 }, ohG);
+  T(ohG, '138 / 82 mmHg', { x: 575, y: 235, size: 18, weight: 800, fill: GREEN, anchor: 'end' });
 
-  T(p, 'Debout (≤ 3 min)', { x: 135, y: 316, size: 17, weight: 700, fill: MED.chalk });
-  mk('rect', { x: 135, y: 328, width: 450, height: 28, rx: 14, fill: 'rgba(255,255,255,0.08)' }, p);
-  const standBar = mk('rect', { x: 135, y: 328, width: 450, height: 28, rx: 14, fill: CRIM }, p);
-  const standTxt = T(p, '138 / 82 mmHg', { x: 575, y: 316, size: 18, weight: 800, fill: CRIM, anchor: 'end' });
+  T(ohG, 'Debout (≤ 3 min)', { x: 135, y: 316, size: 17, weight: 700, fill: MED.chalk });
+  mk('rect', { x: 135, y: 328, width: 450, height: 28, rx: 14, fill: 'rgba(255,255,255,0.08)' }, ohG);
+  const standBar = mk('rect', { x: 135, y: 328, width: 450, height: 28, rx: 14, fill: CRIM }, ohG);
+  const standTxt = T(ohG, '138 / 82 mmHg', { x: 575, y: 316, size: 18, weight: 800, fill: CRIM, anchor: 'end' });
 
-  medPill(p, { x: 370, y: 416, label: 'Δ TAS ≥ 20 mmHg  OU  Δ TAD ≥ 10 mmHg', color: CRIM, size: 18 });
-  medFitBoxText(p, '• Pouls n’augmente pas au lever → évoque une défaillance autonome', 105, 488, 530, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start' });
-  medFitBoxText(p, '• HTA en décubitus fréquente → complique le traitement vasopresseur !', 105, 548, 530, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
-  medFitBoxText(p, '• Table basculante ≥ 60° : même critère 20/10 en 3 min', 105, 608, 530, { size: 16, fill: MED.dim, weight: 600, anchor: 'start' });
+  medPill(ohG, { x: 370, y: 416, label: 'Δ TAS ≥ 20 mmHg  OU  Δ TAD ≥ 10 mmHg', color: CRIM, size: 18 });
+  medFitBoxText(ohG, '• Pouls n’augmente pas au lever → évoque une défaillance autonome', 105, 488, 530, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start' });
+  medFitBoxText(ohG, '• HTA en décubitus fréquente → complique le traitement vasopresseur !', 105, 548, 530, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
+  medFitBoxText(ohG, '• Table basculante ≥ 60° : même critère 20/10 en 3 min', 105, 608, 530, { size: 16, fill: MED.dim, weight: 600, anchor: 'start' });
 
   // Right: Drug Culprits Grid (x=685..1515, y=135..510)
-  const dG = G(p, { o: 0, x: 16 });
-  mk('rect', { x: 685, y: 135, width: 830, height: 375, rx: 22, fill: 'rgba(240,101,101,0.07)', stroke: CRIM, 'stroke-width': 2.5 }, dG);
+  const dG = v3Card(p, { x: 685, y: 135, w: 830, h: 375, rx: 20, accent: CRIM, strip: 'top' });
+  put(dG, { o: 0, x: 16 });
   medFitBoxText(dG, 'MÉDICAMENTS QUI CAUSENT DES SYNCOPES', 685, 174, 830, { size: 20, fill: CRIM, weight: 800 });
 
   const culprits = [
@@ -188,25 +218,33 @@ const BEATS = [
   ];
   culprits.forEach(([hd, sub, col], i) => {
     const y = 200 + i * 74;
-    mk('rect', { x: 710, y, width: 780, height: 62, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2 }, dG);
-    medFitBoxText(dG, `${hd} : ${sub}`, 722, y + 34, 756, { size: 15, minSize: 11, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
+    mk('rect', { x: 710, y, width: 780, height: 62, rx: 12, fill: GLASS_FILL, stroke: GLASS_STROKE, 'stroke-width': 1.5 }, dG);
+    mk('rect', { x: 711, y: y + 10, width: 5, height: 42, rx: 2.5, fill: col }, dG);
+    medFitBoxText(dG, `${hd} : ${sub}`, 728, y + 34, 750, { size: 15, minSize: 11, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 2 });
   });
   tw(dG, { o: 1, x: 0 }, m('culprits'), 0.5, out);
 
   // Right-bottom: Pharmacist action rule (x=685..1515, y=532..665)
-  const adjG = G(p, { o: 0, y: 14 });
-  mk('rect', { x: 685, y: 532, width: 830, height: 133, rx: 18, fill: 'rgba(111,211,138,0.09)', stroke: GREEN, 'stroke-width': 2.5 }, adjG);
+  const adjG = v3Card(p, { x: 685, y: 532, w: 830, h: 133, rx: 18, accent: GREEN, strip: 'left' });
+  put(adjG, { o: 0, y: 14 });
   medFitBoxText(adjG, '★ RÉFLEXE PHARMACIEN : AJUSTER, PAS INTERDIRE À L’AVEUGLE', 685, 570, 830, { size: 19, fill: GREEN, weight: 800 });
   medFitBoxText(adjG, 'Changer l’heure de prise · Titrer plus lentement · Retirer l’agent redondant · Repérer 2 Rx amorcés ensemble', 685, 622, 830, { size: 17, fill: MED.chalk, weight: 700 });
   tw(adjG, { o: 1, y: 0 }, m('adjust'), 0.5, out);
+  spotlight([ohG, dG, adjG], 1, m('culprits'));
+  spotlight([ohG, dG, adjG], 2, m('adjust'));
 
-  clockRun((t) => {
-    const q = ramp(t, m('def_oh'), m('def_oh', 2.0));
-    const sbp = Math.round(138 - q * 30);
-    const dbp = Math.round(82 - q * 14);
-    standBar.setAttribute('width', (450 - q * 145).toFixed(1));
-    standTxt.textContent = `${sbp} / ${dbp} mmHg (Δ −${138 - sbp}/−${82 - dbp})`;
-  }, D);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      const q = ramp(t, m('def_oh'), m('def_oh', 2.0));
+      const sbp = Math.round(138 - q * 30);
+      const dbp = Math.round(82 - q * 14);
+      standBar.setAttribute('width', (450 - q * 145).toFixed(1));
+      standTxt.textContent = `${sbp} / ${dbp} mmHg (Δ −${138 - sbp}/−${82 - dbp})`;
+    }, D);
+  } else {
+    standBar.setAttribute('width', '305');
+    standTxt.textContent = '108 / 68 mmHg (Δ −30/−14)';
+  }
 }],
 
 ['blanks_syncope', 'Rappel éclair · Définition orthostatique & Midodrine', (m, D) => {
@@ -216,7 +254,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: CRIM, anchor: 'middle' });
   medLabel(p, 'Chute TAS · Chute TAD · Fenêtre temporelle · Heure limite Midodrine', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -249,8 +287,8 @@ const BEATS = [
   medBadge(p, 'exam', m('midodrine'));
 
   // Left: Non-pharmacological foundation (x=85..735, y=135..670)
-  const npG = G(p, { o: 0, x: -16 });
-  mk('rect', { x: 85, y: 135, width: 650, height: 535, rx: 22, fill: 'rgba(111,211,138,0.08)', stroke: GREEN, 'stroke-width': 2.5 }, npG);
+  const npG = v3Card(p, { x: 85, y: 135, w: 650, h: 535, rx: 20, accent: GREEN, strip: 'top' });
+  put(npG, { o: 0, x: -16 });
   medFitBoxText(npG, '1re INTENTION : MESURES NON MÉDICAMENTEUSES', 85, 174, 650, { size: 19, fill: GREEN, weight: 800 });
 
   const npItems = [
@@ -262,33 +300,37 @@ const BEATS = [
   ];
   npItems.forEach(([hd, sub, col], i) => {
     const y = 204 + i * 88;
-    mk('rect', { x: 110, y, width: 600, height: 74, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2 }, npG);
-    medFitBoxText(npG, hd, 124, y + 30, 572, { size: 17, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(npG, sub, 124, y + 58, 572, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
+    mk('rect', { x: 110, y, width: 600, height: 74, rx: 12, fill: GLASS_FILL, stroke: GLASS_STROKE, 'stroke-width': 1.5 }, npG);
+    mk('rect', { x: 111, y: y + 10, width: 5, height: 54, rx: 2.5, fill: col }, npG);
+    medFitBoxText(npG, hd, 128, y + 30, 566, { size: 17, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(npG, sub, 128, y + 58, 566, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 1 });
   });
   tw(npG, { o: 1, x: 0 }, m('nonpharm'), 0.5, out);
 
   // Right: 3 Pharmacotherapy cards stacked (x=765..1515, y=135..670)
-  const flG = G(p, { o: 0, x: 16 });
-  mk('rect', { x: 765, y: 135, width: 750, height: 165, rx: 20, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 2.5 }, flG);
+  const flG = v3Card(p, { x: 765, y: 135, w: 750, h: 165, rx: 18, accent: GOLD, strip: 'left' });
+  put(flG, { o: 0, x: 16 });
   medFitBoxText(flG, 'FLUDROCORTISONE (0,2 mg DIE · Expansion volémique)', 765, 170, 750, { size: 18, fill: GOLD, weight: 800 });
   medFitBoxText(flG, 'Attendre ≥ 2 sem. pour évaluer (−50 % syncope) · ÉVITER en IC ou HTA !', 765, 214, 750, { size: 17, fill: MED.chalk, weight: 700 });
   medFitBoxText(flG, '✓ Suivi à 1 semaine : Potassium (hypoK+ !) + TA en décubitus', 765, 260, 750, { size: 17, fill: GREEN, weight: 800 });
   tw(flG, { o: 1, x: 0 }, m('fludro'), 0.5, out);
 
-  const mdG = G(p, { o: 0, x: 16 });
-  mk('rect', { x: 765, y: 320, width: 750, height: 175, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 2.5 }, mdG);
+  const mdG = v3Card(p, { x: 765, y: 320, w: 750, h: 175, rx: 18, accent: BLUE, strip: 'left' });
+  put(mdG, { o: 0, x: 16 });
   medFitBoxText(mdG, 'MIDODRINE (Agoniste α1 · 2,5–5 mg TID, max 15 mg TID)', 765, 355, 750, { size: 18, fill: BLUE, weight: 800 });
   medFitBoxText(mdG, 'q4 h · AUCUNE DOSE APRÈS 17 h (HTA en décubitus nocturne !) · NNT 5,3', 765, 400, 750, { size: 17, fill: CRIM, weight: 800 });
   medFitBoxText(mdG, 'Suivi TA couchée 2 h post-hausse · Attention rétention urinaire chez le sujet âgé', 765, 448, 750, { size: 16, fill: MED.chalk, weight: 600 });
   tw(mdG, { o: 1, x: 0 }, m('midodrine'), 0.5, out);
 
-  const ssG = G(p, { o: 0, x: 16 });
-  mk('rect', { x: 765, y: 515, width: 750, height: 155, rx: 20, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 2.5 }, ssG);
+  const ssG = v3Card(p, { x: 765, y: 515, w: 750, h: 155, rx: 18, accent: CRIM, strip: 'left' });
+  put(ssG, { o: 0, x: 16 });
   medFitBoxText(ssG, 'ISRS vs BÊTABLOQUANTS & RÉÉVALUATION ANNUELLE', 765, 550, 750, { size: 18, fill: CRIM, weight: 800 });
   medFitBoxText(ssG, 'ISRS (Fluoxétine 10–20 mg / Paroxétine 20 mg) : option si réflexe réfractaire (RR 0,34)', 765, 594, 750, { size: 16, fill: MED.chalk, weight: 700 });
   medFitBoxText(ssG, '✗ BÊTABLOQUANTS NON INDIQUÉS en vasovagal ! · Réévaluer 1×/an pour cesser', 765, 638, 750, { size: 17, fill: GOLD, weight: 800 });
   tw(ssG, { o: 1, x: 0 }, m('ssri_bb'), 0.5, out);
+  spotlight([npG, flG, mdG, ssG], 1, m('fludro'));
+  spotlight([npG, flG, mdG, ssG], 2, m('midodrine'));
+  spotlight([npG, flG, mdG, ssG], 3, m('ssri_bb'));
 }],
 
 ['driving_rules', 'Aptitude à la conduite automobile (SCC 2023)', (m, D) => {
@@ -308,16 +350,16 @@ const BEATS = [
   ];
 
   // Header
-  mk('rect', { x: 100, y: 195, width: 1400, height: 56, rx: 14, fill: 'rgba(255,255,255,0.07)', stroke: MED.dim, 'stroke-width': 2 }, p);
+  mk('rect', { x: 100, y: 195, width: 1400, height: 56, rx: 14, fill: GLASS_FILL, stroke: GLASS_STROKE, 'stroke-width': 1.5 }, p);
   medFitBoxText(p, 'TYPE DE SYNCOPE', 120, 230, 700, { size: 18, fill: MED.chalk, weight: 800, anchor: 'start' });
   medFitBoxText(p, 'CONDUITE PRIVÉE', 850, 230, 290, { size: 18, fill: BLUE, weight: 800 });
   medFitBoxText(p, 'CONDUITE COMMERCIALE', 1170, 230, 310, { size: 18, fill: CRIM, weight: 800 });
 
   rows.forEach(([typ, priv, comm, col], i) => {
     const y = 272 + i * 94;
-    const g = G(p, { o: 0, y: 14 });
-    mk('rect', { x: 100, y, width: 1400, height: 78, rx: 16, fill: 'rgba(18,28,24,0.88)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, typ, 124, y + 46, 690, { size: 18, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
+    const g = v3Card(p, { x: 100, y, w: 1400, h: 78, rx: 16, accent: col, strip: 'left' });
+    put(g, { o: 0, y: 14 });
+    medFitBoxText(g, typ, 126, y + 46, 688, { size: 18, fill: MED.chalk, weight: 700, anchor: 'start', maxLines: 1 });
     medPill(g, { x: 995, y: y + 39, label: priv, color: col, size: 18 });
     medPill(g, { x: 1325, y: y + 39, label: comm, color: col, size: 18 });
     tw(g, { o: 1, y: 0 }, m('intervals', i * 0.35), 0.45, out);
@@ -335,7 +377,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'doses & conduite', { x: 800, y: 312, size: 19, weight: 700, fill: BLUE, anchor: 'middle' });
   medLabel(p, 'Fludrocortisone · Midodrine max · Privée isolée · Privée récidivante', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -367,7 +409,7 @@ const BEATS = [
   medSectionTag(p, 'Simulateur interactif · Syncope Triage & OH Builder');
 
   // Top-left: Live Supine vs Standing BP & Perfusion panel (compact y=96..392)
-  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  v3Card(p, { x: 80, y: 96, w: 700, h: 296, rx: 20, accent: MED.accent, strip: 'top' });
   const scenTitle = medFitBoxText(p, 'Scénario : 24 ans, malaise debout avec prodrome', 80, 128, 700, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
 
   // Supine BP bar
@@ -386,7 +428,7 @@ const BEATS = [
   const statusLbl = medLabel(p, 'Activez la conduite adaptée ci-dessous', { x: 430, y: 368, size: 17, fill: GOLD, stroke: GOLD });
 
   // Top-right: 4 Live Meters (compact y=96..392, 36px pills with maxLines: 1)
-  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  v3Card(p, { x: 810, y: 96, w: 710, h: 296, rx: 20, accent: BLUE, strip: 'top' });
   medFitBoxText(p, 'PERFUSION CÉRÉBRALE, TRIAGE & SÉCURITÉ', 810, 128, 710, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
 
   const meters = [
@@ -498,6 +540,7 @@ const BEATS = [
 
       statusLbl.setText(ok ? 'Prise en charge conforme SCC 2023 ✓' : 'Ajustez les interventions ci-dessous', ok ? GREEN : GOLD);
       alertRibbon.setText(msg, msgCol);
+      if (this.liveEl) this.liveEl.textContent = `${sc.name}. TA couchée ${supS}/${supD}, debout ${stS}/${stD}. ${msg}`;
 
       const vals = {
         perf: [perf, perf >= 80 ? 'STABLE ✓' : 'BASSE',    perf >= 80 ? GREEN : GOLD],
@@ -522,12 +565,17 @@ const BEATS = [
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-08-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quelle affirmation est EXACTE concernant la prise en charge pharmacologique de la syncope'), ' ?'],
       build(body, api) {
         const sim = S.syncSim;
+        const liveEl = h('div', 'sr-only');
+        liveEl.setAttribute('aria-live', 'polite');
+        liveEl.setAttribute('role', 'status');
+        liveEl.style.cssText = 'position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;';
+        sim.liveEl = liveEl;
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['vasovagal', 'Vasovagal (24 ans)'],
@@ -539,9 +587,13 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', String(sim.scen === k));
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', String(sim.scen === kk));
+            });
             syncActs();
           };
           sBtns.push([k, b]);
@@ -560,16 +612,19 @@ const BEATS = [
         const aBtns = [];
         const syncActs = () => aBtns.forEach(([kk, bb]) => {
           bb.className = 'sim-btn' + (sim.acts[kk] ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', String(Boolean(sim.acts[kk])));
         });
         actList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.acts[k] ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', String(Boolean(sim.acts[k])));
           b.onclick = () => { sim.toggle(k); syncActs(); };
           aBtns.push([k, b]);
           row2.appendChild(b);
         });
 
-        body.append(row1, row2);
+        body.append(row1, row2, liveEl);
+        sim.render();
         const qBox = h('div', '');
         body.appendChild(qBox);
         return choice(
@@ -639,14 +694,17 @@ const BEATS = [
     ['4. Conduite automobile (SCC 2023)', 'Vasovagale typique = 0 restriction · Réversible = 1 sem. / 1 mois · Inexpliquée isolée = 1 sem. / 12 mois · Récidivante = 3 mois / 12 mois (loi provinciale prime)', GREEN],
   ];
 
-  pillars.forEach(([hd, body, col], i) => {
+  const pillarGs = pillars.map(([hd, body, col], i) => {
     const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start' });
-    medFitBoxText(g, body, 110, y + 76, 1380, { size: 19, fill: MED.chalk, weight: 600, anchor: 'start' });
+    const g = v3Card(p, { x: 95, y, w: 1410, h: 102, rx: 18, accent: col, strip: 'left' });
+    put(g, { o: 0, x: -20 });
+    medFitBoxText(g, hd, 118, y + 38, 1370, { size: 22, fill: col, weight: 800, anchor: 'start' });
+    medFitBoxText(g, body, 118, y + 76, 1370, { size: 19, fill: MED.chalk, weight: 600, anchor: 'start' });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    return g;
   });
+  pillarGs.forEach((_, i) => spotlight(pillarGs, i, m('recap', i * 0.5 + 0.15), 0.35));
+  pillarGs.forEach((g) => tw(g, { o: 1 }, m('end'), 0.4, out));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {

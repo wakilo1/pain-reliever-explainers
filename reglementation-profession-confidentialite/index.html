@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" data-system="uro">
+<html lang="fr" data-system="law">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,7 +22,8 @@
 <script>
 'use strict';
 
-MED.accent = '#4ec9b0';
+MED.accent = '#94a3b8';
+const ACCENT = '#94a3b8';
 const TEAL  = '#4ec9b0';
 const BLUE  = '#6ec2f7';
 const GREEN = '#6fd38a';
@@ -30,6 +31,27 @@ const GOLD  = '#f2b84b';
 const CRIM  = '#f06565';
 const ROSE  = '#e86b7a';
 const PURP  = '#b08af5';
+
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const CARD_BG = 'rgba(15,24,21,0.92)';
+const CARD_BR = 'rgba(255,255,255,0.1)';
+
+function studioCard(p, x, y, w, h, col, { rx = 20, strip = 'left' } = {}) {
+  const g = G(p);
+  mk('rect', { x, y, width: w, height: h, rx, fill: CARD_BG, stroke: CARD_BR, 'stroke-width': 1.8 }, g);
+  if (strip === 'top') {
+    mk('rect', { x: x + 22, y: y + 1, width: w - 44, height: 5, rx: 3, fill: col }, g);
+  } else {
+    mk('rect', { x: x + 1, y: y + 20, width: 6, height: h - 40, rx: 3, fill: col }, g);
+  }
+  return g;
+}
+
+function spotlight(items, t, activeIdx, dim = 0.36) {
+  items.forEach((el, i) => {
+    tw(el, { o: i === activeIdx ? 1 : dim }, t, 0.4, out);
+  });
+}
 
 const CHAPTER = {
   number: 123,
@@ -73,21 +95,31 @@ const BEATS = [
   medFitBoxText(w, 'CONFIANCE & CONFIDENTIALITÉ', 1154, 514, 322, { size: 19, fill: GOLD, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(w, 'Cercle de soins · Consentement éclairé', 1154, 558, 322, { size: 16, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
 
-  path(w, 'M462 535 H622 M977 535 H1137', { stroke: TEAL, 'stroke-width': 4, 'stroke-dasharray': '10 8' });
+  const pL = path(w, 'M462 535 H622', { stroke: ACCENT, 'stroke-width': 4, 'stroke-dasharray': '10 8' });
+  const pR = path(w, 'M977 535 H1137', { stroke: ACCENT, 'stroke-width': 4, 'stroke-dasharray': '10 8' });
+  const lenL = pL.getTotalLength();
+  const lenR = pR.getTotalLength();
 
   const flowDots = Array.from({ length: 10 }, (_, i) => ({
-    el: glowDot(w, 6, i % 2 ? TEAL : GOLD, 0.9),
+    el: glowDot(w, 6, i % 2 ? ACCENT : GOLD, 0.9),
     phase: i / 10,
     lane: i < 5 ? 0 : 1,
   }));
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      for (const d of flowDots) {
+        const u = (d.phase + t * 0.35) % 1;
+        const pt = d.lane === 0 ? pL.getPointAtLength(u * lenL) : pR.getPointAtLength(u * lenR);
+        put(d.el, { x: pt.x, y: pt.y });
+      }
+    }, D);
+  } else {
     for (const d of flowDots) {
-      const u = (d.phase + t * 0.35) % 1;
-      const x = d.lane === 0 ? 468 + u * 148 : 983 + u * 148;
-      put(d.el, { x, y: 535 + Math.sin(u * 12) * 5 });
+      const pt = d.lane === 0 ? pL.getPointAtLength(d.phase * lenL) : pR.getPointAtLength(d.phase * lenR);
+      put(d.el, { x: pt.x, y: pt.y });
     }
-  }, D);
+  }
 
   const titleG = G(p, { o: 0, y: 20 });
   T(titleG, 'DROIT ET RÉGLEMENTATION PHARMACEUTIQUES · CHAPITRE 123 · BEPC', {
@@ -112,9 +144,9 @@ const BEATS = [
   medBadge(p, 'exam', m('champ'));
 
   // Left card: Autoréglementation & Ordre vs BEPC (x=80..760, y=130..615)
-  const lG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 80, y: 130, width: 680, height: 485, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: TEAL, 'stroke-width': 2.5 }, lG);
-  medFitBoxText(lG, 'AUTORÉGLEMENTATION & ORDRE PROVINCIAL', 94, 170, 652, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
+  const lG = studioCard(p, 80, 130, 680, 485, ACCENT, { rx: 22, strip: 'top' });
+  put(lG, { o: 0, x: -20 });
+  medFitBoxText(lG, 'AUTORÉGLEMENTATION & ORDRE PROVINCIAL', 94, 170, 652, { size: 20, fill: ACCENT, weight: 800, minSize: 11, maxLines: 2 });
 
   mk('rect', { x: 106, y: 200, width: 628, height: 112, rx: 14, fill: 'rgba(78,201,176,0.09)', stroke: TEAL, 'stroke-width': 2 }, lG);
   medFitBoxText(lG, 'Mandat #1 : Protéger le public (PAS représenter les pharmaciens !)', 120, 236, 600, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
@@ -130,8 +162,8 @@ const BEATS = [
   tw(lG, { o: 1, x: 0 }, m('ordre'), 0.55, out);
 
   // Right card: Champ d'exercice élargi & Renouvellement d'urgence (x=790..1520, y=130..615)
-  const rG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 790, y: 130, width: 730, height: 485, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: PURP, 'stroke-width': 2.5 }, rG);
+  const rG = studioCard(p, 790, 130, 730, 485, PURP, { rx: 22, strip: 'top' });
+  put(rG, { o: 0, x: 20 });
   medFitBoxText(rG, 'CHAMP D’EXERCICE ÉLARGI & LIMITES', 804, 170, 702, { size: 20, fill: PURP, weight: 800, minSize: 11, maxLines: 2 });
 
   mk('rect', { x: 816, y: 200, width: 678, height: 128, rx: 14, fill: 'rgba(176,138,245,0.09)', stroke: PURP, 'stroke-width': 2 }, rG);
@@ -146,15 +178,26 @@ const BEATS = [
   medFitBoxText(rG, 'PROVISION D’URGENCE (~2 JOURS) & ÉTIQUETTE', 830, 512, 650, { size: 17, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(rG, 'Entretien chronique (amlodipine, ramipril, paroxétine) ✓ · Zopiclone (hypnotique/contrôlé) ✗ · Nom pharmacien au dossier', 830, 558, 650, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
   tw(rG, { o: 1, x: 0 }, m('champ'), 0.55, out);
+  tw(lG, { o: 0.36 }, m('champ'), 0.45, out);
 
   show(medLabel(p, 'Renouvellement de continuité : le pharmacien est le prescripteur et cite le n° et le prescripteur d’origine', {
     x: 800, y: 695, size: 20, fill: GOLD, o: 0, stroke: GOLD,
   }), m('urgence'));
+  tw(lG, { o: 1 }, m('urgence'), 0.45, out);
+  tw(rG, { o: 1 }, m('urgence'), 0.45, out);
 
-  const pulse = glowDot(p, 7, TEAL, 0.9);
-  clockRun((t) => {
-    put(pulse, { x: 775, y: 170 + ((t * 60) % 410) });
-  }, D);
+  const midTrack = path(p, 'M775 170 V580', { stroke: 'rgba(148,163,184,0.28)', 'stroke-width': 2, 'stroke-dasharray': '6 6' });
+  const midLen = midTrack.getTotalLength();
+  const pulse = glowDot(p, 7, ACCENT, 0.9);
+  if (!REDUCED_MOTION) {
+    clockRun((t) => {
+      const pt = midTrack.getPointAtLength(((t * 0.15) % 1) * midLen);
+      put(pulse, { x: pt.x, y: pt.y });
+    }, D);
+  } else {
+    const pt = midTrack.getPointAtLength(0.5 * midLen);
+    put(pulse, { x: pt.x, y: pt.y });
+  }
 }],
 
 ['q_part1', 'Questions BEPC · Ordre, Loi provinciale & Champ élargi', () => { panel(0); }, {
@@ -191,33 +234,36 @@ const BEATS = [
       t: m('frontiere', 1.0) },
   ];
 
-  cols.forEach((c) => {
-    const g = G(p, { o: 0, y: 18 });
-    mk('rect', { x: c.x, y: 130, width: c.w, height: 315, rx: 20, fill: 'rgba(255,255,255,0.035)', stroke: c.col, 'stroke-width': 2.5 }, g);
+  const colEls = cols.map((c) => {
+    const g = studioCard(p, c.x, 130, c.w, 315, c.col, { rx: 20, strip: 'top' });
+    put(g, { o: 0, y: 18 });
     medFitBoxText(g, c.title, c.x + 14, 168, c.w - 28, { size: 18, fill: c.col, weight: 800, minSize: 11, maxLines: 2 });
     mk('rect', { x: c.x + 18, y: 202, width: c.w - 36, height: 104, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: c.col, 'stroke-width': 1.5 }, g);
     medFitBoxText(g, c.b1, c.x + 32, 244, c.w - 64, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 3 });
     mk('rect', { x: c.x + 18, y: 320, width: c.w - 36, height: 108, rx: 12, fill: 'rgba(18,28,24,0.88)', stroke: MED.dim, 'stroke-width': 1.5 }, g);
     medFitBoxText(g, c.b2, c.x + 32, 364, c.w - 64, { size: 15, fill: MED.dim, weight: 600, minSize: 11, maxLines: 3 });
     tw(g, { o: 1, y: 0 }, c.t, 0.5, out);
+    return g;
   });
 
   // Bottom bar: Obstacles & Intervention (y=470..625)
   const botG = G(p, { o: 0, y: 16 });
-  mk('rect', { x: 75, y: 470, width: 710, height: 155, rx: 18, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 2.5 }, botG);
-  medFitBoxText(botG, 'OBSTACLE #1 À LA DÉLÉGATION (TRÈS TESTÉ)', 89, 506, 682, { size: 18, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(botG, 'L’ATTITUDE DU PHARMACIEN LUI-MÊME (pas le budget ni les effectifs !)', 89, 554, 682, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(botG, 'Déléguer déplace la tâche, JAMAIS la responsabilité de supervision', 89, 596, 682, { size: 15, fill: GOLD, weight: 600, minSize: 11, maxLines: 2 });
+  studioCard(botG, 75, 470, 710, 155, CRIM, { rx: 18, strip: 'left' });
+  medFitBoxText(botG, 'OBSTACLE #1 À LA DÉLÉGATION (TRÈS TESTÉ)', 96, 506, 668, { size: 18, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(botG, 'L’ATTITUDE DU PHARMACIEN LUI-MÊME (pas le budget ni les effectifs !)', 96, 554, 668, { size: 17, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(botG, 'Déléguer déplace la tâche, JAMAIS la responsabilité de supervision', 96, 596, 668, { size: 15, fill: GOLD, weight: 600, minSize: 11, maxLines: 2 });
 
-  mk('rect', { x: 815, y: 470, width: 710, height: 155, rx: 18, fill: 'rgba(111,211,138,0.09)', stroke: GREEN, 'stroke-width': 2.5 }, botG);
-  medFitBoxText(botG, 'SI UN TECHNICIEN CONSEILLE UN PATIENT', 829, 506, 682, { size: 18, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
-  medFitBoxText(botG, '1. Intervenir poliment pour compléter le conseil au patient', 829, 552, 682, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
-  medFitBoxText(botG, '2. Rencontrer le technicien EN PRIVÉ pour rappeler les limites du champ', 829, 594, 682, { size: 16, fill: TEAL, weight: 700, minSize: 11, maxLines: 2 });
+  studioCard(botG, 815, 470, 710, 155, GREEN, { rx: 18, strip: 'left' });
+  medFitBoxText(botG, 'SI UN TECHNICIEN CONSEILLE UN PATIENT', 836, 506, 668, { size: 18, fill: GREEN, weight: 800, minSize: 11, maxLines: 2 });
+  medFitBoxText(botG, '1. Intervenir poliment pour compléter le conseil au patient', 836, 552, 668, { size: 16, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
+  medFitBoxText(botG, '2. Rencontrer le technicien EN PRIVÉ pour rappeler les limites du champ', 836, 594, 668, { size: 16, fill: TEAL, weight: 700, minSize: 11, maxLines: 2 });
   tw(botG, { o: 1, y: 0 }, m('obstacle'), 0.55, out);
+  colEls.forEach((el) => tw(el, { o: 0.36 }, m('obstacle'), 0.4, out));
 
   show(medLabel(p, 'Préparation stérile : le pharmacien doit OBSERVER directement les transferts aseptiques (pas juste vérifier le sac fini)', {
     x: 800, y: 700, size: 19, fill: GOLD, o: 0, stroke: GOLD,
   }), m('obstacle', 1.2));
+  colEls.forEach((el) => tw(el, { o: 1 }, m('obstacle', 1.2), 0.4, out));
 }],
 
 ['blanks_reg', 'Rappel éclair · 4 repères chiffrés du chapitre 123', (m, D) => {
@@ -227,7 +273,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'haute rentabilité BEPC', { x: 800, y: 312, size: 19, weight: 700, fill: TEAL, anchor: 'middle' });
   medLabel(p, 'Plan directeur · Provision d’urgence · Abus sexuel · Atteinte vie privée', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -271,8 +317,8 @@ const BEATS = [
   medBadge(p, 'exam', m('consent'));
 
   // Left: RPS & Dépositaires (x=80..770, y=130..615)
-  const lG = G(p, { o: 0, x: -20 });
-  mk('rect', { x: 80, y: 130, width: 690, height: 485, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: BLUE, 'stroke-width': 2.5 }, lG);
+  const lG = studioCard(p, 80, 130, 690, 485, BLUE, { rx: 22, strip: 'top' });
+  put(lG, { o: 0, x: -20 });
   medFitBoxText(lG, 'RENSEIGNEMENTS PERSONNELS SUR LA SANTÉ (RPS)', 94, 170, 662, { size: 19, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
 
   mk('rect', { x: 106, y: 202, width: 638, height: 120, rx: 14, fill: 'rgba(110,194,247,0.09)', stroke: BLUE, 'stroke-width': 2 }, lG);
@@ -289,8 +335,8 @@ const BEATS = [
   tw(lG, { o: 1, x: 0 }, m('rps'), 0.55, out);
 
   // Right: Consentement éclairé & Mineur mature (x=800..1520, y=130..615)
-  const rG = G(p, { o: 0, x: 20 });
-  mk('rect', { x: 800, y: 130, width: 720, height: 485, rx: 22, fill: 'rgba(255,255,255,0.035)', stroke: TEAL, 'stroke-width': 2.5 }, rG);
+  const rG = studioCard(p, 800, 130, 720, 485, TEAL, { rx: 22, strip: 'top' });
+  put(rG, { o: 0, x: 20 });
   medFitBoxText(rG, 'CONSENTEMENT ÉCLAIRÉ & MINEUR MATURE', 814, 170, 692, { size: 19, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
 
   mk('rect', { x: 826, y: 202, width: 668, height: 116, rx: 14, fill: 'rgba(78,201,176,0.09)', stroke: TEAL, 'stroke-width': 2 }, rG);
@@ -305,10 +351,13 @@ const BEATS = [
   medFitBoxText(rG, 'MINEUR MATURE (APTITUDE ≠ ÂGE FIXE)', 840, 506, 640, { size: 17, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(rG, 'Un ado de 15-16 ans apte contrôle son dossier : refuser au père (acné, contraceptif, relevé d’impôts) sans accord de l’ado !', 840, 554, 640, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
   tw(rG, { o: 1, x: 0 }, m('consent'), 0.55, out);
+  tw(lG, { o: 0.36 }, m('consent'), 0.4, out);
 
   show(medLabel(p, '5 exigences du consentement : connaître la fin · pouvoir refuser · conditions compatibles · propre au contexte · sans tromperie', {
     x: 800, y: 695, size: 19, fill: GOLD, o: 0, stroke: GOLD,
   }), m('mineur'));
+  tw(lG, { o: 1 }, m('mineur'), 0.4, out);
+  tw(rG, { o: 1 }, m('mineur'), 0.4, out);
 }],
 
 ['sim_confidentialite', 'Simulateur · Décision de divulguer & Cercle de soins', (m, D) => {
@@ -411,18 +460,22 @@ const BEATS = [
       });
 
       alertRibbon.setText(match ? sc.okMsg : sc.badMsg, match ? GREEN : CRIM);
+      if (this._sr) this._sr.textContent = `${sc.title}. ${match ? sc.okMsg : sc.badMsg}`;
     },
     setScen(s) { this.scen = s; this.render(); },
     setAct(a) { this.act = a; this.render(); },
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 468, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-123-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quelle demande peut être satisfaite sans consentement exprès ni mandat'), ' ?'],
       build(body, api) {
         const sim = S.privSim;
+        const srLive = h('div', 'sr-only');
+        srLive.setAttribute('aria-live', 'polite');
+        sim._sr = srLive;
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['urgences', 'Urgences (inconscient)'],
@@ -434,9 +487,14 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.scen === k ? 'true' : 'false');
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              const on = sim.scen === kk;
+              bb.className = 'sim-btn' + (on ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
           };
           sBtns.push([k, b]);
           row1.appendChild(b);
@@ -453,15 +511,21 @@ const BEATS = [
         actList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.act === k ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', sim.act === k ? 'true' : 'false');
           b.onclick = () => {
             sim.setAct(k);
-            aBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.act === kk ? ' on safe' : ''));
+            aBtns.forEach(([kk, bb]) => {
+              const on = sim.act === kk;
+              bb.className = 'sim-btn' + (on ? ' on safe' : '');
+              bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
           };
           aBtns.push([k, b]);
           row2.appendChild(b);
         });
 
-        body.append(row1, row2);
+        body.append(srLive, row1, row2);
+        sim.render();
         const qBox = h('div', '');
         body.appendChild(qBox);
         return choice(
@@ -503,8 +567,8 @@ const BEATS = [
   medBadge(p, 'exam', m('oblig'));
 
   // Col 1: Demandes officielles (x=75..540, y=130..620)
-  const c1 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 75, y: 130, width: 465, height: 490, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, c1);
+  const c1 = studioCard(p, 75, 130, 465, 490, BLUE, { rx: 22, strip: 'top' });
+  put(c1, { o: 0, y: 18 });
   medFitBoxText(c1, 'DEMANDES OFFICIELLES', 89, 172, 437, { size: 21, fill: BLUE, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(c1, '✓ Inspecteur de l’Ordre (accès légal) · Assignation (exact)', 95, 244, 425, { size: 15, fill: GREEN, weight: 700, minSize: 11, maxLines: 2 });
   medFitBoxText(c1, '✓ Exécuteur testamentaire · Chaîne télécopies fausses Rx', 95, 312, 425, { size: 15, fill: GREEN, weight: 700, minSize: 11, maxLines: 2 });
@@ -514,8 +578,8 @@ const BEATS = [
   tw(c1, { o: 1, y: 0 }, m('officielles'), 0.55, out);
 
   // Col 2: Divulgation obligatoire (x=567..1032, y=130..620)
-  const c2 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 567, y: 130, width: 465, height: 490, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, c2);
+  const c2 = studioCard(p, 567, 130, 465, 490, CRIM, { rx: 22, strip: 'top' });
+  put(c2, { o: 0, y: 18 });
   medFitBoxText(c2, 'DIVULGATION OBLIGATOIRE', 581, 172, 437, { size: 21, fill: CRIM, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(c2, 'L’EMPORTE sur l’objection : risque imminent grave', 587, 244, 425, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
   medFitBoxText(c2, '• Maltraitance enfant / aîné SLD · Maladies transmissibles', 587, 312, 425, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
@@ -524,10 +588,11 @@ const BEATS = [
   medFitBoxText(c2, 'Incompétent (savoir) vs Inapte (santé mentale / stupéfiants)', 604, 492, 391, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
   medFitBoxText(c2, 'Abus sexuel : signaler ≤30 j (sans nommer sans accord écrit)', 604, 546, 391, { size: 14, fill: GOLD, weight: 700, minSize: 11, maxLines: 2 });
   tw(c2, { o: 1, y: 0 }, m('oblig'), 0.55, out);
+  tw(c1, { o: 0.36 }, m('oblig'), 0.4, out);
 
   // Col 3: Divulgation accidentelle (8 étapes) (x=1060..1525, y=130..620)
-  const c3 = G(p, { o: 0, y: 18 });
-  mk('rect', { x: 1060, y: 130, width: 465, height: 490, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 3 }, c3);
+  const c3 = studioCard(p, 1060, 130, 465, 490, TEAL, { rx: 22, strip: 'top' });
+  put(c3, { o: 0, y: 18 });
   medFitBoxText(c3, 'ATTEINTE ACCIDENTELLE (8 ÉTAPES)', 1074, 172, 437, { size: 20, fill: TEAL, weight: 800, minSize: 11, maxLines: 2 });
   medFitBoxText(c3, '1. INFORMER LA PERSONNE · 2. Évaluer · 3. Enquêter', 1080, 244, 425, { size: 15, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
   medFitBoxText(c3, '4. Corriger · 5. Prévenir · 6–8. Politiques, Doc, Signaler', 1080, 312, 425, { size: 15, fill: MED.chalk, weight: 600, minSize: 11, maxLines: 2 });
@@ -536,10 +601,12 @@ const BEATS = [
   medFitBoxText(c3, 'Erreur ARV VIH remise à autrui : aviser impérativement', 1097, 492, 391, { size: 14, fill: MED.chalk, weight: 700, minSize: 11, maxLines: 2 });
   medFitBoxText(c3, 'le patient atteint du VIH dont le diagnostic a été exposé !', 1097, 542, 391, { size: 14, fill: GREEN, weight: 700, minSize: 11, maxLines: 2 });
   tw(c3, { o: 1, y: 0 }, m('atteinte'), 0.55, out);
+  tw(c2, { o: 0.36 }, m('atteinte'), 0.4, out);
 
   show(medLabel(p, 'Fidélité : l’intérêt du patient l’emporte sur l’intérêt commercial · Un conflit d’intérêts se juge sur la PERCEPTION', {
     x: 800, y: 698, size: 19, fill: GOLD, o: 0, stroke: GOLD,
   }), m('atteinte', 1.2));
+  [c1, c2, c3].forEach((el) => tw(el, { o: 1 }, m('atteinte', 1.2), 0.4, out));
 }],
 
 ['grid_ch123', 'Triage rapide · Régime de divulgation', () => { panel(0); }, {
@@ -588,19 +655,24 @@ const BEATS = [
     ['4. Divulgation obligatoire & Atteinte', 'Police/probation = mandat ou consentement · Obligatoire l’emporte sur refus (risque imminent, enfant, aîné SLD, collègue inapte/incompétent, abus sexuel ≤30 j) · Atteinte = aviser la victime d’abord', GREEN],
   ];
 
-  pillars.forEach(([hd, body, col], i) => {
+  const pillarEls = pillars.map(([hd, body, col], i) => {
     const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 104, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 110, y + 36, 1380, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
-    medFitBoxText(g, body, 110, y + 74, 1380, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
+    const g = studioCard(p, 95, y, 1410, 104, col, { rx: 18, strip: 'left' });
+    put(g, { o: 0, x: -20 });
+    medFitBoxText(g, hd, 120, y + 36, 1365, { size: 21, fill: col, weight: 800, anchor: 'start', minSize: 11, maxLines: 2 });
+    medFitBoxText(g, body, 120, y + 74, 1365, { size: 16, fill: MED.chalk, weight: 600, anchor: 'start', minSize: 11, maxLines: 2 });
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
+    return g;
+  });
+  pillars.forEach((_, i) => {
+    if (i > 0) tw(pillarEls[i - 1], { o: 0.36 }, m('recap', i * 0.5), 0.35, out);
   });
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
-    x: 800, y: 690, size: 24, fill: TEAL, o: 0, stroke: TEAL,
+    x: 800, y: 690, size: 24, fill: ACCENT, o: 0, stroke: ACCENT,
   }), m('end'));
+  pillarEls.forEach((el) => tw(el, { o: 1 }, m('end'), 0.4, out));
 }],
 
 ['finish', 'Terminé', () => { panel(0); }, { dur: 0.5, ask: finishCard }],

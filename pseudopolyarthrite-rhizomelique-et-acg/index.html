@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" data-system="cardio">
+<html lang="fr" data-system="msk">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -22,7 +22,7 @@
 <script>
 'use strict';
 
-MED.accent = '#f06565';
+MED.accent = '#2dd4bf';
 const CRIM  = '#f06565';
 const ROSE  = '#e86b7a';
 const GOLD  = '#f2b84b';
@@ -41,8 +41,22 @@ const CHAPTER = {
 };
 
 const BAND_Q = { x: 80, y: 545, w: 1440, cls: 'band' };
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const GLASS = 'rgba(15,24,21,0.92)';
+const SUBTLE_BORDER = 'rgba(255,255,255,0.1)';
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const ramp = (t, a, b) => clamp01((t - a) / Math.max(0.01, b - a));
+
+function studioCard(parent, x, y, w, h, color, { rx = 20, strip = 'top' } = {}) {
+  const g = G(parent);
+  mk('rect', { x, y, width: w, height: h, rx, fill: GLASS, stroke: SUBTLE_BORDER, 'stroke-width': 1.5 }, g);
+  if (strip === 'left') {
+    mk('rect', { x: x + 0.75, y: y + 14, width: 6, height: h - 28, rx: 3, fill: color }, g);
+  } else {
+    mk('rect', { x: x + 16, y: y + 0.75, width: w - 32, height: 5, rx: 2.5, fill: color }, g);
+  }
+  return g;
+}
 
 function glowDot(p, r, fill, o = 1) {
   return mk('circle', { cx: 0, cy: 0, r, fill, opacity: o }, p);
@@ -53,7 +67,7 @@ function pmrGcaStage(w) {
   const g = G(w);
 
   // Left panel: Temporal Artery Vasculitis & Visual Window (x=90..770, y=150..615)
-  mk('rect', { x: 90, y: 150, width: 680, height: 465, rx: 24, fill: 'rgba(240,101,101,0.07)', stroke: CRIM, 'stroke-width': 3 }, g);
+  studioCard(g, 90, 150, 680, 465, CRIM, { rx: 24 });
   medFitBoxText(g, 'ARTÈRE TEMPORALE (ACG) · INFILTRAT TRANSMURAL', 90, 188, 680, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
 
   // Outer artery walls
@@ -63,6 +77,10 @@ function pmrGcaStage(w) {
   // Stenotic intimal thickening (segmental / skip lesion)
   const wallTop = path(g, 'M270 282 Q430 338 590 282 L590 264 Q430 255 270 264 Z', { fill: 'rgba(240,101,101,0.45)', stroke: CRIM, 'stroke-width': 2.5, opacity: 0.35 });
   const wallBot = path(g, 'M270 448 Q430 392 590 448 L590 466 Q430 475 270 466 Z', { fill: 'rgba(240,101,101,0.45)', stroke: CRIM, 'stroke-width': 2.5, opacity: 0.35 });
+
+  // True SVG centerline path for blood flow particles
+  const lumenPath = path(g, 'M150 365 Q290 342, 430 365 T710 365', { fill: 'none', stroke: 'none' });
+  const lumenLen = lumenPath.getTotalLength();
 
   // Blood flow particles through lumen
   const cells = Array.from({ length: 12 }, (_, i) => ({
@@ -75,7 +93,7 @@ function pmrGcaStage(w) {
   medFitBoxText(g, 'Sans traitement : 2e œil touché chez 25–50 % en 1 semaine !', 110, 566, 640, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
 
   // Right panel: PPR vs ACG Clinical Differential (x=810..1510, y=150..615)
-  mk('rect', { x: 810, y: 150, width: 700, height: 465, rx: 24, fill: 'rgba(110,194,247,0.07)', stroke: BLUE, 'stroke-width': 3 }, g);
+  studioCard(g, 810, 150, 700, 465, BLUE, { rx: 24 });
   medFitBoxText(g, 'SPECTRE > 50 ANS (PIC 70–80 · 2× FEMMES)', 810, 188, 700, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
 
   const rows = [
@@ -86,8 +104,9 @@ function pmrGcaStage(w) {
   ];
   rows.forEach(([k, ppr, acg, col], i) => {
     const y = 216 + i * 94;
-    mk('rect', { x: 834, y, width: 652, height: 78, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2 }, g);
-    medFitBoxText(g, k, 846, y + 44, 155, { size: 15, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    mk('rect', { x: 834, y, width: 652, height: 78, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: SUBTLE_BORDER, 'stroke-width': 1.5 }, g);
+    mk('rect', { x: 834.75, y: y + 10, width: 5, height: 58, rx: 2.5, fill: col }, g);
+    medFitBoxText(g, k, 848, y + 44, 153, { size: 15, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
     medFitBoxText(g, ppr, 1008, y + 44, 232, { size: 15, fill: GREEN, weight: 700, anchor: 'start', maxLines: 2 });
     medFitBoxText(g, acg, 1248, y + 44, 228, { size: 15, fill: ROSE, weight: 700, anchor: 'start', maxLines: 2 });
   });
@@ -95,10 +114,10 @@ function pmrGcaStage(w) {
   g.tick = (t, { stenosis = 0 } = {}) => {
     for (const c of cells) {
       const u = (c.phase + t * 0.24) % 1;
-      const x = 150 + u * 560;
+      const pt = lumenPath.getPointAtLength(u * lumenLen);
       const pinch = Math.exp(-Math.pow((u - 0.5) / 0.22, 2)) * stenosis;
-      const y = 365 + Math.sin(t * 3.2 + c.phase * 15) * c.amp * (1 - 0.72 * pinch);
-      put(c.el, { x, y });
+      const y = pt.y + (c.amp - 18) * (1 - 0.72 * pinch);
+      put(c.el, { x: pt.x, y });
     }
     const op = (0.30 + 0.65 * stenosis).toFixed(2);
     wallTop.setAttribute('opacity', op);
@@ -121,12 +140,15 @@ const BEATS = [
   const w = cam.world;
 
   // Living arterial pulse wave banner
-  mk('rect', { x: 250, y: 500, width: 1100, height: 110, rx: 55, fill: 'rgba(240,101,101,0.09)', stroke: CRIM, 'stroke-width': 3 }, w);
-  const dots = Array.from({ length: 14 }, (_, i) => ({ el: glowDot(w, 7, i % 2 ? CRIM : GOLD, 0.88), phase: i / 14 }));
-  clockRun((t) => {
+  mk('rect', { x: 250, y: 500, width: 1100, height: 110, rx: 55, fill: 'rgba(45,212,191,0.08)', stroke: MED.accent, 'stroke-width': 2.5 }, w);
+  const pulseWave = path(w, 'M290 555 Q460 520, 630 555 T970 555 T1310 555', { fill: 'none', stroke: MED.accent, 'stroke-width': 3, opacity: 0.3 });
+  const pulseLen = pulseWave.getTotalLength();
+  const dots = Array.from({ length: 14 }, (_, i) => ({ el: glowDot(w, 7, i % 2 ? MED.accent : GOLD, 0.88), phase: i / 14 }));
+  if (!REDUCED_MOTION) clockRun((t) => {
     for (const d of dots) {
       const u = (d.phase + t * 0.20) % 1;
-      put(d.el, { x: 290 + u * 1020, y: 555 + Math.sin(t * 3.4 + d.phase * 14) * 22 });
+      const pt = pulseWave.getPointAtLength(u * pulseLen);
+      put(d.el, { x: pt.x, y: pt.y });
     }
   }, D);
 
@@ -169,7 +191,7 @@ const BEATS = [
   hide(cap2, m('cheva', -0.1), 0.25);
   show(cap3, m('cheva', 0.15));
 
-  clockRun((t) => {
+  if (!REDUCED_MOTION) clockRun((t) => {
     stage.g.tick(t, { stenosis: ramp(t, m('artere', 0.4), m('diff', 0.8)) });
   }, D);
 }],
@@ -180,8 +202,8 @@ const BEATS = [
   medBadge(p, 'exam', m('ddx'));
 
   // Left: Biopsy Timeline & Labo (x=85..770, y=135..610)
-  const bxG = G(p, { o: 0, x: -16 });
-  mk('rect', { x: 85, y: 135, width: 685, height: 475, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, bxG);
+  const bxG = studioCard(p, 85, 135, 685, 475, CRIM, { rx: 22 });
+  tw(bxG, { o: 0, x: -16 }, 0, 0.01);
   medFitBoxText(bxG, 'FENÊTRE DE L’ACG : CORTICOÏDES AVANT BIOPSIE', 85, 174, 685, { size: 19, fill: CRIM, weight: 800, maxLines: 1 });
 
   // Animated timeline bar
@@ -206,8 +228,8 @@ const BEATS = [
   tw(bxG, { o: 1, x: 0 }, m('biopsie'), 0.55, out);
 
   // Right: Differential Diagnosis of PPR (x=805..1515, y=135..610)
-  const ddxG = G(p, { o: 0, x: 16 });
-  mk('rect', { x: 805, y: 135, width: 710, height: 475, rx: 22, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, ddxG);
+  const ddxG = studioCard(p, 805, 135, 710, 475, BLUE, { rx: 22 });
+  tw(ddxG, { o: 0, x: 16 }, 0, 0.01);
   medFitBoxText(ddxG, 'CE QUI N’EST PAS UNE PPR (DIAGNOSTIC DIFFÉRENTIEL)', 805, 174, 710, { size: 19, fill: BLUE, weight: 800, maxLines: 1 });
 
   const diffs = [
@@ -218,12 +240,14 @@ const BEATS = [
   ];
   diffs.forEach(([hd, desc, col], i) => {
     const y = 204 + i * 76;
-    mk('rect', { x: 830, y, width: 660, height: 64, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: col, 'stroke-width': 2 }, ddxG);
-    medFitBoxText(ddxG, `${hd} : ${desc}`, 846, y + 37, 628, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
+    mk('rect', { x: 830, y, width: 660, height: 64, rx: 12, fill: 'rgba(18,28,24,0.9)', stroke: SUBTLE_BORDER, 'stroke-width': 1.5 }, ddxG);
+    mk('rect', { x: 830.75, y: y + 10, width: 5, height: 44, rx: 2.5, fill: col }, ddxG);
+    medFitBoxText(ddxG, `${hd} : ${desc}`, 848, y + 37, 626, { size: 15, fill: MED.chalk, weight: 700, anchor: 'start' });
   });
 
   mk('rect', { x: 830, y: 516, width: 660, height: 74, rx: 14, fill: 'rgba(240,101,101,0.14)', stroke: CRIM, 'stroke-width': 2.5 }, ddxG);
   medFitBoxText(ddxG, '⚠ TEST THÉRAPEUTIQUE : Pas d’amélioration nette après 1 SEMAINE de prednisone → remettre le diagnostic en question !', 844, 558, 632, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  tw(bxG, { o: 0.36 }, m('ddx'), 0.4, out);
   tw(ddxG, { o: 1, x: 0 }, m('ddx'), 0.55, out);
 }],
 
@@ -234,7 +258,7 @@ const BEATS = [
   T(p, '4 repères', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'PPR & ACG (BEPC)', { x: 800, y: 312, size: 19, weight: 700, fill: CRIM, anchor: 'middle' });
   medLabel(p, 'Âge · Plafond prednisone ACG · Fenêtre biopsie · Réponse PPR', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -267,8 +291,8 @@ const BEATS = [
   medBadge(p, 'exam', m('poussee'));
 
   // Left: Initial Doses (x=85..755, y=135..605)
-  const dG = G(p, { o: 0, x: -16 });
-  mk('rect', { x: 85, y: 135, width: 670, height: 470, rx: 22, fill: 'rgba(242,184,75,0.08)', stroke: GOLD, 'stroke-width': 3 }, dG);
+  const dG = studioCard(p, 85, 135, 670, 470, GOLD, { rx: 22 });
+  tw(dG, { o: 0, x: -16 }, 0, 0.01);
   medFitBoxText(dG, 'PIERRE ANGULAIRE : CORTICOSTÉROÏDES SYSTÉMIQUES', 85, 174, 670, { size: 19, fill: GOLD, weight: 800, maxLines: 1 });
 
   mk('rect', { x: 110, y: 204, width: 620, height: 115, rx: 14, fill: 'rgba(18,28,24,0.9)', stroke: TEAL, 'stroke-width': 2.5 }, dG);
@@ -285,20 +309,22 @@ const BEATS = [
   tw(dG, { o: 1, x: 0 }, m('doses'), 0.55, out);
 
   // Right-top: Tapering schedules (x=790..1515, y=135..365)
-  const tapG = G(p, { o: 0, x: 16 });
-  mk('rect', { x: 790, y: 135, width: 725, height: 230, rx: 20, fill: 'rgba(110,194,247,0.08)', stroke: BLUE, 'stroke-width': 3 }, tapG);
+  const tapG = studioCard(p, 790, 135, 725, 230, BLUE, { rx: 20 });
+  tw(tapG, { o: 0, x: 16 }, 0, 0.01);
   medFitBoxText(tapG, 'RÉDUCTION PROGRESSIVE (DURÉE 1–2 ANS · 30–50 % RECHUTES)', 790, 174, 725, { size: 18, fill: BLUE, weight: 800, maxLines: 1 });
   medFitBoxText(tapG, '• PPR : 2–4 sem dose initiale → −2,5 mg / 2–4 sem jusqu’à 10 mg → −1 mg/mois (EULAR : 10 mg en 1–2 mois)', 814, 228, 678, { size: 16, fill: TEAL, weight: 700, anchor: 'start' });
   medFitBoxText(tapG, '• ACG : 2–4 sem → −10 mg/2 sem→40 → −5→20 → −2,5→10 → −1 mg/mois (EULAR : 15–20 mg en 2–3 mois)', 814, 294, 678, { size: 16, fill: GOLD, weight: 700, anchor: 'start' });
+  tw(dG, { o: 0.36 }, m('taper'), 0.4, out);
   tw(tapG, { o: 1, x: 0 }, m('taper'), 0.55, out);
 
   // Right-bottom: 3 Rules for Flares (x=790..1515, y=388..605)
-  const flG = G(p, { o: 0, x: 16 });
-  mk('rect', { x: 790, y: 388, width: 725, height: 217, rx: 20, fill: 'rgba(176,138,245,0.09)', stroke: PURP, 'stroke-width': 3 }, flG);
+  const flG = studioCard(p, 790, 388, 725, 217, PURP, { rx: 20 });
+  tw(flG, { o: 0, x: 16 }, 0, 0.01);
   medFitBoxText(flG, '3 RÈGLES D’OR SUR LES POUSSÉES (TRÈS TESTÉES)', 790, 424, 725, { size: 18, fill: PURP, weight: 800, maxLines: 1 });
   medFitBoxText(flG, '1. Hausse ISOLÉE de la VS ou CRP sans symptôme → NE PAS augmenter la dose', 814, 468, 678, { size: 16, fill: MED.chalk, weight: 700, anchor: 'start' });
   medFitBoxText(flG, '2. Inconfort passager (≤ 1 sem) après un palier = attendu, PAS une poussée', 814, 514, 678, { size: 16, fill: GREEN, weight: 700, anchor: 'start' });
   medFitBoxText(flG, '3. Vraie poussée : revenir à la PLUS FAIBLE dose efficace × 1 mois (pas dose départ)', 814, 562, 678, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
+  tw(tapG, { o: 0.36 }, m('poussee'), 0.4, out);
   tw(flG, { o: 1, x: 0 }, m('poussee'), 0.55, out);
 }],
 
@@ -342,8 +368,8 @@ const BEATS = [
   medBadge(p, 'exam', m('tox'));
 
   // Left: Steroid-sparing & Antiplatelet (x=85..765, y=135..605)
-  const spG = G(p, { o: 0, x: -16 });
-  mk('rect', { x: 85, y: 135, width: 680, height: 470, rx: 22, fill: 'rgba(78,201,176,0.08)', stroke: TEAL, 'stroke-width': 3 }, spG);
+  const spG = studioCard(p, 85, 135, 680, 470, TEAL, { rx: 22 });
+  tw(spG, { o: 0, x: -16 }, 0, 0.01);
   medFitBoxText(spG, 'AGENTS D’ÉPARGNE CORTISONIQUE & AAS', 85, 174, 680, { size: 19, fill: TEAL, weight: 800, maxLines: 1 });
 
   medFitBoxText(spG, '• Tocilizumab (anti-IL-6, 162 mg SC/sem) : 1er choix épargne ACG · Dépister TB latente & hépatites avant · Prudence si diverticulite', 108, 228, 634, { size: 16, fill: GOLD, weight: 800, anchor: 'start' });
@@ -355,8 +381,8 @@ const BEATS = [
   tw(spG, { o: 1, x: 0 }, m('sparing'), 0.55, out);
 
   // Right: Corticosteroid Counseling, HPA Axis, FRAX & Interactions (x=795..1515, y=135..605)
-  const txG = G(p, { o: 0, x: 16 });
-  mk('rect', { x: 795, y: 135, width: 720, height: 470, rx: 22, fill: 'rgba(240,101,101,0.08)', stroke: CRIM, 'stroke-width': 3 }, txG);
+  const txG = studioCard(p, 795, 135, 720, 470, CRIM, { rx: 22 });
+  tw(txG, { o: 0, x: 16 }, 0, 0.01);
   medFitBoxText(txG, 'TOXICITÉ & COUNSELING CORTICOÏDES (HAUT RENDEMENT BEPC)', 795, 174, 720, { size: 18, fill: CRIM, weight: 800, maxLines: 1 });
 
   medFitBoxText(txG, '• Prise le MATIN avec nourriture/lait (imite pic cortisol, évite insomnie & ulcère)', 818, 224, 674, { size: 16, fill: GREEN, weight: 800, anchor: 'start' });
@@ -365,6 +391,7 @@ const BEATS = [
   medFitBoxText(txG, '• Os (> 3 mois ≥ 2,5 mg/j) : si > 7,5 mg/j, FRAX × 1,15 (majeure) / × 1,2 (hanche) → bisphosphonate + Ca 1200 mg + Vit D 600–800 UI', 818, 412, 674, { size: 16, fill: BLUE, weight: 700, anchor: 'start' });
   medFitBoxText(txG, '• Immunosuppression (infections, masque fièvre) · Hyperglycémie · Cataractes · Peau fine (PAS de photosensibilité !)', 818, 488, 674, { size: 15, fill: MED.chalk, weight: 600, anchor: 'start' });
   medFitBoxText(txG, '• Interactions : barbituriques, phénytoïne, rifampine ↓ effet du corticoïde', 818, 554, 674, { size: 16, fill: PURP, weight: 800, anchor: 'start' });
+  tw(spG, { o: 0.36 }, m('tox'), 0.4, out);
   tw(txG, { o: 1, x: 0 }, m('tox'), 0.55, out);
 }],
 
@@ -383,7 +410,7 @@ const BEATS = [
   medSectionTag(p, 'Simulateur interactif · Urgence visuelle & gestion des poussées');
 
   // Top-left: Visual Protection & Disease Control Gauges (y=96..392)
-  mk('rect', { x: 80, y: 96, width: 700, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  studioCard(p, 80, 96, 700, 296, MED.accent, { rx: 20 });
   const scenTitle = medFitBoxText(p, 'Scénario : 76 ans · Céphalée temporale + perte vision œil droit', 80, 130, 700, { size: 17, fill: CRIM, weight: 800, maxLines: 1 });
 
   T(p, 'Protection du nerf optique', { x: 112, y: 178, size: 17, weight: 800, fill: MED.chalk });
@@ -399,7 +426,7 @@ const BEATS = [
   const statusLbl = medLabel(p, 'Sélectionnez une conduite clinique ci-dessous', { x: 430, y: 356, size: 17, fill: GOLD, stroke: GOLD });
 
   // Top-right: 4 Clinical Risk Meters (y=96..392)
-  mk('rect', { x: 810, y: 96, width: 710, height: 296, rx: 20, fill: 'rgba(255,255,255,0.03)', stroke: MED.dim, 'stroke-width': 2.5 }, p);
+  studioCard(p, 810, 96, 710, 296, BLUE, { rx: 20 });
   medFitBoxText(p, 'INDICES CLINIQUES EN TEMPS RÉEL', 810, 130, 710, { size: 18, fill: MED.dim, weight: 800, maxLines: 1 });
 
   const meters = [
@@ -520,18 +547,24 @@ const BEATS = [
         statusLbl.setText('Choisissez une action thérapeutique ci-dessous', GOLD);
         alertRibbon.setText('Testez les 4 scénarios patients puis choisissez la conduite appropriée', GOLD);
       }
+      if (this.liveEl) this.liveEl.textContent = `${sc.name}. ${statusLbl.textContent || ''} ${alertRibbon.textContent || ''}`;
     },
+    liveEl: null,
     setScen(sc) { this.scen = sc; this.act = 'none'; this.render(); },
     setAct(a)   { this.act = a; this.render(); },
   };
   sim.render();
 }, {
-  ask: (done) => quiz({ x: 80, y: 585, w: 1440, cls: 'band' }, [
+  ask: (done) => quiz({ x: 80, y: 468, w: 1440, cls: 'band sim-band', maxH: 418 }, [
     {
       id: 'c-91-sim',
       prompt: ['Testez le simulateur · ', h('b', '', 'Quelle est la conduite immédiate devant une céphalée temporale avec perte visuelle aiguë'), ' ?'],
       build(body, api) {
         const sim = S.pmrSim;
+        const live = h('div', 'sr-only');
+        live.setAttribute('aria-live', 'polite');
+        sim.liveEl = live;
+        body.appendChild(live);
         const row1 = h('div', 'sim-controls');
         const scenList = [
           ['acg_vis', 'ACG + perte vision'],
@@ -543,9 +576,14 @@ const BEATS = [
         scenList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.scen === k ? ' on warn' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', String(sim.scen === k));
           b.onclick = () => {
             sim.setScen(k);
-            sBtns.forEach(([kk, bb]) => bb.className = 'sim-btn' + (sim.scen === kk ? ' on warn' : ''));
+            sBtns.forEach(([kk, bb]) => {
+              const on = sim.scen === kk;
+              bb.className = 'sim-btn' + (on ? ' on warn' : '');
+              bb.setAttribute('aria-pressed', String(on));
+            });
             syncActs();
           };
           sBtns.push([k, b]);
@@ -562,17 +600,21 @@ const BEATS = [
         ];
         const aBtns = [];
         const syncActs = () => aBtns.forEach(([kk, bb]) => {
-          bb.className = 'sim-btn' + (sim.act === kk ? ' on safe' : '');
+          const on = sim.act === kk;
+          bb.className = 'sim-btn' + (on ? ' on safe' : '');
+          bb.setAttribute('aria-pressed', String(on));
         });
         actList.forEach(([k, lbl]) => {
           const b = h('button', 'sim-btn' + (sim.act === k ? ' on safe' : ''), lbl);
           b.type = 'button';
+          b.setAttribute('aria-pressed', String(sim.act === k));
           b.onclick = () => { sim.setAct(k); syncActs(); };
           aBtns.push([k, b]);
           row2.appendChild(b);
         });
 
         body.append(row1, row2);
+        sim.render();
         const qBox = h('div', '');
         body.appendChild(qBox);
         return choice(
@@ -602,7 +644,7 @@ const BEATS = [
   T(p, '4 chiffres', { x: 800, y: 278, size: 32, weight: 800, fill: MED.chalk, anchor: 'middle' });
   T(p, 'sécurité corticoïdes', { x: 800, y: 312, size: 19, weight: 700, fill: BLUE, anchor: 'middle' });
   medLabel(p, 'Seuil FRAX · Facteur hanche · Calcium total · Palier sous 10 mg', { x: 800, y: 440, size: 22, fill: MED.dim });
-  clockRun((t) => put(ring, { r: -t * 14 }), D);
+  if (!REDUCED_MOTION) clockRun((t) => put(ring, { r: -t * 14 }), D);
 }, {
   ask: (done) => quiz(BAND_Q, [
     {
@@ -637,14 +679,19 @@ const BEATS = [
     ['4. Épargne & Sécurité corticoïdes', 'Tocilizumab 162 mg SC/sem (TB/hépatites avant) · Prednisone le MATIN + repas + ↓ SEL · Jamais arrêt brutal (hydrocortisone IV) · FRAX ×1,15/×1,2 si > 7,5 mg/j', TEAL],
   ];
 
-  pillars.forEach(([hd, body, col], i) => {
+  const pCards = pillars.map(([hd, body, col], i) => {
     const y = 135 + i * 124;
-    const g = G(p, { o: 0, x: -20 });
-    mk('rect', { x: 95, y, width: 1410, height: 102, rx: 18, fill: 'rgba(255,255,255,0.04)', stroke: col, 'stroke-width': 2.5 }, g);
-    medFitBoxText(g, hd, 110, y + 38, 1380, { size: 22, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
-    medFitBoxText(g, body, 110, y + 76, 1380, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
+    const g = studioCard(p, 95, y, 1410, 102, col, { rx: 18, strip: 'left' });
+    tw(g, { o: 0, x: -20 }, 0, 0.01);
+    medFitBoxText(g, hd, 120, y + 38, 1365, { size: 22, fill: col, weight: 800, anchor: 'start', maxLines: 1 });
+    medFitBoxText(g, body, 120, y + 76, 1365, { size: 17, fill: MED.chalk, weight: 600, anchor: 'start', maxLines: 2 });
+    return g;
+  });
+  pCards.forEach((g, i) => {
+    if (i > 0) tw(pCards[i - 1], { o: 0.36 }, m('recap', i * 0.5), 0.35, out);
     tw(g, { o: 1, x: 0 }, m('recap', i * 0.5), 0.5, out);
   });
+  pCards.forEach((g) => tw(g, { o: 1 }, m('end'), 0.4, out));
 
   const stats = pebcBankStats();
   show(medLabel(p, `Annales BEPC complétées dans cette leçon : ${stats.answered} / ${stats.total} (1er essai : ${stats.correct} exactes)`, {
